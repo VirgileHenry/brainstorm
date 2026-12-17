@@ -4,15 +4,13 @@ use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
+use boseiju_lexer::terminal;
 use boseiju_tree::ability_tree::object;
 use idris::Idris;
 
-#[cfg(feature = "spanned_tree")]
-use boseiju_span::Spanned;
-
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
-        /* "this <specified creature>" is a self referencing creature */
+        /* "this creature" is a self referencing creature (active) */
         ParserRule {
             expanded: RuleLhs::new(&[
                 ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
@@ -20,9 +18,11 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     span: Default::default(),
                 }))
                 .id(),
-                ParserNode::SpecifiedCreature {
-                    creature: Default::default(),
-                }
+                ParserNode::LexerToken(Token::CardType(terminal::CardType {
+                    card_type: mtg_data::CardType::Creature,
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
                 .id(),
             ]),
             merged: ParserNode::CreaturePassive {
@@ -35,15 +35,55 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         #[cfg(feature = "spanned_tree")]
                             span: start_span,
                     })),
-                    ParserNode::SpecifiedCreature {
+                    ParserNode::LexerToken(Token::CardType(terminal::CardType {
+                        card_type: mtg_data::CardType::Creature,
                         #[cfg(feature = "spanned_tree")]
-                        creature,
-                        ..
-                    },
+                            span: creature_span,
+                    })),
                 ] => Ok(ParserNode::CreaturePassive {
                     creature: object::Creature::SelfReferencing(object::SelfReferencing {
                         #[cfg(feature = "spanned_tree")]
-                        span: creature.span().merge(start_span),
+                        span: start_span.merge(creature_span),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "this creature" is a self referencing creature (passive) */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::CardType(terminal::CardType {
+                    card_type: mtg_data::CardType::Creature,
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::CreatureActive {
+                creature: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
+                        #[cfg(feature = "spanned_tree")]
+                            span: start_span,
+                    })),
+                    ParserNode::LexerToken(Token::CardType(terminal::CardType {
+                        card_type: mtg_data::CardType::Creature,
+                        #[cfg(feature = "spanned_tree")]
+                            span: creature_span,
+                    })),
+                ] => Ok(ParserNode::CreatureActive {
+                    creature: object::Creature::SelfReferencing(object::SelfReferencing {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(creature_span),
                     }),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),

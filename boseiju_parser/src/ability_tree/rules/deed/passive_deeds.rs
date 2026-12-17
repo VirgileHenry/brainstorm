@@ -60,6 +60,24 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<passive create token deed>" is an passive deed */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedCreateTokenPassive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::DeedPassiveForm {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedCreateTokenPassive { deed }] => Ok(ParserNode::DeedPassiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::CreateToken(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<deal damages deed>" is a passive deed */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedDealDamages {
@@ -91,6 +109,24 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[ParserNode::DeedDestroyPassive { deed }] => Ok(ParserNode::DeedPassiveForm {
                     deed: boseiju_tree::ability_tree::deed::Deed::Destroy(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<passive discard deed>" is a passive deed */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedDiscardPassive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::DeedPassiveForm {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedDiscardPassive { deed }] => Ok(ParserNode::DeedPassiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::Discard(deed.clone()),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
             },
@@ -132,6 +168,42 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<passive gain life deed>" is an passive deed */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedGainLifePassive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::DeedPassiveForm {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedGainLifePassive { deed }] => Ok(ParserNode::DeedPassiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::GainLife(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<passive move card deed>" is an passive deed */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedMoveCardPassive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::DeedPassiveForm {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedMoveCardPassive { deed }] => Ok(ParserNode::DeedPassiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::MoveCard(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<passive put counters deed>" is an passive deed */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedPutCountersPassive {
@@ -163,6 +235,24 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[ParserNode::DeedSacrificePassive { deed }] => Ok(ParserNode::DeedPassiveForm {
                     deed: boseiju_tree::ability_tree::deed::Deed::Sacrifice(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<passive search deed>" is an passive deed */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedSearchPassive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::DeedPassiveForm {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedSearchPassive { deed }] => Ok(ParserNode::DeedPassiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::Search(deed.clone()),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
             },

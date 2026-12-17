@@ -180,6 +180,7 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for AmbiguousToken {
                 #[cfg(feature = "spanned_tree")]
                 span: span.into(),
             }),
+            /* Fixme: wth is this, we are loosing so much parsing context */
             "return" | "returns" | "returned" => Ok(Self::Return {
                 #[cfg(feature = "spanned_tree")]
                 span: span.into(),

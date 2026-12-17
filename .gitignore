@@ -15,6 +15,7 @@ target
 
 # envrc is specific to whoever uses it
 .envrc
+.direnv
 
 # flamegraph data
 perf.data
@@ -28,3 +29,4 @@ epithets.txt
 # Debug files, visualization, etc
 *.dot
 *.svg
+*.zip

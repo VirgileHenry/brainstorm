@@ -1,0 +1,23 @@
+{
+  "permissions": {
+    "deny": [
+      "Edit(dev/harness/**)",
+      "Edit(dev/state/**)",
+      "Edit(dev/shell.nix)",
+      "Edit(tests/**)"
+    ]
+  },
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|Bash",
+        "hooks": [{ "type": "command", "command": "dev/harness/hooks/guard_paths.sh" }]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [{ "type": "command", "command": "dev/harness/hooks/require_notes.sh" }]
+      }
+    ]
+  }
+}

@@ -4,6 +4,7 @@ use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
+use boseiju_lexer::terminal;
 use boseiju_tree::ability_tree::object;
 use boseiju_tree::ability_tree::quantifier;
 use idris::Idris;
@@ -13,6 +14,86 @@ use boseiju_span::Spanned;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
+        /* "this enchantment" is a self referencing enchantment (active) */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::CardType(terminal::CardType {
+                    card_type: mtg_data::CardType::Enchantment,
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::EnchantmentActive {
+                enchantment: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
+                        #[cfg(feature = "spanned_tree")]
+                            span: this_span,
+                    })),
+                    ParserNode::LexerToken(Token::CardType(terminal::CardType {
+                        card_type: mtg_data::CardType::Enchantment,
+                        #[cfg(feature = "spanned_tree")]
+                            span: enchatment_span,
+                    })),
+                ] => Ok(ParserNode::EnchantmentActive {
+                    enchantment: object::Enchantment::SelfReferencing(object::SelfReferencing {
+                        #[cfg(feature = "spanned_tree")]
+                        span: enchatment_span.merge(this_span),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "this enchantment" is a self referencing enchantment (passive) */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::CardType(terminal::CardType {
+                    card_type: mtg_data::CardType::Enchantment,
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::EnchantmentPassive {
+                enchantment: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
+                        #[cfg(feature = "spanned_tree")]
+                            span: this_span,
+                    })),
+                    ParserNode::LexerToken(Token::CardType(terminal::CardType {
+                        card_type: mtg_data::CardType::Enchantment,
+                        #[cfg(feature = "spanned_tree")]
+                            span: enchatment_span,
+                    })),
+                ] => Ok(ParserNode::EnchantmentPassive {
+                    enchantment: object::Enchantment::SelfReferencing(object::SelfReferencing {
+                        #[cfg(feature = "spanned_tree")]
+                        span: enchatment_span.merge(this_span),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<quantifier active> <specified enchantment>" is an active enchantment */
         ParserRule {
             expanded: RuleLhs::new(&[

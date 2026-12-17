@@ -3,14 +3,19 @@ pub mod form;
 pub mod add_mana;
 pub mod attack;
 pub mod cast;
+pub mod create_token;
 pub mod deal_damages;
 pub mod destroy;
+pub mod discard;
 pub mod draw;
 pub mod etb;
+pub mod gain_life;
+pub mod move_card;
 pub mod pay_life;
 pub mod pay_mana;
 pub mod put_counters;
 pub mod sacrifice;
+pub mod search;
 pub mod tap;
 pub mod untap;
 
@@ -32,14 +37,19 @@ where
     AddMana(add_mana::AddMana<F::Quantifier>),
     Attack(attack::Attack<F::Quantifier>),
     Cast(cast::Cast<F::Quantifier>),
+    CreateToken(create_token::CreateToken<F::Quantifier>),
     DealDamages(deal_damages::DealDamages),
     Destroy(destroy::Destroy<F::Quantifier>),
+    Discard(discard::Discard<F::Quantifier>),
     Draw(draw::Draw<F::Quantifier>),
     Etb(etb::EntersTheBattlefield),
+    GainLife(gain_life::GainLife<F::Quantifier>),
+    MoveCard(move_card::MoveCard<F::Quantifier>),
     PayLife(pay_life::PayLife),
     PayMana(pay_mana::PayMana),
     PutCounters(put_counters::PutCounters<F::Quantifier>),
     Sacrifice(sacrifice::Sacrifice<F::Quantifier>),
+    Search(search::Search<F::Quantifier>),
     Tap(tap::Tap<F::Quantifier>),
 }
 
@@ -57,14 +67,19 @@ where
             Self::AddMana(child) => children.push(child as &dyn Node),
             Self::Attack(child) => children.push(child as &dyn Node),
             Self::Cast(child) => children.push(child as &dyn Node),
+            Self::CreateToken(child) => children.push(child as &dyn Node),
             Self::DealDamages(child) => children.push(child as &dyn Node),
             Self::Destroy(child) => children.push(child as &dyn Node),
+            Self::Discard(child) => children.push(child as &dyn Node),
             Self::Draw(child) => children.push(child as &dyn Node),
             Self::Etb(child) => children.push(child as &dyn Node),
+            Self::GainLife(child) => children.push(child as &dyn Node),
+            Self::MoveCard(child) => children.push(child as &dyn Node),
             Self::PayLife(child) => children.push(child as &dyn Node),
             Self::PayMana(child) => children.push(child as &dyn Node),
             Self::PutCounters(child) => children.push(child as &dyn Node),
             Self::Sacrifice(child) => children.push(child as &dyn Node),
+            Self::Search(child) => children.push(child as &dyn Node),
             Self::Tap(child) => children.push(child as &dyn Node),
         }
         children
@@ -78,14 +93,19 @@ where
             Self::AddMana(child) => child.display(out)?,
             Self::Attack(child) => child.display(out)?,
             Self::Cast(child) => child.display(out)?,
+            Self::CreateToken(child) => child.display(out)?,
             Self::DealDamages(child) => child.display(out)?,
             Self::Destroy(child) => child.display(out)?,
+            Self::Discard(child) => child.display(out)?,
             Self::Draw(child) => child.display(out)?,
             Self::Etb(child) => child.display(out)?,
+            Self::GainLife(child) => child.display(out)?,
+            Self::MoveCard(child) => child.display(out)?,
             Self::PayLife(child) => child.display(out)?,
             Self::PayMana(child) => child.display(out)?,
             Self::PutCounters(child) => child.display(out)?,
             Self::Sacrifice(child) => child.display(out)?,
+            Self::Search(child) => child.display(out)?,
             Self::Tap(child) => child.display(out)?,
         }
         out.pop_branch();
@@ -107,14 +127,19 @@ where
             Self::AddMana(child) => child.span(),
             Self::Attack(child) => child.span(),
             Self::Cast(child) => child.span(),
+            Self::CreateToken(child) => child.span(),
             Self::DealDamages(child) => child.span(),
             Self::Destroy(child) => child.span(),
+            Self::Discard(child) => child.span(),
             Self::Draw(child) => child.span(),
             Self::Etb(child) => child.span(),
+            Self::GainLife(child) => child.span(),
+            Self::MoveCard(child) => child.span(),
             Self::PayLife(child) => child.span(),
             Self::PayMana(child) => child.span(),
             Self::PutCounters(child) => child.span(),
             Self::Sacrifice(child) => child.span(),
+            Self::Search(child) => child.span(),
             Self::Tap(child) => child.span(),
         }
     }

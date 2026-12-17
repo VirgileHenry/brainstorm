@@ -15,7 +15,6 @@ use boseiju_tree::ability_tree::cost::AtomicCost;
 use boseiju_tree::ability_tree::cost::Cost;
 use boseiju_tree::ability_tree::deed;
 use boseiju_tree::ability_tree::event::Event;
-use boseiju_tree::ability_tree::imperative;
 use boseiju_tree::ability_tree::imperative::Imperative;
 use boseiju_tree::ability_tree::imperative_list::ImperativeList;
 use boseiju_tree::ability_tree::mana_cost::ManaCost;
@@ -26,6 +25,7 @@ use boseiju_tree::ability_tree::object::*;
 use boseiju_tree::ability_tree::object_mods::ObjectModsEffect;
 use boseiju_tree::ability_tree::player::ActivePlayerReference;
 use boseiju_tree::ability_tree::player::PassivePlayerReference;
+use boseiju_tree::ability_tree::player_action::PlayerAction;
 use boseiju_tree::ability_tree::power_toughness::PowerToughness;
 use boseiju_tree::ability_tree::power_toughness::PowerToughnessModifiers;
 use boseiju_tree::ability_tree::quantifier::ActiveQuantifier;
@@ -86,13 +86,23 @@ pub enum ParserNode {
     DeedDealDamages { deed: deed::deal_damages::DealDamages },
     DeedDestroyActive { deed: deed::destroy::DestroyActive },
     DeedDestroyPassive { deed: deed::destroy::DestroyPassive },
+    DeedDiscardActive { deed: deed::discard::DiscardActive },
+    DeedDiscardPassive { deed: deed::discard::DiscardPassive },
     DeedDrawActive { deed: deed::draw::DrawActive },
     DeedDrawPassive { deed: deed::draw::DrawPassive },
+    DeedCreateTokenActive { deed: deed::create_token::CreateTokenActive },
+    DeedCreateTokenPassive { deed: deed::create_token::CreateTokenPassive },
     DeedEtb { deed: deed::etb::EntersTheBattlefield },
+    DeedGainLifeActive { deed: deed::gain_life::GainLifeActive },
+    DeedGainLifePassive { deed: deed::gain_life::GainLifePassive },
+    DeedMoveCardActive { deed: deed::move_card::MoveCardActive },
+    DeedMoveCardPassive { deed: deed::move_card::MoveCardPassive },
     DeedPutCountersActive { deed: deed::put_counters::PutCountersActive },
     DeedPutCountersPassive { deed: deed::put_counters::PutCountersPassive },
     DeedSacrificeActive { deed: deed::sacrifice::SacrificeActive },
     DeedSacrificePassive { deed: deed::sacrifice::SacrificePassive },
+    DeedSearchActive { deed: deed::search::SearchActive },
+    DeedSearchPassive { deed: deed::search::SearchPassive },
     EnchantmentActive { enchantment: ActiveEnchantment },
     EnchantmentKind { enchantment: EnchantmentKind },
     EnchantmentPassive { enchantment: PassiveEnchantment },
@@ -125,7 +135,7 @@ pub enum ParserNode {
     PermanentSpecifiers { specifiers: Specifiers<PermanentSpecifier> },
     PlaneswalkerKind { planeswalker: PlaneswalkerKind },
     PlaneswalkerSpecifiers { specifiers: Specifiers<PlaneswalkerSpecifier> },
-    PlayerAction { action: imperative::PlayerAction },
+    PlayerAction { action: PlayerAction },
     PlayerActionInModal { mode: SpellAbility },
     PlayerActive { player: ActivePlayerReference },
     PlayerPassive { player: PassivePlayerReference },

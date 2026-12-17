@@ -1,17 +1,17 @@
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
 
-/// Imperative to draw cards or make a player draw cards.
+/// Player action that generates a continuous effect for a given duration.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct GenerateContinuousEffectImperative {
-    pub effect: crate::ability_tree::ability::statik::continuous_effect::ContinuousEffect,
+pub struct GenerateContinuousEffect {
+    pub effect: crate::ability_tree::continuous_effect::ContinuousEffect,
     pub duration: boseiju_lexer::terminal::ForwardDuration,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
 
-impl crate::Node for GenerateContinuousEffectImperative {
+impl crate::Node for GenerateContinuousEffect {
     fn node_id(&self) -> crate::NodeKind {
         crate::NodeKind::GenerateContinuousEffectImperative
     }
@@ -43,13 +43,13 @@ impl crate::Node for GenerateContinuousEffectImperative {
 }
 
 #[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for GenerateContinuousEffectImperative {
+impl boseiju_span::Spanned for GenerateContinuousEffect {
     fn span(&self) -> boseiju_span::Span {
         self.span
     }
 }
 
-impl Default for GenerateContinuousEffectImperative {
+impl Default for GenerateContinuousEffect {
     fn default() -> Self {
         Self {
             effect: Default::default(),

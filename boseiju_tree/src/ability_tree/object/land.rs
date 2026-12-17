@@ -24,6 +24,46 @@ where
     Reference(LandReference<Q>),
 }
 
+impl<Q> Land<Q>
+where
+    Q: crate::ability_tree::quantifier::Quantifier,
+{
+    pub fn to_permanent(&self) -> crate::ability_tree::object::Permanent<Q> {
+        use crate::ability_tree::object::Permanent;
+        use crate::ability_tree::object::kind::PermanentKind;
+        use crate::ability_tree::object::reference::PermanentReference;
+        use crate::ability_tree::object::specified_object::SpecifiedPermanent;
+        #[cfg(feature = "spanned_tree")]
+        use boseiju_span::Spanned;
+
+        match self {
+            Self::Attached(attached) => Permanent::Attached(attached.clone()),
+            Self::PreviouslyMentionned(attached) => Permanent::PreviouslyMentionned(attached.clone()),
+            Self::SelfReferencing(attached) => Permanent::SelfReferencing(attached.clone()),
+            Self::OneAmong(one_among) => Permanent::OneAmong(OneAmong {
+                references: one_among
+                    .references
+                    .iter()
+                    .map(|permanent| permanent.to_permanent())
+                    .collect(),
+                #[cfg(feature = "spanned_tree")]
+                span: one_among.span,
+            }),
+            Self::Reference(reference) => Permanent::Reference(PermanentReference {
+                quantifier: reference.quantifier.clone(),
+                permanent: SpecifiedPermanent {
+                    kind: PermanentKind::Land(reference.land.clone()),
+                    specifiers: None,
+                    #[cfg(feature = "spanned_tree")]
+                    span: reference.land.span(),
+                },
+                #[cfg(feature = "spanned_tree")]
+                span: reference.span(),
+            }),
+        }
+    }
+}
+
 impl<Q> crate::Node for Land<Q>
 where
     Q: crate::ability_tree::quantifier::Quantifier,

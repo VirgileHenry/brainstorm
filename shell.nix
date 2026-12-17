@@ -13,6 +13,7 @@ pkgs.mkShell {
     pkgs.python313Packages.unidecode
     pkgs.graphviz
     pkgs.lld_20
+    pkgs.claude-code  # C'mon, claude
   ];
   RUST_BACKTRACE=1;
   TMPDIR="/tmp";

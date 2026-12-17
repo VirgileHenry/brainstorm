@@ -92,8 +92,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     ParserNode::PlayerActionInModal { mode: mode_1 },
                     ParserNode::PlayerActionInModal { mode: mode_2 },
                 ] => Ok(ParserNode::PlayerAction {
-                    action: boseiju_tree::ability_tree::imperative::PlayerAction::Modal(
-                        boseiju_tree::ability_tree::imperative::ModalAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::Modal(
+                        boseiju_tree::ability_tree::player_action::modal::ModalAction {
                             mode_count: number.clone(),
                             can_choose_same_mode: false,
                             modes: [mode_1.clone(), mode_2.clone()].into_iter().collect(),

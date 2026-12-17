@@ -154,44 +154,6 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
-        /* "this <specified permanent>" is a self referencing permanent */
-        ParserRule {
-            expanded: RuleLhs::new(&[
-                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
-                    #[cfg(feature = "spanned_tree")]
-                    span: Default::default(),
-                }))
-                .id(),
-                ParserNode::SpecifiedPermanent {
-                    permanent: Default::default(),
-                }
-                .id(),
-            ]),
-            merged: ParserNode::PermanentPassive {
-                permanent: Default::default(),
-            }
-            .id(),
-            reduction: |nodes: &[ParserNode]| match &nodes {
-                &[
-                    ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
-                        #[cfg(feature = "spanned_tree")]
-                            span: start_span,
-                    })),
-                    ParserNode::SpecifiedPermanent {
-                        #[cfg(feature = "spanned_tree")]
-                        permanent,
-                        ..
-                    },
-                ] => Ok(ParserNode::PermanentPassive {
-                    permanent: object::Permanent::SelfReferencing(object::SelfReferencing {
-                        #[cfg(feature = "spanned_tree")]
-                        span: permanent.span().merge(start_span),
-                    }),
-                }),
-                _ => Err("Provided tokens do not match rule definition"),
-            },
-            creation_loc: ParserRuleDeclarationLocation::here(),
-        },
         /* "<card own name>" is a self referencing permanent */
         /* Fixme: this rule shall only be used when parsing permanents, otherwise cards may think they are permanents */
         ParserRule {
@@ -331,6 +293,150 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         #[cfg(feature = "spanned_tree")]
                         span: *span,
                     }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<artifact active>" is permanent active */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::ArtifactActive {
+                artifact: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PermanentActive {
+                permanent: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::ArtifactActive { artifact }] => Ok(ParserNode::PermanentActive {
+                    permanent: artifact.to_permanent(),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<creature active>" is permanent active */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::CreatureActive {
+                creature: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PermanentActive {
+                permanent: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::CreatureActive { creature }] => Ok(ParserNode::PermanentActive {
+                    permanent: creature.to_permanent(),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<enchatment active>" is permanent active */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::EnchantmentActive {
+                enchantment: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PermanentActive {
+                permanent: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::EnchantmentActive { enchantment }] => Ok(ParserNode::PermanentActive {
+                    permanent: enchantment.to_permanent(),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<land active>" is permanent active */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::LandActive {
+                land: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PermanentActive {
+                permanent: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::LandActive { land }] => Ok(ParserNode::PermanentActive {
+                    permanent: land.to_permanent(),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<artifact passive>" is permanent passive */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::ArtifactPassive {
+                artifact: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PermanentPassive {
+                permanent: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::ArtifactPassive { artifact }] => Ok(ParserNode::PermanentPassive {
+                    permanent: artifact.to_permanent(),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<creature passive>" is permanent passive */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::CreaturePassive {
+                creature: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PermanentPassive {
+                permanent: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::CreaturePassive { creature }] => Ok(ParserNode::PermanentPassive {
+                    permanent: creature.to_permanent(),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<enchatment passive>" is permanent passive */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::EnchantmentPassive {
+                enchantment: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PermanentPassive {
+                permanent: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::EnchantmentPassive { enchantment }] => Ok(ParserNode::PermanentPassive {
+                    permanent: enchantment.to_permanent(),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<land passive>" is permanent passive */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::LandPassive {
+                land: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PermanentPassive {
+                permanent: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::LandPassive { land }] => Ok(ParserNode::PermanentPassive {
+                    permanent: land.to_permanent(),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
             },

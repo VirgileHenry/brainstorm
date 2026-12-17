@@ -64,14 +64,14 @@ pub fn parser_error_to_json(error: boseiju_parser::ParserError) -> String {
             let mut message = format!("Unexpected token {} at position {}", found.name, found.position);
             message.push_str(&format!("\nExpecting one of:"));
             for expecting in expecting.iter().take(10) {
-                let node_name = <boseiju_parser::ParserNode as idris::Idris>::name_from_id(expecting.expected);
+                let node_name = <boseiju_parser::ParserNode as idris::Idris>::name_from_id(expecting.for_node);
                 message.push_str(&format!("\n - token \"{node_name}\" to create nodes"));
-                for (i, (for_node, for_rule)) in expecting.for_nodes.iter().enumerate() {
+                for (i, for_node) in expecting.expected.iter().enumerate() {
                     let node_name = <boseiju_parser::ParserNode as idris::Idris>::name_from_id(*for_node);
                     if i == 0 {
-                        message.push_str(&format!(" \"{node_name}\" (at {for_rule})"));
+                        message.push_str(&format!(" \"{node_name}\""));
                     } else {
-                        message.push_str(&format!(", \"{node_name}\" (at {for_rule})"));
+                        message.push_str(&format!(", \"{node_name}\""));
                     }
                 }
             }

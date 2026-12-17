@@ -51,6 +51,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             },
                         ),
                         possibilities: [mana.clone()].into_iter().collect(),
+                        #[cfg(feature = "spanned_tree")]
                         span: mana.span().merge(add_span),
                     },
                 }),
@@ -109,6 +110,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             },
                         ),
                         possibilities: [mana_1.clone(), mana_2.clone()].into_iter().collect(),
+                        #[cfg(feature = "spanned_tree")]
                         span: mana_2.span().merge(add_span),
                     },
                 }),
@@ -178,6 +180,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             },
                         ),
                         possibilities: [mana_1.clone(), mana_2.clone(), mana_3.clone()].into_iter().collect(),
+                        #[cfg(feature = "spanned_tree")]
                         span: mana_2.span().merge(add_span),
                     },
                 }),
@@ -225,6 +228,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             },
                         ),
                         possibilities: [mana.clone()].into_iter().collect(),
+                        #[cfg(feature = "spanned_tree")]
                         span: mana.span().merge(add_span),
                     },
                 }),
@@ -283,6 +287,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             },
                         ),
                         possibilities: [mana_1.clone(), mana_2.clone()].into_iter().collect(),
+                        #[cfg(feature = "spanned_tree")]
                         span: mana_2.span().merge(add_span),
                     },
                 }),
@@ -352,6 +357,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             },
                         ),
                         possibilities: [mana_1.clone(), mana_2.clone(), mana_3.clone()].into_iter().collect(),
+                        #[cfg(feature = "spanned_tree")]
                         span: mana_2.span().merge(add_span),
                     },
                 }),
@@ -371,6 +377,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     mana: boseiju_tree::ability_tree::deed::add_mana::ManaToAdd::Symbols(
                         boseiju_tree::ability_tree::deed::add_mana::ManaToAddSymbols {
                             symbols: [mana_symbol.clone()].into_iter().collect(),
+                            #[cfg(feature = "spanned_tree")]
                             span: mana_symbol.span(),
                         },
                     ),
@@ -397,6 +404,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     mana: boseiju_tree::ability_tree::deed::add_mana::ManaToAdd::Symbols(
                         boseiju_tree::ability_tree::deed::add_mana::ManaToAddSymbols {
                             symbols: [mana_symbol_1.clone(), mana_symbol_2.clone()].into_iter().collect(),
+                            #[cfg(feature = "spanned_tree")]
                             span: mana_symbol_1.span().merge(&mana_symbol_2.span()),
                         },
                     ),

@@ -48,23 +48,20 @@ impl ParserError {
         };
 
         /* Build a list of possible expected tokens (use a set to avoid repetitions) */
-        let mut expecting = std::collections::HashSet::new();
-        for (expecting_token, for_nodes) in last_non_empty_row.uncompleted_items.iter() {
-            /* Only take in terminal tokens ? */
-            if *expecting_token < boseiju_lexer::Token::COUNT {
-                expecting.insert(PossibleExpectedToken {
-                    expected: *expecting_token,
-                    for_nodes: for_nodes
-                        .iter()
-                        .map(|item| (item.rule.merged, item.rule.creation_loc.clone()))
-                        .collect(),
+        let mut expecting = std::collections::HashMap::new();
+        for (expecting_token, awaiting_items) in last_non_empty_row.uncompleted_items.iter() {
+            for awaiting_item in awaiting_items {
+                let entry = expecting.entry(awaiting_item.rule.merged).or_insert(PossibleExpectedToken {
+                    for_node: awaiting_item.rule.merged,
+                    expected: Vec::new(),
                 });
+                entry.expected.push(*expecting_token);
             }
         }
 
         Self::UnexpectedToken {
             found: stuck_on_token,
-            expecting: expecting.into_iter().collect(),
+            expecting: expecting.into_values().collect(),
         }
     }
 }
@@ -83,20 +80,20 @@ impl std::fmt::Display for ParserError {
                 write!(f, "Unexpected token: \"{}\"", found.name,)?;
                 if !expecting.is_empty() {
                     write!(f, "\nExpecting one of:")?;
-                    const MAX_SHOWN_EXPECTING: usize = 15;
+                    const MAX_SHOWN_EXPECTING: usize = 30;
                     for expecting in expecting.iter().take(MAX_SHOWN_EXPECTING) {
-                        let node_name = <ParserNode as idris::Idris>::name_from_id(expecting.expected);
-                        write!(f, "\n - token \"{node_name}\" to create nodes")?;
-                        for (i, (for_node, for_rule)) in expecting.for_nodes.iter().take(3).enumerate() {
+                        let node_name = <ParserNode as idris::Idris>::name_from_id(expecting.for_node);
+                        write!(f, "\n - trying to create \"{node_name}\", requiring ")?;
+                        for (i, for_node) in expecting.expected.iter().take(3).enumerate() {
                             let node_name = <ParserNode as idris::Idris>::name_from_id(*for_node);
                             if i == 0 {
-                                write!(f, " \"{node_name}\" (at {for_rule})")?;
+                                write!(f, " \"{node_name}\"")?;
                             } else {
-                                write!(f, ", \"{node_name}\" (at {for_rule})")?;
+                                write!(f, ", \"{node_name}\"")?;
                             }
                         }
-                        if expecting.for_nodes.len() > 3 {
-                            write!(f, "And {} others", expecting.for_nodes.len() - 3)?;
+                        if expecting.expected.len() > 3 {
+                            write!(f, " or {} others", expecting.expected.len() - 3)?;
                         }
                     }
                     if expecting.len() > MAX_SHOWN_EXPECTING {
@@ -121,8 +118,8 @@ impl std::error::Error for ParserError {}
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct PossibleExpectedToken {
-    pub expected: usize,
-    pub for_nodes: Vec<(usize, crate::ability_tree::rules::ParserRuleDeclarationLocation)>,
+    pub for_node: usize,
+    pub expected: Vec<usize>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]

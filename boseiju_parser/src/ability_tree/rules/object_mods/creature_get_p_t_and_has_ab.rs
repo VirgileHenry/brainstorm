@@ -91,7 +91,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         .into_iter()
                         .collect(),
                         #[cfg(feature = "spanned_tree")]
-                        span: creature.span().merge(&modifiers.span()),
+                        span: creature.span().merge(&ability.span()),
                     },
                 }),
                 _ => Err("Provided tokens do not match rule definition"),

@@ -6,6 +6,9 @@ const MAX_DAMAGES_DEALT: usize = MAX_CHILDREN_PER_NODE - 1;
 /// Deed for dealing damages to damage receiver.
 ///
 /// Fixme: we need an active / passive form on both the source and the receiver ?
+/// Fixme: exactly as said right before.
+/// The source can be passive: "whenever a creature you control deals combat damage" (reconnaissance)
+/// The receiver can be passive: "whenever a creature is dealt damage" (repercussion)
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DealDamages {
@@ -84,6 +87,7 @@ impl Default for DealDamages {
 pub struct DamagesDealt {
     pub to: crate::ability_tree::object::DamageReceiver,
     pub amount: crate::ability_tree::number::Number,
+    pub kind: boseiju_lexer::terminal::DamageKind,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -97,6 +101,7 @@ impl Node for DamagesDealt {
         let mut children = arrayvec::ArrayVec::new_const();
         children.push(&self.to as &dyn Node);
         children.push(&self.amount as &dyn Node);
+        children.push(&self.kind as &dyn Node);
         children
     }
 
@@ -108,10 +113,15 @@ impl Node for DamagesDealt {
         out.push_final_branch()?;
         self.to.display(out)?;
         out.pop_branch();
-        out.next_final_branch()?;
+        out.next_inter_branch()?;
         write!(out, "amount:")?;
         out.push_final_branch()?;
         self.amount.display(out)?;
+        out.pop_branch();
+        out.next_final_branch()?;
+        write!(out, "kind:")?;
+        out.push_final_branch()?;
+        self.kind.display(out)?;
         out.pop_branch();
         out.pop_branch();
         Ok(())
@@ -134,6 +144,7 @@ impl Default for DamagesDealt {
         Self {
             to: Default::default(),
             amount: Default::default(),
+            kind: Default::default(),
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }

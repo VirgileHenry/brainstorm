@@ -1,5 +1,5 @@
 fn main() -> Result<(), Box<dyn std::error::Error>> {
-    let oracle_text = "{R}: This creature gets +1/+0 until end of turn.";
+    let oracle_text = "Whenever this creature deals damage, draw two cards.";
     let card_name = "Pinpoint Avalanche";
 
     let preprocessed = boseiju_lexer::preprocess(card_name, oracle_text);

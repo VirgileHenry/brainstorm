@@ -1,3 +1,6 @@
+mod generate_continuous_effect;
+mod modal;
+
 use crate::ability_tree::rules::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
@@ -18,7 +21,25 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[ParserNode::DeedAddManaActive { deed }] => Ok(ParserNode::PlayerAction {
-                    action: boseiju_tree::ability_tree::imperative::PlayerAction::AddMana(deed.clone()),
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::AddMana(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<active create token deed>" is a player action */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedCreateTokenActive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PlayerAction {
+                action: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedCreateTokenActive { deed }] => Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::CreateToken(deed.clone()),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
             },
@@ -36,7 +57,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[ParserNode::DeedDealDamages { deed }] => Ok(ParserNode::PlayerAction {
-                    action: boseiju_tree::ability_tree::imperative::PlayerAction::DealDamages(deed.clone()),
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::DealDamages(deed.clone()),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
             },
@@ -54,7 +75,25 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[ParserNode::DeedDestroyActive { deed }] => Ok(ParserNode::PlayerAction {
-                    action: boseiju_tree::ability_tree::imperative::PlayerAction::Destroy(deed.clone()),
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::Destroy(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<active discard deed>" is a player action */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedDiscardActive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PlayerAction {
+                action: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedDiscardActive { deed }] => Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::Discard(deed.clone()),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
             },
@@ -72,7 +111,43 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[ParserNode::DeedDrawActive { deed }] => Ok(ParserNode::PlayerAction {
-                    action: boseiju_tree::ability_tree::imperative::PlayerAction::Draw(deed.clone()),
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::Draw(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<active gain life deed>" is a player action */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedGainLifeActive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PlayerAction {
+                action: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedGainLifeActive { deed }] => Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::GainLife(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<active move card deed>" is a player action */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedMoveCardActive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PlayerAction {
+                action: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedMoveCardActive { deed }] => Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::MoveCard(deed.clone()),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
             },
@@ -90,7 +165,25 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[ParserNode::DeedPutCountersActive { deed }] => Ok(ParserNode::PlayerAction {
-                    action: boseiju_tree::ability_tree::imperative::PlayerAction::PutCounters(deed.clone()),
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::PutCounters(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<active search library deed>" is a player action */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedSearchActive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PlayerAction {
+                action: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedSearchActive { deed }] => Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::Search(deed.clone()),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
             },
@@ -98,4 +191,6 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
+    .chain(generate_continuous_effect::rules())
+    .chain(modal::rules())
 }
