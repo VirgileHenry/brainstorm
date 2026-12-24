@@ -17,6 +17,7 @@ pub mod put_counters;
 pub mod sacrifice;
 pub mod search;
 pub mod tap;
+pub mod turn_face_up;
 pub mod untap;
 
 use crate::MAX_CHILDREN_PER_NODE;
@@ -55,6 +56,7 @@ where
     /// A deed that is any one among several deeds, as in
     /// "whenever ~ enters or attacks".
     OneAmong(crate::ability_tree::object::OneAmong<Self>),
+    TurnFaceUp(turn_face_up::TurnFaceUp<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -87,6 +89,7 @@ where
             Self::Tap(child) => children.push(child as &dyn Node),
             Self::Untap(child) => children.push(child as &dyn Node),
             Self::OneAmong(child) => children.push(child as &dyn Node),
+            Self::TurnFaceUp(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -115,6 +118,7 @@ where
             Self::Tap(child) => child.display(out)?,
             Self::Untap(child) => child.display(out)?,
             Self::OneAmong(child) => child.display(out)?,
+            Self::TurnFaceUp(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -151,6 +155,7 @@ where
             Self::Tap(child) => child.span(),
             Self::Untap(child) => child.span(),
             Self::OneAmong(child) => child.span(),
+            Self::TurnFaceUp(child) => child.span(),
         }
     }
 }

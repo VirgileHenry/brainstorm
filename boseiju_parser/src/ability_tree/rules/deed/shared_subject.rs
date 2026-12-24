@@ -108,6 +108,56 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "is turned face up" alone is a turn face up deed of the subject shared with
+         * the deed it is enumerated with, as in "whenever ~ enters or is turned face up" */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                    tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                    token: intermediate::EnglishVerb::Be {
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    },
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::TurnedFaceUp {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::DeedPassiveFormSharedSubject {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                        tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                        token:
+                            intermediate::EnglishVerb::Be {
+                                #[cfg(feature = "spanned_tree")]
+                                    span: be_span,
+                            },
+                    })),
+                    ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::TurnedFaceUp {
+                        #[cfg(feature = "spanned_tree")]
+                            span: turned_face_up_span,
+                    })),
+                ] => Ok(ParserNode::DeedPassiveFormSharedSubject {
+                    deed: deed::Deed::TurnFaceUp(deed::turn_face_up::TurnFaceUp {
+                        object: object::Permanent::PreviouslyMentionned(object::PreviouslyMentionned {
+                            #[cfg(feature = "spanned_tree")]
+                            span: be_span.empty_at_start(),
+                        }),
+                        #[cfg(feature = "spanned_tree")]
+                        span: be_span.merge(turned_face_up_span),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<passive deed> or <shared subject deed>" is one among those deeds: the
          * subject is written once and both verbs share it */
         ParserRule {

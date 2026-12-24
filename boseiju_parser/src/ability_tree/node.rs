@@ -110,6 +110,7 @@ pub enum ParserNode {
     DeedSacrificePassive { deed: deed::sacrifice::SacrificePassive },
     DeedSearchActive { deed: deed::search::SearchActive },
     DeedSearchPassive { deed: deed::search::SearchPassive },
+    DeedTurnFaceUpPassive { deed: deed::turn_face_up::TurnFaceUpPassive },
     EnchantmentActive { enchantment: ActiveEnchantment },
     EnchantmentKind { enchantment: EnchantmentKind },
     EnchantmentPassive { enchantment: PassiveEnchantment },

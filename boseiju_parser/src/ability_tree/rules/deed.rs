@@ -17,6 +17,7 @@ mod sacrifice;
 mod search;
 mod shared_subject;
 mod tap;
+mod turn_face_up;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
@@ -40,6 +41,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         search::rules().collect::<Vec<_>>(),
         shared_subject::rules().collect::<Vec<_>>(),
         tap::rules().collect::<Vec<_>>(),
+        turn_face_up::rules().collect::<Vec<_>>(),
     ]
     .into_iter()
     .flatten()

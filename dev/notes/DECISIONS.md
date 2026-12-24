@@ -275,3 +275,46 @@ The user seeds this with the decisions already made.
   end to end and none did before; "whenever ~ enters, draw a card." and
   "whenever ~ attacks, draw a card." still do.
 - Iteration: 15
+
+## D-010 · `Deed` gains a `TurnFaceUp` node, and "is turned face up" joins the shared-subject family
+
+- Why: "whenever ~ is turned face up" lexes cleanly — `EnglishVerb(Be, third
+  person)` then a single `CardActions::TurnedFaceUp` token — and then has
+  nowhere to go: no deed in `boseiju_tree::ability_tree::deed` expresses a
+  permanent being turned face up, so the trigger condition died on the verb.
+  The wording is a plain one-object event, so it takes the same shape as
+  `deed::destroy::Destroy`: a new node `deed::turn_face_up::TurnFaceUp<Q>
+  { object: Permanent<Q> }`, generic over the quantifier like every other deed,
+  with both type aliases. Three wirings come with it, all appended last so that
+  no existing id moves: a `Deed::TurnFaceUp` variant (after `OneAmong`), a
+  `DeedNodeKind::TurnFaceUp` (after `Untap`, for the reason D-004 gives — the
+  urza exports carry those numbers), and a parser-only
+  `ParserNode::DeedTurnFaceUpPassive`. All four are additive: a new node type,
+  a new `NodeKind` variant, a new enum variant, nothing removed, renamed or
+  reordered.
+  Only the **passive** form has a rule, because only the passive form occurs:
+  the corpus writes "<permanent> is turned face up" as an event, while the
+  active form of the same action is the keyword "turn ~ face up", which the
+  lexer has no token for (`card_actions.rs` matches only the past participle
+  "turned face up"). `TurnFaceUpActive` therefore exists as a type alias and
+  has no rule yet, exactly like several other deeds' unused halves.
+  The second half of the entry is that the bare "is turned face up" also gets a
+  **shared-subject** rule, under D-009's `DeedPassiveFormSharedSubject`
+  non-terminal, so "whenever ~ enters or is turned face up" joins. The subject
+  is `Permanent::PreviouslyMentionned` with an empty span at the start of "is",
+  for exactly the reason D-009 argues: the subject is not elided, it is shared,
+  and its referent is the sibling deed of the same one among. That makes
+  "is turned face up" the third verb in the shared-subject family, after
+  "enters" and "attacks", and it is the whole reason the family is worth
+  having: the rule that joins them was written once and now covers a verb it
+  was not written for.
+- Evidence: error group `Or` (558 cards, the largest) and the `Be` group
+  (321 cards). "is turned face up" is 131 cards of the corpus, 11 of them in
+  the "or is turned face up" form. After the change,
+  "whenever ~ is turned face up, draw a card.",
+  "whenever a creature you control is turned face up, draw a card." and
+  "whenever ~ enters or is turned face up, draw a card." all parse end to end
+  and none did before; "whenever is turned face up, draw a card." still does
+  not, because the bare verb is fenced into the one-among rule;
+  "whenever ~ is destroyed, draw a card." still parses.
+- Iteration: 16
