@@ -47,6 +47,41 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<number> or less" is the same upper bound as "up to <number>": "power 3 or less" */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::Number {
+                    number: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::Number(intermediate::Number::OrLess {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::Number {
+                number: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::Number { number },
+                    ParserNode::LexerToken(Token::Number(intermediate::Number::OrLess {
+                        #[cfg(feature = "spanned_tree")]
+                            span: or_less_span,
+                    })),
+                ] => Ok(ParserNode::Number {
+                    number: number::Number::UpTo(number::UpToNumber {
+                        #[cfg(feature = "spanned_tree")]
+                        span: number.span().merge(or_less_span),
+                        maximum: Box::new(number.clone()),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<number> or more" is a number bounded from below: "three or more artifacts" */
         ParserRule {
             expanded: RuleLhs::new(&[

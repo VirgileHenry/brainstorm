@@ -43,6 +43,10 @@ pub enum Number {
         #[cfg(feature = "spanned_tree")]
         span: boseiju_span::Span,
     },
+    OrLess {
+        #[cfg(feature = "spanned_tree")]
+        span: boseiju_span::Span,
+    },
     OrMore {
         #[cfg(feature = "spanned_tree")]
         span: boseiju_span::Span,
@@ -127,6 +131,7 @@ impl boseiju_span::Spanned for Number {
             Self::NumberLiteral { span, .. } => *span,
             Self::NumberOf { span } => *span,
             Self::Ordinal { span, .. } => *span,
+            Self::OrLess { span, .. } => *span,
             Self::OrMore { span, .. } => *span,
             Self::PrimeNumber { span, .. } => *span,
             Self::ThatMany { span } => *span,
@@ -222,6 +227,10 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for Number {
                 span: span.into(),
             }),
             "none" => Ok(Self::None {
+                #[cfg(feature = "spanned_tree")]
+                span: span.into(),
+            }),
+            "or less" | "or fewer" => Ok(Self::OrLess {
                 #[cfg(feature = "spanned_tree")]
                 span: span.into(),
             }),
