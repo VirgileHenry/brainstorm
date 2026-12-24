@@ -211,6 +211,44 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: super::ParserRuleDeclarationLocation::here(),
         },
+        /* "No" is the zero count passive quantifier, as in "you control no creatures" */
+        super::ParserRule {
+            expanded: super::RuleLhs::new(&[
+                ParserNode::LexerToken(Token::EnglishNegation(intermediate::EnglishNegation::No {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::QuantifierPassive {
+                count: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::EnglishNegation(intermediate::EnglishNegation::No {
+                        #[cfg(feature = "spanned_tree")]
+                        span,
+                    })),
+                ] => Ok(ParserNode::QuantifierPassive {
+                    count: boseiju_tree::ability_tree::quantifier::PassiveQuantifier::Count(
+                        boseiju_tree::ability_tree::quantifier::CountQuantifier {
+                            number: boseiju_tree::ability_tree::number::Number::Flat(
+                                boseiju_tree::ability_tree::number::FlatNumber {
+                                    number: 0,
+                                    #[cfg(feature = "spanned_tree")]
+                                    span: *span,
+                                },
+                            ),
+                            #[cfg(feature = "spanned_tree")]
+                            span: *span,
+                        },
+                    ),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: super::ParserRuleDeclarationLocation::here(),
+        },
     ]
     .into_iter()
 }
