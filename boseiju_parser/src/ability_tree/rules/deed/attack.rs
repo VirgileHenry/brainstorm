@@ -23,7 +23,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 }))
                 .id(),
             ]),
-            merged: ParserNode::DeedEtb {
+            merged: ParserNode::DeedAttackActive {
                 deed: Default::default(),
             }
             .id(),
@@ -60,7 +60,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 }))
                 .id(),
             ]),
-            merged: ParserNode::DeedEtb {
+            merged: ParserNode::DeedAttackPassive {
                 deed: Default::default(),
             }
             .id(),
@@ -97,7 +97,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 }))
                 .id(),
             ]),
-            merged: ParserNode::DeedEtb {
+            merged: ParserNode::DeedAttackActive {
                 deed: Default::default(),
             }
             .id(),
@@ -135,7 +135,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 }))
                 .id(),
             ]),
-            merged: ParserNode::DeedEtb {
+            merged: ParserNode::DeedAttackPassive {
                 deed: Default::default(),
             }
             .id(),
