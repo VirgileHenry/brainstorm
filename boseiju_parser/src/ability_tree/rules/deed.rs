@@ -15,6 +15,7 @@ mod move_card;
 mod put_counters;
 mod sacrifice;
 mod search;
+mod shared_subject;
 mod tap;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
@@ -37,6 +38,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         put_counters::rules().collect::<Vec<_>>(),
         sacrifice::rules().collect::<Vec<_>>(),
         search::rules().collect::<Vec<_>>(),
+        shared_subject::rules().collect::<Vec<_>>(),
         tap::rules().collect::<Vec<_>>(),
     ]
     .into_iter()

@@ -83,6 +83,13 @@ pub enum ParserNode {
     DeedCastActive { deed: deed::cast::CastActive },
     DeedCastPassive { deed: deed::cast::CastPassive },
     DeedPassiveForm { deed: deed::PassiveFormDeed },
+    /// A passive deed whose subject is not written next to its verb, because it is
+    /// shared with the deed it is enumerated with: the bare "attacks" of
+    /// "whenever ~ enters or attacks". Its own subject is the anaphoric
+    /// "previously mentionned" reference, and the only rule that consumes it is the
+    /// "<passive deed> or <shared subject deed>" one among, so that a bare verb can
+    /// never stand as a deed on its own.
+    DeedPassiveFormSharedSubject { deed: deed::PassiveFormDeed },
     DeedDealDamages { deed: deed::deal_damages::DealDamages },
     DeedDestroyActive { deed: deed::destroy::DestroyActive },
     DeedDestroyPassive { deed: deed::destroy::DestroyPassive },

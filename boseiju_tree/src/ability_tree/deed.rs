@@ -52,6 +52,9 @@ where
     Search(search::Search<F::Quantifier>),
     Tap(tap::Tap<F::Quantifier>),
     Untap(untap::Untap<F::Quantifier>),
+    /// A deed that is any one among several deeds, as in
+    /// "whenever ~ enters or attacks".
+    OneAmong(crate::ability_tree::object::OneAmong<Self>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -83,6 +86,7 @@ where
             Self::Search(child) => children.push(child as &dyn Node),
             Self::Tap(child) => children.push(child as &dyn Node),
             Self::Untap(child) => children.push(child as &dyn Node),
+            Self::OneAmong(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -110,6 +114,7 @@ where
             Self::Search(child) => child.display(out)?,
             Self::Tap(child) => child.display(out)?,
             Self::Untap(child) => child.display(out)?,
+            Self::OneAmong(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -145,6 +150,7 @@ where
             Self::Search(child) => child.span(),
             Self::Tap(child) => child.span(),
             Self::Untap(child) => child.span(),
+            Self::OneAmong(child) => child.span(),
         }
     }
 }
