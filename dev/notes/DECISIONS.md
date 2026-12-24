@@ -121,3 +121,29 @@ The user seeds this with the decisions already made.
   after the change and none did before. The same rules fire in every other
   `Condition` context (`if …,`, `unless`, triggered conditions, `may`).
 - Iteration: 7
+
+## D-006 · `Deed`, `PlayerAction` and `DeedNodeKind` gain the lose-life deed
+- Why: `GainLife { player, amount }` existed as a deed, a player action and a
+  parser rule pair, but its mirror image did not: nothing in the tree could say
+  that a player *loses* life. The only lose-life node in the tree is
+  `imperative::ImperativeKind::LoseLife`, which (a) carries an amount and no
+  player, so it can only mean "you", and (b) is unreachable — every module
+  under `boseiju_parser/src/ability_tree/rules/imperative/` is commented out of
+  `rules/imperative.rs`, the live system being `rules/deed/`. So the fix was a
+  new deed node `deed::lose_life::LoseLife<Q> { player, amount }` copied from
+  `gain_life`, plus the three wirings every deed needs: a `Deed::LoseLife`
+  variant (so it can be an event), a `PlayerAction::LoseLife` variant (so it
+  can be an imperative), and a `DeedNodeKind::LoseLife`. All four are additive:
+  new node type, new `NodeKind`, two new enum variants, nothing removed,
+  renamed or reordered. `DeedNodeKind::LoseLife` is appended *last*, after
+  `Untap` and out of alphabetical order, for the same reason D-004 gave: no
+  existing deed id may move, since the urza exports carry those numbers.
+- Evidence: error group `Lose` (354 cards), e.g. "When this land enters, target
+  player loses 1 life.", "Target player draws two cards and loses 2 life.",
+  "Each player loses 1 life.", "Devoid … At the beginning of your upkeep, you
+  lose 1 life unless you control another colorless creature.".
+  "Target player loses 2 life.", "You lose 2 life.", "Each opponent loses 1
+  life.", "Each player loses 1 life." and the whole card "When Obzedat enters,
+  target opponent loses 2 life and you gain 2 life." all parse end to end after
+  the change and none did before.
+- Iteration: 8

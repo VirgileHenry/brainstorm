@@ -285,3 +285,7 @@ Append-only handoff log. Each session adds one entry at the bottom, using this t
      next to the "a"/"an" rules, and it reduces straight into fix 2 above.
   3. **"as long as there are/is <n> <object>"** (59+) and
      **"as long as you have <…>"** (21) are the next two after that.
+
+## Iteration 8 · REJECTED: reviewer: VERDICT: REJECT
+Iteration 8's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
