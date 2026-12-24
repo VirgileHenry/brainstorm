@@ -185,3 +185,103 @@ Append-only handoff log. Each session adds one entry at the bottom, using this t
   cheaper supertype-specifier work so that "search your library for a **basic**
   land card" — the single most common search wording — reduces on top of this
   iteration's rules.
+
+## Iteration 5
+- **P-001 is fixed.** `git commit` works from a worker shell now (the three
+  commits of this iteration are proof). Iterations 1–4's wall is gone; future
+  iterations can stop re-testing it. `.git/config` still has no `[user]`
+  section, so the identity comes from somewhere a worker shell can't read —
+  don't "fix" it again.
+- Chose `AsLongAs` (553 cards), the top group, not the handover's `Cant`:
+  iteration 4's `can't attack/block` commit landed and `Cant` is gone from the
+  error list entirely.
+- Fixed, three root causes, one commit each:
+  1. **`as long as` had no rule at all** (`AsLongAs`, 553 cards).
+     `ContinuousEffect` already carries `condition: Option<Conditional>` and
+     `rules/continuous_effect.rs` already had a placeholder *comment* for the
+     rule, but the module's only rule was the unconditional
+     `<continuous effect kind>` → `<continuous effect>`. Added both orderings,
+     wrapping the existing `Condition` node in a `ConditionalIf`:
+     `<continuous effect kind> as long as <condition>` (the common one) and
+     `as long as <condition>, <continuous effect kind>`.
+  2. **The "player controls <object>" condition could not consume an article**
+     (`rules/conditional/player_control_permanent.rs`). It took a
+     `PermanentActive`, so only "target …", "all …" or a bare noun could
+     follow "control" — but "a"/"an"/"three"/"another" all reduce to
+     `QuantifierPassive` and therefore to `PermanentPassive`, so the condition
+     never matched any real wording. Changed
+     `ConditionPlayerControlsPermanent.permanent` to `PassivePermanent`
+     (D-002 — a type change on an existing child, logged there with the
+     reasoning for why it was treated as additive) and the rule with it. Also
+     added the third-person tense: the rule only matched `control`, never
+     `controls`, which is what a singular subject uses.
+  3. **`defending player` had no parser rule** because no tree node could hold
+     it. Added a `DefendingPlayer` variant to `PlayerReference` over a new leaf
+     node plus a `NodeKind` (D-003), and the active/passive rule pair in
+     `rules/player.rs`, mirroring the pair "you" already had.
+- Verified with the debug binary, card by card, not just by compiling. These
+  parse end to end now and none did before:
+  - "This creature has flying as long as you control an artifact."
+  - "This creature has flying as long as you control three artifacts."
+  - "This creature has flying as long as an opponent controls a creature."
+  - "As long as this creature is a Goblin, this creature has flying."
+  - "This creature can't be blocked as long as defending player controls an
+    Island." — the landwalk-style wording, which needed all three fixes.
+  - "If you control an artifact, draw a card." — fix 2 is not specific to
+    `as long as`; it unblocks `Condition` in every context (`if …,`, triggered
+    conditions, `may` abilities).
+  Regression spot-checks still pass: "{T}: Add {G}.", "Destroy all artifacts.",
+  "This creature can't block.", "Search your library for a card.".
+  Both feature configurations build (`cargo build`, and the three crates alone).
+- Tried, didn't work: nothing was abandoned this iteration.
+- Learned about the codebase:
+  - The missing-*node* list names the **token the parser choked on**, not a tree
+    node, whenever the name is a lexer variant (`AsLongAs`, `To`, `For`,
+    `UpTo`, `MinusSymbol`, `NumberLiteral`, `ManaSymbol`, …). Grep the name in
+    the lexer's `token/` tree first: for `AsLongAs` it was
+    `intermediate::EnglishConditional::AsLongAs`, and the fix lived in the rule
+    module for the node that should have *consumed* it
+    (`rules/continuous_effect.rs`), which is not a module named after the token.
+  - The active/passive split (`ActiveQuantifier` = targeted or "all",
+    `PassiveQuantifier` = counted or "any") runs through every object type as
+    `Permanent<Q>`, `PlayerReference<Q>`, … Picking the wrong side of it makes
+    a rule unreachable rather than wrong, and that is invisible until you run a
+    real wording through the debug binary — grep for `PermanentActive` in a
+    rule that only *describes* an object; there are likely more of these.
+  - `PassiveQuantifier::display`/`node_tag` in
+    `boseiju_tree/src/ability_tree/quantifier.rs:108,119` both print **"active
+    quantifier"** — a copy-paste bug, which is why the trees above show
+    "active quantifier: count quantifier: 1" under a passive permanent. Left
+    alone deliberately: `node_tag` is read by the urza exports, so changing the
+    string is a visible change unrelated to this iteration's fixes.
+  - Counting wording frequencies in the corpus jsonl with
+    `grep -o 'as long as [a-z]*\( [a-z]*\)\?' … | sort | uniq -c | sort -rn`
+    is cheap and worth doing before picking a rule shape: it is what said
+    "you control" (234) and "defending player" (202) were the two conditions to
+    implement first.
+  - `cargo run --bin debug` only runs as that exact prefix — adding `--quiet`
+    or a `2>&1` redirect makes the shell guard refuse it. Also note the guard
+    inspects the whole command string, so a `cat >> dev/notes/NOTES.md <<EOF`
+    heredoc that merely *mentions* a read-only crate is refused; append to the
+    notes with the Edit tool instead.
+- Next iteration should: stay in the `as long as` family — the rule now exists,
+  so every further gain is a new `Condition` form, and each one pays off in
+  `if …`, `may` and triggered-condition contexts too. In corpus order:
+  1. **"<object> is <state>"** — "as long as it's attacking" (20),
+     "it's untapped" (9), "it's blocking" (4), "it's enchanted" (3), plus
+     "as long as it's modified". Confirmed blockers right now:
+     "This creature gets +1/+0 as long as it's attacking." fails on
+     `Attacking`, "… as long as it's untapped." fails on `Untapped`.
+     `Condition` has no "object has state" variant, but
+     `boseiju_tree/src/ability_tree/state/` already has `TappedState`,
+     `UntappedState`, `CreatureState` and
+     `rules/event/object_gains_state.rs` already consumes them for events —
+     so this is a new `Condition` variant (additive, D-00n) over nodes that
+     exist, not new plumbing. Note "it" needs a reference too:
+     `object::Card::PreviouslyMentionned` is the precedent.
+  2. **"you control no <object>"** (22 occurrences of "if you control no" alone)
+     — "This creature has flying as long as you control no creatures." fails on
+     `No`. That is a zero-count passive quantifier in `rules/quantifier.rs`,
+     next to the "a"/"an" rules, and it reduces straight into fix 2 above.
+  3. **"as long as there are/is <n> <object>"** (59+) and
+     **"as long as you have <…>"** (21) are the next two after that.
