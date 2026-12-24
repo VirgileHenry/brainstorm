@@ -359,3 +359,66 @@ The user seeds this with the decisions already made.
   whole card "Flying\n{T}: Target player loses 1 life." all parse end to end and
   none did before; "each opponent gains 1 life." still does.
 - Iteration: 8, re-implemented in 17
+
+## D-011 · `PlayerAction` gains a `ForEach` wrapper, and "for each <permanent>" attaches to the whole action
+
+- Why: "for each <object>" is written once per sentence but modifies whatever
+  action precedes it — "add {G} **for each** Elf you control", "draw a card
+  **for each** Ally you control", "put a +1/+1 counter on target creature
+  **for each** Elf you control", "target creature gets +1/+1 until end of turn
+  **for each** Elf you control". Attaching it to the *amount* inside each deed
+  would mean a new child and a new rule on `AddMana`, `Draw`, `PutCounters`,
+  `DealDamages`, `CreateToken` and `GenerateContinuousEffect` separately —
+  six structural changes for one English phrase, and still nothing for the
+  seventh deed. Attaching it to the action instead is one node and one rule
+  that covers all fourteen `PlayerAction` variants at once, present and
+  future. It is also the faithful reading: rule 701-style "do X for each Y"
+  *is* "do X once per Y", and the tree already has the same shape for other
+  action-level modifiers (`Modal`, `GenerateContinuousEffect`).
+  So: a new node `player_action::for_each::ForEachAction
+  { action: Box<PlayerAction>, counted: ActivePermanent }` and a
+  `PlayerAction::ForEach` variant appended last so no existing player action id
+  moves. The `Box` is for the self-recursion, the same need `Deed::OneAmong`
+  answers with `HeapArrayVec`; a one-element vec would be a worse way to say
+  "exactly one inner action".
+  **The attachment point is `PlayerAction`, not `DeedActiveForm`.** The generic
+  active-deed non-terminal looks like the natural place, but it is dead: every
+  rule in `rules/deed/active_deeds.rs` produces `DeedActiveForm` and *nothing
+  anywhere consumes it*. The live imperative chain is
+  `Deed<Kind>Active -> PlayerAction -> Imperative -> ImperativeList ->
+  Statement`, so `PlayerAction` is the first node on that chain that every
+  active deed passes through.
+  **`counted` is an `ActivePermanent`, not a `GameStateNumber`.** The legacy
+  `GameStateNumber::NumberOfPermanents` would be the more extensible carrier,
+  but it holds a `PassivePermanent`, and "each Elf you control" cannot be one:
+  "each" lexes as `CountSpecifier::All`, which `rules/quantifier.rs` turns into
+  an `ActiveQuantifier::All` only — `PassiveQuantifier` has no `All`. Routing
+  through it would need an active-to-passive conversion that does not exist, so
+  the reference is stored as what the grammar actually produces, with the "each"
+  of "for each" sitting in its own quantifier. Widening `NumberOfPermanents` is
+  not mine to do, and would be the wrong order anyway: the node to reuse should
+  follow the quantifier work, not precede it.
+  **No new `NodeKind`.** `NodeKind::ForEachImperative` already exists and is
+  unused: it belonged to `imperative/for_each_imperative.rs`, a file from the
+  abandoned imperative design that is in no `mod` list and so is not even
+  compiled. `ForEachAction` takes that id, exactly as `player_action::modal::
+  ModalAction` takes `NodeKind::ChooseImperative` from the same dead family.
+  Minting a second id for one concept would be worse than reusing the first.
+  Only the permanent form of the counted object has a rule. "for each player",
+  "for each card in your graveyard" and "for each color" are the same phrase
+  over a different noun and want the same treatment, but each needs its own
+  reference node in the rule; see NOTES.
+- Evidence: error group `For` (532 cards, the largest), e.g.
+  "{T}: Add {G} for each Elf you control.", "{T}: Draw a card for each Ally you
+  control.", "Equipped creature gets +1/+1 for each creature you control with
+  base power or toughness 1." After the change,
+  "{T}: Add {G} for each Elf you control.",
+  "{T}: Draw a card for each Ally you control.",
+  "Put a +1/+1 counter on target creature for each Elf you control." and
+  "Target creature gets +1/+1 until end of turn for each Elf you control."
+  all parse end to end and none did before; "Add {G}.",
+  "Tap each Elf you control.", "Search your library for a creature card." and
+  "Flying\nWhenever Thieving Magpie deals combat damage to a player, draw a
+  card." still parse, and the search rule still wins over the new one on the
+  "search <zone> **for** <card>" wording.
+- Iteration: 18
