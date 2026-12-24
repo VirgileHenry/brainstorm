@@ -726,3 +726,7 @@ its own entry is above.
 ## Iteration 18 · REJECTED: reviewer: VERDICT: REJECT
 Iteration 18's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 19 · REJECTED: reviewer: VERDICT: REJECT
+Iteration 19's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
