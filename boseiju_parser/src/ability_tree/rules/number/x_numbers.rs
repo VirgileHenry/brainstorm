@@ -29,14 +29,14 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     })),
                 ] => Ok(ParserNode::Number {
                     number: number::Number::X(number::XNumber {
-                        x_definition: Box::new(boseiju_tree::ability_tree::number::XDefinition::FromCost(
-                            boseiju_tree::ability_tree::number::XFromCost {
+                        x_definition: Box::new(number::XDefinition::FromCost(
+                            number::x_definition::XFromCost {
                                 #[cfg(feature = "spanned_tree")]
-                                span: x_span.clone(),
+                                span: *x_span,
                             },
                         )),
                         #[cfg(feature = "spanned_tree")]
-                        span: x_span.clone(),
+                        span: *x_span,
                     }),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
