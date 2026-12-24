@@ -218,3 +218,60 @@ The user seeds this with the decisions already made.
   change and none did before. "~ deals 2 damage to any target." and
   "~ deals 2 damage to target creature." still parse.
 - Iteration: 12
+
+## D-009 · `Deed` gains a `OneAmong` variant, and the elided subject of a shared-subject disjunction is `PreviouslyMentionned`
+
+- Why: "whenever ~ enters or attacks" writes the subject once and lets the two
+  verbs share it. The grammar builds bottom-up, so by the time "or" is read the
+  left `Event` has already absorbed "~" into its deed
+  (`Deed::Etb(EntersTheBattlefield { permanent })`), and the right-hand
+  "attacks" has no subject left to reduce with. Two things were needed.
+  **First, somewhere to put the disjunction.** `Event` is a struct with a
+  single `deed` child, and every one of the eight `TriggerCondition` rules
+  consumes a `ParserNode::Event`, so putting the one-among *above* the event
+  (`TriggerConditionKind::OneAmong(OneAmong<Event>)`) would have meant an "or"
+  twin of each of those eight rules. Putting it *inside* the deed instead —
+  `Deed::OneAmong(OneAmong<Self>)`, appended last so no existing variant moves
+  — leaves `Event`, `TriggerCondition` and all eight rules untouched, and is
+  reusable: the variant exists on the active form too, which is where
+  "can't attack or block" and "destroy or exile" will eventually need it. It is
+  additive (a new variant on an existing node enum) and needs no new
+  `NodeKind`: `Deed::node_id()` is `NodeKind::Deed` for every variant.
+  `Creature::OneAmong(OneAmong<Self>)` is the precedent for the self-recursion,
+  and `HeapArrayVec` keeps the node a fixed size.
+  **Second, a subject for the bare verb.** It is *not* an elision of "~": on
+  "whenever a creature you control enters or attacks" an implicit self
+  reference would be plainly wrong, and an empty-span implicit "you" would be
+  worse. It is an anaphora — the subject of the second verb is the object the
+  first one just named — so it is spelled
+  `Creature::PreviouslyMentionned` / `Permanent::PreviouslyMentionned`, with an
+  empty span at the start of the verb. That is the node's existing meaning
+  ("that creature"), and nothing is lost: the referent sits in the sibling deed
+  of the same `OneAmong`, so a consumer resolving the anaphora has it in hand.
+  Copying the real subject across instead was considered and rejected: it needs
+  a `Permanent -> Creature` conversion (the reverse of the existing
+  `Creature::to_permanent`) that is only partial, so it would have to fail or
+  fall back on exactly the cards it is meant to fix.
+  **Third, the bare verb is fenced in.** A bare "attacks" must not be a deed
+  anywhere else, or "whenever attacks, draw a card." would parse. So the two
+  bare-verb rules produce a *parser-only* non-terminal,
+  `ParserNode::DeedPassiveFormSharedSubject` (same payload type as
+  `DeedPassiveForm`, distinct rule id), and the only rule that consumes it is
+  `<passive deed> "or" <shared subject deed>`. That is a parser-crate change
+  only — no tree node is involved. The join rule is binary and splices a
+  left-nested one-among instead of nesting it, exactly like
+  `rules/object/creature/one_among.rs`.
+  Only "enters" and "attacks" have bare-verb rules, because they are the only
+  two verbs in this family that `Deed` can already express. "blocks",
+  "becomes blocked" and "dies" have no `Deed` variant at all, so they need a
+  new deed node first; see NOTES.
+- Evidence: error group `Or` (558 cards, the largest). "enters or attacks"
+  alone is 179 cards of the corpus, plus 2 of "enters the battlefield or
+  attacks" and 1 of "attacks or enters attacking". After the change,
+  "whenever ~ enters or attacks, draw a card.",
+  "whenever ~ attacks or enters, draw a card.",
+  "whenever ~ enters the battlefield or attacks, draw a card." and
+  "whenever a creature you control enters or attacks, draw a card." all parse
+  end to end and none did before; "whenever ~ enters, draw a card." and
+  "whenever ~ attacks, draw a card." still do.
+- Iteration: 15

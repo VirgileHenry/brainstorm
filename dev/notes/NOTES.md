@@ -714,3 +714,7 @@ its own entry is above.
   If that looks too big for one session, the consolation prize in the same
   group is **"is turned face up"**, which is an `object_gains_state` event and
   may just need vocabulary plus one rule; check it with the debug binary first.
+
+## Iteration 15 · REJECTED: reviewer: VERDICT: REJECT
+Iteration 15's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
