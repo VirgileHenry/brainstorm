@@ -100,7 +100,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 &[
                     ParserNode::PlayerActive { player },
                     ParserNode::LexerToken(boseiju_lexer::Token::PlayerAction(intermediate::TensedPlayerAction {
-                        tense: boseiju_lexer::Tense::BaseForm,
+                        tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
                         token: intermediate::PlayerAction::Draw { .. },
                     })),
                     ParserNode::Number { number },

@@ -103,7 +103,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 &[
                     ParserNode::PlayerActive { player },
                     ParserNode::LexerToken(boseiju_lexer::Token::KeywordAction(intermediate::TensedKeywordAction {
-                        tense: boseiju_lexer::Tense::BaseForm,
+                        tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
                         token:
                             boseiju_lexer::intermediate::KeywordAction {
                                 keyword_action: mtg_data::KeywordAction::Discard,
