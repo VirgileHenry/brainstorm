@@ -600,3 +600,7 @@ its own entry is above.
   exist, so leave the battle wording alone.
   Do **not** reach for a `<damage receiver> or <damage receiver>` rule: I wrote
   it, and the quantifier scopes over the kinds, not over whole receivers.
+
+## Iteration 13 · REJECTED: reviewer: Error: Reached max turns (30)
+Iteration 13's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
