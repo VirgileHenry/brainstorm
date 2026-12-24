@@ -422,3 +422,48 @@ The user seeds this with the decisions already made.
   card." still parse, and the search rule still wins over the new one on the
   "search <zone> **for** <card>" wording.
 - Iteration: 18
+
+## D-012 · `Deed`, `PlayerAction` and `DeedNodeKind` gain the counter deed, holding a *spell*
+- Why: "counter target spell" had no node at all. The legacy
+  `imperative::counter::CounterKeywordAction` exists, but it is only reachable
+  through `rules/keyword_action/`, which is commented out of `rules.rs`, so it
+  is not compiled into the grammar and cannot be used; and its rule matches
+  `Token::KeywordAction(KeywordAction::Counter)`, which the lexer never
+  produces, because "counter"/"counters" lexes as
+  `AmbiguousToken::Counter` (the same word is the noun of "+1/+1 counter").
+  So the deed is new work in the live `deed -> player_action -> imperative`
+  chain, shaped exactly like `deed::destroy::Destroy`: a new node
+  `deed::counter::Counter<Q> { spell }`, a `Deed::Counter` variant, a
+  `PlayerAction::Counter` variant and a `DeedNodeKind::Counter`, each appended
+  **last** in its enum so that no existing id moves — the urza exports carry
+  those numbers.
+  **The child is a `Spell<Q>`, not a `Permanent<Q>`.** Countering only ever
+  happens on the stack, and the whole spell object family
+  (`SpellKind -> SpecifiedSpell -> SpellReference -> Spell`) already exists in
+  the tree *and* already has live rules under `rules/object/spell.rs` and
+  `rules/object_kind/spell_kind.rs`, including "<spell kind> spell",
+  "<specified permanent>" as a spell kind and "<spell kind> or <spell kind>".
+  Reusing it means "counter target spell", "counter target creature spell" and
+  "counter target instant or sorcery spell" are all one rule.
+  **Only the active form has a rule.** The passive "whenever a spell is
+  countered" is already spelled as a card state —
+  `CardState::Countered` exists in the lexer — so it belongs to the
+  `object_gains_state` event family, not to a second deed; inventing a
+  `CounterPassive` rule now would give that wording two derivations. The
+  `CounterPassive` type alias exists for symmetry with every other deed, and is
+  unused for the moment.
+  **Disambiguating "counter" is the rule's job, not the lexer's.** The rule
+  fires only when a spell reference follows, which is what tells the verb from
+  the noun; "+1/+1 counter" lexes as a distinct `Token::Counter` terminal and is
+  untouched.
+- Evidence: error group `Counter` (329 cards), e.g. "Counter target spell.",
+  "Counter target spell unless its controller pays {1}. Scry 1.",
+  "Counter target spell that's the second spell cast this turn.",
+  "Choose one —\n• Counter target spell with mana value 2 or less." Before the
+  change the group died on the *first* token of the card: "counter target
+  spell." → `Unexpected token at position 0: "Counter"`. After it,
+  "Counter target spell." (Counterspell, the whole card) and
+  "Counter target creature spell." parse end to end, and
+  "Put a +1/+1 counter on target creature.", "{T}: Add {G}." and
+  "Whenever ~ enters or attacks, draw a card." still do.
+- Iteration: 21

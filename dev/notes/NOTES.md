@@ -734,3 +734,7 @@ its own entry is above.
 ## Iteration 20 · REJECTED: reviewer: VERDICT: REJECT
 Iteration 20's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 21 · REJECTED: build failed, see dev/state/build_error.txt
+Iteration 21's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
