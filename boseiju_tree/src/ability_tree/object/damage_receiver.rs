@@ -4,6 +4,8 @@ use crate::ability_tree::object::OneAmong;
 use crate::ability_tree::object::PreviouslyMentionned;
 use crate::ability_tree::object::SelfReferencing;
 use crate::ability_tree::object::reference::DamageReceiverReference;
+use crate::ability_tree::player::ActivePlayerReference;
+use crate::ability_tree::player::PassivePlayerReference;
 
 /// An object reference is a way to refer to one or more objects in the game.
 ///
@@ -18,6 +20,17 @@ pub enum DamageReceiver {
     PreviouslyMentionned(PreviouslyMentionned),
     SelfReferencing(SelfReferencing),
     Reference(DamageReceiverReference),
+    /// A player receiving damages, as in "deals 3 damage to target player".
+    ///
+    /// A player reference already carries its own count, so it cannot go under
+    /// [`DamageReceiverReference`], which puts a quantifier in front of its kind.
+    Player(ActivePlayerReference),
+    /// The same receiver, described rather than acted upon, as in "whenever ~
+    /// deals combat damage to a player". Until [`DamageReceiver`] is itself
+    /// parameterised over the quantifier, both families need a variant: the
+    /// imperative wordings are active ("to target player", "to each opponent")
+    /// and the trigger-condition wordings are passive ("to a player").
+    PlayerPassive(PassivePlayerReference),
 }
 
 impl crate::Node for DamageReceiver {
@@ -33,6 +46,8 @@ impl crate::Node for DamageReceiver {
             Self::PreviouslyMentionned(child) => children.push(child as &dyn Node),
             Self::SelfReferencing(child) => children.push(child as &dyn Node),
             Self::Reference(child) => children.push(child as &dyn Node),
+            Self::Player(child) => children.push(child as &dyn Node),
+            Self::PlayerPassive(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -47,6 +62,8 @@ impl crate::Node for DamageReceiver {
             Self::PreviouslyMentionned(child) => child.display(out)?,
             Self::SelfReferencing(child) => child.display(out)?,
             Self::Reference(child) => child.display(out)?,
+            Self::Player(child) => child.display(out)?,
+            Self::PlayerPassive(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -66,6 +83,8 @@ impl boseiju_span::Spanned for DamageReceiver {
             Self::PreviouslyMentionned(child) => child.span(),
             Self::SelfReferencing(child) => child.span(),
             Self::Reference(child) => child.span(),
+            Self::Player(child) => child.span(),
+            Self::PlayerPassive(child) => child.span(),
         }
     }
 }

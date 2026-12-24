@@ -151,3 +151,14 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   immediately ("to target player", "to each opponent", "to you", "to defending
   player"), at the price of leaving `DamageReceiverKind::Player` dead.
 - Raised by: iteration 11.
+- Update, iteration 12: the user had not answered, so the additive workaround
+  was taken under D-008 — but with **two** variants, `Player(
+  ActivePlayerReference)` *and* `PlayerPassive(PassivePlayerReference)`, not
+  one. Iteration 11 assumed the bare-article "to a player" was blocked by P-003
+  and would need the generic quantifier; it is not. "a player" is a complete
+  `PlayerPassive` already, so a second one-element rule parses it today. The
+  cost is that `DamageReceiver` now spells one meaning two ways, and that "you"
+  and "defending player" (which reduce to both player families) have two
+  derivations of the same receiver. That is exactly what parameterising
+  `DamageReceiver<Q>` would collapse, so this proposal stays **open**: the
+  workaround buys the 537-card group, it does not settle the design.

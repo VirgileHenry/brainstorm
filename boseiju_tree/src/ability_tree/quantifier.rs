@@ -105,7 +105,7 @@ impl Node for PassiveQuantifier {
 
     fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         use std::io::Write;
-        write!(out, "active quantifier:")?;
+        write!(out, "passive quantifier:")?;
         out.push_final_branch()?;
         match self {
             Self::Any(child) => child.display(out)?,
@@ -116,7 +116,7 @@ impl Node for PassiveQuantifier {
     }
 
     fn node_tag(&self) -> &'static str {
-        "active quantifier"
+        "passive quantifier"
     }
 }
 

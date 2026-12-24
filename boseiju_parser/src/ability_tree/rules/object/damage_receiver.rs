@@ -44,6 +44,42 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<player active>" is a damage receiver: a player reference carries its own count */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::PlayerActive {
+                player: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::DamageReceiver {
+                receiver: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::PlayerActive { player }] => Ok(ParserNode::DamageReceiver {
+                    receiver: object::DamageReceiver::Player(player.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<player passive>" is a damage receiver too: a described receiver is not targeted */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::PlayerPassive {
+                player: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::DamageReceiver {
+                receiver: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::PlayerPassive { player }] => Ok(ParserNode::DamageReceiver {
+                    receiver: object::DamageReceiver::PlayerPassive(player.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "any target" can be used as a damage receiver reference */
         ParserRule {
             expanded: RuleLhs::new(&[

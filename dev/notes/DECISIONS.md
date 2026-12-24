@@ -174,3 +174,47 @@ The user seeds this with the decisions already made.
   "Destroy target creature with power 3 or less." all parse end to end after
   the change and none did before.
 - Iteration: 9
+
+## D-008 · `DamageReceiver` gains a player variant per quantifier family
+- Why: P-004 showed that no player could be a damage receiver at all.
+  `DamageReceiver::Reference(DamageReceiverReference { quantifier, kind })`
+  puts an `ActiveQuantifier` in front of a `DamageReceiverKind`, and
+  `DamageReceiverKind::Player` holds a `PlayerReference`, which already carries
+  its own count — so "to target player" would need "target target player" and
+  had no parse. A player reference is a complete reference on its own, so it
+  belongs directly under `DamageReceiver`, not under the quantifier+kind pair.
+  P-004 is still open and still proposes the real fix (parameterise
+  `DamageReceiver` over the quantifier, or drop the quantifier from
+  `DamageReceiverReference`); this is its stated additive workaround.
+  **Two variants, not one**, because both quantifier families genuinely occur
+  in this slot and the tree cannot yet say "either": the imperative wordings
+  are active ("~ deals 2 damage to target player", "to each opponent") and the
+  trigger-condition wordings are passive ("whenever ~ deals combat damage to a
+  player") — only `PassiveQuantifier` accepts the bare article, and only
+  `ActiveQuantifier` accepts "target" and "each". `Player(ActivePlayerReference)`
+  and `PlayerPassive(PassivePlayerReference)` are appended last, after
+  `Reference`, so no existing variant moves. Both are additive: no new
+  `NodeKind` is needed (`DamageReceiver` already has one), nothing is removed,
+  renamed or reordered, and `DamageReceiverKind::Player` is left in place —
+  it stays reachable in principle, just unused by any real wording.
+  Two one-element rules in `rules/object/damage_receiver.rs` build them,
+  `<player active>` and `<player passive>`. "you" and "defending player" reduce
+  to *both* player families, so they have two derivations of the same receiver;
+  the Earley table resolves that silently (ambiguity is only fatal at the start
+  symbol) and both spell the same tree, so it is harmless until P-004 lands.
+  One repair came with it: `PassiveQuantifier::display` and its `node_tag` both
+  said "active quantifier", a copy-paste from `ActiveQuantifier` — so every
+  passive count in every tree printed and exported under the wrong label. They
+  now say "passive quantifier". Nothing structural: only the two strings.
+- Evidence: error group `To` (537 cards, the largest), e.g. "Whenever Jackdaw
+  deals combat damage to a player, you may discard your hand.", "Whenever this
+  creature deals combat damage to a player, you may cast a spell from your hand
+  without paying its mana cost." Together with the missing amount-less rule in
+  the same session, "~ deals 2 damage to target player.", "~ deals 2 damage to
+  each opponent.", "~ deals 2 damage to you.", "whenever ~ deals combat damage
+  to defending player, draw a card.", "whenever ~ deals combat damage to a
+  player, draw a card." and the whole card "Flying / Whenever Thieving Magpie
+  deals combat damage to a player, draw a card." all parse end to end after the
+  change and none did before. "~ deals 2 damage to any target." and
+  "~ deals 2 damage to target creature." still parse.
+- Iteration: 12
