@@ -53,3 +53,19 @@ The user seeds this with the decisions already made.
   grammar that constructs the node, updated in the same commit. Revert both
   halves together if the user judges otherwise.
 - Iteration: 5
+
+## D-003 · `PlayerReference` gains a `DefendingPlayer` variant
+- Why: `PlayerSpecifier::DefendingPlayer` lexed fine but had no parser rule at
+  all, because there was no tree node it could reduce to: `PlayerReference` had
+  only `You`, `ObjectController`, `ObjectOwner` and `SpecifiedPlayer`, and
+  "defending player" is none of those — it is the player (or the controller of
+  the planeswalker or battle) a creature is attacking, so it is a reference in
+  its own right, not a specifier over "player". Adding the variant is additive:
+  a new leaf node, a new `NodeKind` and a new enum variant, with nothing
+  removed, renamed or reordered.
+- Evidence: 515 cards mention "defending player", 202 of them as
+  "as long as defending player controls …", which is the second-biggest
+  condition wording in the corpus after "as long as you control …".
+  "This creature can't be blocked as long as defending player controls an
+  Island." parses end to end after the change and did not before.
+- Iteration: 5

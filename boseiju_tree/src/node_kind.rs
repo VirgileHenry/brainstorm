@@ -101,6 +101,7 @@ pub enum NodeKind {
     DealsDamageImperative,
     Deed,
     DeedKind(DeedNodeKind),
+    DefendingPlayer,
     DelayedTriggerAbility,
     DestroyImperative,
     Enchantment,

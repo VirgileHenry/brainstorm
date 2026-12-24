@@ -1,3 +1,4 @@
+mod defending_player;
 mod object_controller;
 mod object_owner;
 mod specified_player;
@@ -5,6 +6,7 @@ mod you;
 
 pub mod player_specifier;
 
+pub use defending_player::DefendingPlayer;
 pub use object_controller::ObjectController;
 pub use object_owner::ObjectOwner;
 pub use specified_player::SpecifiedPlayer;
@@ -21,6 +23,7 @@ pub enum PlayerReference<Q>
 where
     Q: crate::ability_tree::quantifier::Quantifier,
 {
+    DefendingPlayer(DefendingPlayer),
     ObjectController(ObjectController),
     ObjectOwner(ObjectOwner),
     SpecifiedPlayer(SpecifiedPlayer<Q>),
@@ -38,6 +41,7 @@ where
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
         let mut children = arrayvec::ArrayVec::new_const();
         match self {
+            Self::DefendingPlayer(child) => children.push(child as &dyn Node),
             Self::ObjectController(child) => children.push(child as &dyn Node),
             Self::ObjectOwner(child) => children.push(child as &dyn Node),
             Self::SpecifiedPlayer(child) => children.push(child as &dyn Node),
@@ -51,6 +55,7 @@ where
         write!(out, "player reference:")?;
         out.push_final_branch()?;
         match self {
+            Self::DefendingPlayer(child) => child.display(out)?,
             Self::ObjectController(child) => child.display(out)?,
             Self::ObjectOwner(child) => child.display(out)?,
             Self::SpecifiedPlayer(child) => child.display(out)?,
@@ -72,6 +77,7 @@ where
 {
     fn span(&self) -> boseiju_span::Span {
         match self {
+            Self::DefendingPlayer(child) => child.span(),
             Self::ObjectController(child) => child.span(),
             Self::ObjectOwner(child) => child.span(),
             Self::SpecifiedPlayer(child) => child.span(),

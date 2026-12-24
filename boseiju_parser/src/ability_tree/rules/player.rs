@@ -303,6 +303,64 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: super::ParserRuleDeclarationLocation::here(),
         },
+        /* "Defending player" as an active specified player */
+        super::ParserRule {
+            expanded: super::RuleLhs::new(&[ParserNode::LexerToken(Token::PlayerSpecifier(
+                intermediate::PlayerSpecifier::DefendingPlayer {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                },
+            ))
+            .id()]),
+            merged: ParserNode::PlayerActive {
+                player: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::DefendingPlayer {
+                        #[cfg(feature = "spanned_tree")]
+                            span: player_span,
+                    })),
+                ] => Ok(ParserNode::PlayerActive {
+                    player: player::PlayerReference::DefendingPlayer(player::DefendingPlayer {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *player_span,
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: super::ParserRuleDeclarationLocation::here(),
+        },
+        /* "Defending player" as a passive specified player */
+        super::ParserRule {
+            expanded: super::RuleLhs::new(&[ParserNode::LexerToken(Token::PlayerSpecifier(
+                intermediate::PlayerSpecifier::DefendingPlayer {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                },
+            ))
+            .id()]),
+            merged: ParserNode::PlayerPassive {
+                player: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::DefendingPlayer {
+                        #[cfg(feature = "spanned_tree")]
+                            span: player_span,
+                    })),
+                ] => Ok(ParserNode::PlayerPassive {
+                    player: player::PlayerReference::DefendingPlayer(player::DefendingPlayer {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *player_span,
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: super::ParserRuleDeclarationLocation::here(),
+        },
     ]
     .into_iter()
 }
