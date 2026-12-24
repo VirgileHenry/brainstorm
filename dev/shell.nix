@@ -16,8 +16,7 @@ pkgs.mkShell {
     pkgs.claude-code  # C'mon, claude
 
     # Agent harness
-    pkgs.cargo-nextest  # fast per-area test runs for the agent
-    pkgs.jq             # all harness scripts read JSON
+    pkgs.jq             # the hooks read the tool-call JSON on stdin
     pkgs.git
     pkgs.bubblewrap     # sandbox.sh
     pkgs.coreutils      # timeout

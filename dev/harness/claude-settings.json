@@ -1,22 +1,67 @@
 {
   "permissions": {
+    "allow": [
+      "Read",
+      "Grep",
+      "Glob",
+      "TodoWrite",
+      "Bash(cargo build:*)",
+      "Bash(cargo check:*)",
+      "Bash(cargo fmt:*)",
+      "Bash(cargo tree:*)",
+      "Bash(cargo run --bin debug:*)",
+      "Bash(git status:*)",
+      "Bash(git diff:*)",
+      "Bash(git log:*)",
+      "Bash(git show:*)",
+      "Bash(git add:*)",
+      "Bash(git commit:*)",
+      "Bash(git checkout:*)",
+      "Bash(ls:*)",
+      "Bash(cat:*)",
+      "Bash(head:*)",
+      "Bash(tail:*)",
+      "Bash(wc:*)",
+      "Bash(sed -n:*)",
+      "Bash(grep:*)",
+      "Bash(rg:*)",
+      "Bash(find:*)",
+      "Bash(echo:*)"
+    ],
     "deny": [
       "Edit(dev/harness/**)",
       "Edit(dev/state/**)",
       "Edit(dev/shell.nix)",
-      "Edit(tests/**)"
+      "Edit(dev/README.md)",
+      "Edit(boseiju_bin/**)",
+      "Edit(boseiju_span/**)",
+      "Edit(boseiju_wasm/**)",
+      "Edit(boseiju_webdemo/**)",
+      "Edit(idris/**)",
+      "Edit(idris_derive/**)",
+      "Edit(krark/**)",
+      "Edit(mtg_cardbase/**)",
+      "Edit(mtg_data/**)",
+      "Edit(target/**)",
+      "Edit(Cargo.toml)",
+      "Edit(Cargo.lock)",
+      "Edit(rustfmt.toml)"
     ]
   },
   "hooks": {
     "PreToolUse": [
       {
         "matcher": "Edit|Write|MultiEdit|Bash",
-        "hooks": [{ "type": "command", "command": "dev/harness/hooks/guard_paths.sh" }]
+        "hooks": [
+          { "type": "command", "command": "dev/harness/hooks/guard_paths.sh" }
+        ]
       }
     ],
     "Stop": [
       {
-        "hooks": [{ "type": "command", "command": "dev/harness/hooks/require_notes.sh" }]
+        "hooks": [
+          { "type": "command", "command": "dev/harness/hooks/require_notes.sh" }
+        ]
       }
     ]
   }

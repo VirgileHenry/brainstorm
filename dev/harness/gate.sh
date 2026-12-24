@@ -4,33 +4,87 @@
 # Runs on the host, outside the sandbox. Cheap checks first.
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)"
+
 source dev/harness/config.sh
-base=$1; S=dev/state; H=dev/harness
+
+base=$1
+
+S=dev/state
+H=dev/harness
+
 fail() { echo "$1" > "$S/gate_reason.txt"; exit 1; }
+
+# Only written on rejection, so clear it first: a leftover reason from the
+# previous iteration reads as if this one failed.
+rm -f "$S/gate_reason.txt"
 
 # 1. Clean handoff, history intact, protected paths untouched
 [[ -z $(git status --porcelain) ]] || fail "uncommitted changes left"
 git merge-base --is-ancestor "$base" HEAD || fail "history rewritten"
+
 git diff --quiet "$base" -- "${PROTECTED[@]}" || fail "protected file changed"
-outside=$(git diff --name-only "$base" | grep -vE "^($SRC|dev/notes)/" || true)
-[[ -z $outside ]] || fail "changes outside $SRC/ and dev/notes/: $(echo $outside)"
+editable=$(IFS='|'; echo "${SRC[*]}")
+outside=$(git diff --name-only "$base" | grep -vE "^($editable|dev/notes)/" || true)
+[[ -z $outside ]] || fail "changes outside ${SRC[*]} and dev/notes/: $(echo $outside)"
 
-# 2. Builds, lints, no shortcuts
-cargo build --quiet || fail "build failed"
-cargo clippy --quiet -- -D warnings || fail "clippy warnings"
-added=$(git diff "$base" -- "$SRC" | grep '^+[^+]' || true)
-grep -qF -e 'todo!' -e 'unimplemented!' -e '#[ignore]' <<<"$added" && fail "new todo!/unimplemented!/#[ignore]"
-grep -qFf "$S/card_names.txt" <<<"$added" && fail "card name in $SRC/"
+# 2. Builds, no shortcuts
+#
+# Release, not debug: the oracle binaries this gate runs are the release ones,
+# and a debug build would leave them stale.
+cargo build --release --quiet || fail "build failed"
 
-# 3. Ratchet: no card that passed before may fail now
-$H/run_oracle.sh > "$S/progress.new.json" || fail "oracle crashed"
-passing() { jq -r '.cards | to_entries[] | select(.value == "pass") | .key' "$1" | sort; }
-lost=$(comm -23 <(passing "$S/baseline.json") <(passing "$S/progress.new.json") | wc -l)
-(( lost == 0 )) || fail "regression: $lost cards that passed now fail"
+# boseiju_wasm depends on boseiju_parser with "spanned_tree" on, and cargo
+# unifies features across a workspace build — so the line above only ever
+# compiles the feature-on configuration. Build the three crates on their own to
+# cover the #[cfg(not(feature = "spanned_tree"))] arms as well, which is what
+# everything other than the webdemo uses.
+#
+# Its own target dir: the two feature configurations invalidate each other's
+# artifacts, so sharing one would mean a full parser rebuild twice per iteration.
+CARGO_TARGET_DIR=target/no-spans \
+  cargo build --release --quiet -p boseiju_parser -p boseiju_lexer -p boseiju_tree \
+  || fail "build failed without the spanned_tree feature"
 
-# 4. Holdout must not drop (its results never enter the repo)
-$H/run_oracle.sh --corpus "$HOLDOUT/cards" > "$HOLDOUT/new.json" || fail "holdout run crashed"
-(( $(jq .passed "$HOLDOUT/new.json") >= $(jq .passed "$HOLDOUT/baseline.json") )) || fail "holdout regression"
+added=$(git diff "$base" -- "${SRC[@]}" | grep '^+[^+]' || true)
+if grep -qF -e 'todo!' -e 'unimplemented!' -e '#[ignore]' <<<"$added"; then
+  fail "new todo!/unimplemented!/#[ignore]"
+fi
+
+# 3. No card names in parser code.
+#
+# Card names belong in exactly two places, both in the lexer: the named_*.rs
+# token tables (names that other cards' oracle texts refer to, as in "a card
+# named Command Tower") and epithets.rs (the generated short-name map). Anywhere
+# else, a card name means a rule was keyed on one card instead of on the pattern.
+#
+# The bin/ directories are excluded too: generate_epithet_map.rs emits the name
+# table and debug.rs holds a sample card, neither is parser logic.
+#
+# Only added string literals are scanned, lowercased, and only against
+# multi-word names: that is where a hardcoded name can have any effect, since
+# the lexer matches lowercased literals. Single-word names are excluded by
+# card_names.txt itself — "elf", "imp" and "rat" occur as substrings of
+# self/impl/iterator and would reject every iteration. See dev/README.md.
+[[ -s $S/card_names.txt ]] || fail "dev/state/card_names.txt is missing: run loop.sh, it builds it"
+literals=$(git diff "$base" -- "${SRC[@]}" \
+    ':(exclude,glob)boseiju_lexer/src/token/terminal/named_*.rs' \
+    ':(exclude)boseiju_lexer/src/epithets.rs' \
+    ':(exclude)boseiju_lexer/bin' \
+    ':(exclude)boseiju_parser/bin' \
+  | grep '^+[^+]' | grep -oP '"[^"]*"' | tr -d '"' | tr 'A-Z' 'a-z' | grep -v '^$' | sort -u || true)
+if [[ -n $literals ]]; then
+  hits=$(grep -xFf "$S/card_names.txt" <<<"$literals" | grep -vxFf "$H/name_check_allow.txt" || true)
+  [[ -z $hits ]] || fail "card name in parser code: $(tr '\n' ' ' <<<"$hits")"
+fi
+
+# 4. Ratchet: the number of fully parsed cards may not drop.
+#
+# One integer, from a full corpus pass. It does not catch a trade (50 cards lost
+# for 51 gained reads as +1), which is what the reviewer in step 5 is for.
+new_count=$(./target/release/card_count 2>/dev/null) || fail "card_count crashed"
+[[ $new_count =~ ^[0-9]+$ ]] || fail "card_count printed something unexpected: $new_count"
+base_count=$(cat "$S/baseline_count.txt" 2>/dev/null || echo 0)
+(( new_count >= base_count )) || fail "regression: $base_count -> $new_count cards parsed"
 
 # 5. Skeptical review of the diff, read-only tools only
 if [[ $(git rev-parse HEAD) != "$base" ]]; then
@@ -42,6 +96,7 @@ if [[ $(git rev-parse HEAD) != "$base" ]]; then
   [[ $review == "VERDICT: ACCEPT" ]] || fail "reviewer: ${review:-no verdict}"
 fi
 
-# Accepted: move both baselines forward
-mv "$S/progress.new.json" "$S/baseline.json"
-mv "$HOLDOUT/new.json" "$HOLDOUT/baseline.json"
+# Accepted. loop.sh owns baseline_count.txt: it re-measures and writes it after
+# the verdict, so that an accepted and a rejected iteration are recorded the
+# same way.
+exit 0

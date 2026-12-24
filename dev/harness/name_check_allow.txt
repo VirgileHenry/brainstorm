@@ -1,0 +1,11 @@
+# Game vocabulary that is also the name of a card, so gate.sh step 3 must not
+# reject it. One exact lowercase string per line, matched whole-line against
+# added string literals. Add a line when the gate trips on a legitimate term
+# (MTG keywords, ability words and types are already excluded automatically,
+# via mtg_data/data/*.txt).
+#
+# Lines starting with '#' are inert: the match is whole-line, so they can only
+# ever exclude a literal equal to the comment itself.
+the monarch
+poison counter
+six-sided die

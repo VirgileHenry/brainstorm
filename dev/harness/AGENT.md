@@ -1,58 +1,236 @@
-# Agent guide: MTG parser
+# Agent guide: the Boseiju MTG parser
 
-You are working on a Rust parser that turns MTG Oracle text into a tree of nodes.
-Everything the harness gives you lives in dev/. Paths below are from the repo root.
+You are working on a Rust parser that turns Magic: the Gathering Oracle text into
+a typed ability tree. Paths below are from the repo root. The harness lives in
+`dev/`; everything it gives you is there.
 
 ## Architecture
-- Lexer: <path> → tokens
-- Parser: <path> → node tree
-- <Node trait / NodeKind rules, in 3–5 lines>
-- <where each rule family lives>
 
-For the grammar itself (how Oracle text is structured, rule-family names, known
-tricky areas), read dev/harness/GRAMMAR.md when a fix touches it.
+A card goes through four stages. `boseiju_parser::parse_card` runs all of them,
+and the coverage table reports how far each card got.
+
+```
+mtg_cardbase::Card          scryfall JSON, one card per line of
+  (JSON)                    mtg_cardbase/data/cards.jsonl
+      │
+      │ boseiju_lexer::preprocess(card_name, oracle_text) -> String
+      │   lowercases, replaces the card's own name (and its epithet-free form)
+      │   with "~", strips reminder text in parentheses, unescapes "\n"
+      ▼
+  preprocessed text
+      │ boseiju_lexer::lex(&str) -> Result<Vec<Token>, LexerError>
+      ▼
+  Vec<boseiju_lexer::Token>
+      │ boseiju_parser::parse_ability_tree(&[Token]) -> Result<AbilityTree, ParserError>
+      │   Earley parser over the rule set
+      ▼
+  boseiju_tree::AbilityTree
+```
+
+### Crates you may edit
+
+- **`boseiju_lexer`** — words to tokens.
+  - `src/lib.rs`: `preprocess` and `lex`. `lex` is greedy: for each position it
+    tries the longest run of raw words first and shrinks until some token
+    matches, so a multi-word token always wins over a shorter one.
+  - `src/token.rs`: the `Token` enum, one variant per token family.
+  - `src/token/terminal/*.rs`: tokens that carry a concrete game value (zones,
+    counters, mana symbols, card names, subtypes).
+  - `src/token/intermediate/*.rs`: English scaffolding and game verbs
+    (prepositions, articles, `PlayerAction`, `KeywordAction`, `GameTerm`, …).
+  - `src/token/tensed.rs`: `Tensed<T> { tense, token }` wraps a token with a
+    `Tense` (`BaseForm`, `PastParticiple`, `PresentParticiple`, `SimplePast`,
+    `ThirdPersonSingularPresent`). Rules match on the tense, so "draw" and
+    "draws" are one token in two tenses, not two tokens.
+  - Each token type implements `TryFrom<&LexerSpan>`, matching **lowercase**
+    string literals: `"black lotus" => Ok(Self::BlackLotus { .. })`.
+  - `src/epithets.rs`: generated map from full card name to its epithet-free
+    form, so "Gandalf, Friend of the Shire" also matches a bare "Gandalf".
+
+- **`boseiju_parser`** — tokens to tree.
+  - `src/ability_tree.rs`: the Earley table and the parse loop. You should
+    rarely need to change this.
+  - `src/ability_tree/node.rs`: `ParserNode`, the enum of everything the parser
+    can have on its stack. A `ParserNode::LexerToken` wraps a raw token;
+    every other variant wraps a finished `boseiju_tree` node.
+  - `src/ability_tree/rules.rs`: `ParserRule`, `RuleLhs`, and `default_rules()`,
+    which concatenates every submodule's `rules()`.
+  - `src/ability_tree/rules/**`: one module per node family, named after the
+    node it builds (`deed/draw.rs` builds `DeedDrawActive`, `zone.rs` builds
+    `ZoneReference`, …). This tree *is* the grammar: to find where a rule
+    family lives, look for the module with that name.
+  - `src/card/*`: the non-text parts of a card (type line, mana cost, colors,
+    legalities, layout).
+
+- **`boseiju_tree`** — the tree types themselves.
+  - `src/ability_tree/**`: the node types, mirroring the rules tree.
+  - `src/lib.rs`: the `Node` trait every node implements, and the two shapes a
+    node may take (a struct with children and/or data, or an enum whose
+    variants each hold exactly one child). Read that doc comment before adding
+    a node type.
+  - `src/node_kind.rs`: `NodeKind`, the id of every node kind.
+
+Everything else is read-only: `boseiju_bin` (the oracle binaries that grade
+you), `mtg_data` (keyword/type vocabulary), `mtg_cardbase` (the corpus),
+`idris`/`idris_derive` (the `Idris` derive that gives each node its numeric id),
+`boseiju_span`, `krark`, the wasm crate and the webdemo.
+
+### How a rule works
+
+`ParserRule` has four fields:
+
+- `expanded: RuleLhs` — the sequence of node ids this rule consumes, built with
+  `RuleLhs::new(&[ParserNode::Foo { .. }.id(), …])`. Ids come from `Idris::id()`
+  on a dummy value, so the payload in those constructors is irrelevant: use
+  `Default::default()` and `#[cfg(feature = "spanned_tree")] span: Default::default()`.
+- `merged: usize` — the id of the node the rule produces, same `.id()` trick.
+- `reduction: fn(&[ParserNode]) -> Result<ParserNode, &'static str>` — matches
+  the consumed nodes again, by pattern, and builds the result. The arm must
+  mirror `expanded` exactly; the fallback is
+  `_ => Err("Provided tokens do not match rule definition")`.
+- `creation_loc: ParserRuleDeclarationLocation::here()` — always this.
+
+Under the `spanned_tree` feature every node also carries a `Span`, merged from
+its parts (`a.span().merge(b_span)`, or `span.empty_at_start()` for an implicit
+node such as the elided "you" in "draw a card"). The feature is off by default,
+but `boseiju_wasm` depends on the parser with it on, so a plain
+`cargo build` over the workspace unifies features and compiles it **on** — that
+is why you see spans in the debug output. Both configurations must compile:
+every span field and every span merge goes inside
+`#[cfg(feature = "spanned_tree")]`, never outside, and the gate builds the three
+crates alone to check the feature-off arms too.
+
+**A new rule module must be registered in two places**: `mod foo;` plus an entry
+in the parent's `rules()` list. `rules/deed/search.rs` is currently declared but
+missing from `deed::rules()`, which is why nothing it contains would take
+effect — check the parent list when a rule you added seems to do nothing.
 
 ## How to investigate
-- One card through the lexer: `<command>`
-- One card through the parser, printing the tree: `<command>`
-- Re-run one error group: `<command>`
-- Tests for one area: `cargo nextest run <filter>`
-- Build: `cargo build`
 
-Do not run the full corpus yourself: it is slow, and the gate runs it after you stop.
+```sh
+# One card through preprocess + lex + parse, printing the preprocessed text,
+# the tokens and the tree:
+cargo run --bin debug -- "Llanowar Elves" "{T}: Add {G}."
+
+# Does it compile (feature-on, because of boseiju_wasm):
+cargo build
+
+# Does it compile without spans, which the gate also checks:
+cargo build -p boseiju_parser -p boseiju_lexer -p boseiju_tree
+```
+
+`cargo run --bin debug` with no arguments falls back to a built-in example.
+
+Your shell is allow-listed: `cargo build`, `cargo check`, `cargo fmt`,
+`cargo run --bin debug`, `git` (status/diff/log/show/add/commit/checkout), and
+the usual read-only tools (`ls`, `cat`, `head`, `tail`, `wc`, `sed -n`, `grep`,
+`rg`, `find`). Anything else is refused — that is the harness, not a mistake, so
+do not retry it a different way. If you genuinely need a command that is not
+there, note it in `dev/notes/PROPOSALS.md` and work around it.
+
+Do not run the full corpus yourself: it is a ~20s pass over 30k cards for each
+binary, and the harness runs it for you after you stop. The two lists at the end
+of this prompt are that run's output.
+
+## The two kinds of fix
+
+Read the error lists carefully: they mix two different jobs.
+
+**Missing tokens** are words `lex` could not match at all. Most are genuine
+vocabulary gaps — a new keyword like `storied` or `recruit` needs an arm in the
+right `intermediate/` or `terminal/` token file, with every tense the corpus
+uses. But a large share are **card names** (`gandalf`, `bilbo`, `mox`, `dáin`).
+Those are not grammar:
+
+- A name that another card's text refers to ("conjure a card named Mox Ruby",
+  "search for a card named Command Tower") belongs in the matching
+  `src/token/terminal/named_*.rs` table, as a lowercase literal.
+- A name that is the card's *own* name in shortened form ("Whenever **Gandalf**
+  enters" on a card called "Gandalf, Friend of the Shire") is an epithet-map
+  gap: `preprocess` should have turned it into `~`. Fix it in
+  `src/epithets.rs`.
+- Only add a name you can show another card's Oracle text actually refers to.
+  Card names anywhere outside those two files are rejected by the gate.
+
+**Missing nodes** are cards that lexed cleanly and then hit a token sequence no
+rule covers. The node name in the list is the node the parser was stuck on; the
+module of the same name under `rules/` is where the fix goes.
 
 ## Invariants
-- Parser code never mentions a card name or card-specific text. Rules generalise over patterns.
-- New grammar rules go in <place>. New node types follow <convention>.
-- Read dev/notes/DECISIONS.md before changing a design. Log every new design decision there.
+
+- Parser code never mentions a card name or a card's exact text. Rules
+  generalise over patterns. The only exceptions are the two lexer tables above.
+- A rule lives in the module named after the node it produces, and is
+  registered in that module's parent `rules()` list.
+- Node ids always come from `ParserNode::Variant { .. }.id()`, never from a
+  literal number.
+- Read `dev/notes/DECISIONS.md` before changing a design, and log every new
+  design decision there.
 
 ## A good fix and a bad fix
-<Replace this section with a real pair from this repo. The illustration shows the idea.>
 
-Error group: "lexer: unknown token in cost position", 412 cards, e.g. "{T}: Add {G}."
+Error group: `` `Search` `` (662 cards), e.g. *"search your library for a basic
+land card, reveal it, put it into your hand, then shuffle."*
 
-Bad, special-cases the examples:
+`search` already lexes: it is
+`Token::KeywordAction(Tensed { keyword_action: mtg_data::KeywordAction::Search, .. })`.
+What is missing is a rule, and `rules/deed/search.rs` is an empty stub.
+
+Bad — makes the examples pass and nothing else:
 
 ```rust
-if text.starts_with("{T}: Add") {
-    return Ok(Token::TapAdd);
+// boseiju_lexer/src/token/terminal/named_card.rs
+"search your library for a basic land card" => Ok(Self::SearchBasicLand {
+    #[cfg(feature = "spanned_tree")]
+    span: span.into(),
+}),
+```
+
+It invents a "card name" that is not a card, buries a grammar rule in the
+lexer's vocabulary table, and leaves the other 657 cards failing on the next
+wording. The gate rejects it.
+
+Good — implements the rule, in the module named after the node:
+
+```rust
+// boseiju_parser/src/ability_tree/rules/deed/search.rs
+/* "search <zone> for <specified card>" is an active search deed with an implicit "you" */
+ParserRule {
+    expanded: RuleLhs::new(&[
+        ParserNode::LexerToken(Token::KeywordAction(/* Search, BaseForm */)).id(),
+        ParserNode::ZoneReference { zone: Default::default() }.id(),
+        ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::For {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }))
+        .id(),
+        ParserNode::SpecifiedCard { card: Default::default() }.id(),
+    ]),
+    merged: ParserNode::DeedSearchActive { deed: Default::default() }.id(),
+    reduction: |nodes: &[ParserNode]| match &nodes {
+        &[
+            ParserNode::LexerToken(Token::KeywordAction(action)),
+            ParserNode::ZoneReference { zone },
+            ParserNode::LexerToken(Token::EnglishPreposition(_)),
+            ParserNode::SpecifiedCard { card },
+        ] => Ok(ParserNode::DeedSearchActive { /* … */ }),
+        _ => Err("Provided tokens do not match rule definition"),
+    },
+    creation_loc: ParserRuleDeclarationLocation::here(),
 }
 ```
 
-Good, implements the rule:
-
-```rust
-// A cost is a comma-separated list of cost atoms before ':'.
-// {T} and {Q} are cost atoms, like mana symbols.
-fn cost_atom(input: &str) -> IResult<&str, CostAtom> {
-    alt((tap_symbol, untap_symbol, mana_symbol))(input)
-}
-```
-
-The good fix names the rule it implements, fixes every card that rule covers,
-and would fix cards that are not in the examples.
+It names the rule it implements, it is built from nodes that already exist
+(`ZoneReference` handles "your library", "that player's graveyard" and
+"enchanted creature's controller's hand" alike), and it fixes cards that are not
+in the examples. `rules/deed/draw.rs` and `rules/zone.rs` are the best models to
+copy: both handle the implicit-"you" form and the explicit-player form as two
+rules over the same node.
 
 ## Forbidden
-- Editing tests/, dev/harness/, dev/state/ or dev/shell.nix (they are read-only anyway)
+
+- Editing anything outside `boseiju_parser/`, `boseiju_lexer/`, `boseiju_tree/`
+  and `dev/notes/` (they are read-only anyway, the gate rejects it too)
 - New `todo!()`, `unimplemented!()` or `#[ignore]`
-- Swallowing an error so a card "passes"
+- Swallowing an error so that a card "passes"
+- Card names outside `token/terminal/named_*.rs` and `epithets.rs`

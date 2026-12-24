@@ -1,24 +1,37 @@
 #!/usr/bin/env bash
-# usage: run_oracle.sh [--corpus <dir>]
-# Wraps your test binaries. Prints the progress JSON to stdout, changes nothing on
-# disk, exits non-zero only when the binaries crash.
+# Oracle: run the parser over the whole card corpus and record what is failing.
+# Run from the repo root, after `cargo build --release`.
 #
-# Output contract:
-# {
-#   "passed": 18420,
-#   "total": 27000,
-#   "groups": [
-#     {"kind": "lexer: unknown token in cost position", "count": 412,
-#      "examples": [{"card": "Llanowar Elves", "text": "{T}: Add {G}."}]}
-#   ],
-#   "cards": {"Llanowar Elves": "fail", "Shock": "pass"}
-# }
-# "groups": counted over the whole corpus, one error per card (its first one).
-# "cards": every card, "pass" or "fail". The gate needs it for the ratchet.
+# Writes three files, nothing on stdout:
+#
+# - dev/state/missing_tokens.txt: the top 50 words the lexer could not match,
+#   ordered by how many cards each one blocks. A card stuck here never reaches
+#   the parser, so these come first.
+#
+# - dev/state/missing_nodes.txt: the top 20 nodes that no rule could parse,
+#   ordered by how many cards each one blocks. These are cards that lexed fine
+#   and then had no rule to merge the tokens.
+#
+# - dev/state/coverage/coverage_<timestamp>.txt: the markdown coverage table.
+#   Not cleaned up between iterations, so the progression stays visible.
+#
+# The three binaries live in boseiju_bin, which is read-only to agents: they
+# change the lexer and the parser, the binaries only measure them. They do pick
+# up parser changes, because they link against it — that is why the loop and the
+# gate rebuild before calling this.
 set -euo pipefail
-corpus="<default corpus dir>"
-[[ ${1:-} == --corpus ]] && corpus=$2
+cd "$(git rev-parse --show-toplevel)"
 
-# TODO: call your test binaries on "$corpus" and print the JSON above.
-echo "run_oracle.sh is not written yet (corpus: $corpus)" >&2
-exit 1
+for bin in most_required_tokens most_required_nodes card_coverage; do
+  [[ -x ./target/release/$bin ]] || {
+    echo "run_oracle.sh: ./target/release/$bin is missing, run 'cargo build --release'" >&2
+    exit 1
+  }
+done
+
+mkdir -p dev/state/coverage
+
+# Each of these is a full pass over ~30k cards, about 20s wall each.
+./target/release/most_required_tokens 50 > dev/state/missing_tokens.txt
+./target/release/most_required_nodes 20 > dev/state/missing_nodes.txt
+./target/release/card_coverage > "dev/state/coverage/coverage_$(date '+%Y-%m-%d_%H-%M-%S').txt"

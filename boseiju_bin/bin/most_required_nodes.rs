@@ -12,8 +12,26 @@ struct MostRequiredNode {
     as_in: Vec<String>,
 }
 
+const DEFAULT_SHOWN_NODES: usize = 20;
+
 fn main() {
-    const SHOWN_NODES: usize = 20;
+    let args: Vec<String> = std::env::args().collect();
+
+    let shown_nodes = match args.as_slice() {
+        [_bin] => DEFAULT_SHOWN_NODES,
+        [_bin, shown_nodes] => match shown_nodes.parse() {
+            Ok(shown_nodes) => shown_nodes,
+            Err(e) => {
+                eprintln!("Invalid number of nodes to show: {e}");
+                exit_with_usage();
+            }
+        },
+        _other => exit_with_usage(),
+    };
+
+    /* Change to true for hand usage and pretty print */
+    let writing_to_console = false;
+
     let cards = mtg_cardbase::AllCardsIter::hexxed_v1_cards();
     let cards_vec: Vec<_> = cards.iter().collect();
 
@@ -92,23 +110,29 @@ fn main() {
     let mut most_required_tokens: Vec<_> = most_required_nodes.into_iter().collect();
     most_required_tokens.sort_by(|(_, a), (_, b)| b.count.cmp(&a.count));
 
-    const UNDERLINE_ON: &str = "\x1b[4m";
-    const UNDERLINE_RESET: &str = "\x1b[24m";
+    let underline_on: &str = if writing_to_console { "\x1b[4m" } else { "" };
+    let underline_reset: &str = if writing_to_console { "\x1b[24m" } else { "" };
 
     if most_required_tokens.is_empty() {
         println!("You're all good my guy, no nodes required :)")
     } else {
         println!("");
         println!(
-            "\nMost required nodes: (showing {SHOWN_NODES} out of {})",
+            "\nMost required nodes: (showing {} out of {})",
+            shown_nodes.min(most_required_tokens.len()),
             most_required_tokens.len()
         );
-        for (token, node) in most_required_tokens.iter().take(SHOWN_NODES) {
-            println!("{UNDERLINE_ON}{token}{UNDERLINE_RESET} ({} cards) as in:", node.count);
+        for (token, node) in most_required_tokens.iter().take(shown_nodes) {
+            println!("{underline_on}`{token}`{underline_reset} ({} cards) as in:", node.count);
             for as_in in node.as_in.iter().take(5) {
                 println!(" - {as_in:?}");
             }
             println!();
         }
     }
+}
+
+fn exit_with_usage() -> ! {
+    eprint!("Usage: most_required_nodes [number of shown nodes (defaults to 20)]");
+    std::process::exit(-1);
 }

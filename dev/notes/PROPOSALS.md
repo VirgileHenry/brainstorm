@@ -1,6 +1,6 @@
 # Refactor proposals
 
-Changes a worker judged necessary but did not make. Hippo reviews these by hand.
+Changes a worker judged necessary but did not make. The user reviews these by hand.
 
 ```
 ## P-<nnn> · open

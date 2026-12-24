@@ -17,6 +17,10 @@ rayon = "1.10"
 serde_json = { workspace = true }
 
 [[bin]]
+name = "card_count"
+path = "bin/card_count.rs"
+
+[[bin]]
 name = "card_coverage"
 path = "bin/card_coverage.rs"
 
