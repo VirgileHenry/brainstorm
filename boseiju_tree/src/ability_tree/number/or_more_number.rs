@@ -16,13 +16,17 @@ impl Node for OrMoreNumber {
     }
 
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        arrayvec::ArrayVec::new()
+        let mut children = arrayvec::ArrayVec::new_const();
+        children.push(self.minimum.as_ref() as &dyn Node);
+        children
     }
 
     fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         use std::io::Write;
         write!(out, "or more:")?;
+        out.push_final_branch()?;
         self.minimum.display(out)?;
+        out.pop_branch();
         Ok(())
     }
 

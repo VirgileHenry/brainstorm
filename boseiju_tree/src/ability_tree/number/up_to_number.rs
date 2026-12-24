@@ -24,7 +24,9 @@ impl Node for UpToNumber {
     fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         use std::io::Write;
         write!(out, "up to:")?;
+        out.push_final_branch()?;
         self.maximum.display(out)?;
+        out.pop_branch();
         Ok(())
     }
 

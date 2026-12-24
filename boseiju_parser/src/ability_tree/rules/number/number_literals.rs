@@ -39,35 +39,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
-        /* "<number> or more" number */
-        /*
-        ParserRule {
-            expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::Number(intermediate::Number::OrMore {
-                num: 0,
-                #[cfg(feature = "spanned_tree")]
-                span: Default::default(),
-            }))
-            .id()]),
-            merged: ParserNode::Number { number: Default::default() }.id(),
-            reduction: |nodes: &[ParserNode]| match &nodes {
-                &[
-                    ParserNode::LexerToken(Token::Number(intermediate::Number::OrMore {
-                        num: fixed_number,
-                        #[cfg(feature = "spanned_tree")]
-                            span: number_span,
-                    })),
-                ] => Ok(ParserNode::Number {
-                    number: number::Number::OrMore(number::OrMoreNumber {
-                        minimum: *fixed_number,
-                        #[cfg(feature = "spanned_tree")]
-                        span: *number_span,
-                    }),
-                }),
-                _ => Err("Provided tokens do not match rule definition"),
-            },
-            creation_loc: ParserRuleDeclarationLocation::here(),
-        },
-         */
+        /* "<number> or more" lives in `bounded_numbers`, next to "up to <number>" */
         /* "any number" number */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::Number(intermediate::Number::AnyNumber {
