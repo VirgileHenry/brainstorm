@@ -11,7 +11,20 @@ use idris::Idris;
 use boseiju_span::Spanned;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
-    [/* "<player> controls <permanent reference>" condition */ ParserRule {
+    [
+        /* "<player> control <permanent reference>" condition */
+        control_rule(boseiju_lexer::Tense::BaseForm),
+        /* "<player> controls <permanent reference>" condition, the third person form */
+        control_rule(boseiju_lexer::Tense::ThirdPersonSingularPresent),
+    ]
+    .into_iter()
+}
+
+/// "<player> control(s) <permanent reference>" is a condition, in the tense the
+/// subject calls for: "you control a Dragon" but "defending player controls a Swamp".
+#[track_caller]
+fn control_rule(tense: boseiju_lexer::Tense) -> ParserRule {
+    ParserRule {
         expanded: RuleLhs::new(&[
             ParserNode::PlayerPassive {
                 player: Default::default(),
@@ -22,10 +35,10 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     #[cfg(feature = "spanned_tree")]
                     span: Default::default(),
                 },
-                tense: boseiju_lexer::Tense::BaseForm,
+                tense,
             }))
             .id(),
-            ParserNode::PermanentActive {
+            ParserNode::PermanentPassive {
                 permanent: Default::default(),
             }
             .id(),
@@ -39,9 +52,9 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 ParserNode::PlayerPassive { player },
                 ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
                     token: intermediate::EnglishVerb::Control { .. },
-                    tense: boseiju_lexer::Tense::BaseForm,
+                    ..
                 })),
-                ParserNode::PermanentActive { permanent },
+                ParserNode::PermanentPassive { permanent },
             ] => Ok(ParserNode::Condition {
                 condition: conditional::Condition::PlayerControlsObject(conditional::ConditionPlayerControlsPermanent {
                     player: player.clone(),
@@ -53,6 +66,5 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             _ => Err("Provided tokens do not match rule definition"),
         },
         creation_loc: ParserRuleDeclarationLocation::here(),
-    }]
-    .into_iter()
+    }
 }

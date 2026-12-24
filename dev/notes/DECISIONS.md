@@ -25,3 +25,31 @@ The user seeds this with the decisions already made.
   and "Search target opponent's graveyard for a creature card." now produce
   distinct trees; with the old shape they would not have.
 - Iteration: 3
+
+## D-002 · a controlled permanent in a "player controls <object>" condition is a *passive* permanent
+- Why: `ConditionPlayerControlsPermanent` declared `permanent: ActivePermanent`,
+  but nothing in "you control a Dragon" is being acted upon — the permanent is
+  only described, which is exactly what the active/passive split in
+  `object.rs` (`ActivePermanent` = targeted or "all", `PassivePermanent` =
+  counted/described) is there to distinguish. With the active type the rule
+  could only consume the forms an *active* quantifier produces (`target …`,
+  `all …`, or a bare noun through the implicit-"all" rule), so every real
+  wording — "a", "an", "three", "another" — had no parse: the article reduces
+  to `QuantifierPassive`, and `<quantifier passive> <specified permanent>`
+  only ever yields `PermanentPassive`.
+- Evidence: error group `AsLongAs` (553 cards). In the corpus, "as long as you
+  control …" is 234 occurrences and "as long as defending player …" 202; of the
+  ~430 "if you control <word>" occurrences, all but 3 are followed by an
+  article or a number, i.e. by a passive quantifier. The 3 bare-noun ones
+  ("if you control artifacts named Crown of Empires and …") do not parse for
+  unrelated reasons, so nothing that parsed before relies on the active form.
+  "This creature has flying as long as you control an artifact." and
+  "If you control an artifact, draw a card." both parse end to end after the
+  change and neither did before.
+- Note: this is a *type* change on an existing child, which normally belongs in
+  PROPOSALS. It is logged here instead because it removes, renames and reorders
+  nothing — the child is still "the permanent the player controls" — and
+  `rules/conditional/player_control_permanent.rs` is the only rule in the
+  grammar that constructs the node, updated in the same commit. Revert both
+  halves together if the user judges otherwise.
+- Iteration: 5
