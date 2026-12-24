@@ -509,3 +509,94 @@ its own entry is above.
   <object>" is the same `GameStateNumber` family that has now sunk two
   iterations, and it should wait until someone answers P-003/P-004 and the
   cheap wiring bugs are exhausted.
+
+## Iteration 12
+- Took the handover's target, `To` (537 cards, still the largest group), and
+  finished both halves of it. Two root causes, one commit each.
+  1. **The amount-less deals-damage rule had no receiver.**
+     `rules/deed/deal_damages.rs` had "<source> deals <number> <kind> to
+     <receiver>" and "<source> deals <kind>" (amount *and* receiver implicit),
+     but not "<source> deals <kind> to <receiver>" — which is the commonest
+     trigger wording in Magic. So "whenever ~ deals combat damage to a player"
+     reduced the receiver-less rule at "damage" and then died on "to".
+     Added the third rule, with `Number::AnyNumber` spanning
+     `damage_kind.span().empty_at_start()` exactly as the receiver-less one
+     already supplies an implicit `AnyTarget`.
+  2. **No player could be a damage receiver at all** (P-004). Took P-004's
+     additive workaround under **D-008**, but with **two** variants rather than
+     the one P-004 sketched: `DamageReceiver::Player(ActivePlayerReference)`
+     *and* `DamageReceiver::PlayerPassive(PassivePlayerReference)`, each built
+     by a one-element rule in `rules/object/damage_receiver.rs`. Both families
+     are needed because only `ActiveQuantifier` accepts "target"/"each" and only
+     `PassiveQuantifier` accepts the bare article, and the slot really takes
+     both: imperatives say "to target player" / "to each opponent", trigger
+     conditions say "to a player". `DamageReceiverKind::Player` is left in
+     place, unused. P-004 stays open with an iteration-12 update; the real fix
+     is still `DamageReceiver<Q>`.
+     One repair rode along: `PassiveQuantifier::display` and its `node_tag` both
+     read "active quantifier" — a copy-paste from `ActiveQuantifier` — so every
+     passive count printed and exported under the wrong label. Both strings now
+     say "passive quantifier". That is also how I caught my own mistake below.
+  Verified end to end, none of which parsed before: "~ deals 2 damage to target
+  player.", "~ deals 2 damage to each opponent.", "~ deals 2 damage to you.",
+  "whenever ~ deals combat damage to defending player, draw a card.",
+  "whenever ~ deals combat damage to a player, draw a card.", the whole card
+  "Flying / Whenever Thieving Magpie deals combat damage to a player, draw a
+  card." and the whole card "Whenever this creature deals combat damage to a
+  player, you may draw a card. If you do, discard a card." (the third `To`
+  example in the error list, modulo its Skulk line). Still parsing:
+  "~ deals 2 damage to any target.", "~ deals 2 damage to target creature.",
+  "whenever ~ deals combat damage, draw a card.". Both feature configurations
+  build; `cargo fmt --check` reports no diff in any file I touched (it reports
+  25 pre-existing diffs elsewhere — do not take those as yours).
+- Tried, didn't work: a `<damage receiver> "or" <damage receiver>` one-among
+  rule, for "to a player or battle" and "to target creature or planeswalker".
+  Written and compiled, then **reverted before committing**, because it is at
+  the wrong level: "target creature or planeswalker" is "target [creature or
+  planeswalker]" — one quantifier scoping two *kinds* — so the one-among
+  belongs on `DamageReceiverKind`, which already has an `OneAmong(OneAmong<Self>)`
+  variant waiting for it. The working tree is clean; nothing of this is in the
+  diff.
+- Learned about the codebase:
+  - **Mid-tree ambiguity is not fatal, only ambiguity at the start symbol is.**
+    "you" and "defending player" reduce to *both* `PlayerActive` and
+    `PlayerPassive`, so with both new rules a receiver has two derivations —
+    and the parse still succeeds, silently picking one. That is what made the
+    two-variant fix viable. It also means a wrong-looking tree is a real
+    failure mode: do not trust "Parsing successefull: true", read the tree.
+  - **Read the tree, not the label.** With the passive rule in, "to a player"
+    printed under "active quantifier:" and I concluded the passive rule had not
+    fired and was redundant. It had fired; `PassiveQuantifier`'s display was
+    lying. Removing the rule and watching the card break again was the only
+    reason I caught it.
+  - Iteration 11's claim that "to a player" waits on P-003 was wrong: "a player"
+    is already a complete `PlayerPassive`, and nothing above it needed changing.
+    When a handover says a wording is blocked by a proposal, re-check with the
+    debug binary which node actually fails — the error list names the token, and
+    the expectation list under it names every node the parser was predicting,
+    which is the fastest way to see what is reachable.
+- Next iteration should: write **`PlaneswalkerKind` from the bare word
+  "planeswalker"**. `rules/object_kind/` has `CreatureKind ← Token::CardType(Creature)`,
+  `ArtifactKind ← Artifact`, `LandKind ← Land` and `EnchantmentKind ← Enchantment`,
+  but nothing turns the `CardType(Planeswalker)` token into a planeswalker kind:
+  `SpecifiedPlaneswalker` can only be reached from one of 183 planeswalker
+  *names*, so "target planeswalker" has no parse at all. Verified this session:
+  "~ deals 2 damage to target planeswalker." fails on "Planeswalker" with
+  `DamageReceiverKind, requiring "SpecifiedCreature", "SpecifiedPlaneswalker",
+  "PlayerActive"` among the expectations, i.e. the receiver slot is ready and
+  only the kind is missing. Copy whichever of the four existing kind rules is
+  closest in shape and check whether `SpecifiedPlaneswalker` needs a
+  `<kind> <specifiers>` rule alongside it the way `SpecifiedCreature` does.
+  That unblocks "destroy target planeswalker", "to target player or
+  planeswalker", and the planeswalker branch of `DamageReceiverKind`, which has
+  been dead for the same reason.
+  Then, in the same session if there is room, add the one-among rule on
+  **`DamageReceiverKind`** — `<kind> "or" <kind>` → `DamageReceiverKind::OneAmong`,
+  copying `rules/object/creature/one_among.rs` (which splices a left-nested
+  one-among instead of nesting it, so "a or b or c" comes out flat). Note the
+  rule is non-generic here, so one rule, not two. That is what "to target
+  creature or planeswalker" and "to a player or battle" need — except that
+  "battle" has no damage-receiver kind either, and `SpecifiedBattle` does not
+  exist, so leave the battle wording alone.
+  Do **not** reach for a `<damage receiver> or <damage receiver>` rule: I wrote
+  it, and the quantifier scopes over the kinds, not over whole receivers.
