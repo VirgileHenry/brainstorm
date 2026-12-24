@@ -162,3 +162,23 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   derivations of the same receiver. That is exactly what parameterising
   `DamageReceiver<Q>` would collapse, so this proposal stays **open**: the
   workaround buys the 537-card group, it does not settle the design.
+- Update, iteration 14: the same asymmetry now also blocks the *one-among*
+  wording, which is new evidence for the same root cause. Iteration 14 added
+  `<damage receiver kind> "or" <damage receiver kind>` →
+  `DamageReceiverKind::OneAmong` (see the commit of the same name), and it
+  works for every kind that is countless: "to target creature or planeswalker"
+  parses, and "a or b or c" comes out flat. It cannot work for the player
+  branch, because after the quantifier has been consumed by the left-hand kind
+  the right-hand "player" is a bare noun, and `DamageReceiverKind::Player`
+  holds an `ActivePlayerReference`, which has no countless form to reduce it
+  to. Verified: `~ deals 2 damage to target creature or player.` →
+  `Unexpected token at position 39: "Player"`, with
+  `PlayerActive, requiring "DefendingPlayer", "PermanentActive", "You" or 3
+  others` among the expectations — i.e. the parser wants a whole counted player
+  reference where the text wrote only the noun.
+  So the pre-modern wording "deals N damage to target creature or player" (and
+  "to any target" once it is spelled out) stays unparsable until
+  `DamageReceiverKind::Player` holds a countless player kind, or the count
+  moves out of the kind as proposed above. The iteration-12 workaround does not
+  reach it: `DamageReceiver::Player` sits *above* the kind, so it cannot be an
+  alternative inside a one-among over kinds.

@@ -604,3 +604,113 @@ its own entry is above.
 ## Iteration 13 · REJECTED: reviewer: Error: Reached max turns (30)
 Iteration 13's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 14
+- Fixed: three root causes, one commit each.
+  1. **`"planeswalker"` is the basic planeswalker kind** — the handover's
+     target. `rules/object_kind/` turned the `CardType` token into a kind for
+     creature, artifact, land and enchantment, but had no module for
+     planeswalker, so `PlaneswalkerKind` was only reachable through one of the
+     183 planeswalker *subtypes* (Jace, Chandra, …) and the bare noun had no
+     parse. New `rules/object_kind/planeswalker_kind.rs`, a copy of
+     `enchantment_kind.rs` with `CardType::Planeswalker`, registered in both
+     the `mod` list and `object_kind::rules()`. `SpecifiedPlaneswalker` already
+     had both `<kind>` and `<kind> <specifiers>` rules waiting, so nothing else
+     was needed. Verified: `~ deals 2 damage to target planeswalker.` and
+     `destroy target planeswalker.` both parse end to end now — the second one
+     through `PermanentKind`, whose planeswalker branch was dead for the same
+     reason.
+  2. **`<damage receiver kind> "or" <damage receiver kind>` is one among those
+     kinds** — the handover's second target, taken as described. The rule is in
+     `rules/object_kind/damage_receiver_kind.rs`, binary, and splices a
+     left-nested one-among instead of nesting it, exactly like
+     `rules/object/creature/one_among.rs`; `DamageReceiverKind::OneAmong(
+     OneAmong<Self>)` already existed. One rule, not two, because the receiver
+     slot is not generic over the quantifier. Verified: `~ deals 2 damage to
+     target creature or planeswalker.` parses, and a three-way "or" comes out
+     as three siblings under one `one among:`, not nested.
+  3. **The four attack deed rules declared the wrong `merged` node** — found by
+     accident and worth far more than the other two. Every rule in
+     `rules/deed/attack.rs` said `merged: ParserNode::DeedEtb` while its
+     reduction returned a `DeedAttackActive` or a `DeedAttackPassive`. So the
+     parser filed each finished attack deed under the ETB non-terminal: the
+     attack deed was unreachable, *and* the ETB chain was poisoned, because
+     `DeedEtb -> DeedPassiveForm` then fired on a node that is not a `DeedEtb`
+     and its pattern match failed. That is a hard error, not a miss — the card
+     aborts. `whenever ~ attacks, draw a card.` died at
+     `passive_deeds.rs:169`, a rule with nothing to do with attacking.
+     Each `merged` now names the node its reduction returns. Verified:
+     `whenever ~ attacks, draw a card.`, `whenever you attack, draw a card.`
+     and `whenever a creature you control attacks, draw a card.` all parse end
+     to end, and `whenever ~ enters, draw a card.` still does.
+  Both feature configurations build. `cargo fmt --check` reports no diff in any
+  file I touched (it reports 20 pre-existing diffs elsewhere, 12 of them in the
+  read-only `mtg_data` — do not take those as yours).
+- Tried, didn't work: nothing was written and reverted this session. Two things
+  were investigated and deliberately left alone:
+  - `<damage receiver kind> or <damage receiver kind>` does **not** reach
+    "to target creature or player": after the left kind has eaten the
+    quantifier, the bare "player" has nothing to reduce to, because
+    `DamageReceiverKind::Player` holds a counted `ActivePlayerReference`. That
+    is the same wall as P-004, so I added an iteration-14 update there rather
+    than inventing a count. The iteration-12 `DamageReceiver::Player`
+    workaround does not help: it sits *above* the kind, so it cannot be an
+    alternative inside a one-among over kinds.
+  - the "enters or attacks" disjunction itself: see "Next iteration should".
+- Learned about the codebase:
+  - **`merged` and the reduction's return type are not checked against each
+    other, by the compiler or by anything else.** `merged` is a `usize` from
+    `.id()` and the reduction returns a `ParserNode`; nothing ties them. When
+    they disagree the rule does not go dead quietly — it produces a node under
+    the wrong name and the *consumer* of that name blows up, several modules
+    away. So "Failed to use rule (declared at: X)" means **the bug is almost
+    never in X**: X is the innocent consumer whose pattern match failed. Look
+    for whoever declared `merged: <the node X expands>` while returning
+    something else.
+  - That makes a cheap whole-tree audit possible, and I ran it:
+    `grep -ro "merged: ParserNode::[A-Za-z]*" <rules dir> | sort -u` against
+    `grep -ro "=> Ok(ParserNode::[A-Za-z]*" <same>`. Per file the two sets
+    should be equal. They now are for all of `rules/deed/**`. The audit is
+    per-file, so it cannot catch a swap *within* one file; it caught attack.rs
+    only because `DeedEtb` appears in no other deed file.
+  - One real dead branch found by the same audit and left alone:
+    `DeedMoveCardPassive` is consumed by `passive_deeds.rs:191` but produced by
+    nothing — `rules/deed/move_card.rs` only has the active form. Harmless
+    today (an unreachable non-terminal costs nothing), but it means no passive
+    "<object> is put into <zone>" event can exist yet.
+  - `"attacks"` lexes as `Token::AmbiguousToken(AmbiguousToken::Attack)`, not
+    as a `Tensed` keyword action, so it carries no tense: `rules/deed/attack.rs`
+    distinguishes the active and the passive reading by the *subject* node
+    (`CreatureActive` vs `CreaturePassive`), not by the verb.
+- Next iteration should: write **the shared-subject event disjunction,
+  "whenever ~ enters or attacks"** — error group `` `Or` `` (558 cards, the
+  largest), whose five listed examples are *all* this one wording ("enters or
+  attacks", "attacks or enters attacking", "enters or is turned face up").
+  With iteration 14's attack fix in, both halves now parse on their own:
+  `whenever ~ enters, draw a card.` and `whenever ~ attacks, draw a card.` are
+  each a complete card. Only the join is missing. Verified this session the
+  join still fails: `whenever ~ enters or attacks, draw a card.` →
+  `Unexpected token at position 18: "Or"`, expecting only
+  `TriggerCondition requiring "During", "Comma"`, `DeedEtb requiring
+  "TheBattlefield"` and `WrittenAbility requiring "Comma"`.
+  The shape of the problem, so you do not rediscover it: the subject is written
+  once and the two verbs share it, but the grammar builds bottom-up, so by the
+  time "or" is read the left `Event` has already absorbed "~" into its deed
+  (`Event { deed: PassiveFormDeed }`, and e.g.
+  `Deed::Attack(Attack::CreatureAttack { creature })` holds the subject inside
+  the deed variant). The right-hand "attacks" therefore has no subject to
+  reduce with. Two ways out, both additive and so yours to take under a D-entry:
+  (a) a **subjectless passive deed** node plus a rule
+  `Event -> Event "or" <subjectless deed>` that copies the subject across —
+  needs a way to read the subject back out of an arbitrary `PassiveFormDeed`
+  variant, which is per-variant work and the reason I did not start it with the
+  turns I had left; or (b) a `TriggerConditionKind::OneAmong(OneAmong<Event>)`
+  variant, which is the cleaner tree but has the same subject-copying problem
+  underneath. Decide between them *before* writing anything — the choice is the
+  whole task. Do not try to solve it by making "attacks" reduce to an `Event`
+  on its own with an elided subject: the subject is not elided here, it is
+  shared, and an empty-span implicit "~" would be wrong on
+  "whenever a creature you control enters or attacks".
+  If that looks too big for one session, the consolation prize in the same
+  group is **"is turned face up"**, which is an `object_gains_state` event and
+  may just need vocabulary plus one rule; check it with the debug binary first.
