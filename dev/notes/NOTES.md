@@ -397,3 +397,7 @@ its own entry is above.
      before committing to the clause's attachment point. Do **not** try to
      patch it by making bare "X" ambiguous between the two definitions: two
      completed items at the start symbol is a hard `AmbiguousCandidates` error.
+
+## Iteration 10 · REJECTED: reviewer: VERDICT: REJECT
+Iteration 10's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
