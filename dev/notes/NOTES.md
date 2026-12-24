@@ -401,3 +401,111 @@ its own entry is above.
 ## Iteration 10 · REJECTED: reviewer: VERDICT: REJECT
 Iteration 10's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 11
+- Chose **not** to retake the handover's `GameStateNumber` / "where X is …"
+  target. Iteration 10 did exactly that plan — its transcript shows it touched
+  `rules/number/game_state_numbers.rs`, a new `statement/with_x_definition.rs`
+  in both crates, `node_kind.rs` and `lexer/.../intermediate/number.rs` — and
+  it was rejected by the reviewer with zero gain and left no notes. Two
+  iterations in a row (8 and 10) have now burned on multi-part design changes.
+  So this one went looking for *wiring bugs* instead: rules that already exist
+  and cannot fire because they name the wrong token or the wrong tense. Found
+  two, both verified end to end.
+- Fixed, two root causes, one commit each:
+  1. **Three of the four power/toughness modifier rules matched the wrong
+     token.** `rules/power_toughness_modifiers.rs` has all four sign
+     combinations, but `PlusMinus`, `MinusPlus` and `MinusMinus` all expected
+     `NumberOperation::Minus`, which the lexer only produces for the English
+     *word* "minus". The character "-" is `NumberOperation::MinusSymbol`
+     (`"-" => Ok(Self::MinusSymbol …)` in `number_operation.rs`). So only the
+     all-plus rule — which correctly used `PlusSymbol` — was ever live, and
+     every "-X/-Y", "+X/-Y" and "-X/+Y" died on the first "-". Eight
+     occurrences changed in one file. Error group `MinusSymbol`, 334 cards.
+     Verified: "Target creature gets -3/-0 until end of turn.",
+     "Target creature gets -1/+1 until end of turn." and
+     "All creatures get +X/-X until end of turn." all parse end to end now and
+     none did before; "+3/+3" still parses.
+  2. **The control specifier existed only in the base-form tense.**
+     `rules/object_specifiers/common_specifiers.rs` matched
+     `EnglishVerb::Control` with `Tense::BaseForm`, which is the tense of "you
+     control" and "players control". Every third-person-singular controller
+     says "controls" — "target player controls", "target opponent controls",
+     "that player controls", "its owner controls" — and lexes as
+     `ThirdPersonSingularPresent`, so the object description died on the verb.
+     Added the third-person form of both rules; the negated one is
+     `DoNot{ThirdPersonSingularPresent}` + `Control{BaseForm}`, because
+     "doesn't control" carries the tense on the auxiliary. Same class of bug as
+     commit 3b909b5. Verified: "Tap all creatures target player controls." and
+     "Destroy all artifacts target opponent controls." parse end to end and
+     neither did before; "Destroy target creature you control." and "This
+     creature can't be blocked as long as defending player controls an Island."
+     still parse, and nothing became ambiguous. Both feature configurations
+     build.
+- Tried, didn't work: I went after the two biggest groups, `To` (537) and
+  `Opponent` (369), and stopped at a structural wall in each. Both are written
+  up with evidence, so **read P-003 and P-004 before spending a session on
+  either** — neither can be fixed by a rule:
+  - `Opponent` is "a creature **an opponent** controls". The controller slot is
+    `ControlSpecifier { controller: ActivePlayerReference }` and "an opponent"
+    is passive, so the parser predicts only `QuantifierActive` there and errors
+    on the noun. Flipping the field to passive is *not* the answer: iteration
+    11 just proved "target player controls" is real and active. The field has
+    to be generic over the quantifier, which means threading `<Q>` through
+    `CommonSpecifier` and all six per-type specifier enums → P-003.
+  - `To` is "deals combat damage **to a player**". Two separate holes. The
+    first is a plain missing rule and is yours to write: `deal_damages.rs` has
+    "<source> deals <number> <kind> to <receiver>" and "<source> deals <kind>"
+    (amount and receiver both implicit) but *not* "<source> deals <kind> to
+    <receiver>", which is the single commonest trigger wording in Magic. The
+    second is why that rule would not help yet: no player can be a damage
+    receiver at all, because `DamageReceiverReference` puts a quantifier in
+    front of a `DamageReceiverKind` whose `Player` variant already contains
+    one — "to target player" would need "target target player" → P-004.
+- Learned about the codebase:
+  - **Wrong-token and wrong-tense wiring bugs are the cheapest wins left.**
+    Both of this iteration's fixes were rules that already existed, already
+    produced the right node, and had never fired once. Before writing a rule,
+    grep for the node it should produce and check the *token variant* and the
+    *tense* the existing rule names against what `cargo run --bin debug`
+    actually emits. The lexer distinguishes the symbol from the word
+    (`MinusSymbol` vs `Minus`, `PlusSymbol` vs `Plus`) and every verb carries a
+    tense; a rule that names the wrong one compiles, registers, and is dead.
+  - The `ActivePlayerReference` / `PassivePlayerReference` split is the
+    recurring wall, and it is not the same shape every time. D-002 flipped a
+    field to passive because *all* the real wordings were passive. In
+    `ControlSpecifier` both families occur, so flipping would trade one group
+    of failures for another — check which wordings are real with the debug
+    binary before assuming a flip is safe.
+  - `git commit` works now; P-001 is resolved (every existing commit is
+    authored "Eclipse <virgilehenry@pm.me>" and worker shells now inherit it).
+    Reading `mtg_cardbase/data/cards.jsonl` from the shell is *blocked* by the
+    path guard, though — iteration 9's advice to count wordings in the corpus
+    with `grep -oi … | uniq -c` no longer applies. The example cards in the
+    error list are now the only corpus evidence available.
+- Next iteration should: write the missing rule
+  **"<source> deals <damage kind> to <damage receiver>"** in
+  `rules/deed/deal_damages.rs` — the amount-less form of the rule that is
+  already there. It is the largest single wording in the corpus ("Whenever ~
+  deals combat damage to a player, …", error group `To`, 537 cards) and it is a
+  rule only, no tree change: copy the first rule in the file, drop the
+  `ParserNode::Number` element from both `expanded` and the reduction, and fill
+  `amount` with the implicit `Number::AnyNumber` exactly as the second rule in
+  the file already does (`span: damage_kind.span().empty_at_start()`).
+  Then, in the same session, decide the receiver. The rule above only reaches
+  `to any target` and `to it` until a player can be a damage receiver, and per
+  P-004 that cannot be done with a rule. If the user has not answered P-004,
+  take its stated additive workaround under a new `## D-008`: add a
+  `DamageReceiver::Player(ActivePlayerReference)` variant next to the existing
+  `Reference` one plus the one-element rule `<player active>` → that variant.
+  It is additive (new enum variant, new rule, nothing removed or reordered), it
+  needs no new `NodeKind` because `DamageReceiver` already has one, and it
+  parses "to a player" the moment P-003 or a passive player rule lands — note
+  that "to **a** player" is itself passive, so expect "to **target** player",
+  "to **each** opponent", "to you" and "to defending player" to parse first and
+  the bare-article form to wait on P-003. Say so in the notes rather than
+  chasing it.
+  Do **not** start on `Spell` (523) or `For` (507) before this: "for each
+  <object>" is the same `GameStateNumber` family that has now sunk two
+  iterations, and it should wait until someone answers P-003/P-004 and the
+  cheap wiring bugs are exhausted.

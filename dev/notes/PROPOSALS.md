@@ -77,3 +77,77 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   and these groups should be struck from the error list rather than retried
   every iteration.
 - Raised by: iteration 3.
+
+## P-003 · open · `ControlSpecifier.controller` is active-only, so "an opponent controls" cannot parse
+
+- Problem: `ControlSpecifier { controller: ActivePlayerReference, controlled }`
+  hardcodes the *active* quantifier family (`All`, `Target`). The controller in
+  an object description is only described, never acted upon — D-002 already
+  made exactly this call for `ConditionPlayerControlsPermanent` — so the
+  passive wordings have no parse at all. `an`/`a` reduce only to
+  `QuantifierPassive`, and at the controller slot the parser predicts only
+  `QuantifierActive`, so the error lands on the player noun:
+  `Destroy target creature an opponent controls.` →
+  `Unexpected token at position 27: "Opponent"`, expecting `QuantifierActive,
+  requiring "Target"`. Same for `a player controls`.
+  Flipping the field to `PassivePlayerReference` is *not* a fix: iteration 11
+  verified that `target player controls` / `target opponent controls` are real
+  and do parse (once the tense is fixed), and those are active. Both families
+  genuinely occur in the slot, so the field has to be parameterised.
+- Evidence: error group `Opponent` (369 cards), whose examples are dominated by
+  this wording — "tap target creature an opponent controls and put a stun
+  counter on it", "Target creature an opponent controls blocks this turn if
+  able.", "you may exile target black or red permanent that player controls".
+- Proposed change: make `ControlSpecifier` generic over the quantifier,
+  `ControlSpecifier<Q> { controller: PlayerReference<Q>, controlled }`, the way
+  `SpecifiedPlayer<Q>` and `PlayerSpecifier<Q>` already are. This is not a
+  local edit: `ControlSpecifier` is held non-generically by `CommonSpecifier`
+  and by all six per-type specifier enums (`CreatureSpecifier`,
+  `PermanentSpecifier`, `ArtifactSpecifier`, `LandSpecifier`,
+  `EnchantmentSpecifier`, `PlaneswalkerSpecifier`, plus `SpellSpecifier`) and
+  through them by every `SpecifiedX` node, so the parameter has to be threaded
+  through all of them. That is a structural change to existing nodes'
+  signatures, hence this proposal rather than a D-entry.
+  The cheap alternative, if the user prefers to keep the enums monomorphic, is
+  a second variant per specifier enum holding a passive-controller specifier —
+  additive, but it spells one meaning two ways and leaves every consumer to
+  unify them.
+- Raised by: iteration 11.
+
+## P-004 · open · the player branch of `DamageReceiverKind` is unreachable (two quantifiers for one noun)
+
+- Problem: `DamageReceiver::Reference(DamageReceiverReference { quantifier,
+  kind })` puts an `ActiveQuantifier` in front of a `DamageReceiverKind`, and
+  the only rule that builds it is `<quantifier active> <damage receiver kind>`.
+  That works for creatures, because `DamageReceiverKind::Creature` holds a
+  `SpecifiedCreature`, which is the bare noun with no count: "target creature"
+  = `Target` + `creature`. It cannot work for players, because
+  `DamageReceiverKind::Player` holds an `ActivePlayerReference`, which already
+  *contains* its own quantifier: "target player" is a complete `PlayerActive`
+  on its own, so the rule demands a second count in front of it and
+  "to target player" has no parse. Verified:
+  `This creature deals 2 damage to target player.` →
+  `Unexpected token at position 39: "Player"`, with
+  `DamageReceiver, requiring "DamageReceiverKind"` among the expectations.
+  There is no way out with a rule: a bare `player` token cannot reduce to a
+  `DamageReceiverKind::Player`, because `PlayerReference` has no countless
+  variant to put there, and synthesising a count in the rule would invent a
+  quantifier the text never wrote.
+- Evidence: error group `To` (537 cards, the largest), whose examples are
+  almost all "deals combat damage to a player" / "deals combat damage to a
+  player or battle". The same wall blocks every explicit-amount form too:
+  "{T}: Target player loses 1 life" aside, "deals 3 damage to target player"
+  and "deals X damage to each opponent" are both stuck on it.
+- Proposed change: drop the `quantifier` field from `DamageReceiverReference`
+  and let each `DamageReceiverKind` variant carry its own count (the creature
+  and planeswalker variants would then hold a reference rather than a
+  `SpecifiedX`), or conversely make `DamageReceiverKind::Player` hold a
+  countless player *kind*. Either way an existing node loses or changes a
+  child, so it needs the user.
+  A purely additive workaround exists and a future iteration may take it under
+  a D-entry if the user does not answer: add a `DamageReceiver::Player(
+  ActivePlayerReference)` variant alongside the existing `Reference` one, with
+  the rule `<player active>` → that variant. It parses every real wording
+  immediately ("to target player", "to each opponent", "to you", "to defending
+  player"), at the price of leaving `DamageReceiverKind::Player` dead.
+- Raised by: iteration 11.
