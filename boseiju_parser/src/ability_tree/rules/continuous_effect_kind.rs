@@ -1,3 +1,5 @@
+mod modify_rules_effects;
+
 use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
@@ -45,4 +47,5 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
+    .chain(modify_rules_effects::rules())
 }
