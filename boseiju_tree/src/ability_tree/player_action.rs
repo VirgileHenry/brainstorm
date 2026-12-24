@@ -23,6 +23,8 @@ pub enum PlayerAction {
     MoveCard(crate::ability_tree::deed::move_card::MoveCardActive),
     PutCounters(crate::ability_tree::deed::put_counters::PutCountersActive),
     Search(crate::ability_tree::deed::search::SearchActive),
+    Tap(crate::ability_tree::deed::tap::TapActive),
+    Untap(crate::ability_tree::deed::untap::UntapActive),
 }
 
 impl Node for PlayerAction {
@@ -45,6 +47,8 @@ impl Node for PlayerAction {
             Self::MoveCard(child) => children.push(child as &dyn Node),
             Self::PutCounters(child) => children.push(child as &dyn Node),
             Self::Search(child) => children.push(child as &dyn Node),
+            Self::Tap(child) => children.push(child as &dyn Node),
+            Self::Untap(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -66,6 +70,8 @@ impl Node for PlayerAction {
             Self::MoveCard(child) => child.display(out)?,
             Self::PutCounters(child) => child.display(out)?,
             Self::Search(child) => child.display(out)?,
+            Self::Tap(child) => child.display(out)?,
+            Self::Untap(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -92,6 +98,8 @@ impl boseiju_span::Spanned for PlayerAction {
             Self::MoveCard(child) => child.span(),
             Self::PutCounters(child) => child.span(),
             Self::Search(child) => child.span(),
+            Self::Tap(child) => child.span(),
+            Self::Untap(child) => child.span(),
         }
     }
 }

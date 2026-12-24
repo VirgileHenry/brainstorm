@@ -18,7 +18,7 @@ where
     Q: crate::ability_tree::quantifier::Quantifier,
 {
     fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::DeedKind(crate::node_kind::DeedNodeKind::Tap)
+        crate::NodeKind::DeedKind(crate::node_kind::DeedNodeKind::Untap)
     }
 
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {

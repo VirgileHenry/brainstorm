@@ -285,6 +285,7 @@ pub enum DeedNodeKind {
     PayMana,
     PutCounters,
     Tap,
+    Untap,
 }
 
 #[derive(idris_derive::Idris)]

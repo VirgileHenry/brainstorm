@@ -54,6 +54,31 @@ The user seeds this with the decisions already made.
   halves together if the user judges otherwise.
 - Iteration: 5
 
+## D-004 · `Deed` and `PlayerAction` gain the tap/untap deeds, and `DeedNodeKind` gains `Untap`
+- Why: `boseiju_tree::ability_tree::deed::tap::Tap` and `…::untap::Untap` both
+  already existed, and so did `ParserNode::{Tap,Untap}{Active,Passive}` — but
+  nothing could reach them: `Deed` had a `Tap` variant and no `Untap` one, and
+  `PlayerAction` (the "barrier" enum that says which deeds a player may be
+  instructed to perform) had neither. A tap rule can only produce a node that
+  some rule can consume, so implementing "tap <permanent>" needed:
+  - a `Deed::Untap` variant, so the untap deed can be an event like every other
+    deed (`Deed::Tap` was already there),
+  - `PlayerAction::Tap` and `PlayerAction::Untap`, so both can be imperatives,
+  - a `DeedNodeKind::Untap`, because `Untap::node_id` was returning
+    `DeedNodeKind::Tap` — a copy-paste from `tap.rs` that made an untap deed
+    claim to be a tap deed in the urza exports. Nothing produced an `Untap`
+    node before this iteration, so no exported tree can change meaning;
+    `Untap` is appended last in `DeedNodeKind` so no existing `Idris` id moves.
+  All four are additive: a new enum variant, a new `NodeKind`, nothing removed,
+  renamed or reordered.
+- Evidence: error group `Tap` (527 cards), e.g. "{1}{W}, {T}: Tap target
+  creature. Activate only if you control a creature with flying.",
+  "{T}: Tap target creature with toughness 2 or less.", "Untap all attacking
+  creatures.". "{1}{W}, {T}: Tap target creature.", "Untap all creatures you
+  control." and "{T}: Tap target artifact. Untap target land." all parse end to
+  end after the change and none did before.
+- Iteration: 6
+
 ## D-003 · `PlayerReference` gains a `DefendingPlayer` variant
 - Why: `PlayerSpecifier::DefendingPlayer` lexed fine but had no parser rule at
   all, because there was no tree node it could reduce to: `PlayerReference` had

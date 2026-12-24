@@ -240,6 +240,42 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<active tap deed>" is an active deed */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::TapActive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::DeedActiveForm {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::TapActive { deed }] => Ok(ParserNode::DeedActiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::Tap(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<active untap deed>" is an active deed */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::UntapActive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::DeedActiveForm {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::UntapActive { deed }] => Ok(ParserNode::DeedActiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::Untap(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
     ]
     .into_iter()
 }
