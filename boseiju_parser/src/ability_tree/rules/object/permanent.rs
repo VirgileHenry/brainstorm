@@ -442,6 +442,106 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<active permanent> or <active permanent>" is one among those permanents */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::PermanentActive {
+                    permanent: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::Or {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::PermanentActive {
+                    permanent: Default::default(),
+                }
+                .id(),
+            ]),
+            merged: ParserNode::PermanentActive {
+                permanent: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::PermanentActive { permanent: left },
+                    ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::Or { .. })),
+                    ParserNode::PermanentActive { permanent: right },
+                ] => Ok(ParserNode::PermanentActive {
+                    permanent: one_among_permanents(left, right)?,
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<passive permanent> or <passive permanent>" is one among those permanents */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::PermanentPassive {
+                    permanent: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::Or {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::PermanentPassive {
+                    permanent: Default::default(),
+                }
+                .id(),
+            ]),
+            merged: ParserNode::PermanentPassive {
+                permanent: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::PermanentPassive { permanent: left },
+                    ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::Or { .. })),
+                    ParserNode::PermanentPassive { permanent: right },
+                ] => Ok(ParserNode::PermanentPassive {
+                    permanent: one_among_permanents(left, right)?,
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
     ]
     .into_iter()
+}
+
+/// Builds the "one among" reference of "<permanent> or <permanent>".
+///
+/// Every other object family upscales into a permanent, so this is the rule that
+/// covers the mixed wordings ("~ or another enchantment you control", "another
+/// Dwarf or Equipment you control"): both sides become permanents first.
+///
+/// The rule is binary, so "<a> or <b> or <c>" nests to the left: when the left
+/// hand side already is a one among reference, its alternatives are spliced in
+/// instead of nested, so that every alternative of a single enumeration ends up
+/// as a sibling of the others.
+fn one_among_permanents<Q>(left: &object::Permanent<Q>, right: &object::Permanent<Q>) -> Result<object::Permanent<Q>, &'static str>
+where
+    Q: quantifier::Quantifier,
+{
+    const TOO_MANY: &str = "Too many alternatives for a single one among reference";
+
+    let mut references = boseiju_tree::HeapArrayVec::new();
+    match left {
+        object::Permanent::OneAmong(alternatives) => {
+            for alternative in alternatives.references.iter() {
+                references.try_push(alternative.clone()).map_err(|_| TOO_MANY)?;
+            }
+        }
+        left => references.try_push(left.clone()).map_err(|_| TOO_MANY)?,
+    }
+    references.try_push(right.clone()).map_err(|_| TOO_MANY)?;
+
+    Ok(object::Permanent::OneAmong(object::OneAmong {
+        references,
+        #[cfg(feature = "spanned_tree")]
+        span: left.span().merge(&right.span()),
+    }))
 }

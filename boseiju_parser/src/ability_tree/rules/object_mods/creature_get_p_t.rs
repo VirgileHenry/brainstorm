@@ -41,7 +41,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     ParserNode::CreatureActive { creature },
                     ParserNode::LexerToken(Token::ActionKeyword(intermediate::TensedActionKeyword {
                         token: intermediate::ActionKeyword::Get { .. },
-                        tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                        tense: boseiju_lexer::Tense::BaseForm,
                     })),
                     ParserNode::PowerToughnessModifiers { modifiers },
                 ] => Ok(ParserNode::ObjectModsEffect {

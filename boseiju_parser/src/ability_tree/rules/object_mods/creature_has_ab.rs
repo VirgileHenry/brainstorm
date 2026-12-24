@@ -45,7 +45,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 #[cfg(feature = "spanned_tree")]
                                     span: have_ab_span,
                             },
-                        tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                        tense: boseiju_lexer::Tense::BaseForm,
                     })),
                     ParserNode::Ability { ability },
                 ] => Ok(ParserNode::ObjectModsEffect {
