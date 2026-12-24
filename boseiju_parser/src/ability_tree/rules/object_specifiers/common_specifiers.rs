@@ -77,6 +77,104 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<player> controls" is a control specifier, in the third person singular */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::PlayerActive {
+                    player: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                    token: intermediate::EnglishVerb::Control {
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    },
+                    tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::ControlSpecifier {
+                specifier: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::PlayerActive { player },
+                    ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                        token:
+                            intermediate::EnglishVerb::Control {
+                                #[cfg(feature = "spanned_tree")]
+                                    span: end_span,
+                            },
+                        tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                    })),
+                ] => Ok(ParserNode::ControlSpecifier {
+                    specifier: boseiju_tree::ability_tree::object::specified_object::ControlSpecifier {
+                        controller: player.clone(),
+                        controlled: true,
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(end_span),
+                    },
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<player> doesn't control" is a control specifier, in the third person singular */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::PlayerActive {
+                    player: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                    token: intermediate::EnglishVerb::DoNot {
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    },
+                    tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                    token: intermediate::EnglishVerb::Control {
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::ControlSpecifier {
+                specifier: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::PlayerActive { player },
+                    ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                        token: intermediate::EnglishVerb::DoNot { .. },
+                        tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                    })),
+                    ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                        token:
+                            intermediate::EnglishVerb::Control {
+                                #[cfg(feature = "spanned_tree")]
+                                    span: end_span,
+                            },
+                        tense: boseiju_lexer::Tense::BaseForm,
+                    })),
+                ] => Ok(ParserNode::ControlSpecifier {
+                    specifier: boseiju_tree::ability_tree::object::specified_object::ControlSpecifier {
+                        controller: player.clone(),
+                        controlled: false,
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(end_span),
+                    },
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<player> don't control" is a control specifier */
         ParserRule {
             expanded: RuleLhs::new(&[
