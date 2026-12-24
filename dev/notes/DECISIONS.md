@@ -318,3 +318,44 @@ The user seeds this with the decisions already made.
   not, because the bare verb is fenced into the one-among rule;
   "whenever ~ is destroyed, draw a card." still parses.
 - Iteration: 16
+
+## D-006, update: re-implemented in iteration 17, unchanged in design
+
+- No new D-number: iteration 8 already made and logged this exact decision, its
+  code was reverted with the iteration, and the entry survived. Iteration 17
+  re-implemented it from the entry. Everything D-006 says still holds — new node
+  `deed::lose_life::LoseLife<Q> { player, amount }` copied from `gain_life`,
+  plus `Deed::LoseLife`, `PlayerAction::LoseLife` and `DeedNodeKind::LoseLife`.
+  Four differences from iteration 8's account, all of them smaller rather than
+  larger:
+  - `DeedNodeKind::LoseLife` is appended after `TurnFaceUp` rather than after
+    `Untap`, because D-010 has since put `TurnFaceUp` last. Same reason, same
+    rule: no existing deed id may move, since the urza exports carry those
+    numbers. `Deed::LoseLife` and `PlayerAction::LoseLife` are likewise last in
+    their enums.
+  - `imperative::ImperativeKind::LoseLife`, which D-006 describes as the
+    unreachable older spelling, is **left exactly as it is**. It is reachable
+    only through `rules/imperative/`, which is commented out of
+    `rules/imperative.rs`, so it costs nothing; removing it would be
+    subtractive and would need the user.
+  - Both quantifier forms get a rule, because both wordings occur: the active
+    one is the imperative ("each opponent loses 1 life", "target player loses 1
+    life") and the passive one is the trigger condition ("whenever a player
+    loses 1 life"). That is the same pair `rules/deed/gain_life.rs` has, and the
+    three lifting rules (`active_deeds.rs`, `passive_deeds.rs`,
+    `player_action.rs`) sit beside their gain-life twins.
+  - No implicit-subject rule, deliberately: a sentence-initial "Lose 2 life."
+    has 0 occurrences in the corpus, so the subject is always written and
+    inventing an elided "you" would be wrong. `gain_life.rs` has no such rule
+    either.
+  Losing life is a separate deed from gaining it rather than a signed amount on
+  `GainLife`: the two are distinct game events, and `Number` carries no sign.
+- Evidence, iteration 17: error group `Lose` (384 cards), e.g.
+  "Flying\n{T}: Target player loses 1 life.", "{W}{B}, Pay 1 life: Each opponent
+  loses 1 life.", "At the beginning of your upkeep, each player loses 1 life."
+  The corpus writes "lose(s) <n> life" 1110 times. After the change,
+  "each opponent loses 1 life.", "target player loses 1 life.",
+  "you lose 2 life.", "whenever a player loses 1 life, draw a card." and the
+  whole card "Flying\n{T}: Target player loses 1 life." all parse end to end and
+  none did before; "each opponent gains 1 life." still does.
+- Iteration: 8, re-implemented in 17
