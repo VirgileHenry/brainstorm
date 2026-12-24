@@ -46,7 +46,7 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for TensedKeywordAction {
                     #[cfg(feature = "spanned_tree")]
                     span: span.into(),
                 })),
-                "adapts" => Ok(Tensed::present_participle(KeywordAction {
+                "adapts" => Ok(Tensed::third_person_singular_present(KeywordAction {
                     keyword_action: mtg_data::KeywordAction::Adapt,
                     #[cfg(feature = "spanned_tree")]
                     span: span.into(),
@@ -62,7 +62,7 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for TensedKeywordAction {
                     span: span.into(),
                 })),
                 "blights" => Ok(Tensed::third_person_singular_present(KeywordAction {
-                    keyword_action: mtg_data::KeywordAction::Cast,
+                    keyword_action: mtg_data::KeywordAction::Blight,
                     #[cfg(feature = "spanned_tree")]
                     span: span.into(),
                 })),
