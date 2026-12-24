@@ -467,3 +467,43 @@ The user seeds this with the decisions already made.
   "Put a +1/+1 counter on target creature.", "{T}: Add {G}." and
   "Whenever ~ enters or attacks, draw a card." still do.
 - Iteration: 21
+
+## D-013 · `Deed`, `PlayerAction` and `DeedNodeKind` gain the lose life deed, the mirror of gain life
+- Why: "<player> loses <n> life" had no node and no rule, while
+  "<player> gains <n> life" has both and parses end to end. The two clauses are
+  the same shape over the same children — a player reference and a number — and
+  the lexer already treats them symmetrically: "lose"/"loses"/"lost"/"losing"
+  all give `AmbiguousToken::Lose`, exactly as the gain forms give
+  `AmbiguousToken::Gain`, with no tense attached. So the fix is the gain life
+  family duplicated for the other direction: a new node
+  `deed::lose_life::LoseLife<Q> { player, amount }`, a `Deed::LoseLife`
+  variant, a `PlayerAction::LoseLife` variant and a `DeedNodeKind::LoseLife`,
+  each appended **last** in its enum so that no existing id moves.
+  **A separate node, not a signed amount on `GainLife`.** Reusing `GainLife`
+  with a negated or flagged amount would make every consumer re-read a sign to
+  know which way life moved, and `Number` has no negative form to carry it.
+  Two deeds is what the rest of the tree does for opposite verbs already —
+  `Tap`/`Untap` are two nodes, not one with a direction.
+  **Not `PayLife`.** `pay_life::PayLife` exists, but paying life is a *cost*
+  ("as an additional cost, pay 2 life"), which the player chooses to pay and
+  which can be unpayable; losing life is an effect that simply happens. They
+  are different game actions, and `PayLife` is not generic over the quantifier
+  (it has no player child at all), so it cannot express "each opponent loses 2
+  life".
+  **Both quantifier forms get a rule**, active and passive, exactly as
+  `gain_life.rs` does: the active one for the imperative "target player loses 4
+  life" and the passive one for the event "a player loses 2 life", so that a
+  future trigger over the event has a deed to listen to.
+- Evidence: error group `Lose` (384 cards), e.g. "Target player loses 4 life.",
+  "When this creature enters, target player draws a card and loses 1 life.",
+  "Each opponent loses X life. You gain life equal to the life lost this way."
+  1064 cards in the corpus contain a "loses <n> life"/"lose <n> life" clause.
+  Before the change the group died on the verb: "target player loses 4 life."
+  → `Unexpected token at position 14: "Lose"`, with `DeedGainLifeActive,
+  requiring "Gain"` among the expectations — the parser wanted the other
+  direction. After it, "Target player loses 4 life.", "Each opponent loses 2
+  life.", "You lose 1 life.", "Each opponent loses X life." and
+  "When this creature enters, each opponent loses 1 life." all parse end to
+  end, and "Target player gains 4 life." and "{G}: Destroy this creature."
+  still do.
+- Iteration: 22

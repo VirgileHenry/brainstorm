@@ -290,6 +290,7 @@ pub enum DeedNodeKind {
     Untap,
     /* appended last so that no existing deed node kind id moves */
     TurnFaceUp,
+    LoseLife,
 }
 
 #[derive(idris_derive::Idris)]

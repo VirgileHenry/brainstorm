@@ -25,6 +25,7 @@ pub enum PlayerAction {
     Search(crate::ability_tree::deed::search::SearchActive),
     Tap(crate::ability_tree::deed::tap::TapActive),
     Untap(crate::ability_tree::deed::untap::UntapActive),
+    LoseLife(crate::ability_tree::deed::lose_life::LoseLifeActive),
 }
 
 impl Node for PlayerAction {
@@ -49,6 +50,7 @@ impl Node for PlayerAction {
             Self::Search(child) => children.push(child as &dyn Node),
             Self::Tap(child) => children.push(child as &dyn Node),
             Self::Untap(child) => children.push(child as &dyn Node),
+            Self::LoseLife(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -72,6 +74,7 @@ impl Node for PlayerAction {
             Self::Search(child) => child.display(out)?,
             Self::Tap(child) => child.display(out)?,
             Self::Untap(child) => child.display(out)?,
+            Self::LoseLife(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -100,6 +103,7 @@ impl boseiju_span::Spanned for PlayerAction {
             Self::Search(child) => child.span(),
             Self::Tap(child) => child.span(),
             Self::Untap(child) => child.span(),
+            Self::LoseLife(child) => child.span(),
         }
     }
 }

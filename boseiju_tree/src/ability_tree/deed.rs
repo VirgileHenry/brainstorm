@@ -10,6 +10,7 @@ pub mod discard;
 pub mod draw;
 pub mod etb;
 pub mod gain_life;
+pub mod lose_life;
 pub mod move_card;
 pub mod pay_life;
 pub mod pay_mana;
@@ -57,6 +58,7 @@ where
     /// "whenever ~ enters or attacks".
     OneAmong(crate::ability_tree::object::OneAmong<Self>),
     TurnFaceUp(turn_face_up::TurnFaceUp<F::Quantifier>),
+    LoseLife(lose_life::LoseLife<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -90,6 +92,7 @@ where
             Self::Untap(child) => children.push(child as &dyn Node),
             Self::OneAmong(child) => children.push(child as &dyn Node),
             Self::TurnFaceUp(child) => children.push(child as &dyn Node),
+            Self::LoseLife(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -119,6 +122,7 @@ where
             Self::Untap(child) => child.display(out)?,
             Self::OneAmong(child) => child.display(out)?,
             Self::TurnFaceUp(child) => child.display(out)?,
+            Self::LoseLife(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -156,6 +160,7 @@ where
             Self::Untap(child) => child.span(),
             Self::OneAmong(child) => child.span(),
             Self::TurnFaceUp(child) => child.span(),
+            Self::LoseLife(child) => child.span(),
         }
     }
 }
