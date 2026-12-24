@@ -1,5 +1,7 @@
+mod number_of_active_permanents;
 mod number_of_permanents;
 
+pub use number_of_active_permanents::NumberOfActivePermanents;
 pub use number_of_permanents::NumberOfPermanents;
 
 use crate::MAX_CHILDREN_PER_NODE;
@@ -10,6 +12,7 @@ use crate::Node;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GameStateNumber {
     NumberOfPermanents(NumberOfPermanents),
+    NumberOfActivePermanents(NumberOfActivePermanents),
 }
 
 impl Node for GameStateNumber {
@@ -21,6 +24,7 @@ impl Node for GameStateNumber {
         let mut children = arrayvec::ArrayVec::new_const();
         match self {
             Self::NumberOfPermanents(child) => children.push(child as &dyn Node),
+            Self::NumberOfActivePermanents(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -31,6 +35,7 @@ impl Node for GameStateNumber {
         out.push_final_branch()?;
         match self {
             Self::NumberOfPermanents(child) => child.display(out)?,
+            Self::NumberOfActivePermanents(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -46,6 +51,7 @@ impl boseiju_span::Spanned for GameStateNumber {
     fn span(&self) -> boseiju_span::Span {
         match self {
             Self::NumberOfPermanents(child) => child.span(),
+            Self::NumberOfActivePermanents(child) => child.span(),
         }
     }
 }

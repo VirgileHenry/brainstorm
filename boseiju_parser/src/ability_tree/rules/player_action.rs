@@ -1,3 +1,4 @@
+mod for_each;
 mod generate_continuous_effect;
 mod modal;
 
@@ -245,6 +246,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
+    .chain(for_each::rules())
     .chain(generate_continuous_effect::rules())
     .chain(modal::rules())
 }

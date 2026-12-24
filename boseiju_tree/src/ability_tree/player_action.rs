@@ -1,3 +1,4 @@
+pub mod for_each;
 pub mod generate_continuous_effect;
 pub mod modal;
 
@@ -26,6 +27,7 @@ pub enum PlayerAction {
     Tap(crate::ability_tree::deed::tap::TapActive),
     Untap(crate::ability_tree::deed::untap::UntapActive),
     LoseLife(crate::ability_tree::deed::lose_life::LoseLifeActive),
+    ForEach(for_each::ForEachAction),
 }
 
 impl Node for PlayerAction {
@@ -51,6 +53,7 @@ impl Node for PlayerAction {
             Self::Tap(child) => children.push(child as &dyn Node),
             Self::Untap(child) => children.push(child as &dyn Node),
             Self::LoseLife(child) => children.push(child as &dyn Node),
+            Self::ForEach(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -75,6 +78,7 @@ impl Node for PlayerAction {
             Self::Tap(child) => child.display(out)?,
             Self::Untap(child) => child.display(out)?,
             Self::LoseLife(child) => child.display(out)?,
+            Self::ForEach(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -104,6 +108,7 @@ impl boseiju_span::Spanned for PlayerAction {
             Self::Tap(child) => child.span(),
             Self::Untap(child) => child.span(),
             Self::LoseLife(child) => child.span(),
+            Self::ForEach(child) => child.span(),
         }
     }
 }

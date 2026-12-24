@@ -507,3 +507,72 @@ The user seeds this with the decisions already made.
   end, and "Target player gains 4 life." and "{G}: Destroy this creature."
   still do.
 - Iteration: 22
+
+## D-011, update: re-implemented in iteration 23, with two changes that make the diff strictly additive
+
+- No new D-number: iteration 18 already made and logged this decision, its code
+  was reverted with the iteration, and the entry survived. The core of D-011 is
+  re-taken unchanged, because its argument still holds: "for each <object>" is
+  written once per sentence and modifies whatever action precedes it, so it
+  belongs on `PlayerAction` — the first node every active deed passes through on
+  the live `Deed<Kind>Active -> PlayerAction -> Imperative -> ImperativeList ->
+  Statement` chain — as a new node
+  `player_action::for_each::ForEachAction` plus a `PlayerAction::ForEach`
+  variant appended last. Attaching it to the amount inside each deed instead
+  would be one structural change per deed for one English phrase.
+  Two things differ from iteration 18's account, both so that nothing existing
+  is repurposed:
+  - **A new `NodeKind::ForEachAction`, not the dead `ForEachImperative` id.**
+    D-011 reused `NodeKind::ForEachImperative`, which belongs to the abandoned
+    imperative design and is compiled but unreachable. Handing an existing
+    variant's id to a different node is a rename of an existing node in all but
+    spelling, and renames are the user's call; minting a variant at the end of
+    `NodeKind` moves no existing id and costs nothing, since the id is only ever
+    read through `Idris`. `ForEachImperative` is left exactly where it is, still
+    unused.
+  - **`count` is a `GameStateNumber`, not a bare `ActivePermanent`.** D-011
+    rejected the `GameStateNumber` carrier because its only variant,
+    `NumberOfPermanents`, holds a `PassivePermanent` while "each Elf you
+    control" is actively quantified — "each" lexes as `CountSpecifier::All`,
+    which `rules/quantifier.rs` turns into an `ActiveQuantifier::All` only.
+    The observation is right and the conversion really does not exist, but the
+    conclusion does not follow: a *new*
+    `GameStateNumber::NumberOfActivePermanents` variant, holding the
+    `ActivePermanent` the grammar actually produces, is additive and keeps the
+    extensible carrier. That matters because "for each card in your graveyard",
+    "for each color of mana spent to cast it" and "for each +1/+1 counter on it"
+    are the same phrase over a different noun: with a `GameStateNumber` child
+    each of them is one more variant on `GameStateNumber` and no change at all
+    to `ForEachAction`, whereas with an `ActivePermanent` child each of them
+    would have to change `ForEachAction`'s own child type — a structural change
+    needing the user, once per noun. It also makes "for each <object>" and
+    "where X is the number of <object>" count through the same node, which is
+    what the rules say they do.
+    The cost is that `GameStateNumber` now spells one concept twice, once per
+    quantifier family, exactly as `DamageReceiver` does since D-008. See P-005:
+    the two should collapse into a single `NumberOfPermanents<Q>`, which is not
+    an additive change.
+  Only the permanent form of the counted noun has a rule; the nouns listed above
+  are the obvious next ones, and each needs its own reference node in the rule.
+- Evidence: error group `For` (543 cards, the largest), e.g.
+  "You gain 1 life for each creature you control.",
+  "{T}: Add {G} for each creature with power 4 or greater you control.",
+  "This creature enters with a +1/+1 counter on it for each creature card in
+  your graveyard." Before the change the group died on the preposition:
+  "you gain 1 life for each creature you control." →
+  `Unexpected token at position 16: "For"`, with only `AbilityTree`,
+  `ImperativeList` and `Statement` requiring a `Dot` among the expectations —
+  i.e. the parser had a finished sentence and no way to continue it. After it,
+  "You gain 1 life for each creature you control.",
+  "{T}: Add {G} for each Elf you control.",
+  "Target creature gets +1/+1 until end of turn for each Elf you control." and
+  the whole card "Put a +1/+1 counter on each creature you control. You gain 1
+  life for each creature you control." all parse end to end, and
+  "Search your library for a creature card.",
+  "Search your library for an artifact card.",
+  "Put a +1/+1 counter on each creature you control." and
+  "Whenever this creature enters or attacks, draw a card." still do — in
+  particular the search rule still wins over the new one on the
+  "search <zone> **for** <card>" wording, because that card reference is
+  passively quantified and the new rule only takes an active one.
+- Iteration: 23

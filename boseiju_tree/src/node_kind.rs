@@ -271,6 +271,8 @@ pub enum NodeKind {
     ZoneReferenceExile,
     ZoneReferenceOwnedZone,
     ZoneReferenceTheBattlefield,
+    ForEachAction,
+    NumberOfActivePermanents,
 }
 
 #[derive(idris_derive::Idris)]
