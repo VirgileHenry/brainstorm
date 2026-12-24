@@ -1,11 +1,15 @@
+mod creature_has_state;
 mod event_occured;
 mod object_is_of_kind;
+mod permanent_has_state;
 mod player_controls_permanent;
 mod stack_object_has_state;
 mod this_is_your_turn;
 
+pub use creature_has_state::ConditionCreatureHasState;
 pub use event_occured::ConditionEventOccured;
 pub use object_is_of_kind::ConditionCreatureMatchSpecifier;
+pub use permanent_has_state::ConditionPermanentHasState;
 pub use player_controls_permanent::ConditionPlayerControlsPermanent;
 pub use stack_object_has_state::ConditionStackObjectHasState;
 pub use this_is_your_turn::ConditionThisIsYourTurn;
@@ -178,8 +182,10 @@ impl Default for ConditionalUnless {
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Condition {
+    CreatureHasState(ConditionCreatureHasState),
     EventOccured(ConditionEventOccured),
     ObjectMatchSpecifiers(ConditionCreatureMatchSpecifier),
+    PermanentHasState(ConditionPermanentHasState),
     PlayerControlsObject(ConditionPlayerControlsPermanent),
     StackObjectHasState(ConditionStackObjectHasState),
     ThisIsYourTurn(ConditionThisIsYourTurn),
@@ -193,8 +199,10 @@ impl Node for Condition {
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
         let mut children = arrayvec::ArrayVec::new_const();
         match self {
+            Self::CreatureHasState(child) => children.push(child as &dyn Node),
             Self::EventOccured(child) => children.push(child as &dyn Node),
             Self::ObjectMatchSpecifiers(child) => children.push(child as &dyn Node),
+            Self::PermanentHasState(child) => children.push(child as &dyn Node),
             Self::PlayerControlsObject(child) => children.push(child as &dyn Node),
             Self::StackObjectHasState(child) => children.push(child as &dyn Node),
             Self::ThisIsYourTurn(child) => children.push(child as &dyn Node),
@@ -207,8 +215,10 @@ impl Node for Condition {
         write!(out, "condition:")?;
         out.push_final_branch()?;
         match self {
+            Self::CreatureHasState(child) => child.display(out)?,
             Self::EventOccured(child) => child.display(out)?,
             Self::ObjectMatchSpecifiers(child) => child.display(out)?,
+            Self::PermanentHasState(child) => child.display(out)?,
             Self::PlayerControlsObject(child) => child.display(out)?,
             Self::StackObjectHasState(child) => child.display(out)?,
             Self::ThisIsYourTurn(child) => child.display(out)?,
@@ -226,8 +236,10 @@ impl Node for Condition {
 impl boseiju_span::Spanned for Condition {
     fn span(&self) -> boseiju_span::Span {
         match self {
+            Self::CreatureHasState(child) => child.span(),
             Self::EventOccured(child) => child.span(),
             Self::ObjectMatchSpecifiers(child) => child.span(),
+            Self::PermanentHasState(child) => child.span(),
             Self::PlayerControlsObject(child) => child.span(),
             Self::StackObjectHasState(child) => child.span(),
             Self::ThisIsYourTurn(child) => child.span(),

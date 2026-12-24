@@ -1,12 +1,44 @@
+mod creature_has_state;
 mod creature_match_specifier;
 mod event_occured;
+mod permanent_has_state;
 mod player_control_permanent;
 mod stack_object_has_state;
 
+use crate::ParserNode;
+use boseiju_lexer::Token;
+use boseiju_lexer::intermediate;
+use idris::Idris;
+
+/// The copulas a "<object> is <state>" condition can be written with: the explicit
+/// "is", and the "'s" contraction the oracle text uses in "as long as it's tapped".
+///
+/// Both reduce to the same condition, so the state rules below are declared once per
+/// copula and share a single reduction.
+fn copula_ids() -> [usize; 2] {
+    [
+        ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+            token: intermediate::EnglishVerb::Be {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+            tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+        }))
+        .id(),
+        ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::ApostropheS {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }))
+        .id(),
+    ]
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
+        creature_has_state::rules().collect::<Vec<_>>(),
         creature_match_specifier::rules().collect::<Vec<_>>(),
         event_occured::rules().collect::<Vec<_>>(),
+        permanent_has_state::rules().collect::<Vec<_>>(),
         player_control_permanent::rules().collect::<Vec<_>>(),
         stack_object_has_state::rules().collect::<Vec<_>>(),
     ]

@@ -94,3 +94,30 @@ The user seeds this with the decisions already made.
   "This creature can't be blocked as long as defending player controls an
   Island." parses end to end after the change and did not before.
 - Iteration: 5
+
+## D-005 · `Condition` gains "<permanent> is <state>" and "<creature> is <state>" variants
+- Why: `Condition` could say that a *spell* has a state
+  (`ConditionStackObjectHasState`, "if it is countered") but nothing could say
+  that a permanent or a creature has one, so every "as long as it's attacking"
+  / "as long as it's untapped" wording was unparsable at the state token. The
+  pieces already existed on the event side — `state::PermanentState`
+  (Tapped/Untapped/Targeted), `state::CreatureState`
+  (Attacking/Blocking/Equipped) and the `PermanentGainsStateEvent` /
+  `CreatureGainsStateEvent` pair that consumes them — so the missing half was
+  only the condition node. Two nodes rather than one, mirroring that event
+  split, because the two state enums are distinct types: a permanent cannot be
+  "blocking" and a state node has to name which family it belongs to.
+  Both carry `has_state: bool` exactly like `ConditionStackObjectHasState`, so
+  the negated wording ("as long as it isn't tapped") is a rule away rather than
+  another node. Additive: two new node types, two new `NodeKind` variants, two
+  new variants on the `Condition` enum, nothing removed, renamed or reordered.
+  The objects are *passive* per D-002: in "as long as it's attacking" the
+  creature is only described, not acted upon.
+- Evidence: error groups `Attacking` and `Untapped` inside the `as long as`
+  family — "as long as it's attacking" (20 cards), "it's untapped" (9),
+  "it's blocking" (4). "This creature gets +1/+0 as long as it's attacking.",
+  "… as long as it's untapped.", "… as long as it's blocking." and
+  "As long as it's untapped, this creature has flying." all parse end to end
+  after the change and none did before. The same rules fire in every other
+  `Condition` context (`if …,`, `unless`, triggered conditions, `may`).
+- Iteration: 7
