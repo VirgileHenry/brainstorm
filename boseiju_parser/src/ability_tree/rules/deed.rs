@@ -35,6 +35,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         move_card::rules().collect::<Vec<_>>(),
         put_counters::rules().collect::<Vec<_>>(),
         sacrifice::rules().collect::<Vec<_>>(),
+        search::rules().collect::<Vec<_>>(),
     ]
     .into_iter()
     .flatten()

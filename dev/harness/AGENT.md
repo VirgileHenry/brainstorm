@@ -101,9 +101,45 @@ every span field and every span merge goes inside
 crates alone to check the feature-off arms too.
 
 **A new rule module must be registered in two places**: `mod foo;` plus an entry
-in the parent's `rules()` list. `rules/deed/search.rs` is currently declared but
-missing from `deed::rules()`, which is why nothing it contains would take
-effect — check the parent list when a rule you added seems to do nothing.
+in the parent's `rules()` list. Missing the second is the classic failure — the
+module compiles, the rules are never consulted, and nothing happens. Check both
+lists when a rule you added seems to do nothing, and remember the reverse trap:
+a file under `rules/` that is *not* in its parent's `mod` list is dead code, so a
+grep hit there is not proof the rule is live.
+
+## Changing the tree
+
+`boseiju_tree` is yours to change, and some fixes genuinely need it: a rule can
+only produce a node that exists, and squeezing a new meaning into a node that
+cannot carry it loses information silently.
+
+Nothing read-only breaks when you do. Every consumer outside the three editable
+crates walks the tree through the `Node` trait — `children()`, `node_tag()`,
+`data()` — and never matches on a concrete node type: the webdemo renders
+`&dyn Node`, the urza exports serialise it, and the oracle binaries only look at
+whether `parse_card` returned `Ok`. So node shape is not load-bearing anywhere
+you cannot see.
+
+**Additive changes are yours to make.** Add a `## D-nnn` entry to
+`dev/notes/DECISIONS.md` saying what and why, then make the change:
+
+- a new node type
+- a new `NodeKind` variant
+- a new variant on an existing node enum
+- a new child on an existing node, up to `MAX_CHILDREN_PER_NODE` (12)
+
+**Subtractive and structural changes still need the user.** File a `## P-nnn`
+entry in `dev/notes/PROPOSALS.md` with the error group and example cards, then
+work around it or move on:
+
+- removing or renaming an existing node, variant or child
+- changing the meaning or order of an existing node's children, which other
+  rules already depend on
+- the `Node` trait itself, or raising `MAX_CHILDREN_PER_NODE`
+
+A new node needs the same span discipline as a new rule: every span field and
+every span merge inside `#[cfg(feature = "spanned_tree")]`, so both feature
+configurations compile.
 
 ## How to investigate
 
@@ -165,7 +201,8 @@ module of the same name under `rules/` is where the fix goes.
 - Node ids always come from `ParserNode::Variant { .. }.id()`, never from a
   literal number.
 - Read `dev/notes/DECISIONS.md` before changing a design, and log every new
-  design decision there.
+  design decision there. Additive tree changes are allowed and belong in
+  DECISIONS.md; subtractive ones go to PROPOSALS.md. See "Changing the tree".
 
 ## A good fix and a bad fix
 

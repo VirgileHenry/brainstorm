@@ -40,7 +40,8 @@ BRANCH_PREFIX=dev
 
 # Limits
 MAX_ITERS=${MAX_ITERS:-200}        # iterations per run of loop.sh
-STALL_LIMIT=${STALL_LIMIT:-8}      # stop after this many iterations with no gain
+STALL_LIMIT=${STALL_LIMIT:-8}      # stop after this many iterations with no gain in
+                                   # either cards parsed or parser frontier
 WORKER_TURNS=${WORKER_TURNS:-80}   # keep in sync with the Budget section of PROMPT_WORKER.md
 REVIEWER_TURNS=${REVIEWER_TURNS:-30}
 SESSION_TIMEOUT=${SESSION_TIMEOUT:-45m}

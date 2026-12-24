@@ -5,6 +5,13 @@
 # One fresh Claude Code session per iteration, then gate.sh decides whether the
 # iteration is kept. A rejected iteration is hard-reset away, so this refuses to
 # run anywhere but a branch named "$BRANCH_PREFIX*".
+#
+# To stop it:
+#   - Ctrl-C            kills the running session and exits without grading it
+#   - Ctrl-C twice      forces the default action, immediately
+#   - touch dev/state/STOP   from another terminal; it stops at the next safe
+#                       point, which is the only way out that does not need the
+#                       foreground while a 45 minute session holds it
 
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -30,6 +37,18 @@ done
   exit 1
 }
 
+# The agent commits from inside the sandbox. A sandbox without a git identity
+# cannot, so every iteration ends with a dirty tree and is rejected for
+# "uncommitted changes left" -- 45 minutes of work at a time, which is exactly
+# what happened to iterations 1, 2 and 3. Check it once, here, where it costs a
+# second, rather than per iteration where it costs a session.
+if ! ident=$($H/sandbox.sh git var GIT_AUTHOR_IDENT 2>&1); then
+  echo "loop.sh: git has no usable identity inside the sandbox:" >&2
+  echo "$ident" | sed 's/^/  /' >&2
+  exit 1
+fi
+echo "sandbox git identity: $ident"
+
 # This loop commits to HEAD and runs `git reset --hard` + `git clean -fd` on
 # every rejection. Do not let it do that to a branch you are working on.
 branch=$(git rev-parse --abbrev-ref HEAD)
@@ -49,6 +68,51 @@ esac
 }
 
 mkdir -p "$S/logs"
+
+# --- How to get out of the loop -----------------------------------------
+#
+# Ctrl-C used to kill only the current session, never the loop: the session ran
+# under `timeout`, which puts it in its own process group so terminal signals
+# never reached it, and the `|| true` on that line swallowed the exit code the
+# signal produced -- so the loop read a Ctrl-C as "the session is over" and
+# walked straight on to the gate and then to the next iteration.
+#
+# Now the session runs as a background job and the loop sits in `wait`, which
+# bash interrupts to run a trap. The handler kills the session's process group
+# and sets a flag that every step below checks.
+interrupted=0
+session_pid=
+
+on_signal() {
+  interrupted=1
+  echo >&2
+  echo "loop.sh: interrupted. Stopping; press Ctrl-C again to force." >&2
+  if [[ -n $session_pid ]]; then
+    # `timeout` is its own process group leader, so the negative pid reaches
+    # the sandbox and the session inside it, not just the timeout wrapper.
+    kill -TERM -- "-$session_pid" 2>/dev/null || kill -TERM "$session_pid" 2>/dev/null || true
+  fi
+  # Restore the default action so a second Ctrl-C is not swallowed by this.
+  trap - INT TERM
+}
+trap on_signal INT TERM
+
+# The out-of-band stop: `touch dev/state/STOP` from any other terminal.
+STOP=$S/STOP
+rm -f "$STOP"
+
+stop_requested() {
+  # Written as plain ifs on purpose: `(( interrupted )) && return 0` is a failing
+  # && list when the flag is 0, which `set -e` would act on if this were ever
+  # called outside a condition.
+  if (( interrupted )); then return 0; fi
+  if [[ -e $STOP ]]; then
+    rm -f "$STOP"
+    echo "loop.sh: $STOP was created, stopping."
+    return 0
+  fi
+  return 1
+}
 
 # The card-name list for gate.sh step 3. Rebuilt whenever the corpus is newer.
 #
@@ -83,25 +147,61 @@ cargo build --release
 $H/run_oracle.sh
 count=$(./target/release/card_count)
 echo "$count" > "$S/baseline_count.txt"
-echo "baseline: $count cards fully parsed"
+
+# The second progress signal. card_count answers "how many cards parse", which
+# is the goal but a coarse one: most cards need several errors fixed before the
+# count moves at all, so an iteration that genuinely advanced reads as a stall.
+# parse_frontier sums how far into its text the parser got on every card that
+# still fails, so fixing the first of three blockers shows up immediately.
+frontier=$(./target/release/parse_frontier)
+echo "baseline: $count cards fully parsed, frontier $frontier"
 
 stall=0
 start=$(( $( [[ -f $S/history.jsonl ]] && wc -l < "$S/history.jsonl" || echo 0) + 1 ))
 
 for (( i = start; i < start + MAX_ITERS; i++ )); do
+  stop_requested && { echo "loop.sh: stopping before iteration $i."; exit 0; }
+
   base=$(git rev-parse HEAD)
   before=$count
+  frontier_before=$frontier
 
   # require_notes.sh blocks the session from stopping until NOTES.md is newer
   # than this file.
   touch "$S/iter_start"
 
-  # The prompt: architecture, this session's task, then the current error lists.
+  # The previous iteration's plan, injected as this session's starting target.
+  #
+  # Fixing one card usually takes several rules, found over several iterations,
+  # and the agent that just hit the wall knows best what comes next -- its
+  # "Next iteration should" is the most informed sentence in the whole harness.
+  # It used to be left for the next agent to find by reading NOTES.md, so every
+  # session restarted from the top of the error list and three of them in a row
+  # independently rediscovered the same fix. Hand it over explicitly instead.
+  plan=$(awk '
+    /^## / { if (cap) { out = buf; cap = 0 } }
+    /^- Next iteration should:/ { cap = 1; buf = "" }
+    cap { buf = buf $0 "\n" }
+    END { if (cap) out = buf; printf "%s", out }
+  ' "$NOTES")
+
+  # The prompt: architecture, this session's task, the handover, then the
+  # current error lists.
   {
     cat "$H/AGENT.md"
     echo
     cat "$H/PROMPT_WORKER.md"
     echo
+    if [[ -n $plan ]]; then
+      echo "### Handover from the previous iteration"
+      echo
+      echo "This is where the last session stopped and what it judged to come"
+      echo "next. Start here unless the error lists below show it is no longer"
+      echo "the biggest group, and say in your notes which you chose and why."
+      echo
+      echo "$plan"
+      echo
+    fi
     echo "### Missing tokens (lexer)"
     cat "$S/missing_tokens.txt"
     echo
@@ -109,12 +209,45 @@ for (( i = start; i < start + MAX_ITERS; i++ )); do
     cat "$S/missing_nodes.txt"
   } > "$S/prompt.md"
 
+  # Backgrounded on purpose: `wait` is a point where bash will run the INT trap,
+  # so Ctrl-C reaches on_signal immediately instead of after the session ends.
   timeout "$SESSION_TIMEOUT" $H/sandbox.sh claude -p "$(cat "$S/prompt.md")" \
     --settings "$H/claude-settings.json" \
     --permission-mode acceptEdits \
     --max-turns "$WORKER_TURNS" \
     --output-format stream-json --verbose \
-    > "$S/logs/$i.jsonl" 2>&1 || true
+    > "$S/logs/$i.jsonl" 2>&1 &
+  session_pid=$!
+
+  set +e
+  wait "$session_pid"
+  session_rc=$?
+  set -e
+  session_pid=
+
+  # 130 = SIGINT, 143 = SIGTERM: you stopped this session, so do not grade it.
+  # Its tree is whatever it had half-written, and judging that would be noise.
+  # The working tree is left exactly as it is, for you to look at.
+  if (( session_rc == 130 || session_rc == 143 )) || stop_requested; then
+    echo "iteration $i: interrupted, not graded. The working tree is left as it is:"
+    git status --porcelain | sed 's/^/  /'
+    echo "Commit or 'git reset --hard $base && git clean -fd' before running the loop again."
+    exit 130
+  fi
+
+  # A session that forgot `git commit` used to be rejected for "uncommitted
+  # changes left" and hard-reset away. That is how iterations 1, 2 and 3 each
+  # lost a working, debug-verified fix to a bookkeeping slip. Commit the
+  # leftovers and let the gate judge the code: every other check still applies
+  # to the result, so this forgives the bookkeeping, not the code.
+  if [[ -n $(git status --porcelain) ]]; then
+    git add -A
+    git commit -qm "wip(iter $i): leftovers committed by the harness
+
+The session ended without committing these. They are committed here so the gate
+grades the code instead of discarding it."
+    echo "iteration $i: the session left changes uncommitted; committed them"
+  fi
 
   # A session that left the tree unbuildable is rejected without paying for the
   # reviewer: gate.sh would reject it anyway, three corpus passes later.
@@ -128,12 +261,28 @@ for (( i = start; i < start + MAX_ITERS; i++ )); do
   fi
 
   if [[ $verdict == rejected ]]; then
-    # Keep the session's notes, drop its code.
-    notes=$(git diff "$base" -- "$NOTES" | grep '^+[^+]' | cut -c2- || true)
+    # Keep the whole of dev/notes/, drop the code.
+    #
+    # Only NOTES.md used to survive, by grepping its diff out before the reset.
+    # PROPOSALS.md and DECISIONS.md went with the code -- so iteration 3 opened
+    # to an empty PROPOSALS.md even though iterations 1 and 2 had each filed the
+    # same proposal into it, and each wasted part of a session rediscovering it.
+    # PROPOSALS.md is a worker's only channel to the user and DECISIONS.md is how
+    # the next worker learns which designs are already settled: both have to
+    # outlive a rejection or they are write-only.
+    keep=$(mktemp -d)
+    cp -a dev/notes/. "$keep/"
     git reset -q --hard "$base"
     git clean -qfd
-    { echo; echo "## Iteration $i · REJECTED: $(cat "$S/gate_reason.txt")"; echo "$notes"; } >> "$NOTES"
-    git add "$NOTES"
+    cp -a "$keep/." dev/notes/
+    rm -rf "$keep"
+    {
+      echo
+      echo "## Iteration $i · REJECTED: $(cat "$S/gate_reason.txt")"
+      echo "Iteration $i's code was reverted. Its notes, proposals and decisions were kept;"
+      echo "its own entry is above."
+    } >> "$NOTES"
+    git add dev/notes
     git commit -qm "harness: log rejected iteration $i"
     # Back to the accepted tree, so the oracle below measures that and not the
     # rejected build.
@@ -145,10 +294,14 @@ for (( i = start; i < start + MAX_ITERS; i++ )); do
   after=$(./target/release/card_count)
   echo "$after" > "$S/baseline_count.txt"
   count=$after
+  frontier=$(./target/release/parse_frontier)
 
-  echo "{\"iter\":$i,\"before\":$before,\"after\":$after,\"verdict\":\"$verdict\",\"time\":\"$(date -Is)\"}" >> "$S/history.jsonl"
-  echo "iteration $i: $verdict, $before -> $after"
+  echo "{\"iter\":$i,\"before\":$before,\"after\":$after,\"frontier_before\":$frontier_before,\"frontier\":$frontier,\"verdict\":\"$verdict\",\"time\":\"$(date -Is)\"}" >> "$S/history.jsonl"
+  echo "iteration $i: $verdict, $before -> $after cards, frontier $frontier_before -> $frontier"
 
-  if (( after > before )); then stall=0; else stall=$((stall + 1)); fi
-  if (( stall >= STALL_LIMIT )); then echo "No gain in $STALL_LIMIT iterations, stopping."; break; fi
+  # Either signal counts as progress. A card usually needs several rules before
+  # it parses at all, so an iteration that moved the frontier and not the count
+  # did real work and must not spend one of STALL_LIMIT's lives.
+  if (( after > before || frontier > frontier_before )); then stall=0; else stall=$((stall + 1)); fi
+  if (( stall >= STALL_LIMIT )); then echo "No gain in cards or frontier for $STALL_LIMIT iterations, stopping."; break; fi
 done

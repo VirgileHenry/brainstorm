@@ -38,12 +38,29 @@ parsed, Oracle text lexed, fully parsed. One pass is about 20 seconds over
 `run_oracle.sh` writes the two lists the worker is given (`missing_tokens.txt`,
 `missing_nodes.txt`) plus a timestamped coverage table. The gate's ratchet is
 `card_count`, a single integer: the number of fully parsed cards, which may
-never drop.
+never drop. It does not have to rise — a zero-gain iteration is accepted.
+
+That matters, because a card almost never goes from failing to parsing in one
+iteration. Its text has several blockers; fixing the first leaves it failing on
+the second, and `card_count` does not move until the last one falls. So the loop
+also tracks `parse_frontier`: for every card, how far into its text the pipeline
+got, summed over the corpus. Fixing the first of three blockers moves that
+immediately.
+
+The two are not interchangeable. `card_count` is the goal and the ratchet.
+`parse_frontier` is a heuristic, and it reads positions out of error values that
+live in agent-editable code, so it is only wired to the stall counter: an
+iteration counts as progress if *either* number improved, and `parse_frontier`
+can never accept something `card_count` rejects.
 
 ## Setup
 
 1. `nix-shell dev/shell.nix`, then
    `chmod +x dev/harness/*.sh dev/harness/hooks/*.sh`.
+   Check that git has an identity: `git config user.name` and
+   `git config user.email` must both print something. The agent commits from
+   inside the sandbox, and a sandbox that cannot commit fails every iteration at
+   the last step. `loop.sh` checks this before the first iteration.
 2. Fetch the corpus if you don't have it: `python3 mtg_cardbase/data_fetcher.py`.
 3. Read `config.sh`. Every path in `PROTECTED` must exist — `sandbox.sh` mounts
    each one read-only and bubblewrap refuses to start on a missing path, which
@@ -71,6 +88,18 @@ dev/harness/loop.sh                    # overnight
 
 Iteration numbers continue across runs. Logs: `dev/state/logs/<n>.jsonl`.
 
+To stop it:
+
+```
+Ctrl-C                   kill the running session and exit without grading it
+Ctrl-C twice             force, immediately
+touch dev/state/STOP     stop at the next safe point, from any other terminal
+```
+
+A Ctrl-C leaves the working tree exactly as the session left it, so you can look
+at what it was doing. `loop.sh` needs a clean tree to start, so commit it or
+`git reset --hard && git clean -fd` before the next run.
+
 The first thing `loop.sh` does is build `dev/state/card_names.txt` from the
 corpus (a few seconds), then measure the baseline. It rebuilds the name list
 whenever `cards.jsonl` is newer.
@@ -83,7 +112,10 @@ whenever `cards.jsonl` is newer.
 - `dev/state/coverage/`: the snapshots are kept, so `diff` two of them to see
   which categories moved
 - a run of rejections with the same `gate_reason` means the harness is fighting
-  the agent, not the agent fighting the parser — fix the harness
+  the agent, not the agent fighting the parser — fix the harness. This has
+  happened: iterations 1-3 each wrote a good fix and each was rejected for
+  "uncommitted changes left", because the sandbox had no git identity and no
+  agent could commit at all. Check `gate_reason` before you read the diff.
 - update `AGENT.md` when the architecture moved or an agent keeps making the
   same mistake: one line per observed problem
 
@@ -110,6 +142,24 @@ one another card actually refers to — is not enforced here. Checking it would
 mean re-running `preprocess` over the corpus (post-`preprocess` entries contain
 `~` and have commas stripped, so a raw corpus grep gives false rejections). It is
 stated in `AGENT.md` and checked by the reviewer instead.
+
+## What survives a rejection
+
+A rejected iteration is hard-reset away, with two exceptions.
+
+`dev/notes/` is restored wholesale afterwards, so `NOTES.md`, `DECISIONS.md` and
+`PROPOSALS.md` all outlive the code that was reverted. They have to: PROPOSALS is
+a worker's only channel to you, DECISIONS is how the next worker learns which
+designs are already settled, and NOTES is the handover. Earlier only NOTES.md
+survived, and two iterations filed the same proposal into a file that was wiped
+each time. One consequence: nothing enforces that a worker only *appends* to
+these, so an iteration could in principle rewrite them — `git log -p dev/notes/`
+if an entry you remember goes missing.
+
+Uncommitted changes are committed rather than discarded. A session that forgot
+`git commit` used to lose everything it wrote to a bookkeeping slip; now the
+harness commits the leftovers as `wip(iter <n>): …` and lets the gate judge the
+code. Every other check still applies to the result.
 
 ## Caps
 

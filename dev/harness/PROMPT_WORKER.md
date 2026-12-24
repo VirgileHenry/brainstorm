@@ -6,23 +6,30 @@ your work and a fresh session starts with a new error list. You do NOT need to
 fix everything.
 
 ## Inputs
+- The handover from the previous iteration, if there is one: where it stopped
+  and what it judged to come next. Start there.
 - The two lists at the end of this prompt: the tokens and the nodes blocking the
-  most cards, most blocking first. They are this iteration's task.
-- `dev/notes/DECISIONS.md`, and the last few entries of `dev/notes/NOTES.md`.
+  most cards, most blocking first.
+- `dev/notes/DECISIONS.md`, `dev/notes/PROPOSALS.md`, and the last few entries of
+  `dev/notes/NOTES.md`. All three survive a rejected iteration, so they are the
+  memory of everything tried before you.
 
 ## Procedure
 1. Read the inputs.
-2. Take the top group. Decide which of the two kinds of fix it is (see "The two
-   kinds of fix" above) before you write anything.
+2. Take the handover's target if there is one, otherwise the top group. Decide
+   which of the two kinds of fix it is (see "The two kinds of fix" above) before
+   you write anything.
 3. Investigate with the commands in "How to investigate". Find the root cause and
    fix it as a general rule, never per card (see "A good fix and a bad fix").
 4. Check it compiles, and run the one card you were given through
    `cargo run --bin debug -- "<name>" "<oracle text>"` to confirm the fix does
    what you think.
 5. Take the next group only if you still have clear room (see "Budget").
-6. Commit once per root cause: `fix(<area>): <rule> (+N cards)`.
+6. Commit once per root cause: `fix(<area>): <the rule you implemented>`.
 7. Append your entry to `dev/notes/NOTES.md` using the template at its top, and
-   commit it. Leave no uncommitted changes.
+   commit it. Put real care into "Next iteration should": it is handed to the
+   next session as its starting target, so it is the single most useful thing
+   you leave behind.
 
 ## Budget
 Your session ends after 80 assistant turns. Once you have used about 70% of your
@@ -30,10 +37,26 @@ turns or context, start nothing new: finish the fix in progress, or revert it
 with `git checkout -- .` if it can't be finished cleanly. Then commit and write
 your notes. A clean stop with one fix beats a half-done second one.
 
+## Progress is not only "a card now parses"
+Most cards need several rules before they parse at all: fix the first blocker
+and the card still fails, on the next one. That is the normal shape of this
+work, not a failure. An iteration that moves a whole error group one step
+forward and gains no fully-parsed cards is a good iteration, and the harness
+measures it as one — it tracks how far the parser gets, not only how many cards
+finish. So pick the fix that unblocks the most cards, not the one most likely to
+complete a card this session, and say in your notes which blocker is next.
+
 ## If the right fix needs a design change
-Don't make it. Add it to `dev/notes/PROPOSALS.md` with evidence: the error
-group, example cards, and why the current design blocks the fix. The user
-reviews these. Then make the best clean local fix, or skip the group.
+Additive tree changes are yours to make: a new node type, a new `NodeKind` or
+node-enum variant, a new child on a node. Log a `## D-nnn` entry in
+`dev/notes/DECISIONS.md` and go ahead — see "Changing the tree" above.
+
+Subtractive or structural ones are not: removing or renaming a node, changing an
+existing node's children, touching the `Node` trait. Add those to
+`dev/notes/PROPOSALS.md` with evidence — the error group, example cards, and why
+the current design blocks the fix — then make the best clean local fix, or skip
+the group. The user reviews proposals; they survive a rejected iteration, so
+check whether yours is already filed before writing it again.
 
 ## Rules
 - Leaving errors unfixed is fine. Leaving code broken or half-changed is not.
@@ -44,6 +67,10 @@ reviews these. Then make the best clean local fix, or skip the group.
   any drop in the number of cards that parse, any change outside
   `boseiju_parser/`, `boseiju_lexer/`, `boseiju_tree/` and `dev/notes/`, a card
   name added outside the two lexer name tables, new
-  `todo!`/`unimplemented!`/`#[ignore]`, rewritten history, and uncommitted
-  changes. A second model then reviews your diff and can reject it for
-  special-casing the examples.
+  `todo!`/`unimplemented!`/`#[ignore]`, and rewritten history. A second model
+  then reviews your diff and can reject it for special-casing the examples.
+  It does **not** reject you for a zero-gain iteration: the count may not drop,
+  but it does not have to rise.
+- Commit your work anyway. If you leave changes uncommitted the harness commits
+  them for you rather than lose them, but then they arrive at the gate as one
+  undescribed lump instead of one commit per root cause.

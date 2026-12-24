@@ -8,7 +8,7 @@ edition.workspace = true
 
 [dependencies]
 boseiju_lexer = { workspace = true }
-boseiju_parser = { workspace = true }
+boseiju_parser = { workspace = true, features = ["spanned_tree"] }
 boseiju_tree = { workspace = true }
 indicatif = { version = "0.17", features = ["rayon"] }
 mtg_cardbase = { workspace = true }
@@ -43,3 +43,7 @@ path = "bin/most_required_tokens.rs"
 [[bin]]
 name = "most_required_nodes"
 path = "bin/most_required_nodes.rs"
+
+[[bin]]
+name = "parse_frontier"
+path = "bin/parse_frontier.rs"
