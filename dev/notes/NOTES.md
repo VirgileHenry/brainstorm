@@ -289,3 +289,111 @@ Append-only handoff log. Each session adds one entry at the bottom, using this t
 ## Iteration 8 · REJECTED: reviewer: VERDICT: REJECT
 Iteration 8's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 9
+- Chose the number family (`X` 551, `UpTo` 476, `OrMore` 389 — the 1st, 6th and
+  12th groups), not the handover's "as long as there are <n> <object>": every
+  one of those `as long as` wordings needs a number too, and the three biggest
+  blockers in the list all turned out to be *the same hole* — the `Number` node
+  had no compositional rules at all, only bare literals and "a"/"an".
+- Fixed, three root causes, one commit each:
+  1. **`Number::UpTo` and `Number::OrMore` existed in the tree but no rule ever
+     built them.** The only stub was commented out in
+     `rules/number/number_literals.rs` and still assumed the lexer tokens
+     carried a number (`UpTo { num }`), which they have not for a while — they
+     are bare marker tokens now, and the tree's `UpToNumber.maximum` /
+     `OrMoreNumber.minimum` are `Box<Number>`. So both rules are
+     *compositional* over `Number` itself, in a new
+     `rules/number/bounded_numbers.rs`: `"up to" <number>` and
+     `<number> "or more"` (the lexer also folds "or greater" into `OrMore`).
+  2. **`rules/number/x_numbers.rs` was dead code** — a finished rule, absent
+     from both the `mod` list and the `rules()` list of `rules/number.rs`, and
+     it did not compile when enabled: it named `XFromCost` directly under
+     `number::`, but the type lives in the `number::x_definition` submodule.
+     Fixed the path and registered it. Bare "X" now reduces to
+     `XDefinition::FromCost`, which is what CR 107.3 says when the text has no
+     "where X is …" clause; the cards that do carry one still stop at "where",
+     so none of them can take the reduction by accident.
+  3. **"or less" / "or fewer" could not even lex.** "or more" and "or greater"
+     were one `Number` token, their mirror image was not, so it came out as
+     `EnglishConjunction::Or` + `EnglishComparison::Less` and no rule can
+     consume that — 891 occurrences in the corpus. Added `Number::OrLess` next
+     to `OrMore` with both spellings, and reduced it to the *existing*
+     `Number::UpTo` rather than a new node (D-007: "power 3 or less" and "up to
+     three" are the same upper bound; the role is supplied by the surrounding
+     node, filter under a power specifier, chosen count under a quantifier).
+  Also repaired `OrMoreNumber::children()`, which returned an empty list while
+  the struct holds `minimum` — the bound was invisible to every `Node`-trait
+  consumer — and gave both bounded nodes the `push_final_branch`/`pop_branch`
+  pair their `display` was missing (D-007).
+- Verified with the debug binary, card by card. These parse end to end now and
+  none did before: "Destroy up to one target artifact.", "Destroy up to two
+  target creatures.", "Destroy up to X target artifacts.", "Destroy X target
+  artifacts.", "Whenever one or more creatures you control die, draw a card.",
+  "This creature has flying as long as you control three or more artifacts.",
+  "This creature enters with X +1/+1 counters on it.", "Destroy target creature
+  with power 3 or greater.", "Destroy target creature with power 3 or less.",
+  "Destroy target creature with power 2 or fewer.". Regression spot-checks all
+  still pass: "{T}: Add {G}.", "Destroy all artifacts.", "Destroy all
+  creatures.", "Target player draws two cards.", "Search your library for a
+  card.", "This creature gets +1/+0 as long as it's attacking.", "This creature
+  can't be blocked as long as defending player controls an Island.".
+  Both feature configurations build.
+- Tried, didn't work: `rules/number/game_state_numbers.rs` is the third dead
+  module in `rules/number.rs` and I left it dead on purpose — its single rule
+  reduces *any* bare `PermanentPassive` to a `GameStateNumber`, which would make
+  every object in every sentence also a number and flood the parser with
+  ambiguity (ambiguity is fatal here: `parse_ability_tree` returns
+  `AmbiguousCandidates` when two items complete the start symbol, so a sloppy
+  rule can *un*-parse cards that parse today). The rule it should hold is the
+  narrow one in "Next iteration should" below.
+- Learned about the codebase:
+  - **The `Number` node is the hub.** A surprising share of the error list is
+    one rule away from it: a bound on a number reads as a filter under a
+    characteristic specifier and as a chosen count under a quantifier, with no
+    node of its own — "creature with power 3 or greater" started parsing from
+    the `OrMore` rule alone, nothing in the specifier tree had to change.
+  - **Three of the four modules under `rules/number/` were commented out of
+    both lists in `rules/number.rs`.** Dead rule modules are not all equal:
+    `x_numbers` was finished and only stale by a type path, `game_state_numbers`
+    is actively unsafe. Grep for other commented-out `mod` lines before
+    assuming a family is unimplemented — `rules/imperative.rs` has a whole
+    tree of them (iteration 8 found that out).
+  - The lexer is greedy over *whole words*, so a multi-word literal only wins
+    when it matches word for word: "or lesser" is unaffected by an "or less"
+    literal, and "the number of x" lexes as `ThatNumber` + `Of` (because
+    "the number" is a literal and "the number of" is not), not as `NumberOf`.
+  - Counting a wording in the corpus jsonl with `grep -o … | sort | uniq -c |
+    sort -rn` costs nothing and reorders priorities: it is what showed "or
+    less" (843) + "or fewer" (48) was a bigger hole than either rule I came for.
+- Next iteration should: build **`GameStateNumber`**, which is now the only
+  thing standing between the parser and the biggest single wording left in the
+  corpus — **"where X is the number of <object>"** (1279 cards say "where X is",
+  658 of them "where X is the number …") and **"equal to the number of
+  <object>"**, which share the same sub-phrase. Two steps, in this order:
+  1. **"the number of <object>" is a game state number.** The pieces all exist:
+     `GameStateNumber::NumberOfPermanents(NumberOfPermanents { permanent })` in
+     `boseiju_tree/src/ability_tree/number/game_state_number/`, and the token
+     sequence is `Number(ThatNumber)` + `EnglishPreposition(Of)` +
+     `<PermanentPassive>` (confirmed: "… equal to the number of creatures you
+     control." lexes exactly that way). Put it in
+     `rules/number/game_state_numbers.rs`, *replacing* the bare-permanent rule
+     described above, and register the module in both lists. This is a rule
+     only, no tree change, and it is immediately useful on its own: "~'s power
+     is equal to the number of creatures you control" is a whole card family.
+     Note the second-biggest shape, "the number of cards in <zone>" (53+), has
+     no `GameStateNumber` variant yet — that one is an additive new variant
+     over the existing `ZoneReference`, worth a D-nnn once step 1 lands.
+  2. **The "where X is …" clause is non-local and needs a design decision.**
+     After this iteration a bare "X" reduces eagerly to
+     `XDefinition::FromCost`, and the clause that should have made it
+     `FromGameState` sits at the *end* of the sentence, past everything else:
+     "deals X damage to any target, where X is the number of …". A local
+     reduction cannot reach back, so the rule has to live at statement level —
+     `<statement> "," "where" "x" "is" <game state number>` producing a
+     statement node that carries the definition — and that node does not exist
+     yet. It is additive (new node, new `NodeKind`), so it is yours to make,
+     but write the D-nnn first and check how `rules/statement/` is shaped
+     before committing to the clause's attachment point. Do **not** try to
+     patch it by making bare "X" ambiguous between the two definitions: two
+     completed items at the start symbol is a hard `AmbiguousCandidates` error.

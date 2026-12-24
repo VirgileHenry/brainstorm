@@ -147,3 +147,30 @@ The user seeds this with the decisions already made.
   target opponent loses 2 life and you gain 2 life." all parse end to end after
   the change and none did before.
 - Iteration: 8
+
+## D-007 · "<n> or less" reuses `Number::UpTo`, and `OrMoreNumber` exposes its child
+- Why: the tree already has exactly one upper-bounded number, `UpToNumber
+  { maximum }`, and exactly one lower-bounded one, `OrMoreNumber { minimum }`.
+  "power 3 or less" and "up to three" state the same bound, so the first
+  reduces to `Number::UpTo` rather than to a new `OrLessNumber`: a new node
+  would be a second spelling of a meaning the tree already carries, and the
+  two forms would then have to be unified by every consumer. The *role* of the
+  bound is supplied by the surrounding node, not by the number: the same
+  `Number::UpTo` reads as a filter under a creature power specifier
+  ("creature with power 3 or less") and as a chosen count under a quantifier
+  ("destroy up to three creatures"). Nothing was added to the tree for this.
+  One repair came with it: `OrMoreNumber::children()` returned an empty list
+  while the struct holds `minimum`, so the bound was invisible to every
+  `Node`-trait consumer — the urza exports would have serialised "or more"
+  with no number under it. Pushing the child is additive (a child a node
+  already owns, now reported), and both bounded nodes also gained the
+  `push_final_branch`/`pop_branch` pair their `display` was missing.
+- Evidence: error groups `UpTo` (476 cards) and `OrMore` (389 cards), plus
+  "or less"/"or fewer" which did not even reach the parser (891 occurrences in
+  the corpus, lexed as `Or` + `Less`). "Destroy up to one target artifact.",
+  "Whenever one or more creatures you control die, draw a card.",
+  "This creature has flying as long as you control three or more artifacts.",
+  "Destroy target creature with power 3 or greater." and
+  "Destroy target creature with power 3 or less." all parse end to end after
+  the change and none did before.
+- Iteration: 9
