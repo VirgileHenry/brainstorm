@@ -2441,3 +2441,53 @@ The user seeds this with the decisions already made.
   `NodeKind::ControllerReference` is appended last so no existing node kind id
   moves.
 - Iteration: harness review following iteration 64 (answers P-003)
+
+## D-047 · a loyalty symbol is an atomic cost, and U+2212 is a minus sign
+- Why: planeswalker loyalty abilities had no parse at all, and they are the
+  bulk of two of the top error groups. `--group Colons` over 400 abilities comes
+  back 489 loyalty symbols ("−2:" 103, "−3:" 86, "−7:" 64, "0:" 42, …) against
+  26 "discard a card:" and a long tail of ones and twos; the `PlusSymbol` group
+  (375 abilities) is the same construction with the other sign.
+  Two things were missing. The first is in the lexer: Oracle text writes the
+  minus of a loyalty cost with U+2212 MINUS SIGN, which was in neither
+  `MATCHABLE_NON_WORDS` nor the `MinusSymbol` arm, so it was not tokenised and
+  not an error either — `lex` simply skipped it, and "−2:" and "2:" arrived at
+  the parser as the same token stream. It is a typographic variant of the ASCII
+  hyphen that `MinusSymbol` already reads, so it is the same token.
+  The second is in the tree. CR 606.1 makes a loyalty ability an activated
+  ability whose cost includes a loyalty symbol, so the symbol belongs in
+  `AtomicCost` beside `Mana`, `Life`, `Sacrifice`, `Tap` and `Untap` — then the
+  existing `<cost> ":" <spell ability>` rule and the existing cost grouping
+  handle the rest and nothing new is needed above it.
+- What: `LoyaltyCost { Add(AddLoyalty), Remove(RemoveLoyalty) }` in
+  `boseiju_tree/src/ability_tree/cost/loyalty_cost.rs`, both children a struct
+  holding the `Number` amount, plus `AtomicCost::Loyalty`. The direction is two
+  node types rather than one node with a sign, so each carries its own span and
+  `display` labels itself; the alternative, an enum of two `Number` children,
+  cannot hold the span of the sign character at all.
+  Three `NodeKind` variants appended last so no existing id moves.
+  `AddLoyalty` and `RemoveLoyalty` are the **first structs built through
+  `#[derive(Node)]`** — AGENT.md flags that path as supported but unexercised.
+  Two things to know for the next one: the struct arm appends the colon to the
+  container label itself (`label = "loyalty counters to put"`, no colon, unlike
+  the enum arm which writes the label verbatim), and a field `label` is the
+  branch name with no colon either. Both print correctly, checked against the
+  hand-written nodes around them.
+  "0:" is `Add` with an amount of zero, which is what CR 606.2 says it is: the
+  putting form with nothing to put, which is why the text writes no sign. It
+  costs a rule reading a bare `<number>` as a loyalty symbol, so every number
+  in the grammar is now also a potential cost. That is only reachable where a
+  colon follows, no reduction can fail, and the corpus confirms it: no card
+  lost, 42 abilities gained.
+- Evidence: `+2: Draw a card.`, `−3: Draw two cards.`, `0: Draw a card.`,
+  `+1: Add {R}{R}.`, `−X: Draw a card.` and a three-line planeswalker all parse
+  end to end and none did before. No regression on `{T}: Add {G}.`,
+  `{2}, {T}: Draw a card.`, `Pay 1 life: Draw a card.`,
+  `Enchanted creature gets -2/-0.` or `Creatures you control get +1/+1.` — the
+  ASCII-hyphen modifiers still read the same token.
+  Over the corpus: **6463 -> 6471 cards (+8), 22680 -> 22892 abilities (+212),
+  frontier 1311154 -> 1324357 (+13203)**. The eight cards are the shape of this
+  work: a planeswalker has three or four loyalty abilities and usually a static
+  one too, so unblocking the loyalty line leaves most of them failing on the
+  next thing. Both feature configurations build.
+- Iteration: 65
