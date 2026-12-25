@@ -3723,3 +3723,91 @@ below it: much of what the previous handovers assumed is no longer true.**
     and the rules keying on `ParserNode::PermanentActive` in
     `rules/object_mods/creature_has_ab.rs` are the model; and **"<player> adds
     <mana>"**, still ~30 lines in `add_mana.rs`.
+
+## Iteration 74
+- Fixed: two root causes, one commit each, both the handover's targets in its order.
+  1. **Counters a player gets are a deed of their own, `GetCounters` (D-065).** The `Get` group's
+     counter family — "you get {e}{e}.", "each opponent gets a poison counter.", "that player gets
+     two poison counters.", "you get two rad counters." — had no deed at all, and
+     `put_counters::PutCounters` cannot hold them: energy / experience / poison / rad counters sit
+     on a *player* [CR 122.1a] and `PutCounters::object` is an `object::Permanent<Q>`. New
+     `deed::get_counters::GetCounters<Q> { player, amount, counter }`, reusing
+     `put_counters::CounterKind`; `DeedNodeKind::GetCounters`, a `Deed::GetCounters` variant, a
+     `PlayerAction::GetCounters` variant, `ParserNode::DeedGetCounters{Active,Passive}` and
+     `rules/deed/get_counters.rs` (1024 rules: "<player> get(s) <number> <counter>" per counter
+     kind × tense × active/passive, plus the energy runs). The lexer needed **nothing** — the
+     handover was right that this was the cheap one.
+  2. **"enchant <player>" is a second enchant keyword ability (D-066).** The half D-062 could not
+     take: 51 printings, and `EnchantKeywordAbility::enchantable_object` is an `ActivePermanent`.
+     New `EnchantPlayerKeywordAbility` holding an `ActivePlayerReference`, an
+     `ExpandedKeywordAbility::EnchantPlayer` variant, a `KeywordAbilityNodeKind::EnchantPlayer`,
+     and two rules in `rules/keyword_ability/enchant.rs` sharing one body.
+- Tried, didn't work: nothing was reverted, but **four turns went into a fix that was complete,
+  registered and still did nothing** — see the first bullet below. If you take a new *active* deed
+  as your target, add the `PlayerAction` lift in the same edit as the deed itself.
+- Learned about the codebase:
+  - **A new active deed needs three lifts, not two, and the third is `PlayerAction`.** The two in
+    `rules/deed/active_deeds.rs` and `passive_deeds.rs` that the AGENT prompt and the handover
+    both name are not enough. Prediction in this parser is top-down and keyed on a rule's *merged*
+    id (`rule_map.rs`: `merged_to_rules`), so a node nobody expects is never predicted and its
+    rules are never consulted at all. An imperative sentence reaches a deed through
+    `PlayerAction`, which `boseiju_tree/src/ability_tree/player_action.rs` documents as "a sublist
+    of the deeds in the active form, acting as a barrier to prevent any deed from being a player
+    action" — a barrier you have to be let through explicitly, with a variant on the enum and a
+    one-element rule in `rules/player_action.rs`.
+  - **What that failure looks like, so you recognise it in one turn instead of four:** the build
+    is green, `rule_registration.sh` is green, the rules exist (I probed: 1024 of them), and the
+    card still dies on its verb with *no mention of your node anywhere in the expectation list*.
+    That last part is the tell. A rule that is registered but unreachable is invisible in
+    `debug`'s "Expecting one of"; a rule that is reachable but mis-keyed shows up there wanting
+    the wrong token. Check `grep -n "DeedXxxActive" rules/player_action.rs` before you start
+    doubting your ids.
+  - **How to probe ids cheaply.** `eprintln!` the rule count and `&rule.expanded[..]` from inside
+    your own `rules()`, run `cargo run --bin debug` on one card, grep PROBE. It is two turns and
+    it rules out the whole "are my ids right" family of hypotheses. Mine were right; that is what
+    pointed at reachability.
+  - **`cargo fmt -p boseiju_parser` reformats the whole crate and the repo is not rustfmt-clean.**
+    It produced a 674-line diff in `node.rs` alone plus nine unrelated files. Run
+    `cargo fmt --check -p <crate> | grep "^Diff in" | grep <your file>` to see only your own, fix
+    those by hand, and `git checkout --` anything else it touched. `rules/keyword_ability/
+    protection.rs` and `ability/keyword_ability.rs` have pre-existing fmt diffs; they are not
+    yours.
+  - **The derive cannot build a deed or a keyword ability.** `#[derive(Node)]` emits
+    `crate::NodeKind::#kind` from a single ident, and these families' ids are
+    `NodeKind::DeedKind(DeedNodeKind::X)` / `NodeKind::KeywordAbility(KeywordAbilityNodeKind::X)`.
+    That, not inertia, is why all 33 deeds are hand-written, and `boseiju_derive` is read-only —
+    so hand-writing those two families is correct, not the anti-pattern the prompt warns about.
+    Letting `#[node(kind = ...)]` take a path would take ~70 nodes through the derive at a stroke.
+- Corpus, against the baseline this session started from: **7640 -> 7658 cards (+18), 25194 ->
+  25352 abilities (+158), frontier 1450497 -> 1456118 (+5621)**. Split by fix: D-065 was +18
+  cards / +112 abilities, D-066 was +0 cards / +46 abilities (every "enchant player" card carries
+  a second ability that still fails — Cruel Reality dies on "enchanted player's upkeep"). Both
+  feature configurations build; rule registration ok.
+- Next iteration should: **"<player>/<spell>/<card> have <ability>"**, the `Have` group (453
+  abilities in the list at the top of this prompt), which is the handover's own third item and is
+  now the biggest thing that is both scouted and clean.
+  - The wordings, which split into three subject families: "you have shroud." / "you have
+    hexproof." / "you have no maximum hand size." (Ivory Mask, Crystal Barricade, Nyssa of
+    Traken); "spells you cast have delve." / "spells you cast have ripple 4." / "sliver spells you
+    cast have cascade." (Teval, Thrumming Stone, The First Sliver); and "each creature card in
+    your graveyard has unearth {2}{b}.".
+  - Why it needs a design decision first: `ObjectModsEffect::object` is an `ActivePermanent`, and
+    a player is not a permanent and a spell is not a permanent either — the same wall D-062 and
+    D-066 hit twice. Widening that field is **structural** (other rules read it), so the additive
+    move is a sibling node per subject family, the way D-066 made `EnchantPlayer` a sibling of
+    `Enchant` rather than widening `enchantable_object`. The corpus wants three siblings; start
+    with the player one, which is the shortest ("you have shroud." is four tokens) and needs only
+    an `ActivePlayerReference` you already get for free.
+  - The model to copy is `rules/object_mods/creature_has_ab.rs`, whose rules key on
+    `ParserNode::PermanentActive` and whose `ability_gaining_verbs()` is also the model for keying
+    "have"/"has" in both tenses at once — the same two-tense problem `get_verbs()` in
+    `rules/deed/get_counters.rs` solves, so read that one too.
+  - Check first whether a `PlayerAction`-style barrier sits between your new node and the ability
+    top, the way one did for `GetCounters`. `ObjectModsEffect` is reached through
+    `ContinuousEffectKind`, not `PlayerAction`, so the lift list is different — find who *expects*
+    your node before you write the rule, not after.
+  - After that, in order: **"<player> adds <mana>"**, still ~30 lines in `rules/deed/add_mana.rs`
+    and still unclaimed after three handovers; and the second half of the `Get` group, **"up to
+    two target creatures each get +2/+2"** (the `each`-distributed power/toughness modifier, which
+    is a different family from this session's counters and is the larger half of `Get` by
+    printing count).
