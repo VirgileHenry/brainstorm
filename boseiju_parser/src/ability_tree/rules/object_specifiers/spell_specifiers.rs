@@ -11,6 +11,61 @@ use idris::Idris;
 use boseiju_span::Spanned;
 
 pub fn rules() -> impl Iterator<Item = ParserRule> {
+    /* "<player> cast" / "<player> casts" is a caster specifier, in both tenses the corpus uses:
+     * "spells you cast", "spells a player casts". The caster is a *passive* player: nothing
+     * instructs them to cast, the spell is only described by who casts it. */
+    let caster_specifier = [
+        boseiju_lexer::Tense::BaseForm,
+        boseiju_lexer::Tense::ThirdPersonSingularPresent,
+    ]
+    .into_iter()
+    .map(|tense| ParserRule {
+        expanded: RuleLhs::new(&[
+            ParserNode::PlayerPassive {
+                player: Default::default(),
+            }
+            .id(),
+            ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                token: intermediate::KeywordAction {
+                    keyword_action: mtg_data::KeywordAction::Cast,
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                },
+                tense,
+            }))
+            .id(),
+        ]),
+        merged: ParserNode::SpellSpecifier {
+            specifier: Default::default(),
+        }
+        .id(),
+        reduction: |nodes: &[ParserNode]| match &nodes {
+            &[
+                ParserNode::PlayerPassive { player },
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    token:
+                        intermediate::KeywordAction {
+                            keyword_action: mtg_data::KeywordAction::Cast,
+                            #[cfg(feature = "spanned_tree")]
+                                span: end_span,
+                        },
+                    ..
+                })),
+            ] => Ok(ParserNode::SpellSpecifier {
+                specifier: object::specified_object::SpellSpecifier::Caster(
+                    object::specified_object::CasterSpecifier {
+                        caster: player.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(end_span),
+                    },
+                ),
+            }),
+            _ => Err("Provided tokens do not match rule definition"),
+        },
+        creation_loc: ParserRuleDeclarationLocation::here(),
+    })
+    .collect::<Vec<_>>();
+
     let common_specifiers = vec![
         /* "<color specifier>" is a spell specifier */
         ParserRule {
@@ -139,5 +194,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         },
     ];
 
-    [common_specifiers, merging_specifiers].into_iter().flatten()
+    [caster_specifier, common_specifiers, merging_specifiers]
+        .into_iter()
+        .flatten()
 }

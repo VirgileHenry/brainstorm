@@ -1,5 +1,6 @@
 mod spell_specifier;
 
+pub use spell_specifier::CasterSpecifier;
 pub use spell_specifier::SpellSpecifier;
 
 use crate::MAX_CHILDREN_PER_NODE;
