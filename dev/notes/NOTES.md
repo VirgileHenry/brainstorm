@@ -965,3 +965,98 @@ its own entry is above.
 ## Iteration 32 · REJECTED: reviewer: Error: Reached max turns (30)
 Iteration 32's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 33
+- Fixed: **the "<keyword> <number>" keyword abilities had no rule** — the
+  handover's target, and the remaining half of error group `NumberLiteral`
+  (493 cards, still the largest). Sixteen keywords whose whole parameter is a
+  number (absorb, afflict, amplify, casualty, devour, dredge, fading, frenzy,
+  graft, hideaway, modular, poisonous, saddle, soulshift, toxic, tribute)
+  reduced to a bare `KeywordAbility` and then had nowhere to put the number, so
+  each died on it. One new tree node
+  `keyword_ability::NumericKeywordAbility { keyword_ability, amount }` holding
+  the keyword as a `boseiju_lexer::terminal::StandaloneKeywordAbility` next to
+  a `Number`, plus `ExpandedKeywordAbility::Numeric` and
+  `KeywordAbilityNodeKind::Numeric` (both appended **last**), and one rule per
+  keyword in the new `rules/keyword_ability/numeric.rs` sharing one reduction.
+  This is **D-016** exactly as it was specified; D-016 now carries a
+  "re-applied in 33" line.
+  Verified with the debug binary: all sixteen parse with their amount (two
+  probe cards of eight and seven ability lines), and
+  "Rampage 1 / Crew 2 / Annihilator 2 / Vanishing 3 / Afterlife 1 /
+  Bloodthirst 2 / Bushido 1 / Renown 1 / Ripple 4" — the numeric keywords that
+  own a rule module already, and so are deliberately absent from the new
+  list — still parses, unambiguously. Both feature configurations build and
+  `cargo fmt --check` is clean on every file I touched.
+- Tried, didn't work: nothing was written and reverted. **D-017 was
+  deliberately left out of scope**, see below.
+- Learned about the codebase:
+  - **Iterations 31 and 32 were both rejected for `reviewer: Error: Reached
+    max turns (30)`, and both had a two-root-cause diff.** That is now a
+    two-for-two signal that the reviewer's budget, not the gate, is the binding
+    constraint on how much one session may change. So this session shipped
+    **one** root cause and stopped with turns and context to spare, on purpose:
+    six files, ~200 lines. If iteration 34 is accepted at this size, that is
+    evidence the size is the fix.
+  - Corollary, worth repeating because it has now bitten twice: **a rejected
+    iteration's DECISIONS entry survives but its code does not.** D-016 *and*
+    D-017 both read as finished work and neither was in the tree at the start
+    of this session. Always `ls` the `mod` list before trusting a D-entry's
+    past tense.
+  - `Span::merge` takes `&Self`, not `Self` — `a.merge(&b.span())`. Several
+    existing modules read `a.span().merge(b_span)` where `b_span` is already a
+    binding, which hides this.
+  - `cargo fmt --check` is **not** clean on this repo (mtg_data, node.rs and a
+    dozen rule modules have pre-existing diffs), so check it by grepping
+    `^Diff in` for your own filenames. Mine wanted only the `use` block
+    reordered: `#[cfg(feature = "spanned_tree")] use boseiju_span::Spanned;`
+    sorts between `boseiju_lexer` and `boseiju_tree`, attribute and all.
+  - `for k in …; do cargo run --bin debug … ; done` is refused by the harness
+    ("Contains simple_expansion"); run the probes one per command, or put the
+    keywords on separate `\n`-joined ability lines of one probe card (max
+    twelve, per `MAX_CHILDREN_PER_NODE`).
+  - "Reinforce 2" does not parse, before or after this change: reinforce is
+    written "reinforce 2—{2}{W}", i.e. it takes a number *and* a cost, which is
+    why it has its own module and why it is not in the new list.
+- Next iteration should: **re-do D-017, the "<keyword> <cost>" keyword
+  abilities** — error group
+  `` `boseiju_lexer::token::terminal::mtg_data_as_token::mana_symbol::ManaSymbol` ``
+  (441 cards), now the largest group that is a single missing rule family.
+  **D-017 specifies the whole design and is still absent from the tree**
+  (`ls boseiju_parser/src/ability_tree/rules/keyword_ability/` — there is no
+  `cost.rs`). It is this session's commit one step over: one tree node
+  `keyword_ability::CostKeywordAbility { keyword_ability, cost }` holding a
+  `terminal::StandaloneKeywordAbility` next to a `cost::Cost`, plus
+  `ExpandedKeywordAbility::Cost` and `KeywordAbilityNodeKind::Cost`, both
+  appended **last**; then one rule per keyword in
+  `rules/keyword_ability/cost.rs`, sharing one reduction that differs from this
+  session's only in reading a `ParserNode::Cost` where mine reads a
+  `ParserNode::Number`.
+  **Copy `rules/keyword_ability/numeric.rs` and
+  `boseiju_tree/src/ability_tree/ability/keyword_ability/numeric.rs`
+  verbatim and change `Number` to `Cost`** — they are now in the tree, they are
+  that exact shape, and the `const` keyword list, the one-rule-per-keyword
+  comment and the `super::standalone::keyword_to_abilities` trick for getting
+  the keyword back out of the consumed token all carry over unchanged.
+  The keyword list from D-017, re-checked against the `mod` list of
+  `rules/keyword_ability.rs` this session and still correct: aura swap,
+  buyback, embalm, emerge, entwine, eternalize, evoke, foretell, fortify,
+  level up, madness, miracle, multikicker, mutate, overload, prowl, recover,
+  replicate, scavenge, spectacle, squad, transfigure, transmute, unearth.
+  Bestow, blitz, cleave, cycling, dash, disguise, echo, equip, flashback,
+  freerunning, kicker, megamorph, morph, ninjutsu, outlast, prototype,
+  reconfigure, surge, ward and warp own cost-taking modules already and must
+  stay out of the list — a second rule over `<that keyword> <cost>` would give
+  those cards two complete parses and drop the parsed count, which is a gate
+  rejection. The child is `Cost`, not `ManaCost`: every existing cost-taking
+  keyword module takes `ParserNode::Cost` and `rules/cost/cost_grouping.rs`
+  already derives it from a bare mana cost.
+  The em-dash wordings of the same keywords ("evoke—exile a creature",
+  "escape—{cost}, exile three cards", "awaken 3—{cost}", "impending 4—{cost}",
+  "reinforce 2—{cost}", ~25 printings) are a different shape and will not match
+  a `<keyword> <cost>` rule; leave them out rather than widening the list.
+  **Ship D-017 alone and stop**, for the reason in "Learned" above: two
+  sessions in a row have been thrown away for bundling a second root cause.
+  The group after it is `Become` (487 cards, "whenever this creature becomes
+  the target of …", "this artifact becomes a 3/6 Golem artifact creature until
+  end of turn"), a much bigger piece of grammar that deserves its own session.
