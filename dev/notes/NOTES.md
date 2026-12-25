@@ -3026,3 +3026,105 @@ below it: much of what the previous handovers assumed is no longer true.**
   ("~ is colorless.", "all creatures are black.", 7 abilities on the sample so
   worth it only bundled with `Become`, 344 abilities, which is the same effect
   with a different verb).
+
+## Iteration 68
+- Fixed, three root causes, three commits (plus a fourth that fell out of the
+  second):
+  1. **"the number of <specified card>" is a game state number** (D-052). This
+     was the handover's second target and the one it under-sold. `the number
+     of` reduced only through `"the number" "of" <permanent active>`, and the
+     four biggest things that follow it are cards in a zone, not permanents.
+     New `NumberOfCards` struct node beside `NumberOfActivePermanents`, one
+     `GameStateNumber` variant, one `NodeKind` variant, one rule. It holds a
+     **bare `SpecifiedCard`, not a quantified card reference** — see D-052 for
+     why that is not laziness: `<permanent active>` lifts to `CardActive`, so a
+     rule keyed on a card *reference* would give every permanent count a second
+     derivation and the coin flip would sometimes report one as a card count.
+  2. **"on the battlefield" is a zone specifier on the permanent families**
+     (D-053). The handover's first target, done the way it said to: a
+     `Zone(ZoneSpecifier)` variant on `CreatureSpecifier`, `LandSpecifier`,
+     `ArtifactSpecifier`, `EnchantmentSpecifier` and `PermanentSpecifier`, each
+     fed by a rule keyed on the two tokens `"on"` + `GlobalZone::TheBattlefield`
+     rather than by lifting the generic `<preposition> <zone>` specifier. The
+     handover's warning is right and there is a second reason it could not be
+     done the other way round: filtering the zone *in the reduction* is not an
+     option either, because `ZoneReference` is a parser node whose id does not
+     depend on its payload, so the rule would have to return `Err` for every
+     non-battlefield zone — and that fails the whole card.
+  3. **a bare "permanent" noun takes specifiers** (D-054). Found while testing
+     fix 2: `ParserNode::PermanentSpecifiers` was produced by
+     `rules/object_specifiers/permanent_specifiers.rs` and **consumed by
+     nothing**, because `rules/specified_object/specified_permanent.rs` had a
+     single rule, `<permanent kind>` → `SpecifiedPermanent` with
+     `specifiers: None`. So the whole module was dead, "permanents you control"
+     did not parse, and fix 2's `PermanentSpecifier::Zone` would have been born
+     dead. One rule, `<permanent kind> <permanent specifiers>`, the twin of the
+     one `specified_card.rs` has always had. No tree change: the field is
+     already an `Option` and was never filled.
+  4. **"investigate" is a deed, shaped like scry without the amount** (D-055).
+     The handover's cheap-tail item, and the biggest single win of the four:
+     **+38 cards and +59 abilities on its own.** CR 701.33 is "create a Clue
+     token", no number, so it is `scry` with the `Number` taken out. D-050's
+     four registrations are the whole checklist and they were enough.
+  Corpus, against the baseline this session started from:
+  **6861 -> 6948 cards (+87), 23654 -> 23796 abilities (+142), frontier
+  1356016 -> 1362696 (+6680).** Both feature configurations build; rule
+  registration ok.
+- Tried, didn't work: nothing was reverted. One scare that was not real: `Mill
+  three cards.` appeared to fail under `debug_many`, which looked like a
+  regression against D-050's evidence. It was the harness, not the grammar — I
+  had passed `"Mill"` as the *card name*, so `preprocess` replaced the verb
+  with `~` and the ability became "~ three cards.". **Never name a test card
+  after a word in its own text.**
+- Learned about the codebase:
+  - **`node_kind.rs` holds seven enums, not one.** Appending a variant "at the
+    end of the file" puts it on `LayoutNodeKind`, and the error you get
+    (`no variant named X found for enum NodeKind`) points at the *new node's*
+    `node_id`, not at the enum you actually edited. `NodeKind` ends at line
+    ~299; `DeedNodeKind`, `MtgDataNodeKind`, `KeywordAbilityNodeKind`,
+    `KeywordActionNodeKind`, `AbilityWordNodeKind`, `TerminalNodeKind` and
+    `LayoutNodeKind` follow it.
+  - **"produced but never consumed" is a whole class of latent gap, and
+    `permanent_specifiers.rs` was one.** Grepping
+    `grep -rn "ParserNode::FooSpecifiers" rules/ | grep -v foo_specifiers.rs`
+    is one command and finds it. It is worth running on any node family that
+    looks implemented but whose cards still fail: the module compiles, the
+    registration check passes, the rules are consulted, and the output still
+    goes nowhere.
+  - `rule!` handles a multi-token pattern with two cfg'd span bindings and a
+    nested enum payload (`Token::GlobalZone(GlobalZone::TheBattlefield { span })`)
+    without any help; the five "on the battlefield" rules are one shape written
+    five times and each compiled first try in both configurations.
+- Next iteration should: **take the rest of the saga-chapter / bare-keyword
+  deed tail, then "the number of" again where this iteration stopped.**
+  - The deed tail is now the cheapest thing on the board by a distance, because
+    iteration 68 proved the cost: `investigate` was +38 cards for one node and
+    four registrations, and `recruit`, `discover <number>` and `amass <subtype>
+    <number>` are the same work. `discover` takes a number (copy `scry`
+    verbatim), `recruit` takes none (copy this iteration's `investigate`
+    verbatim), `amass` takes a creature type *and* a number and so wants two
+    children. D-050 lists the four registrations and D-055 confirms they are
+    still exactly four. Check each keyword really has an `mtg_data::
+    KeywordAction` variant first — if it does not, that is a data refresh, one
+    line in PROPOSALS (D-045), not grammar.
+  - Then come back to `the number of`. Two things it still cannot read, both
+    now the *only* blocker on cards that are otherwise done:
+    `Mortivore` ("the number of creature cards in **all graveyards**") dies on
+    the zone, not on the count — `rules/zone.rs` builds an owned zone from a
+    player specifier plus the zone noun, and "all graveyards" / "each player's
+    graveyard" has no owner to hang on, so it wants a zone reference quantified
+    over players. And `"the number of" <counter> "on" …` works only for a
+    `PermanentActive`; `Where` (385 abilities) is full of "where x is the number
+    of …" whose tail is some other count.
+  - Unchanged and still available: `discard a card:` as an activation cost (the
+    5% tail of `Colons`; `DiscardPassive` reduces today, so it wants
+    `AtomicCost::Discard` plus one rule in `rules/cost/imperative_cost.rs`
+    alongside the `TapPassive` one), and the colour-setting halves of `Be` and
+    `Become` ("~ is colorless.", "all creatures are black.", "{U}: target
+    creature becomes blue until end of turn.") — iteration 67 measured the `Be`
+    half at 7 abilities, so it is only worth it bundled with `Become`, which is
+    345 abilities and the same effect with a different verb.
+  - `Dot` is now the largest group (672 abilities) but it is still the grab bag
+    AGENT.md warns about: "exile target white permanent.", "enchanted creature
+    has ~.", "you control enchanted creature." are three unrelated missing
+    deeds, not one rule.
