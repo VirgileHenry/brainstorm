@@ -665,3 +665,57 @@ The user seeds this with the decisions already made.
   "Sacrifice a creature: Draw a card." and
   "{T}, Sacrifice this creature: Draw a card." still parse as costs.
 - Iteration: 25
+
+## D-015 · a cost modification effect is a kind of continuous effect
+- Why: the whole cost-modification family already existed and was completely
+  unreachable, in three stacked layers. `boseiju_tree` has
+  `ability/statik/cost_modification_effect.rs` with
+  `CostModificationEffect { applies_to: PassiveSpell, modification }` and
+  `CostModification::{More, Less, Set}`, and `NodeKind` has all five matching
+  variants — but **no `pub mod` declared the file**, so the types were not
+  part of the crate at all. `boseiju_parser` has `rules/cost_modifications.rs`
+  with the four rules the wording needs ("<mana cost> less/more to cast",
+  "<mana cost> to cast", "<spell passive> cost <cost modification>") — but it
+  was commented out of `rules.rs`, and still spelled the preposition token
+  `EnglishPreprosition`, which the lexer renamed to `EnglishPreposition` at
+  some point, so it could not have compiled. And even revived, the effect it
+  builds had nowhere to go: the only consumer of `CostModificationEffect` is
+  `rules/statik/statik_ability_kind.rs`, which is *also* unregistered and
+  cannot be revived, because it is written against a `StaticAbilityKind` type
+  that does not exist in `boseiju_tree` (only the `NodeKind` variant of that
+  name survives) — it is the leftover of an abandoned design in which a static
+  ability was a wrapper over a *kind*, while today's `StaticAbility` holds a
+  `ContinuousEffect` directly.
+  So the missing link is one variant:
+  `ContinuousEffectKind::CostModification(CostModificationEffect)`, appended
+  last. A cost modification *is* a continuous effect — it modifies the rules of
+  the game for an indefinite period, which is what the node's own doc comment
+  describes — and with that variant the existing chain
+  `ContinuousEffectKind -> ContinuousEffect -> StaticAbility -> WrittenAbility`
+  carries it the rest of the way, including the optional condition slot that
+  "… as long as <condition>" already fills. The alternative, reviving
+  `StaticAbilityKind`, would mean re-adding a node type the tree no longer has
+  and then re-pointing `StaticAbility` at it, which changes an existing node's
+  child — the user's call, not mine.
+  Two consequences worth writing down:
+  - `ParserNode` gains `CostModification` and `CostModificationEffect`, the
+    two non-terminals those rules reduce through. `ParserNode` ids are
+    parser-internal (the Earley table only ever reads them through `Idris`),
+    so they are inserted in the enum's alphabetical order like every other
+    variant, not appended.
+  - `rules/statik/statik_ability_kind.rs` and
+    `rules/continuous_effect_kind/event_cant_happen.rs` stay dead on purpose:
+    both are written against node types that no longer exist
+    (`StaticAbilityKind`, `ParserNode::ObjectReference`). A grep hit in either
+    is not a live rule.
+- Evidence: error group `Spell` (527 cards, the largest), e.g. "This spell
+  costs {1} less to cast if it targets an attacking nontoken creature.",
+  "This spell costs {2} less to cast if a creature died this turn.",
+  "Spells your opponents cast cost {2} more to cast." Before the change
+  "this spell costs {1} less to cast." → `Unexpected token at position 11:
+  "Cost"`-ward failure with no cost-modification rule in the expectations at
+  all. After it, "This spell costs {1} less to cast." and
+  "This spell costs {2} more to cast." parse end to end as a static ability
+  over a self-referencing spell, and "{T}: Add {G}." and
+  "Whenever this creature enters or attacks, draw a card." still do.
+- Iteration: 29

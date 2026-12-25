@@ -754,3 +754,7 @@ its own entry is above.
 ## Iteration 28 · REJECTED: reviewer: VERDICT: REJECT
 Iteration 28's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 29 · REJECTED: build failed, see dev/state/build_error.txt
+Iteration 29's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
