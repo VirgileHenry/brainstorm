@@ -1289,3 +1289,7 @@ its own entry is above.
   cards) and it is a one-rule fix in `rules/imperative_list.rs`, probably worth
   more than its position in the list suggests, because it gates the tail of
   every multi-clause sentence in the corpus.
+
+## Iteration 37 · REJECTED: reviewer: VERDICT: REJECT
+Iteration 37's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.

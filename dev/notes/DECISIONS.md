@@ -935,7 +935,32 @@ The user seeds this with the decisions already made.
   "{T}: Add X mana of any one color, where X is …", now reaches the `Where`
   token instead of dying on the number — the next blocker for those cards is
   the "where X is <definition>" clause, not this rule.
-- Iteration: 32
+- Iteration: 32 (written), 37 (landed).
+- Update, iteration 37: iteration 32's entry was never landed — it was written
+  and lost with its iteration, and every later handover repeated the claim that
+  "the two tree nodes already exist". Only half of that was true. The repo had
+  `ManaToAddOfAnyColor`, `ManaToAdd::AnyColor` and `NodeKind::ManaToAddOfAnyColor`;
+  it had **no** `ManaToAddOfAnyOneColor`, no `ManaToAdd::AnyOneColor` and no
+  `NodeKind::ManaToAddOfAnyOneColor`. Iteration 37 added those three, exactly as
+  specified above (one `amount` child, `node_tag` "mana to add kind", the
+  variant and the node kind appended last in their enums so no existing id
+  moves — `NodeKind` already carries such a tail from D-020's `Them`), and
+  wrote the two rules in `rules/deed/add_mana.rs`.
+  One detail the entry left open: what the inner "one" of "any one color" is in
+  the rule. It lexes as `Number(NumberLiteral { num: 1 })`, so the rule matches
+  it as a **raw token**, scaffolding like "of" and "any", not as a
+  `ParserNode::Number` child — "any one" is a determiner, and the amount the
+  node carries is the outer one. A reduction cannot reject a wrong value
+  (`Err` from a reduction is a hard `ParserError::FailedToApplyRule`, not a
+  "rule does not apply"), so the rule accepts any literal in that slot; no
+  corpus wording other than "one" appears there. The two rules still cannot
+  both match the same input, since one needs two number literals and the other
+  one.
+  Every probe in "Evidence" above was re-verified. Birds of Paradise parses end
+  to end, "{T}: Add three mana of any one color." gives
+  `mana of any one color: amount: 3`, and "{T}: Add {G}.",
+  "{T}: Add {W} or {B}." and "{T}: Add two mana of any color." all parse with no
+  ambiguity. Both feature configurations build.
 
 ## D-019 · the `Reveal` deed, with the revealed object as its own three-way node
 - Why: error group `` `Reveal` `` (426 cards) had no rule at all — `reveal`
