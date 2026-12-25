@@ -2582,3 +2582,49 @@ The user seeds this with the decisions already made.
   (+226), frontier 1331797 -> 1337577 (+5780)**. Both feature configurations
   build; rule registration ok.
 - Iteration: 66
+
+## D-050 · scry and surveil are deeds of their own, shaped like mill
+- Why: `Scry` (281 cards) and `Surveil` (168) were two of the biggest groups
+  left and both are the same one-line construction: "{t}: scry 1.", "scry 3.",
+  "surveil 2.", "draw a card. surveil 1.", "target player scries 2." Every one
+  of them lexed cleanly -- `scry` and `surveil` are already
+  `KeywordAction`s and the numeral is already a `Number` -- and then had no
+  rule at all, so the parse died on the keyword itself.
+  CR 701.18 (scry) and 701.42 (surveil) are both "look at the top N cards of
+  your library and sort them", differing only in where the cards go. Neither
+  mentions a zone the text could vary, so each is a player and an amount, which
+  is exactly `Mill`: both new nodes say so in their doc comment and copy it.
+  They are two nodes rather than one because they are two actions with two
+  outcomes; collapsing them would be the same mistake as collapsing draw into
+  mill.
+- What: `deed::scry::Scry<Q>` and `deed::surveil::Surveil<Q>` in
+  `boseiju_tree`, two `Deed` variants, two `DeedNodeKind` variants and two
+  `PlayerAction` variants (all appended last so no existing id moves). In the
+  parser, `rules/deed/scry.rs` and `rules/deed/surveil.rs` carry the five rules
+  `rules/deed/mill.rs` has -- the implicit-"you" imperative, the explicit
+  active and passive player in the third person ("scries"), and the bare
+  infinitive of the causative "have <player> scry N" -- plus one lifting rule
+  each in `active_deeds.rs`, `passive_deeds.rs` and `player_action.rs`.
+  Both deed nodes are hand-written rather than derived. They are generic over
+  the quantifier and their `NodeKind` is the nested
+  `NodeKind::DeedKind(DeedNodeKind::Scry)`, which `#[node(kind = ...)]` cannot
+  express, and `boseiju_derive` is read-only so the derive could not be
+  extended. `Mill` is the model they copy, deliberately.
+- What cost the time, and the lesson for the next deed: **a new deed needs
+  four registrations, not two.** The deed rules plus the lifting rule into
+  `DeedActiveForm`/`DeedPassiveForm` are *not* enough -- with only those, "scry
+  3." still failed at character 0 and `DeedScryActive` never appeared in the
+  parser's expectation list, because the generic `Deed` form is reached from
+  events and triggers, while an *imperative* reaches a deed through
+  `PlayerAction`. The missing link was one rule in `rules/player_action.rs`,
+  which is where `DeedMillActive -> PlayerAction::Mill` already lives. Grep for
+  an existing deed's `ParserNode::Deed<X>Active` across all of `rules/` before
+  assuming a new deed is wired up: mill is in four places.
+- Evidence: `Scry 3.`, `{T}: Scry 1.`, `Surveil 2.`,
+  `Target player scries 2.` and `Draw a card. Surveil 1.` all parse end to end
+  and none did before; `Mill three cards.` and `Create a Treasure token.` still
+  parse.
+  Over the corpus, on top of D-049: **6590 -> 6829 cards (+239), 23220 ->
+  23586 abilities (+366)**. Both feature configurations build; rule
+  registration ok.
+- Iteration: 66
