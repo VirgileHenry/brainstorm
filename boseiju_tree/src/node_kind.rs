@@ -294,6 +294,8 @@ pub enum NodeKind {
     SagaChapterAbility,
     SagaChapters,
     PredefinedToken,
+    PowerToughnessModifiersSetPower,
+    PowerToughnessModifiersSetToughness,
 }
 
 #[derive(idris_derive::Idris)]

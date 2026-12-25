@@ -2628,3 +2628,63 @@ The user seeds this with the decisions already made.
   23586 abilities (+366)**. Both feature configurations build; rule
   registration ok.
 - Iteration: 66
+
+## D-051 · a characteristic defining ability is an object modification, and one half of a power / toughness pair can be set alone
+- Why: `Be` (646 abilities) was the biggest group, and its largest single
+  wording by a wide margin is the characteristic defining ability [CR 604.3]:
+  "~'s power is equal to the number of Rats you control", "~'s power and
+  toughness are each equal to the number of lands you control". Corpus-wide
+  that is 190 card texts for the pair form, 91 for power alone and 9 for
+  toughness alone; the next biggest `Be` sub-wording ("is in your graveyard")
+  is a quarter of that.
+  It needs no new effect family. CR 604.3 makes it a static ability that fixes
+  a characteristic of the object it is printed on, which is the same shape as
+  "creatures you control get +1/+1": an `ObjectModsEffect` over a permanent
+  reference carrying one `ObjectMod::CreaturePowerToughness`. The only thing
+  the existing modifiers could not say is *one* half of the pair.
+  `PowerToughnessModifiersSet` holds both amounts, and a creature whose power
+  alone is defined keeps its printed toughness, so reusing `Set` for "power is
+  equal to N" would have to invent a toughness the card never gives.
+- What: two variants on `PowerToughnessModifiers`,
+  `SetPower(PowerToughnessModifiersSetPower)` and
+  `SetToughness(PowerToughnessModifiersSetToughness)`, each a derived struct
+  holding one `Number`, plus two `NodeKind` variants appended last so no
+  existing id moves. The pair wording needs nothing new: "power and toughness
+  are each equal to N" is exactly `Set { power: N, toughness: N }`, both halves
+  reading the *same* number node, which is what "each equal to" says.
+  The rules are three in
+  `rules/object_mods/characteristic_defining.rs`, written with `rule!`: the two
+  single-characteristic forms and the pair. They consume the possessive from
+  tokens (`<permanent active> "'s" <card property> …`) rather than reusing the
+  already-reduced `GameStateNumber::ObjectCharacteristic` that the *reading*
+  direction of the same prefix builds. Keying the rule on `GameStateNumber`
+  would have matched "the number of creatures you control is equal to …" too,
+  and the reduction would have had to return `Err` for it -- which fails the
+  whole card rather than dropping the derivation. The two derivations overlap
+  on the prefix on purpose: only the words after the characteristic tell
+  "equal to ~'s power" and "~'s power is equal to" apart.
+  These three variants must stay out of `ParserNode::PowerToughnessModifiers`:
+  `multiplied_modifiers` in `rules/power_toughness_modifiers.rs` returns `Err`
+  for a modifier that sets rather than shifts, and that `Err` would fail the
+  card. The new rules build the modification directly and never reduce to a
+  bare modifier node, which is what keeps that arm unreachable; the comment
+  there now says so.
+  `PowerToughnessModifiersSetPower` and `…SetToughness` are the **first nodes
+  in the tree built with the struct path of `#[derive(Node)]`**, which AGENT.md
+  flags as supported but untested. It works: `children`, `display` (`"power set
+  mod:"` then a labelled `"power set to:"` branch) and `Spanned` all come out
+  right, and `#[node(label = "...")]` per field is what shapes the branch. The
+  derive does *not* emit `idris::Idris`, so the one-variant `Idris` impl its
+  siblings carry is still hand-written.
+- Evidence: `Swarm of Rats` ("power is equal to the number of Rats you
+  control"), `Zendikar Incarnate`, `Dakmor Sorceress`, `Treefolk Seedlings`
+  (toughness), `Multani, Maro-Sorcerer` and `Nemata, Grove Guardian` ("power
+  and toughness are each equal to …") all parse end to end and none did before.
+  `Creatures you control get +1/+1.` and `Create a Treasure token.` still
+  parse.
+  Where it does not finish the ability, the blocker *moved*: `Mortivore`,
+  `Maro`, `Yavimaya Kavu` and `Coiling Woodworm` now fail inside the counted
+  phrase (`Card`, `On`) instead of on the verb, because "the number of" only
+  reads a `PermanentActive` today -- "cards in your hand", "creature cards in
+  all graveyards" and "Forests on the battlefield" are not one.
+- Iteration: 67

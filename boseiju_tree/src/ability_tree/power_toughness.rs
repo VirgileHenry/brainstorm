@@ -87,6 +87,11 @@ pub enum PowerToughnessModifiers {
     PlusMinus(PowerToughnessModifiersPlusMinus),
     PlusPlus(PowerToughnessModifiersPlusPlus),
     Set(PowerToughnessModifiersSet),
+    /* "~'s power is equal to the number of Rats you control" names one half of the pair and
+     * leaves the other alone, which `Set` cannot say: it holds both amounts and a creature
+     * whose power alone is defined keeps its printed toughness. */
+    SetPower(PowerToughnessModifiersSetPower),
+    SetToughness(PowerToughnessModifiersSetToughness),
 }
 
 impl Default for PowerToughnessModifiers {
@@ -454,6 +459,78 @@ impl Default for PowerToughnessModifiersSet {
 }
 
 impl idris::Idris for PowerToughnessModifiersSet {
+    const COUNT: usize = 1;
+    fn id(&self) -> usize {
+        0
+    }
+    fn name_from_id(_: usize) -> &'static str {
+        std::any::type_name::<Self>()
+    }
+}
+
+/// A modifier that sets the power of a creature alone, leaving its toughness as printed.
+///
+/// This is the half of [`PowerToughnessModifiersSet`] a characteristic defining ability uses
+/// when it names one characteristic: "~'s power is equal to the number of Rats you control"
+/// says nothing about toughness, and spelling it as a pair would invent a value the card never
+/// gives.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "power / toughness modifiers", label = "power set mod")]
+pub struct PowerToughnessModifiersSetPower {
+    #[node(label = "power set to")]
+    pub power: crate::ability_tree::number::Number,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+impl Default for PowerToughnessModifiersSetPower {
+    fn default() -> Self {
+        Self {
+            power: Default::default(),
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
+    }
+}
+
+impl idris::Idris for PowerToughnessModifiersSetPower {
+    const COUNT: usize = 1;
+    fn id(&self) -> usize {
+        0
+    }
+    fn name_from_id(_: usize) -> &'static str {
+        std::any::type_name::<Self>()
+    }
+}
+
+/// A modifier that sets the toughness of a creature alone, leaving its power as printed.
+///
+/// The toughness half of [`PowerToughnessModifiersSetPower`], for "~'s toughness is equal to
+/// the number of Forests you control".
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "power / toughness modifiers", label = "toughness set mod")]
+pub struct PowerToughnessModifiersSetToughness {
+    #[node(label = "toughness set to")]
+    pub toughness: crate::ability_tree::number::Number,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+impl Default for PowerToughnessModifiersSetToughness {
+    fn default() -> Self {
+        Self {
+            toughness: Default::default(),
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
+    }
+}
+
+impl idris::Idris for PowerToughnessModifiersSetToughness {
     const COUNT: usize = 1;
     fn id(&self) -> usize {
         0

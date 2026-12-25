@@ -29,9 +29,11 @@ fn multiplied(amount: &number::Number, per: &number::GameStateNumber) -> number:
 ///
 /// A modifier that *sets* power and toughness names a final value rather than an amount to
 /// multiply, so there is nothing to multiply and the rule does not match. A reduction error
-/// fails the whole card rather than merely dropping the derivation, but no rule builds
-/// [`power_toughness::PowerToughnessModifiers::Set`] today, so that arm is unreachable; it is
-/// written out so that whoever adds the "becomes X/Y" rule sees what it costs.
+/// fails the whole card rather than merely dropping the derivation, so the three setting
+/// variants have to stay out of this slot: the characteristic defining rules in
+/// [`crate::ability_tree::rules::object_mods`] build them straight into an object modification
+/// and never reduce to a bare `PowerToughnessModifiers`, which is what keeps these arms
+/// unreachable. Whoever adds a "becomes X/Y" rule that *does* reduce to one pays for it here.
 fn multiplied_modifiers(
     modifiers: &power_toughness::PowerToughnessModifiers,
     per: &number::GameStateNumber,
@@ -71,7 +73,9 @@ fn multiplied_modifiers(
                 span,
             })
         }
-        power_toughness::PowerToughnessModifiers::Set(_) => {
+        power_toughness::PowerToughnessModifiers::Set(_)
+        | power_toughness::PowerToughnessModifiers::SetPower(_)
+        | power_toughness::PowerToughnessModifiers::SetToughness(_) => {
             return Err("Provided tokens do not match rule definition");
         }
     })
