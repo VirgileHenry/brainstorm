@@ -1727,3 +1727,49 @@ The user seeds this with the decisions already made.
   still parses with its `specified player / target quantifier` path. Both
   feature configurations build.
 - Iteration: 51
+
+## D-033 · `DamageReceiver` gains a creature variant, for the anaphoric form only
+- Why: "deals <n> damage to that creature" is 95 printings
+  (`grep -o "damage to that [a-z]*"`), and it is where iteration 50's two
+  `` `Become` `` cards came to rest. The wall is the one P-004 describes:
+  `DamageReceiver::Reference(DamageReceiverReference { quantifier, kind })` puts
+  a quantifier in front of its kind, and `DamageReceiverKind::Creature` holds a
+  bare `SpecifiedCreature`, so only a *counted* creature can reduce there.
+  "that creature" names no count, so it had no derivation at all — proof is the
+  pair "Destroy that creature." (parses, so `Creature::PreviouslyMentionned`
+  reduces fine) against "This creature deals 1 damage to that creature." (died on
+  `Dot`, the sentence never finishing because the receiver never reduced).
+  The fix is D-008's, one noun over: `DamageReceiver::Creature(ActiveCreature)`,
+  appended last, the exact mirror of `Player(ActivePlayerReference)`. A creature
+  reference carries its own count when it has one, so it belongs directly under
+  `DamageReceiver`, not under the quantifier-plus-kind pair. P-004 still proposes
+  the real fix and stays open; this is the same stated additive workaround.
+  The decision inside the fix is what the rule consumes, and it is D-029's
+  reasoning verbatim. Unlike the player branch, the creature branch is *not*
+  unreachable: "target creature" already reaches a receiver through the kind
+  path. A rule over a whole `CreatureActive` would therefore give every counted
+  creature a second derivation of the same receiver over the same span — and
+  that is not reported, because `EarleyItem`'s `PartialEq` ignores backpointers
+  and only the top-level `AbilityTree` completion is ambiguity-checked, so an
+  interior double derivation silently keeps whichever was inserted first. The
+  two are not equivalent (`Creature` keeps the specifiers and the count under a
+  creature reference; `DamageReceiverReference` keeps them under a quantifier
+  plus a specified creature), so it would have been a coin flip invisible to the
+  corpus count. The rule is therefore written against the two raw tokens
+  `That` + `CardType(Creature)`, in `rules/object/damage_receiver.rs`, the module
+  named after the node it builds. It adds a derivation only where there was none.
+  The other anaphoric nouns in the same slot — "that permanent" (30), "that land"
+  (13), "that artifact" (8), "that spell" (5) — are not covered. Each wants its
+  own variant on the same pattern, which is cheap to add once this shape is
+  agreed; adding them blind would be five variants for wordings not probed.
+- Evidence: "This creature deals 1 damage to that creature." parses and did not
+  before, as `damage receiver / creature / previously mentionned` — the narrow
+  derivation, checked rather than assumed. "Whenever this creature blocks or
+  becomes blocked by a creature, this creature deals 1 damage to that creature."
+  now parses end to end, trigger and effect, which is iteration 50's leftover
+  card. No regression and no second derivation on the counted forms:
+  "This creature deals 1 damage to target creature." still comes out through
+  `damage receiver reference / count / kind`, and
+  "This creature deals 2 damage to any target." still comes out as `any target`.
+  Both feature configurations build.
+- Iteration: 51

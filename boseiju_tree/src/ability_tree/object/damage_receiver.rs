@@ -31,6 +31,15 @@ pub enum DamageReceiver {
     /// imperative wordings are active ("to target player", "to each opponent")
     /// and the trigger-condition wordings are passive ("to a player").
     PlayerPassive(PassivePlayerReference),
+    /// A creature receiving damages through a reference that carries no count of
+    /// its own, as in "deals 1 damage to that creature".
+    ///
+    /// The mirror of [`Self::Player`], and there for the same reason: a
+    /// [`DamageReceiverReference`] puts a quantifier in front of its kind, so
+    /// the anaphoric forms, which name no count, cannot go under it. The counted
+    /// wordings ("target creature") keep their quantifier plus kind path, so
+    /// only the anaphors reduce here.
+    Creature(crate::ability_tree::object::ActiveCreature),
 }
 
 impl crate::Node for DamageReceiver {
@@ -48,6 +57,7 @@ impl crate::Node for DamageReceiver {
             Self::Reference(child) => children.push(child as &dyn Node),
             Self::Player(child) => children.push(child as &dyn Node),
             Self::PlayerPassive(child) => children.push(child as &dyn Node),
+            Self::Creature(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -64,6 +74,7 @@ impl crate::Node for DamageReceiver {
             Self::Reference(child) => child.display(out)?,
             Self::Player(child) => child.display(out)?,
             Self::PlayerPassive(child) => child.display(out)?,
+            Self::Creature(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -85,6 +96,7 @@ impl boseiju_span::Spanned for DamageReceiver {
             Self::Reference(child) => child.span(),
             Self::Player(child) => child.span(),
             Self::PlayerPassive(child) => child.span(),
+            Self::Creature(child) => child.span(),
         }
     }
 }

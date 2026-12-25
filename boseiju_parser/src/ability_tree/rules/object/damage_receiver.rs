@@ -4,6 +4,7 @@ use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
+use boseiju_lexer::terminal;
 use boseiju_tree::ability_tree::object;
 use idris::Idris;
 
@@ -113,6 +114,53 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         #[cfg(feature = "spanned_tree")]
                         span: start_span.merge(end_span),
                     }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "that creature" is a damage receiver with no count of its own.
+         * Written against the two raw tokens rather than against a whole
+         * `CreatureActive`, because the counted wordings ("target creature")
+         * already reach a receiver through the quantifier plus kind rule above,
+         * so a rule over the node would give them a second derivation of the
+         * same receiver over the same span. */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::CardType(terminal::CardType {
+                    card_type: mtg_data::CardType::Creature,
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::DamageReceiver {
+                receiver: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                        #[cfg(feature = "spanned_tree")]
+                            span: start_span,
+                    })),
+                    ParserNode::LexerToken(Token::CardType(terminal::CardType {
+                        card_type: mtg_data::CardType::Creature,
+                        #[cfg(feature = "spanned_tree")]
+                            span: end_span,
+                    })),
+                ] => Ok(ParserNode::DamageReceiver {
+                    receiver: object::DamageReceiver::Creature(object::Creature::PreviouslyMentionned(
+                        object::PreviouslyMentionned {
+                            #[cfg(feature = "spanned_tree")]
+                            span: start_span.merge(end_span),
+                        },
+                    )),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
             },
