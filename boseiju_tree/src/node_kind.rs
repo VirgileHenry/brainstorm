@@ -304,6 +304,7 @@ pub enum NodeKind {
     MaximumHandSizeEffect,
     MaximumHandSize,
     NoMaximumHandSize,
+    DeedCantHappenEffect,
 }
 
 #[derive(idris_derive::Idris)]
