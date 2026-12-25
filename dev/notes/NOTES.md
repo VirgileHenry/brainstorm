@@ -3595,3 +3595,131 @@ below it: much of what the previous handovers assumed is no longer true.**
   - **"<player> adds <mana>"**, the passive half of `add_mana.rs` — still the
     cheapest thing on the list, ~30 lines copying what iteration 71's fix 4 did
     to the active half.
+
+## Iteration 73
+- Fixed: two root causes, the second one found by the first.
+  1. **A card type used before another card type is a specifier (D-063).** The
+     handover's second target. A permanent carries several card types at once
+     [CR 205.2b] and Oracle text stacks the words, the last being the noun:
+     "artifact creature", "artifact land", "enchantment creature". Every one of
+     those words lexes as the same `terminal::CardType` token and the grammar
+     only ever read it as a *kind*, so the second type word found a complete
+     reference already built and nothing to attach to — "destroy target artifact
+     creature." died on the dot with "creature" consumed and no deed closed.
+     Added a `TypeSpecifier` node holding the token, a `NodeKind::TypeSpecifier`,
+     a `Type(TypeSpecifier)` variant on the artifact / creature / enchantment /
+     land / permanent specifier enums and
+     `rules/object_specifiers/type_specifiers.rs` (one rule per card type, then
+     one lift per family), exactly the shape D-061 proved out. As with D-061 **no
+     placement rule was needed**: every family already carries "<specifiers>
+     <kind>". `terminal::CardType` already had a `Node` impl and an `all()`, so
+     the lexer needed no change at all.
+     The card and spell families were left out on purpose, which is the one place
+     this differs from D-061: "<card type> card" and "<card type> spell" already
+     parse through `CardKind::Permanent` and the spell kinds, which take a whole
+     `SpecifiedPermanent` as the noun's content, so a lift there would be a
+     second derivation of the same span for no new wording. They pick it up
+     transitively — "artifact creature card" parses.
+  2. **`Specifiers::merge_specifiers` is total (D-064).** See below; this is the
+     thing worth reading in this entry.
+- Tried, didn't work: nothing was reverted. "put a +1/+1 counter on target
+  creature." looked like a second blocker for half a turn and is not one — the
+  card name in the test was `"a"`, so `preprocess` replaced the article with `~`.
+  **Never name a probe card after a word in its own text**; `debug_many`'s first
+  argument is a real card name and preprocessing really does substitute it. Use
+  `"Zzz"`.
+- Learned about the codebase:
+  - **`check.sh` reporting `abilities parsed 25104 -> (-25104)` means a panic,
+    not a harness glitch.** `ability_count` aborts, prints nothing, and the shell
+    reads an empty string. It cost four turns to be sure it was mine, because
+    `card_count` survived the same corpus: whole-card parses and per-ability
+    parses reach different derivations, so `card_count` is **not** a panic
+    oracle. If the abilities line goes blank, you have introduced a panic.
+  - **How to find it: `cargo run --release --bin debug_many -- --group Dot 3`.**
+    `--group` has to attribute every ability in the corpus, so it parses all of
+    them and reproduces any panic in ~20s with a message and a backtrace. That is
+    the cheapest panic reproducer in the harness and nothing documents it.
+  - **How to prove a match arm is unreachable: put `unimplemented!("PROBE: ...")`
+    in it and run the same scan.** Build, scan, revert. Two turns for a fact you
+    would otherwise have to guess at.
+  - **`unimplemented!("fuck me")` at `specifiers.rs:34` was the panic**, and it
+    is the shape of landmine to expect elsewhere: a function that handles the two
+    cases the grammar happened to reach and aborts on the rest. A general rule
+    reaches the rest. It had two arms, `(_, Single)` and `(Single, _)`; D-063
+    gave families enough leading specifiers that an and-list met an and-list.
+    The fix is exact, not a patch: the two sides are the specifiers written
+    before and after one noun, so the result is their conjunction, and
+    `add_factor_specifier` already distributes one factor over any shape
+    including an or-list — so all that was missing was to reduce the other side
+    to factors, which an `And` is a list of. The residue (a disjunction on *both*
+    sides) cannot be held by `SpecifierOrOfAndList` at all, whose outer list caps
+    at three (`or_of_ands.rs`), and the PROBE showed it is unreachable; that arm
+    keeps the left-hand reading rather than aborting.
+  - Returning `Err` from the reduction was the other option and is worse: an
+    `Err` fails the **whole card**, including the abilities that parse, so it
+    would have cost cards a correct merge keeps.
+  - **Watch the other fixed-capacity pushes.** `SpecifierOrOfAndList` is
+    `HeapArrayVec<ArrayVec<T, 4>, 3>` and `add_factor_specifier` `push`es into
+    both without checking; `HeapArrayVec::from_iter` even has a `/* Fixme: this
+    can panic. */` on it. A rule that lengthens specifier lists further will find
+    those before it finds anything else.
+- Corpus, against the baseline this session started from: **7589 -> 7640 cards
+  (+51), 25104 -> 25194 abilities (+90), frontier 1443174 -> 1450497 (+7323)**.
+  Both feature configurations build; rule registration ok. The node list in the
+  prompt was already post-iteration-72, so no re-measurement was needed before
+  picking a target — check the bottom groups against your own `--nodes` run
+  before assuming it is stale.
+- Next iteration should: **"<player> get(s) <counters>"**, the biggest clean
+  family in the `Get` group (333 abilities). It is fully scouted and nothing in
+  it is uncertain — I ran out of budget, not out of plan.
+  - The wordings: "you get {e}{e}." (Tune the Narrative, Glimmer of Genius, Sage
+    of Shaila's Claim, Rogue Refiner, Aether Theorist, Highspire Infusion),
+    "each opponent gets a poison counter." (Prologue to Phyresis, Ichor Rats,
+    Infectious Inquiry), "you get a poison counter." (Phyrexian Vatmother), "its
+    controller gets a poison counter." (Pistus Strike), "you get two rad
+    counters.". Energy and poison together are the bulk.
+  - **The lexer is already perfect for this**, which is why it is the cheap one.
+    `cargo run --release --bin debug -- "Zzz" "you get {e}{e}. each opponent gets
+    a poison counter. you get two rad counters."` gives
+    `PlayerSpecifier(You)`, `ActionKeyword(Tensed { Get, BaseForm })`,
+    `Counter(Counter { kind: Energy })` ×2, `CountSpecifier(All)`,
+    `PlayerSpecifier(Opponent)`, `ActionKeyword(Tensed { Get,
+    ThirdPersonSingularPresent })`, `EnglishArticle(A)`, `Counter(Counter { kind:
+    Poison })`, `Number(NumberLiteral { num: 2 })`, `Counter(Counter { kind: Rad
+    })`. `{e}` **is** a `Counter` token, "poison counter" is one token, and "a"
+    already reduces to `Number` (`rules/number/english_numbers.rs`). Every card
+    in the group dies at the `Get` token with a clean token stream behind it.
+  - The shape: a new deed, and `deed/gain_life.rs` is the model to copy line for
+    line — same "<player> <verb> <amount> <noun>" sentence, same active/passive
+    split. `GetCounters<Q> { player: PlayerReference<Q>, amount: Number, counter:
+    CounterKind }`, reusing `deed::put_counters::CounterKind` rather than
+    inventing one. Then: `pub mod get_counters;` and a `GetCounters` variant in
+    `ability_tree/deed.rs` plus its three hand-written arms (`children`,
+    `display`, `Spanned` — that enum is not derived), a
+    `DeedNodeKind::GetCounters`, `ParserNode::DeedGetCountersActive` and
+    `...Passive`, `rules/deed/get_counters.rs` registered in `rules/deed.rs`, and
+    the two lifts in `rules/deed/active_deeds.rs` (near line 192) and
+    `passive_deeds.rs` (near line 210). All additive, so one `D-nnn` and go.
+  - Two rules per form, generated over `terminal::Counter::all()` the way
+    `rules/deed/put_counters.rs` generates: "<player> <get> <number> <counter>"
+    covers "a poison counter" and "two rad counters" in one, and "<player> <get>
+    <counter> <counter> ..." covers the energy runs — those have no number word,
+    so the amount is a `Number::Flat` of the run length, built the way D-060 did
+    mana runs. Write the run arities out one by one (the corpus goes up to three
+    `{e}`) rather than left-recursively, for the reason `creature_has_ab.rs`
+    gives: one derivation per length.
+  - "get" is `intermediate::ActionKeyword::Get`, in `BaseForm` after "you" and
+    `ThirdPersonSingularPresent` after "each opponent"/"its controller" — key
+    both, like `creature_has_ab.rs`'s `ability_gaining_verbs()`.
+  - After that, in order: **"enchant <player>"** (51 printings, the half D-062
+    could not take — a second `ExpandedKeywordAbility` variant holding an
+    `ActivePlayerReference`, additive, and the two rules sit side by side in
+    `rules/keyword_ability/enchant.rs`); **"<player>/<spell>/<card> have
+    <ability>"**, the `Have` group's residue (469 abilities), which needs a
+    sibling of `ObjectModsEffect` per subject family because
+    `ObjectModsEffect::object` is an `ActivePermanent` and widening it is
+    structural — the corpus wants three ("you have shroud.", "spells you cast
+    have delve.", "each creature card in your graveyard has unearth {2}{b}."),
+    and the rules keying on `ParserNode::PermanentActive` in
+    `rules/object_mods/creature_has_ab.rs` are the model; and **"<player> adds
+    <mana>"**, still ~30 lines in `add_mana.rs`.

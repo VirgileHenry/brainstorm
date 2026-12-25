@@ -3102,7 +3102,7 @@ The user seeds this with the decisions already made.
   and `Search your library for an artifact creature card.` all parse end to end and none did
   before; `Destroy target creature.`, `Destroy target artifact.`, `Destroy target nonland
   permanent.` and `Destroy target noncreature artifact.` still parse. Corpus: 7589 -> 7640 cards,
-  frontier 1443174 -> 1450497.
+  25104 -> 25194 abilities, frontier 1443174 -> 1450497.
 - Iteration: 73
 
 ## D-064 · `Specifiers::merge_specifiers` is total
