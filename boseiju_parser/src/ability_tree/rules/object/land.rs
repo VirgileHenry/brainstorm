@@ -4,12 +4,32 @@ use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
+use boseiju_lexer::terminal;
 use boseiju_tree::ability_tree::object;
 use boseiju_tree::ability_tree::quantifier;
 use idris::Idris;
 
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
+
+/// The demonstrative "that", which introduces an anaphoric reference.
+fn that_token_id() -> usize {
+    ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+        #[cfg(feature = "spanned_tree")]
+        span: Default::default(),
+    }))
+    .id()
+}
+
+/// The bare noun "land".
+fn land_token_id() -> usize {
+    ParserNode::LexerToken(Token::CardType(terminal::CardType {
+        card_type: mtg_data::CardType::Land,
+        #[cfg(feature = "spanned_tree")]
+        span: Default::default(),
+    }))
+    .id()
+}
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
@@ -267,6 +287,66 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     land: object::Land::PreviouslyMentionned(object::PreviouslyMentionned {
                         #[cfg(feature = "spanned_tree")]
                         span: *span,
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "that land" is a previously mentionned land, as in "destroy that land".
+         * Written against the raw noun rather than against a whole specified land,
+         * the way the other anaphors are: the counted wordings ("target land") go
+         * through the quantifier rules above, and an anaphor names no count. */
+        ParserRule {
+            expanded: RuleLhs::new(&[that_token_id(), land_token_id()]),
+            merged: ParserNode::LandActive {
+                land: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                        #[cfg(feature = "spanned_tree")]
+                            span: start_span,
+                    })),
+                    ParserNode::LexerToken(Token::CardType(terminal::CardType {
+                        card_type: mtg_data::CardType::Land,
+                        #[cfg(feature = "spanned_tree")]
+                            span: end_span,
+                    })),
+                ] => Ok(ParserNode::LandActive {
+                    land: object::Land::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "that land" also makes a previously mentionned land that is only described,
+         * as in "if that land is a Forest" */
+        ParserRule {
+            expanded: RuleLhs::new(&[that_token_id(), land_token_id()]),
+            merged: ParserNode::LandPassive {
+                land: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                        #[cfg(feature = "spanned_tree")]
+                            span: start_span,
+                    })),
+                    ParserNode::LexerToken(Token::CardType(terminal::CardType {
+                        card_type: mtg_data::CardType::Land,
+                        #[cfg(feature = "spanned_tree")]
+                            span: end_span,
+                    })),
+                ] => Ok(ParserNode::LandPassive {
+                    land: object::Land::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
                     }),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),

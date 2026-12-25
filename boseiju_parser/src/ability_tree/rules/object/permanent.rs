@@ -11,6 +11,24 @@ use idris::Idris;
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
 
+/// The demonstrative "that", which introduces an anaphoric reference.
+fn that_token_id() -> usize {
+    ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+        #[cfg(feature = "spanned_tree")]
+        span: Default::default(),
+    }))
+    .id()
+}
+
+/// The bare noun "permanent", which the lexer gives as a game term rather than a card type.
+fn permanent_token_id() -> usize {
+    ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Permanent {
+        #[cfg(feature = "spanned_tree")]
+        span: Default::default(),
+    }))
+    .id()
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
         /* "<quantifier active> <specified permanent>" is an active permanent */
@@ -298,6 +316,65 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "that permanent" is a previously mentionned permanent, as in "destroy that
+         * permanent". Written against the raw noun rather than against a whole
+         * specified permanent, the way the other anaphors are: the counted wordings
+         * ("target permanent") go through the quantifier rules above, and an anaphor
+         * names no count. */
+        ParserRule {
+            expanded: RuleLhs::new(&[that_token_id(), permanent_token_id()]),
+            merged: ParserNode::PermanentActive {
+                permanent: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                        #[cfg(feature = "spanned_tree")]
+                            span: start_span,
+                    })),
+                    ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Permanent {
+                        #[cfg(feature = "spanned_tree")]
+                            span: end_span,
+                    })),
+                ] => Ok(ParserNode::PermanentActive {
+                    permanent: object::Permanent::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "that permanent" also makes a previously mentionned permanent that is only
+         * described, as in "as long as that permanent is tapped" */
+        ParserRule {
+            expanded: RuleLhs::new(&[that_token_id(), permanent_token_id()]),
+            merged: ParserNode::PermanentPassive {
+                permanent: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                        #[cfg(feature = "spanned_tree")]
+                            span: start_span,
+                    })),
+                    ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Permanent {
+                        #[cfg(feature = "spanned_tree")]
+                            span: end_span,
+                    })),
+                ] => Ok(ParserNode::PermanentPassive {
+                    permanent: object::Permanent::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<artifact active>" is permanent active */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::ArtifactActive {
@@ -522,7 +599,10 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
 /// hand side already is a one among reference, its alternatives are spliced in
 /// instead of nested, so that every alternative of a single enumeration ends up
 /// as a sibling of the others.
-fn one_among_permanents<Q>(left: &object::Permanent<Q>, right: &object::Permanent<Q>) -> Result<object::Permanent<Q>, &'static str>
+fn one_among_permanents<Q>(
+    left: &object::Permanent<Q>,
+    right: &object::Permanent<Q>,
+) -> Result<object::Permanent<Q>, &'static str>
 where
     Q: quantifier::Quantifier,
 {

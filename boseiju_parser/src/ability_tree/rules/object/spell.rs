@@ -11,6 +11,24 @@ use idris::Idris;
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
 
+/// The demonstrative "that", which introduces an anaphoric reference.
+fn that_token_id() -> usize {
+    ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+        #[cfg(feature = "spanned_tree")]
+        span: Default::default(),
+    }))
+    .id()
+}
+
+/// The bare noun "spell", which the lexer gives as a game term rather than a card type.
+fn spell_token_id() -> usize {
+    ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Spell {
+        #[cfg(feature = "spanned_tree")]
+        span: Default::default(),
+    }))
+    .id()
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
         /* "<quantifier active> <specified spell>" is an active spell */
@@ -209,6 +227,64 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     spell: object::Spell::SelfReferencing(object::SelfReferencing {
                         #[cfg(feature = "spanned_tree")]
                         span: spell.span().merge(start_span),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "that spell" is a previously mentionned spell, as in "counter that spell".
+         * Written against the raw noun rather than against a whole specified spell,
+         * the way the other anaphors are: the counted wordings ("target spell") go
+         * through the quantifier rules above, and an anaphor names no count. */
+        ParserRule {
+            expanded: RuleLhs::new(&[that_token_id(), spell_token_id()]),
+            merged: ParserNode::SpellActive {
+                spell: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                        #[cfg(feature = "spanned_tree")]
+                            span: start_span,
+                    })),
+                    ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Spell {
+                        #[cfg(feature = "spanned_tree")]
+                            span: end_span,
+                    })),
+                ] => Ok(ParserNode::SpellActive {
+                    spell: object::Spell::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "that spell" also makes a previously mentionned spell that is only
+         * described, as in "if that spell's mana value was 2 or less" */
+        ParserRule {
+            expanded: RuleLhs::new(&[that_token_id(), spell_token_id()]),
+            merged: ParserNode::SpellPassive {
+                spell: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                        #[cfg(feature = "spanned_tree")]
+                            span: start_span,
+                    })),
+                    ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Spell {
+                        #[cfg(feature = "spanned_tree")]
+                            span: end_span,
+                    })),
+                ] => Ok(ParserNode::SpellPassive {
+                    spell: object::Spell::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
                     }),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),

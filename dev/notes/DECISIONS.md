@@ -1773,3 +1773,53 @@ The user seeds this with the decisions already made.
   "This creature deals 2 damage to any target." still comes out as `any target`.
   Both feature configurations build.
 - Iteration: 51
+
+## D-034 · the anaphoric "that <noun>" belongs in the noun's own object module
+- Why: iteration 51 added the anaphor for "that player" (D-032) and for
+  "that creature" as a damage receiver (D-033), and left the other nouns for a
+  later iteration on the assumption they were a damage-receiver question. They
+  are not: probing shows the anaphor is missing **one level down**, in the
+  object families themselves. `that spell` is 465 cards in the corpus,
+  `that permanent` 163, `that land` 75, `that artifact` 33, and none of them
+  reduced to anything at all — `Counter that spell.` and `Destroy that land.`
+  both died on the bare noun with only `CreatureActive`/`PlayerActive`
+  predicted, i.e. nothing in the grammar looked for a spell or a land there.
+  Only `Creature` (via `rules/object/creature/previously_mentionned.rs`) and
+  `Card` (D-029) had the anaphor.
+  So the fix is not four more `DamageReceiver` variants, which would have bought
+  only the 56 printings of "deals <n> damage to that <noun>"; it is two rules —
+  the active and the passive voice — in each noun's own `rules/object/<noun>.rs`,
+  the module named after the node they produce. No tree change was needed:
+  `Spell`, `Permanent`, `Land` and `Artifact` all already carry a
+  `PreviouslyMentionned` variant, used today only by the "it" rules that sit
+  right above the new ones.
+  Two decisions inside the fix, both following the established anaphor shape:
+  - **Written against the raw tokens**, `That` plus the bare noun, not against a
+    whole `SpecifiedSpell`/`SpecifiedPermanent`. This is D-029's and D-033's
+    reasoning: the counted wordings ("target spell", "target land") already have
+    a derivation through the quantifier plus specified-object rules, so a rule
+    over the specified object would give them a second derivation of the same
+    node over the same span — invisible, since only the top-level `AbilityTree`
+    completion is ambiguity-checked. The raw-token rule adds a derivation only
+    where there was none. The nouns are not all the same token family:
+    "land", "artifact" and "enchantment" lex as `CardType`, while "permanent"
+    and "spell" lex as `GameTerm`.
+  - **Both voices**, as `creature/previously_mentionned.rs` does, because the
+    anaphor appears both acted upon ("counter that spell", "destroy that land")
+    and merely described ("if that spell's mana value was 2 or less"). That the
+    two voices share a span is the same pre-existing cost the creature anaphor
+    pays, and it is what P-004 would collapse.
+  "that enchantment" (4 printings) is deliberately left out: it is below the
+  noise floor and would be a fifth copy of the rule for no measurable gain.
+- Evidence: `Counter that spell.` parses and did not before, as
+  `counter / countered / spell / previously mentionned`.
+  `Destroy that land.`, `Destroy that artifact.` and `Destroy that permanent.`
+  all parse and did not before. No regression and no second derivation on the
+  counted forms: `Counter target spell.` still comes out through
+  `spell reference / count / specified spell`, and `Destroy target land.` /
+  `Destroy target artifact.` still come out through
+  `permanent reference / count / specified permanent`.
+  "~ deals 1 damage to that permanent." now consumes the whole receiver phrase
+  and dies on the damage receiver downstream instead of on the noun. Both
+  feature configurations build.
+- Iteration: 53
