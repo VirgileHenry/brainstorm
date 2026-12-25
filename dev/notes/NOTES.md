@@ -1742,3 +1742,89 @@ its own entry is above.
   bare-infinitive inner clause per deed family, then the "have" wrapper over it.
   Budget a whole iteration, and start by adding the inner clause for one family
   (draw) to confirm the shape before repeating it.
+
+## Iteration 51
+- Fixed: two root causes, two commits, both the same missing idea — **the
+  anaphoric "that <noun>" had no derivation**.
+  1. **"that player"** (D-032). The handover's target was "that creature" as a
+     damage receiver (95 printings), but probing it turned up the bigger
+     neighbour first: `grep -c "that player" mtg_cardbase/data/cards.jsonl` is
+     **1432 printings**, "that player" is the most common damage receiver after
+     the counted ones (161 against 95), and it had **no derivation at all** —
+     `That player draws a card.` died on the `Player` token with only
+     `CreatureActive`/`CreaturePassive` predicted, i.e. nothing in the grammar
+     looked for a player there. Every rule in `rules/player.rs` is either a word
+     of its own ("you", "defending player") or `<quantifier> player`, and "that"
+     is neither, because it names no count. Added
+     `PlayerReference<Q>::PreviouslyMentionned(object::PreviouslyMentionned)`,
+     appended last, plus the two voices in `rules/player.rs`. I took this one
+     before the handover's because it is an order of magnitude more cards for
+     the same amount of work, and because it is the *same* root cause — the
+     anaphor with no count — so doing it first made the second fix obvious.
+  2. **"that creature" as a damage receiver** (D-033), the handover's target,
+     done after. `DamageReceiver::Creature(ActiveCreature)`, the mirror of
+     `Player(ActivePlayerReference)`, with the rule written against the raw
+     `That` + `CardType(Creature)` tokens exactly as the handover warned, so the
+     counted "target creature" keeps its single quantifier-plus-kind derivation.
+     Checked *which* derivation comes out, not only that it parses.
+  Both the handover's leftover cards now parse end to end, including
+  "Whenever this creature blocks or becomes blocked by a creature, this creature
+  deals 1 damage to that creature."
+- Tried, didn't work:
+  - Nothing was abandoned this iteration, but one thing nearly went wrong and is
+    worth recording. The first instinct for "that player" was to reuse
+    `player::Them` (the "their" anaphor) or to mint a player-side copy of
+    `PreviouslyMentionned`. `Them`'s own doc comment says it *is* "the
+    player-side counterpart of `object::PreviouslyMentionned`", so a copy would
+    have been a third spelling of one idea. Reusing the object anaphor directly
+    was the right call, and it is what made the damage-receiver fix fall out.
+- Learned about the codebase:
+  - **`idris_derive::Idris` recurses into tuple-variant payloads but treats
+    struct variants as leaves.** That is why `PlayerReference` (all tuple
+    variants) demands `Idris` on every payload type while `ParserNode` (all
+    struct variants) does not, even though it holds `ActiveCreature`, which has
+    no `Idris` impl. Two consequences: adding a tuple variant to a tree enum can
+    need a hand-written trivial `Idris` impl on the payload (`COUNT = 1`,
+    `id() == 0`, copy `player::Them`'s), and `ParserNode::Foo { .. }.id()` is a
+    single id regardless of payload — which is exactly why rules may build their
+    `merged` id from `Default::default()`.
+  - **The path guard is per-command-string, and `;` chains make it stricter.**
+    `grep -o … mtg_cardbase/data/cards.jsonl` alone is allowed and is the only
+    way to count a wording in the corpus, but the same grep joined to another
+    with `;` was refused. Run corpus greps one per call. (Same family of trap as
+    iteration 50's heredoc.)
+  - `git commit` works now — P-001 is resolved. It can be left as-is in
+    PROPOSALS.md for the record, but it no longer blocks anything.
+- Next iteration should: finish the anaphor family, then take the conjunction.
+  **First, the cheap half** (~56 printings, one rule each, all the shape just
+  proven in `rules/object/damage_receiver.rs`): "deals <n> damage to **that
+  permanent**" (30), "**that land**" (13), "**that artifact**" (8), "**that
+  spell**" (5). D-033 deliberately left these, and each wants its own
+  `DamageReceiver::<Noun>(Active<Noun>)` variant on the same pattern — the
+  design question is already settled, so this is mechanical. Check first
+  whether "that permanent" / "that land" reduce to `PermanentActive` /
+  `LandActive` at all; "that creature" did (via
+  `rules/object/creature/previously_mentionned.rs`), but there is **no
+  equivalent module for permanents or lands**, so the anaphor may be missing one
+  level down as well — in which case add it there first, in the module named
+  after that node, and the receiver variant falls out.
+  **Then the real prize: "<subject> <verb>s X and <verb>s Y"**, i.e. the `` `And` ``
+  group (282 cards). Probed and narrowed this iteration: "That player loses 2
+  life." parses, "That player draws two cards." parses, but **"That player loses
+  2 life and draws two cards." does not** — the expectation set at "and" is 40
+  entries long and asks for a whole new object or deed, so there is no rule for
+  two third-person deeds sharing one subject across "and". Note this is *not*
+  the same as `deed/shared_subject.rs`, which iteration 50 used for "blocks or
+  becomes blocked": that one shares a subject between two alternatives of one
+  *trigger condition*, whereas this shares it between two *imperatives* in an
+  effect. Start by reading how `rules/imperative_list.rs` joins imperatives with
+  "and" today and whether the gap is that the second imperative has no subject
+  to reduce with, or that the list rule itself only accepts full imperatives.
+  **Still untouched** and still the single largest wording: the causative
+  **"you may have <object> <verb>"** (322 printings, `` `Have` `` at 473 cards).
+  Iteration 50 established it is two gaps, not one — the bare-infinitive inner
+  clause per deed family ("have target player **draw** a card", against the
+  existing "target player draws a card"), then the "have" wrapper over it. Both
+  "Have target player draw a card." and "You may have target player draw a card."
+  still die on the `Have` token itself. Budget a whole iteration and add the
+  inner clause for draw first to confirm the shape.
