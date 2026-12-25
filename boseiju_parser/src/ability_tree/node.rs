@@ -4,6 +4,8 @@ use boseiju_lexer::terminal::ForwardDuration;
 use boseiju_tree::AbilityTree;
 use boseiju_tree::ability_tree::ability::ability_word::ExpandedAbilityWord;
 use boseiju_tree::ability_tree::ability::spell::SpellAbility;
+use boseiju_tree::ability_tree::ability::statik::cost_modification_effect::CostModification;
+use boseiju_tree::ability_tree::ability::statik::cost_modification_effect::CostModificationEffect;
 use boseiju_tree::ability_tree::ability::triggered::TriggerCondition;
 use boseiju_tree::ability_tree::ability::{Ability, KeywordAbility, WrittenAbility};
 use boseiju_tree::ability_tree::action::CreatureAction;
@@ -65,6 +67,8 @@ pub enum ParserNode {
     ContinuousEffectKind { kind: ContinuousEffectKind },
     ControlSpecifier { specifier: ControlSpecifier },
     Cost { cost: Cost },
+    CostModification { cost_modification: CostModification },
+    CostModificationEffect { cost_modification: CostModificationEffect },
     CreatureAction { action: CreatureAction },
     CreatureActive { creature: ActiveCreature },
     CreatureKind { creature: CreatureKind },

@@ -9,6 +9,24 @@ use idris::Idris;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
+        /* "<cost modification effect>" is a continuous effect kind */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::CostModificationEffect {
+                cost_modification: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::ContinuousEffectKind {
+                kind: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::CostModificationEffect { cost_modification }] => Ok(ParserNode::ContinuousEffectKind {
+                    kind: continuous_effect::ContinuousEffectKind::CostModificationEffect(cost_modification.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<replacement effect>" is a continuous effect kind */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::ReplacementEffect {

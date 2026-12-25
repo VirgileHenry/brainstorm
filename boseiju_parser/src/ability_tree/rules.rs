@@ -18,7 +18,7 @@ mod conditional;
 mod continuous_effect;
 mod continuous_effect_kind;
 mod cost;
-// mod cost_modifications;
+mod cost_modifications;
 mod deed;
 mod event;
 mod imperative;
@@ -61,7 +61,7 @@ pub fn default_rules() -> impl Iterator<Item = ParserRule> {
         Box::new(continuous_effect::rules()),
         Box::new(continuous_effect_kind::rules()),
         Box::new(cost::rules()),
-        // Box::new(cost_modifications::rules()),
+        Box::new(cost_modifications::rules()),
         Box::new(deed::rules()),
         Box::new(event::rules()),
         Box::new(conditional::rules()),

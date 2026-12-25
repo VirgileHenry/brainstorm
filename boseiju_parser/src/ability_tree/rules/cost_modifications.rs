@@ -20,7 +20,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     span: Default::default(),
                 }))
                 .id(),
-                ParserNode::LexerToken(Token::EnglishPreprosition(intermediate::EnglishPreprosition::To {
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::To {
                     #[cfg(feature = "spanned_tree")]
                     span: Default::default(),
                 }))
@@ -43,7 +43,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 &[
                     ParserNode::ManaCost { mana_cost },
                     ParserNode::LexerToken(Token::EnglishComparison(intermediate::EnglishComparison::Less { .. })),
-                    ParserNode::LexerToken(Token::EnglishPreprosition(intermediate::EnglishPreprosition::To { .. })),
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::To { .. })),
                     ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
                         token:
                             intermediate::KeywordAction {
@@ -79,7 +79,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     span: Default::default(),
                 }))
                 .id(),
-                ParserNode::LexerToken(Token::EnglishPreprosition(intermediate::EnglishPreprosition::To {
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::To {
                     #[cfg(feature = "spanned_tree")]
                     span: Default::default(),
                 }))
@@ -102,7 +102,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 &[
                     ParserNode::ManaCost { mana_cost },
                     ParserNode::LexerToken(Token::EnglishComparison(intermediate::EnglishComparison::More { .. })),
-                    ParserNode::LexerToken(Token::EnglishPreprosition(intermediate::EnglishPreprosition::To { .. })),
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::To { .. })),
                     ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
                         token:
                             intermediate::KeywordAction {
@@ -133,7 +133,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     mana_cost: Default::default(),
                 }
                 .id(),
-                ParserNode::LexerToken(Token::EnglishPreprosition(intermediate::EnglishPreprosition::To {
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::To {
                     #[cfg(feature = "spanned_tree")]
                     span: Default::default(),
                 }))
@@ -155,7 +155,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[
                     ParserNode::ManaCost { mana_cost },
-                    ParserNode::LexerToken(Token::EnglishPreprosition(intermediate::EnglishPreprosition::To { .. })),
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::To { .. })),
                     ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
                         token:
                             intermediate::KeywordAction {

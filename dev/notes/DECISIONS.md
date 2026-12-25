@@ -719,3 +719,27 @@ The user seeds this with the decisions already made.
   over a self-referencing spell, and "{T}: Add {G}." and
   "Whenever this creature enters or attacks, draw a card." still do.
 - Iteration: 29
+
+## D-015, update: re-implemented in iteration 30, with two naming changes
+- Iteration 29 was rejected on a build failure and its code reverted, so the
+  design above was never actually in the tree. Iteration 30 re-implements it
+  exactly as reasoned, with two cosmetic differences:
+  - the new variant is `ContinuousEffectKind::CostModificationEffect(
+    CostModificationEffect)`, not `::CostModification(...)`, so that it is
+    named after the node it holds like its three siblings (`ModifyRule`,
+    `ObjectModEffect`, `ReplacementEffect`) and is not confused with the
+    sibling *type* `CostModification` that lives in the same tree module.
+  - it is inserted first rather than appended last, because the enum's existing
+    three variants are in alphabetical order and all four `node_id()` arms
+    return the same `NodeKind::ContinuousEffectKind`, so variant position
+    carries no id and no serialised form.
+- Also needed, and worth naming because it is easy to miss: reviving the tree
+  types takes `pub mod cost_modification_effect;` in
+  `boseiju_tree/src/ability_tree/ability/statik.rs`. Without it the file is not
+  part of the crate and the new variant does not resolve — that is the first
+  error a re-implementation hits.
+- Verified both feature configurations build and
+  "This spell costs {2} less to cast." parses end to end as
+  static ability -> continuous effect -> cost modification effect over a
+  self-referencing spell.
+- Iteration: 30

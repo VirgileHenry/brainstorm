@@ -80,6 +80,7 @@ impl Default for ContinuousEffect {
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ContinuousEffectKind {
+    CostModificationEffect(crate::ability_tree::ability::statik::cost_modification_effect::CostModificationEffect),
     ModifyRule(modify_rules::ModifyRuleEffect),
     ObjectModEffect(crate::ability_tree::object_mods::ObjectModsEffect),
     ReplacementEffect(crate::ability_tree::replacement_effect::ReplacementEffect),
@@ -93,6 +94,7 @@ impl Node for ContinuousEffectKind {
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
         let mut children = arrayvec::ArrayVec::new_const();
         match self {
+            Self::CostModificationEffect(child) => children.push(child as &dyn Node),
             Self::ModifyRule(child) => children.push(child as &dyn Node),
             Self::ObjectModEffect(child) => children.push(child as &dyn Node),
             Self::ReplacementEffect(child) => children.push(child as &dyn Node),
@@ -105,6 +107,7 @@ impl Node for ContinuousEffectKind {
         write!(out, "continuous effect kind")?;
         out.push_final_branch()?;
         match self {
+            Self::CostModificationEffect(child) => child.display(out)?,
             Self::ModifyRule(child) => child.display(out)?,
             Self::ObjectModEffect(child) => child.display(out)?,
             Self::ReplacementEffect(child) => child.display(out)?,
@@ -122,6 +125,7 @@ impl Node for ContinuousEffectKind {
 impl boseiju_span::Spanned for ContinuousEffectKind {
     fn span(&self) -> boseiju_span::Span {
         match self {
+            Self::CostModificationEffect(child) => child.span(),
             Self::ModifyRule(child) => child.span(),
             Self::ObjectModEffect(child) => child.span(),
             Self::ReplacementEffect(child) => child.span(),
