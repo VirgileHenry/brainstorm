@@ -1512,3 +1512,50 @@ The user seeds this with the decisions already made.
   "Whenever ~ or another creature you control enters, draw a card." all still
   parse. Both feature configurations build.
 - Iteration: 48
+
+## D-029 · "this card" reduces to an active card, written against the bare noun
+- Why: `` `Card` `` was the largest error group, 471 cards, and almost every
+  example in it is the same noun phrase: "return **this card** from your graveyard
+  to the battlefield", "you may cast **this card** from your graveyard", "exile
+  **this card** from your hand". Probing it gives the same shape D-028 found on
+  creatures, one family over: `rules/object/card.rs` gives
+  "this <specified card>" only the **passive** rule and gives "<card own name>"
+  only the **active** one, so a card that refers to itself as "this card" had no
+  derivation in any imperative. Proof is the pair
+  "Return ~ from your graveyard to your hand." (parses) against
+  "Return this card from your graveyard to your hand." (dies on `Card`, with the
+  expectation set asking for a creature or an enchantment, i.e. for the permanent
+  path). "Exile ~." against "Exile this card." fails the same way, so it is not
+  one deed's slot but `CardActive` itself that was unreachable.
+  The decision inside the fix is what the rule consumes. The symmetric move is to
+  mirror the passive rule exactly, `This` + `SpecifiedCard`, but that is wrong
+  here: `SpecifiedCard` also covers the kinds that carry a noun of their own, and
+  those already reach `CardActive` through the permanent path ("this creature" is
+  a `CreatureActive`, which lifts to `PermanentActive`, which lifts to
+  `CardActive` by `to_card()`). A mirrored rule would give those a *second*
+  derivation of the same node over the same span. That is not caught as an
+  ambiguity — `EarleyItem`'s `PartialEq` ignores backpointers, so only the top
+  level `AbilityTree` completion is checked for ambiguity and an interior one
+  silently keeps whichever derivation was inserted first. The two derivations are
+  not equivalent: `Card::SelfReferencing` throws the kind away, while
+  `permanent.to_card()` keeps it, so the mirrored rule would have been a coin flip
+  on whether "this creature" loses its creature-ness, invisible to the corpus
+  count. Writing the rule against the bare `GameTerm::Card` token instead leaves
+  every other noun on its existing, richer path and adds a derivation only where
+  there was none. "this <kind> card" in the active voice is not covered and does
+  not need to be: no printing writes it.
+  The passive rule next door has the same shadowing latent in it and is left
+  alone — it is pre-existing, no wording was found that exercises it, and
+  narrowing it would be a subtractive change.
+- Evidence: "Return this card from your graveyard to your hand.",
+  "Return this card from your graveyard to the battlefield." and
+  "{1}{W}: Return this card from your graveyard to the battlefield." all parse and
+  did not before, the last being a whole card from the error list end to end.
+  "Exile this card." now dies on `Dot` instead of on `Card`, i.e. the card is
+  consumed and only the zoneless exile deed is missing. No regression on the
+  wordings the permanent path owns or on the self referencing ones:
+  "Return this creature from your graveyard to your hand.",
+  "Sacrifice this creature.", "Return ~ from your graveyard to your hand.",
+  "Exile ~.", "~ has first strike.", "Whenever ~ attacks, draw a card." and
+  "Draw two cards." all still parse. Both feature configurations build.
+- Iteration: 49

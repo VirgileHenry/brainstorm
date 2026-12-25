@@ -162,6 +162,51 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "this card" is the active twin of the rule above: a card that names itself as the object
+         * an imperative acts upon, as in "return this card from your graveyard to your hand".
+         *
+         * It is written against the bare "card" noun rather than against a whole specified card,
+         * which the passive rule accepts, because the kinds that carry a noun of their own already
+         * reach an active card through the permanent path: "this creature" is a creature, which
+         * lifts to a permanent, which lifts to a card, and that derivation keeps the creature-ness
+         * that a self referencing card throws away. Only the bare noun has no other derivation. */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Card {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::CardActive {
+                card: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
+                        #[cfg(feature = "spanned_tree")]
+                            span: start_span,
+                    })),
+                    ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Card {
+                        #[cfg(feature = "spanned_tree")]
+                            span: end_span,
+                    })),
+                ] => Ok(ParserNode::CardActive {
+                    card: object::Card::SelfReferencing(object::SelfReferencing {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<own card name>" is always a self referencing card */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::CardOwnName(intermediate::CardOwnName {
