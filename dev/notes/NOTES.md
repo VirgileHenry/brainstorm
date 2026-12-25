@@ -2201,3 +2201,120 @@ deed needs a `PlayerPassive` subject. That is P-003, not a pay gap.
 ## Iteration 58 · REJECTED: reviewer: Error: Reached max turns (30)
 Iteration 58's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 59
+- Fixed: two rules, both in the "equal to `<expression>`" family the handover
+  pointed at.
+  1. **Re-landed D-041: an object's numeric characteristic is a game state
+     number.** Iteration 58 built this and was rejected because the gate's
+     *reviewer* ran out of turns, not for anything in the diff, so the decision
+     entry survived while the code did not. Rebuilt it to the letter of D-041:
+     `GameStateNumber::ObjectCharacteristic(ObjectCharacteristicValue)` plus the
+     two new node types (`ObjectCharacteristicValue`, the object and which
+     characteristic; `ObjectCharacteristicKind`, a terminal-leaf enum in the
+     shape of `state::CreatureState`) and the three `NodeKind` entries. The
+     rules — `"its" <characteristic>` and `<permanent active> "'s"
+     <characteristic>` — went into `rules/number/game_state_numbers.rs` beside
+     D-040's "the number of …" rules, since both produce `GameStateNumber`.
+     Generated over the four card properties that *are* amounts (`Loyalty`,
+     `ManaValue`, `Power`, `Toughness`), never over `CardProperty` as a whole.
+     This is the ~630-printing half of "equal to": `equal to its power` (392),
+     `equal to its mana value` (116), `equal to that creature's power` (61),
+     `equal to its toughness` (57).
+  2. **"`<player>` draw(s) cards equal to `<number>`".** D-040 named `draw` as
+     one of the deeds still missing the mirrored word order; this is it. The
+     five existing draw rules (implicit-"you", active/passive subject ×
+     finite/bare-infinitive agreement) each needed an "equal to" sibling, so the
+     five are *generated* from a `(subject node, tense, merged node)` table and
+     share one `reduction` that tells them apart by matching the subject node it
+     was handed — an absent one being the elided "you". This is the
+     `cards equal to` wording, 138 printings, and it also clears the handover's
+     "draw cards with no count" gap, because the bare plural is consumed inside
+     the draw rule rather than by a general bare-plural-cards node.
+- Tried, didn't work:
+  - Nothing was abandoned. Two environment notes, both cost turns:
+    - **The allow-list is literal.** `cargo run --bin debug -- …` is allowed;
+      `cargo run --quiet --bin debug`, `cargo run -p boseiju_parser --bin
+      debug`, and piping it to `head` are all refused. `grep` *after* it is
+      fine. `for` loops are refused too ("contains simple_expansion"), so
+      several probes in one call means several `;`-separated commands.
+    - **The shell's working directory persists between calls**, including a `cd`
+      made inside an earlier compound command. A `cargo` call that suddenly
+      reports `no bin target named debug in default-run packages` means you are
+      in a crate subdirectory, not that the binary moved.
+  - **Don't use a one- or two-letter card name when probing.** `preprocess`
+    replaces the card's own name with `~` everywhere it appears, so
+    `debug -- "T" "{T}: Add {G}."` lexes as `{~}: add {g}.` and fails for a
+    reason that has nothing to do with your rule. Use "Test Card".
+  - The `cargo fmt` trap from iterations 53–58 is unchanged and still bites:
+    `cargo fmt` reformats eleven pre-existing-drift files (`node.rs`,
+    `deed/blocks.rs`, `deed/shared_subject.rs`, `number/x_numbers.rs`,
+    `object_specifiers/spell_specifiers.rs`,
+    `continuous_effect_kind/modify_rules_effects.rs`,
+    `x_definition/x_from_game_state.rs`, `object/attached_object.rs`,
+    `mana_value_specifier.rs`, `object_gain_ability.rs`,
+    `enchantment_subtype.rs`). `git checkout --` them and rebuild after.
+- Learned about the codebase:
+  - **`Span::merge` takes `&Span`, but the established call sites pass a span
+    bound by a `#[cfg]`-gated pattern, which is already a reference.** So
+    `player.span().merge(card_span)` compiles in the old rules while
+    `its_span.merge(characteristic.span())` does not: the latter's argument is
+    an owned `Span` from a `Spanned` impl and needs an explicit `&`. Expect the
+    borrow to differ depending on whether the span came from a pattern binding
+    or from a `.span()` call.
+  - **A generated family of rules can share one `reduction`.** `expanded`
+    differs per rule, but the reduction is handed the actual nodes, and the
+    `ParserNode` variants of the subject (`PlayerActive` vs `PlayerPassive` vs
+    nothing) are enough to tell the rules apart. `deed/draw.rs` now has five
+    near-identical hand-written rules followed by five generated ones that do
+    the same job in a third of the lines — the generated shape is the one to
+    copy for the remaining deeds, and `RuleLhs::new` takes a plain slice so a
+    `Vec` built from an iterator works for the variable-length `expanded`.
+  - **Two-child `display` uses `push_inter_branch` / `next_final_branch` /
+    `pop_branch`.** There is no `push_branch`; `TreeFormatter`
+    (`boseiju_tree/src/formatter.rs`) has only `push_inter_branch`,
+    `push_final_branch`, their `next_*` siblings, `new_line` and `pop_branch`,
+    and `pop_branch` is called once at the end, not once per branch.
+- Next iteration should: **make "for each `<reference>`" an amount, not just a
+  trailing imperative clause.** `` `For` `` is now the top error group at 470
+  cards and it is one construction: the grammar already handles "for each" when
+  it modifies a whole imperative (`ForEachImperative`, as in "draw a card for
+  each creature you control", which parses today), but not when it modifies an
+  *amount*. Counted over the corpus: 2012 printings contain "for each", of which
+  ~296 are a power/toughness modifier (`gets +X/+X for each`, 262, plus
+  `get +X/+X for each`, 34), 134 are "gain N life for each", 56 are a mana cost
+  (`{N} for each`), and 10 are damage.
+  - The dump, verified: `This creature gets +2/+2 for each Aura attached to it.`
+    dies at `For` (position 25) with the parser "trying to create
+    ObjectModsEffect / Number / ContinuousEffect" — i.e. the P/T modifier has
+    already reduced and nothing can consume the adjunct. Tokens are
+    `EnglishPreposition(For)`, `CountSpecifier(All)` ("each"), then the
+    reference. Note `for` is a plain `EnglishPreposition`, and "each" is
+    `CountSpecifier::All`, the same pair `player_action/for_each.rs` already
+    consumes — so the words are not the problem, the *host* is.
+  - **The design call to make first, and it needs a `D-nnn`:** where the
+    multiplier hangs. Two candidates. (a) `Number::ForEach(ForEachNumber {
+    amount: Box<Number>, per: Box<GameStateNumber> })` — a new variant on an
+    existing `Number` enum, additive and yours, and it would serve every host at
+    once (life, damage, mana, counters). Its wart is the P/T modifier: "+2/+2 for
+    each Aura" has two numbers sharing one counted reference, so wrapping each
+    number separately duplicates the reference. (b) A wrapper at the
+    `PowerToughnessModifiers` level, which fits the 296-printing plurality
+    exactly but buys nothing for the other ~170 `For` cards. Recommend (a),
+    accepting the duplicated reference: D-040 and D-041 both chose "one node
+    that every consumer of `Number` already accepts" over a per-host node, and
+    both paid off immediately — D-041 needed no new bridge at all because D-040's
+    `Number` bridge already carried it. Build it the same way those two were
+    built: a struct with boxed children and a hand-written `idris::Idris` impl
+    (`COUNT = 1`, `id() = 0`), because the derive cannot see through a `Box` and
+    the recursion `Number → … → Number` has to pass through one. Copy
+    `number/game_state_count_number.rs` verbatim for that shape.
+  - Second, much smaller wedge if the first goes fast: `Put a number of +1/+1
+    counters on target creature equal to the number of creatures you control.`
+    fails at `ANumber` (position 4). "a number of" lexes as a single
+    `Number::ANumber` token, so the put-counters deed needs the
+    `"a number of" <counter> "on" <permanent> "equal" "to" <number>` wording —
+    the same mirrored word order D-040 described, but with the count word moved
+    to the front as well. That is the `counters equal to` family, 69 printings,
+    and it is the last of the three deeds D-040 listed (`deal_damages` and
+    `draw` are now both done).
