@@ -1166,3 +1166,7 @@ its own entry is above.
   chain does reach "reveal" and dies there, so `Reveal` genuinely unblocks part
   of the 662-card `Search` group too — but "basic land card" is a separate,
   small `object_mods`/`specified_object` gap that gates a large share of it.
+
+## Iteration 35 · REJECTED: build failed, see dev/state/build_error.txt
+Iteration 35's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.

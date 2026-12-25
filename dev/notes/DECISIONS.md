@@ -936,3 +936,58 @@ The user seeds this with the decisions already made.
   token instead of dying on the number — the next blocker for those cards is
   the "where X is <definition>" clause, not this rule.
 - Iteration: 32
+
+## D-019 · the `Reveal` deed, with the revealed object as its own three-way node
+- Why: error group `` `Reveal` `` (426 cards) had no rule at all — `reveal`
+  lexed as `KeywordAction { keyword_action: Reveal }` and died there, in both
+  tenses. The deed itself is modelled exactly like `deed::search`
+  (`Reveal<Q> { player, revealed }`, implicit "you" for the imperative form,
+  explicit player for the "<player> reveals …" form), so the only real design
+  question is what the revealed object is.
+  The corpus writes it three ways, and which one it is does **not** follow from
+  who reveals:
+  - a definite card, which reduces to `CardActive`: "reveal the top three
+    cards of your library" (202 printings, already a
+    `object::Card::TopCardsOfLibrary`), "reveal that card" (34), "reveal it"
+    (21), "reveal those cards" (15).
+  - an indefinite card, which reduces to `CardPassive`: "reveal a creature
+    card" (95), "reveal a card" (30), "reveal a land card" (21), "reveal a
+    nonland card" (18), …
+  - a whole zone, which reduces to `ZoneReference`: "reveals their hand" (153),
+    "reveal your hand" (5).
+  So `revealed` cannot be `object::Card<Q>` the way `MoveCard<Q>` has it: `Q`
+  there is the *deed's* form (who does it), and tying the object's definiteness
+  to the subject's would make "reveal a creature card" inexpressible in an
+  active deed, or "reveal the top card of your library" inexpressible in a
+  passive one. Hence a new node
+  `deed::reveal::RevealedObject { ActiveCard | PassiveCard | Zone }`, one child
+  per variant, plus `NodeKind::RevealedObject` appended last and
+  `DeedNodeKind::Reveal` appended last.
+  Spelling the card twice (active and passive) is the same compromise D-008
+  took for `DamageReceiver`, and for the same reason: the quantifier lives
+  inside the reference, so there is no countless card node to collapse them
+  into. The alternative — one rule per (player form × object form), twelve
+  rules with no shared node — hides the same three-way choice in the rule table
+  instead of the tree, so this is the honest shape.
+  No card gains a second parse from the two card variants: `QuantifierActive`
+  only comes from "target", "<number> target" and "all", never from a bare
+  number, so the quantifier-led forms are disjoint; and where they are not
+  (the "this <spec>" forms reduce to both), the two `RevealedObject` items feed
+  the *same* reveal rule at the same span, which the Earley table dedups into
+  one item rather than two completed candidates.
+- Evidence: all three object forms and both player forms now parse end to end,
+  each to one unambiguous tree — "Reveal the top three cards of your library."
+  (`revealed: top cards of player's library: 3`), "Reveal a creature card."
+  (`revealed: card reference: … specified creature`), "Reveal your hand."
+  (`revealed: owned zone: hand, owner: you`), "Reveal it.",
+  "Target opponent reveals a card.", and the passive form inside a trigger,
+  "Whenever an opponent reveals a card, draw a card." ->
+  `trigger condition … deed (passive form): reveal`. "Reveal three cards.",
+  the input both card variants can derive, parses without
+  `AmbiguousCandidates`. Both feature configurations build.
+  Still blocked, and not by this rule: "target opponent reveals **their**
+  hand", the single most common wording, dies on `EnglishPossessive(Their)`
+  because `rules/zone.rs` has an owner rule for "your <zone>" and
+  "<player>'s <zone>" but none for "their <zone>" — the `Zone` variant is
+  already waiting for it.
+- Iteration: 35
