@@ -2733,3 +2733,90 @@ below it: much of what the previous handovers assumed is no longer true.**
     "ii — scry 2.", "vi — add six {r}." — a chapter number, a long dash, and an
     imperative that in most cases already parses on its own.
   Say in your notes which you chose and why, and quote `check.sh`'s numbers.
+
+## Iteration 65
+- Fixed, two root causes, one commit each:
+  1. **A loyalty symbol is an atomic cost** (D-047). Planeswalker loyalty
+     abilities had no parse at all — "+2: Scry 1." died on `PlusSymbol` and
+     "−3: Draw two cards." died on `Colons`. Two gaps stacked on each other.
+     The lexer one is worth knowing about: Oracle text writes the minus of a
+     loyalty cost with **U+2212 MINUS SIGN**, which was in neither the
+     `MATCHABLE_NON_WORDS` regex nor the `MinusSymbol` arm, so `lex` **silently
+     skipped it** — not an error, just gone, and "−2:" and "2:" reached the
+     parser as the same token stream. Added it beside the ASCII hyphen it is a
+     typographic variant of. The grammar one: CR 606.1 makes a loyalty ability
+     an activated ability whose cost includes a loyalty symbol, so
+     `AtomicCost::Loyalty(LoyaltyCost)` plus `rules/cost/loyalty_cost.rs`, and
+     the existing `<cost> ":" <spell ability>` rule and cost grouping do the
+     rest. **+8 cards, +212 abilities.**
+  2. **A saga chapter line is an ability** (D-048). `Ability::SagaChapter` over
+     `SagaChapterAbility { chapters, ability: WrittenAbility }`, with
+     `rules/saga_chapters.rs` building the chapter list and `rules/ability.rs`
+     joining it over the long dash — token for token the ability-word rule next
+     to it. **+102 abilities.**
+  Corpus, both together, against the baseline this session started from:
+  **6463 -> 6471 cards (+8), 22680 -> 22994 abilities (+314), frontier
+  1311154 -> 1331797 (+20643).** Both feature configurations build; rule
+  registration ok.
+- Chose these over the handover's own two suggestions in the order it gave
+  them, and the reason is worth repeating: **`--group <name>` piped into a
+  histogram of the text up to the colon is what picked the target, not the
+  group name and not the six examples.** `--group Colons 400` came back 489
+  loyalty symbols ("−2:" 103, "−3:" 86, "−7:" 64, "0:" 42, …) against 26
+  "discard a card:" and a tail of ones and twos. The handover called `Colons`
+  "two constructions wearing one name" and named the discard cost first; it is
+  really one construction plus a 5% tail, and the same construction is the whole
+  of `PlusSymbol` (375) as well. One command, 850 abilities, one rule family.
+- Learned about the codebase:
+  - **`#[derive(Node)]` on a struct works.** `AddLoyalty`, `RemoveLoyalty` and
+    `SagaChapterAbility` are the first three through that path (AGENT.md flagged
+    it as supported but unexercised). Two gotchas, both about the colon: the
+    struct arm **appends** `:` to the container label, so write
+    `label = "loyalty counters to put"` with no colon — unlike the enum arm,
+    which writes the label verbatim and therefore wants one. A field
+    `label = "..."` is likewise colon-free. Both print identically to the
+    hand-written nodes around them.
+  - **A repeated child is the one shape the derive cannot express**, because a
+    `HeapArrayVec` is not a `Node` and the derive makes one child per field.
+    `SagaChapters` is hand-written for that reason and copies `ImperativeList`,
+    which exists for the same reason. If you need a list node, that is the
+    model, and copy its `try_push` guard too so an over-long list is a rule that
+    does not apply rather than a panic.
+  - A reduction that returns `Err` fails the whole card, so you **cannot filter
+    on a payload value in a rule**. "0:" therefore needs a rule reading a bare
+    `<number>` as a loyalty symbol, which makes every number in the grammar a
+    potential cost. It is only reachable where a colon follows; the corpus says
+    it costs nothing and buys 42 abilities.
+  - `debug_many` passes the first argument as the card *name*, so
+    `debug_many -- "A" "+2: Draw a card."` has `preprocess` rewrite the article
+    "a" to `~` and the card fails for a reason that is not yours. Give test
+    cards names that are not English words.
+- Next iteration should: **take `Token` (501 abilities) — "create a treasure
+  token." — which is the predefined-token family.** It is now the biggest group
+  whose examples are one construction: "create a treasure token.", "create a
+  food token.", "create a clue token.", "create a gold token.", "create a lander
+  token.", "create a mutagen token.", and the same nouns read the other way
+  round in "creature tokens you control get +1/+1." and "sacrifice a token".
+  `cargo run --release --bin debug_many -- --group Token 40` is the first thing
+  to run. Every one of them stops **on the word `token` itself**, after the
+  predefined name has already lexed ("create a treasure token." stops at
+  character 18, the `token`), so this is a rules gap and not a vocabulary one:
+  `rules/deed/create_token.rs` already reads the spelled-out form ("create a 2/2
+  white knight creature token") and what is missing is the predefined kind,
+  which `CreatedTokenKind` in `boseiju_tree` may already have a variant for —
+  check that before adding one, it is one of the 13 enums still hand-written.
+  Two things to pair with it if it lands quickly:
+  - The chapters this iteration unblocked are now held up by their *effects*,
+    and those are a single family: `scry 2.`, `surveil 3.`, `investigate.`,
+    `recruit.`, `discover 4.`, `amass zombies 2.` all fail at character 0 on
+    their own keyword action, with no deed rule at all. They are each small
+    (`rules/deed/` module per action, modelled on `deed/draw.rs`) and they are
+    the last thing between about 180 saga cards and a whole-card parse, because
+    a saga needs all three or four chapters.
+  - `discard a card:` as an activation cost is the 5% tail of `Colons` and is
+    now a two-line fix: `DiscardPassive` already exists and already reduces, so
+    it wants `AtomicCost::Discard` (one line on a derived enum) plus one rule in
+    `rules/cost/imperative_cost.rs`, which is the module that already does this
+    for `TapPassive`. Same for the "put a -1/-1 counter on this creature:" and
+    "exile this creature:" forms behind it — `PutCountersPassive` and the exile
+    deed exist too. Worth maybe 40 abilities for a very small diff.
