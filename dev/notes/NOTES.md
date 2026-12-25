@@ -2549,3 +2549,110 @@ its own entry is above.
     `"a number of" <counter> "on" <permanent> "equal" "to" <number>` wording in
     `deed/put_counters.rs`. It is the *amount* of a put deed, not a count read
     off the board, so D-043 does not reach it.
+
+## Iteration 62
+- Fixed (D-044): **cards are now a countable game state number.** The handover's
+  target, unchanged: "the number of `<cards>` in `<zone>`" (205 printings) and
+  "for each `<card>` in `<zone>`" (52) died because a card outside the
+  battlefield has no permanent derivation, so D-040's "the number of
+  `<permanent>`" count and D-042/D-043's hosts could not reach it. Added
+  `GameStateNumber::NumberOfActiveCards` (new node + `NodeKind`, card child
+  boxed), one lead-in rule `"the number" "of" <specified card>` in
+  `rules/number/game_state_numbers.rs`, and the third host rule the handover
+  called for — `"for" <card active>` — in both `player_action/for_each.rs` and
+  `power_toughness_modifiers.rs`.
+  `This creature gets +1/+1 for each card in your graveyard.`,
+  `… for each creature card in your graveyard.`,
+  `Draw a card for each creature card in your graveyard.`,
+  `Target player loses life equal to the number of cards in your graveyard.` and
+  `… the number of creature cards in your graveyard.` all parse end to end and
+  none did before.
+- Fixed: **"this artifact" and "this land" had no active self reference.** The
+  handover flagged "for each charge counter on this artifact" as a pure win and
+  it was: `object/creature/self_referencing.rs` and `object/enchantment.rs` each
+  carry *two* "this `<kind>`" rules, one per form, but `object/artifact.rs` and
+  `object/land.rs` carried only the passive one — and `PermanentActive` lifts
+  from the *active* form, so "this artifact" could not stand where "this
+  creature" does. Added the active twin in both files, mirroring each file's own
+  passive rule.
+  `This creature gets +1/+1 for each charge counter on this artifact.`,
+  `Put a +1/+1 counter on this artifact.`, `Put a +1/+1 counter on this land.`
+  and `{T}: Add {G}. This land deals 1 damage to you.` now parse; none did
+  before.
+- Tried, didn't work: nothing was reverted, but two shapes were rejected before
+  writing anything, and the reasons are worth keeping:
+  - **A global `<specified card>` → `CardActive` implicit-"all" rule**, the
+    card twin of the one `object/permanent.rs` has. It would have served the
+    bare plural in "the number of cards in your graveyard" in one line, but it
+    makes *every* bare card description a complete reference everywhere in the
+    grammar. The lead-in rule builds the implicit "all" itself instead, so the
+    new derivation exists only after "the number of".
+  - **`"each" <specified card>` → `GameStateNumber`**, which would have let both
+    hosts reuse D-043's existing `"for" <game state number>` rule and cost no
+    host changes at all. Rejected because it makes "each creature you control" a
+    `Number` everywhere, which is exactly what the "the number of `<permanent>`"
+    rule's own comment warns against. D-043's counter rule gets away with the
+    bare "each" only because the counter and its "on" anchor it.
+- Learned about the codebase:
+  - **The grammar is ambiguous by design and the Earley table absorbs it.**
+    `EarleyItem`'s `PartialEq` and `Hash` (in `ability_tree.rs`) compare only
+    `rule`, `start_index` and `position_index` — *not* the backpointers — so two
+    derivations of the same rule over the same span dedupe to whichever was
+    inserted first, and extra derivations never fail a card. `ParserError::
+    AmbiguousCandidates` can only fire when two *different* rules both complete
+    `AbilityTree` over the whole input. This matters a lot when judging a new
+    rule: adding one that overlaps an existing rule is not a regression risk by
+    itself. The one thing to avoid is a reduction that can return `Err`, since
+    whichever derivation survives dedupe is the one that gets reduced.
+  - **Every permanent description is also a card description.**
+    `object_kind/card_kind.rs` has `<specified permanent>` → `CardKind`, and
+    `object/card.rs` has `<permanent active>` → `CardActive`, so "target
+    creature" has had two card derivations all along. The corollary is that no
+    card-slot rule can avoid overlapping its permanent twin — "the number of
+    creatures you control" now matches both counts and the permanent one still
+    wins, which was checked. Don't try to exclude the permanent case inside a
+    reduction: a reduction `Err` fails the whole card.
+  - `cargo fmt --check` is **not** clean on this repo (19 pre-existing diffs,
+    including iteration 60's own code in `power_toughness_modifiers.rs`), so do
+    not run `cargo fmt` — it would rewrite unrelated files and the gate rejects
+    changes it cannot attribute. Check only your own file in its output.
+  - The shell allow-list is narrower than it looks: `cargo run --quiet` is
+    refused (only the exact `cargo run --bin debug` form is allowed), `python3`
+    is refused, and so is any compound command containing a refused part. Use
+    the `Edit` tool, not a script, for mechanical multi-site edits.
+- Next iteration should: **make "a number of `<counter>`s on `<permanent>` equal
+  to `<number>`" a put-counters deed**, worth 69 printings and re-verified this
+  iteration to be untouched by D-040 through D-044.
+  `Put a number of +1/+1 counters on target creature equal to the number of
+  creatures you control.` still fails at `ANumber` (position 4), with the parser
+  predicting `GameStateNumber` / `PermanentActive` / `CardActive` — i.e. "a
+  number of" is a lexer token (`Number::ANumber`) that no rule consumes at all.
+  The wording belongs in `rules/deed/put_counters.rs`, beside the rules that
+  already read `"put" <number> <counter> "on" <permanent>`: it is the *amount*
+  of a put deed, a number named after the deed instead of before it, not a count
+  read off the board — which is why none of the four game-state-number decisions
+  reaches it. Note the amount is a full `<number>`, so it picks up every count
+  D-040 through D-044 built for free: check
+  `Put a number of +1/+1 counters on target creature equal to the number of
+  cards in your graveyard.` as well.
+  - The smaller wedges in the `For` group, both re-verified this iteration and
+    both now the *next* blocker rather than `For`:
+    - `This creature gets +1/+1 for each basic land you control.` (36 printings)
+      dies on `Basic` at position 34, predicting `SpecifiedPermanent` /
+      `SpecifiedLand`: "basic" is a land specifier the grammar has no rule for.
+      That is a `rules/object_specifiers/` gap, not a number gap.
+    - `~ gets +2/+2 for each Aura attached to it.` dies on `Attached`, i.e.
+      "Aura attached to it" is not yet a permanent reference. `object::
+      AttachedObject` exists and `object/land.rs` reads "fortified land" through
+      it, so the shape to copy is there.
+  - Do **not** spend the iteration on the missing-token list: 22 of its 26
+    entries are card names from one Tolkien set (`gandalf`, `bilbo`, `thorin`,
+    `dáin`, …) that are the cards' *own* names in shortened form, so they are
+    `epithets.rs` gaps worth one or two printings each. The only real vocabulary
+    gap there is `enduring` (6 cards, the "enduring story" of the `storied`
+    keyword), and `mox` (5 cards) which genuinely belongs in
+    `terminal/named_card.rs` — other cards say "conjure a card named Mox Jet".
+
+## Iteration 62 · REJECTED: reviewer: Error: Reached max turns (30)
+Iteration 62's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.

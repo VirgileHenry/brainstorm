@@ -2318,3 +2318,69 @@ The user seeds this with the decisions already made.
   `~ deals damage equal to its power to target creature.` Both feature
   configurations build.
 - Iteration: 60
+
+## D-044 · cards are counted off the game state like permanents, but as cards
+- Why: D-040 made "the number of <permanent>" a number, D-041 an object's
+  characteristic, D-043 the counters on an object — but the corpus also counts
+  *cards*, and a card outside the battlefield is not a permanent. ~257
+  printings: 205 "the number of … cards in your graveyard/hand/library" and 52
+  "for each … card in `<zone>`" (35 of those "for each creature card in your
+  graveyard"), among them the `For` group's own
+  `This creature gets +1/+1 for each card in your graveyard.`, which died at the
+  final `Dot` with "each card in your graveyard" reduced to a `CardActive` that
+  nothing could consume.
+  - **Additive: `GameStateNumber::NumberOfActiveCards(NumberOfActiveCards)`**, a
+    new variant on an existing node enum, one new node type holding the counted
+    card reference, and `NodeKind::NumberOfActiveCards`. It cannot borrow
+    [`NumberOfActivePermanents`]: "creature card in your graveyard" reduces to a
+    `SpecifiedCard` and has *no* permanent derivation at all (verified: nothing
+    in the parser turns a `CardActive` into a `PermanentActive`), so squeezing it
+    into the permanent node would claim a graveyard card is on the battlefield.
+    The card child is boxed for the reason `NumberOfCounters` boxes its object: a
+    card reference can hold a number, which closes a layout cycle back onto
+    `Number`.
+  - **The "the number of" lead-in reads a `SpecifiedCard`, not a `CardActive`.**
+    The counting phrase takes a bare plural ("the number of cards in your
+    graveyard"), which carries no quantifier, and there is no implicit-"all"
+    active quantifier for cards the way `object/permanent.rs` has one for
+    permanents. Rather than add a global `<specified card>` → `CardActive` rule —
+    which would make every bare card description a complete reference everywhere
+    in the grammar — the rule builds the implicit "all" itself, in the one place
+    the bare plural occurs.
+  - **The "for each" half is a host rule, not a `<card active>` → `Number`
+    bridge.** A bare reference is not a number, exactly as the "the number of
+    <permanent>" rule's own comment warns, so the two hosts of an amount each get
+    a `"for" <card active>` rule beside the `"for each" <permanent active>` one
+    they already carry: `player_action/for_each.rs` and
+    `power_toughness_modifiers.rs`. There the "each" belongs to the reference and
+    the reference has already consumed it, so the count cannot reduce on its own
+    the way D-043's counter count does.
+  - **The overlap with the permanent count is accepted, not avoided.** A
+    permanent description also reduces to a specified card (through the
+    "<specified permanent>" card kind), so "the number of creatures you control"
+    and "for each creature you control" match both the permanent rule and the new
+    card rule over the same span. The grammar has been ambiguous that way all
+    along wherever a card slot accepts a permanent — "target creature" has two
+    card derivations today — and `EarleyItem`'s `Eq`/`Hash` ignore backpointers,
+    so the parser keeps one derivation per rule and the card never fails; the
+    ambiguity only decides which of the two counts the tree records. In practice
+    the permanent derivation still wins for "the number of creatures you
+    control", which was checked.
+- Evidence: `Target player loses life equal to the number of cards in your
+  graveyard.`, `… the number of creature cards in your graveyard.`,
+  `This creature gets +1/+1 for each card in your graveyard.`,
+  `This creature gets +1/+1 for each creature card in your graveyard.` and
+  `Draw a card for each creature card in your graveyard.` all parse end to end
+  and none did before. No regression on
+  `Target player loses life equal to the number of creatures you control.`
+  (still a `number of permanents`),
+  `Creatures you control get +1/+1 for each artifact you control.`,
+  `Equipped creature gets +1/+1 for each Swamp you control.`,
+  `This creature gets +1/+1 for each oil counter on it.`,
+  `Draw a card for each creature you control.`,
+  `You gain 2 life for each creature you control.`,
+  `Target creature gets +1/+1 until end of turn.`,
+  `Creatures you control get +1/+1.`, `Put a +1/+1 counter on target creature.`,
+  `Enchanted creature gets -2/-0.` or `{T}: Add {G}.`. Both feature
+  configurations build.
+- Iteration: 62
