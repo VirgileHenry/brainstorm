@@ -1,9 +1,11 @@
 mod number_of_active_permanents;
+mod number_of_counters;
 mod number_of_permanents;
 mod object_characteristic_kind;
 mod object_characteristic_value;
 
 pub use number_of_active_permanents::NumberOfActivePermanents;
+pub use number_of_counters::NumberOfCounters;
 pub use number_of_permanents::NumberOfPermanents;
 pub use object_characteristic_kind::ObjectCharacteristicKind;
 pub use object_characteristic_value::ObjectCharacteristicValue;
@@ -17,6 +19,8 @@ use crate::Node;
 pub enum GameStateNumber {
     NumberOfPermanents(NumberOfPermanents),
     NumberOfActivePermanents(NumberOfActivePermanents),
+    /* The counters on one object are counted off the board exactly as matching permanents are. */
+    NumberOfCounters(NumberOfCounters),
     /* "its power" is read off the board at resolution exactly as "the number of creatures you
      * control" is; the two differ only in whether they count matches or read one object. */
     ObjectCharacteristic(ObjectCharacteristicValue),
@@ -32,6 +36,7 @@ impl Node for GameStateNumber {
         match self {
             Self::NumberOfPermanents(child) => children.push(child as &dyn Node),
             Self::NumberOfActivePermanents(child) => children.push(child as &dyn Node),
+            Self::NumberOfCounters(child) => children.push(child as &dyn Node),
             Self::ObjectCharacteristic(child) => children.push(child as &dyn Node),
         }
         children
@@ -44,6 +49,7 @@ impl Node for GameStateNumber {
         match self {
             Self::NumberOfPermanents(child) => child.display(out)?,
             Self::NumberOfActivePermanents(child) => child.display(out)?,
+            Self::NumberOfCounters(child) => child.display(out)?,
             Self::ObjectCharacteristic(child) => child.display(out)?,
         }
         out.pop_branch();
@@ -61,6 +67,7 @@ impl boseiju_span::Spanned for GameStateNumber {
         match self {
             Self::NumberOfPermanents(child) => child.span(),
             Self::NumberOfActivePermanents(child) => child.span(),
+            Self::NumberOfCounters(child) => child.span(),
             Self::ObjectCharacteristic(child) => child.span(),
         }
     }

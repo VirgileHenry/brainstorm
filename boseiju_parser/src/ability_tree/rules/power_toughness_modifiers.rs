@@ -345,6 +345,41 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<modifiers> for <game state number>" multiplies the modifiers by a count that reduces
+         * on its own, as "+1/+1 for each oil counter on it" does: there the "each" quantifies the
+         * counters rather than the object, so the count is already complete when "for" is read. */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::PowerToughnessModifiers {
+                    modifiers: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::For {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::GameStateNumber {
+                    number: Default::default(),
+                }
+                .id(),
+            ]),
+            merged: ParserNode::PowerToughnessModifiers {
+                modifiers: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::PowerToughnessModifiers { modifiers },
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::For { .. })),
+                    ParserNode::GameStateNumber { number },
+                ] => Ok(ParserNode::PowerToughnessModifiers {
+                    modifiers: multiplied_modifiers(modifiers, number)?,
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
     ]
     .into_iter()
 }

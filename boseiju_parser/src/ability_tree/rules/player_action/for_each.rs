@@ -61,6 +61,46 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<player action> for <game state number>" is the same action per counted thing, for the
+         * counts that reduce on their own rather than hiding their "each" inside a reference —
+         * "for each oil counter on it", where the "each" quantifies the counters. */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::PlayerAction {
+                    action: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::For {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::GameStateNumber {
+                    number: Default::default(),
+                }
+                .id(),
+            ]),
+            merged: ParserNode::PlayerAction {
+                action: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::PlayerAction { action },
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::For { .. })),
+                    ParserNode::GameStateNumber { number },
+                ] => Ok(ParserNode::PlayerAction {
+                    action: player_action::PlayerAction::ForEach(player_action::for_each::ForEachAction {
+                        action: Box::new(action.clone()),
+                        count: number.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: action.span().merge(&number.span()),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
     ]
     .into_iter()
 }

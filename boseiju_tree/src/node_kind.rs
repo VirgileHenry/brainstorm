@@ -285,6 +285,7 @@ pub enum NodeKind {
     LookedAtObject,
     CounteredSpell,
     NumberForEach,
+    NumberOfCounters,
 }
 
 #[derive(idris_derive::Idris)]

@@ -4,6 +4,7 @@ use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
+use boseiju_lexer::terminal;
 use boseiju_tree::ability_tree::number;
 use idris::Idris;
 
@@ -92,6 +93,128 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     ]
     .into_iter()
     .chain(object_characteristic_rules())
+    .chain(counter_count_rules())
+}
+
+/// "the number of +1/+1 counters on it", "each oil counter on this creature": how many counters
+/// of one kind sit on a single object.
+///
+/// The two wordings read the same thing off the board and so build the same node, with two
+/// lead-ins, exactly as the permanent counts above have one lead-in each.
+///
+/// The "each" wording reduces here *without* its "for": giving the count a node of its own means
+/// every host of an amount reads a bare `"for" <game state number>` and gains the counter
+/// wording at once, instead of each host respelling the whole phrase. The permanent form cannot
+/// work that way, as there the "each" belongs to the reference and the reference has already
+/// consumed it, which is why each host carries one rule per shape.
+///
+/// One rule pair is generated per counter kind because the lexer's counter token carries its
+/// kind in its id, as [`crate::ability_tree::rules::deed::put_counters`] already does.
+fn counter_count_rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
+    terminal::Counter::all().flat_map(|counter| {
+        [
+            /* "the number of <counter> on <permanent active>" counts the counters on that object.
+             *
+             * "the number" is one fused `Number::ThatNumber` token, as the permanent count above
+             * spells out. */
+            ParserRule {
+                expanded: RuleLhs::new(&[
+                    ParserNode::LexerToken(Token::Number(intermediate::Number::ThatNumber {
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    }))
+                    .id(),
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    }))
+                    .id(),
+                    ParserNode::LexerToken(Token::Counter(counter)).id(),
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::On {
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    }))
+                    .id(),
+                    ParserNode::PermanentActive {
+                        permanent: Default::default(),
+                    }
+                    .id(),
+                ]),
+                merged: ParserNode::GameStateNumber {
+                    number: Default::default(),
+                }
+                .id(),
+                reduction: |nodes: &[ParserNode]| match &nodes {
+                    &[
+                        ParserNode::LexerToken(Token::Number(intermediate::Number::ThatNumber {
+                            #[cfg(feature = "spanned_tree")]
+                                span: start_span,
+                        })),
+                        ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of { .. })),
+                        ParserNode::LexerToken(Token::Counter(counter)),
+                        ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::On { .. })),
+                        ParserNode::PermanentActive { permanent },
+                    ] => Ok(ParserNode::GameStateNumber {
+                        number: number::GameStateNumber::NumberOfCounters(number::game_state_number::NumberOfCounters {
+                            counter: counter.clone(),
+                            object: Box::new(permanent.clone()),
+                            #[cfg(feature = "spanned_tree")]
+                            span: permanent.span().merge(start_span),
+                        }),
+                    }),
+                    _ => Err("Provided tokens do not match rule definition"),
+                },
+                creation_loc: ParserRuleDeclarationLocation::here(),
+            },
+            /* "each <counter> on <permanent active>" is the same count, as the "for each" wording
+             * spells it. The "each" here quantifies the counters, not the object they sit on, so
+             * it stays a bare `CountSpecifier` token rather than being folded into a reference. */
+            ParserRule {
+                expanded: RuleLhs::new(&[
+                    ParserNode::LexerToken(Token::CountSpecifier(intermediate::CountSpecifier::All {
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    }))
+                    .id(),
+                    ParserNode::LexerToken(Token::Counter(counter)).id(),
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::On {
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    }))
+                    .id(),
+                    ParserNode::PermanentActive {
+                        permanent: Default::default(),
+                    }
+                    .id(),
+                ]),
+                merged: ParserNode::GameStateNumber {
+                    number: Default::default(),
+                }
+                .id(),
+                reduction: |nodes: &[ParserNode]| match &nodes {
+                    &[
+                        ParserNode::LexerToken(Token::CountSpecifier(intermediate::CountSpecifier::All {
+                            #[cfg(feature = "spanned_tree")]
+                                span: start_span,
+                        })),
+                        ParserNode::LexerToken(Token::Counter(counter)),
+                        ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::On { .. })),
+                        ParserNode::PermanentActive { permanent },
+                    ] => Ok(ParserNode::GameStateNumber {
+                        number: number::GameStateNumber::NumberOfCounters(number::game_state_number::NumberOfCounters {
+                            counter: counter.clone(),
+                            object: Box::new(permanent.clone()),
+                            #[cfg(feature = "spanned_tree")]
+                            span: permanent.span().merge(start_span),
+                        }),
+                    }),
+                    _ => Err("Provided tokens do not match rule definition"),
+                },
+                creation_loc: ParserRuleDeclarationLocation::here(),
+            },
+        ]
+        .into_iter()
+    })
 }
 
 /// The characteristic an "equal to its <characteristic>" phrase reads, mapped from the card
