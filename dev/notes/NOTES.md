@@ -2197,3 +2197,7 @@ deed needs a `PlayerPassive` subject. That is P-003, not a pay gap.
   wedge and needs a different inner node — a characteristic of a previously
   mentioned object — so leave it for the iteration after unless the first one
   goes fast.
+
+## Iteration 58 · REJECTED: reviewer: Error: Reached max turns (30)
+Iteration 58's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.

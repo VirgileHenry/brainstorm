@@ -2137,3 +2137,68 @@ The user seeds this with the decisions already made.
   this commit, so no card that parsed previously had those words read by a rule.
   Both feature configurations build.
 - Iteration: 57
+
+## D-041 · an object's characteristic is a game state number
+- Why: with D-040 the "the number of …" half of "equal to" was covered (662
+  printings), but the other half reads the amount off a *single object* rather
+  than counting the board: `equal to its power` (392 printings),
+  `equal to its mana value` (116), `equal to that creature's power` (61),
+  `equal to its toughness` (57) — about 630 printings more, and the `Have`
+  error group's own example
+  ("You may have it deal damage equal to its power to target creature.") dies
+  on exactly this. Nothing in the tree could hold it: `GameStateNumber` had
+  only the two counting variants, both of which take a permanent *reference*
+  and mean "how many match".
+  - **Additive, in two pieces, mirroring D-040.**
+    `GameStateNumber::ObjectCharacteristic(ObjectCharacteristicValue)` is a new
+    variant on an existing node enum; `ObjectCharacteristicValue` (the object
+    plus which characteristic) and `ObjectCharacteristicKind` (the
+    characteristic itself, a terminal-leaf enum node in the shape of
+    `state::CreatureState`) are two new node types, with
+    `NodeKind::ObjectCharacteristicValue`,
+    `NodeKind::ObjectCharacteristicKind(..)` and
+    `NodeKind::ObjectCharacteristicKindIdMarker`. Nothing existing changed, so
+    the `Number` bridge D-040 built carries it with no further work: it is
+    already a `Number` everywhere a `Number` is accepted, including the
+    "where X is …" and "for each …" positions.
+  - **It hangs off `GameStateNumber`, not off `Number` directly.** "its power"
+    is read off the board at resolution exactly as "the number of creatures you
+    control" is; the two differ only in whether they count matches or read one
+    object. Making it a third `GameStateNumber` variant keeps "a number the
+    game state decides" as one node, and costs no second bridge.
+  - **Only the characteristics that are amounts.** `ObjectCharacteristicKind`
+    has four variants — `Loyalty`, `ManaValue`, `Power`, `Toughness` — and the
+    rules are generated over a matching four-element list of
+    `intermediate::CardProperty`, not over `CardProperty` as a whole. "equal to
+    its name" is not an amount, and a rule that accepted every card property
+    here would read one as a number. (`CardProperty::ManaValue` is also the
+    lexer's token for "mana cost", which is correct for this slot: "equal to its
+    mana cost" is the old wording of the same number.)
+  - **The characteristic is matched again in the `reduction`, not captured.**
+    A `reduction` is a plain `fn` pointer and cannot close over the
+    characteristic its rule was generated for, so `counted_characteristic`
+    maps the token that actually arrived. `expanded` has already gated which
+    one that can be, exactly as `deal_damages.rs` binds its `damage_kind`
+    freely.
+  - **Two word orders, both anaphoric-aware.** `"its" <characteristic>` builds
+    `object::Permanent::PreviouslyMentionned` spanning the possessive itself,
+    copying the "its controller" rule in `player.rs`;
+    `<permanent active> "'s" <characteristic>` ("that creature's power") names
+    the object outright. "'s" lexes as `AmbiguousToken::ApostropheS`.
+  - **No top-level ambiguity risk.** The new rules only ever produce a
+    `GameStateNumber`; `parse_ability_tree` only rejects when two *top-level*
+    rules complete, and internal multiple derivations collapse into one Earley
+    item. Verified against cards that already parsed.
+- Evidence: `~ deals damage equal to its power to target creature.`,
+  `~ deals damage equal to that creature's power to each opponent.`,
+  `Target player loses life equal to its mana value.` and
+  `You gain life equal to its toughness.` all parse and none did before. Two
+  cards straight out of the error lists now parse end to end:
+  `When this creature enters, it deals damage equal to its power to target
+  creature.` (the multikicker example's third line) and
+  `You may have it deal damage equal to its power to target creature.` (the
+  `Have` group's own example). No regression on
+  `Destroy target creature with power 4 or greater.`,
+  `Target player loses 2 life.`, `Draw a card for each creature you control.` or
+  `{T}: Add {G}.`. Both feature configurations build.
+- Iteration: 58
