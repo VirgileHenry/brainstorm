@@ -13,6 +13,7 @@ dev/
 │   ├── PROMPT_WORKER.md       the worker's task
 │   ├── PROMPT_REVIEWER.md     the reviewer's task
 │   ├── run_oracle.sh          full corpus run -> the two error lists + a coverage snapshot
+│   ├── check.sh               the agent's own corpus run: build + count + frontier
 │   ├── gate.sh                accept or reject an iteration
 │   ├── loop.sh                the loop
 │   ├── sandbox.sh             bubblewrap jail for the agent
@@ -36,7 +37,13 @@ parsed, Oracle text lexed, fully parsed. One pass is about 20 seconds over
 ~30k cards.
 
 `run_oracle.sh` writes the two lists the worker is given (`missing_tokens.txt`,
-`missing_nodes.txt`) plus a timestamped coverage table. The gate's ratchet is
+`missing_nodes.txt`) plus a timestamped coverage table. `check.sh` is the same
+measurement run on demand, from inside the session: the agent used to be told not
+to run the corpus at all, so it had no way to know whether its rule was reached
+or whether it had broken something, and found out by being reverted. It writes
+nothing — `dev/state` is read-only in the sandbox — and the binaries it calls
+live in `boseiju_bin`, so a session can read the score without being able to
+touch the scorer. The gate's ratchet is
 `card_count`, a single integer: the number of fully parsed cards, which may
 never drop. It does not have to rise — a zero-gain iteration is accepted.
 

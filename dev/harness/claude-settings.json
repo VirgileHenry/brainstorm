@@ -12,6 +12,7 @@
       "Bash(cargo run --bin debug:*)",
       "Bash(cargo run --release --bin debug:*)",
       "Bash(cargo run --release --bin debug_many:*)",
+      "Bash(dev/harness/check.sh:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",

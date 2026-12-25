@@ -154,6 +154,9 @@ echo "$count" > "$S/baseline_count.txt"
 # parse_frontier sums how far into its text the parser got on every card that
 # still fails, so fixing the first of three blockers shows up immediately.
 frontier=$(./target/release/parse_frontier)
+# Written down beside the count because check.sh, which runs inside the session,
+# compares against both and cannot measure a baseline of its own.
+echo "$frontier" > "$S/baseline_frontier.txt"
 echo "baseline: $count cards fully parsed, frontier $frontier"
 
 stall=0
@@ -425,6 +428,7 @@ grades the code instead of discarding it."
   echo "$after" > "$S/baseline_count.txt"
   count=$after
   frontier=$(./target/release/parse_frontier)
+  echo "$frontier" > "$S/baseline_frontier.txt"
 
   echo "{\"iter\":$i,\"before\":$before,\"after\":$after,\"frontier_before\":$frontier_before,\"frontier\":$frontier,\"verdict\":\"$verdict\",\"review\":\"$review\",\"time\":\"$(date -Is)\"}" >> "$S/history.jsonl"
   echo "iteration $i: $verdict, $before -> $after cards, frontier $frontier_before -> $frontier"

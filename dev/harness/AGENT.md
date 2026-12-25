@@ -166,6 +166,12 @@ cargo build
 
 # Does it compile without spans, which the gate also checks:
 cargo build -p boseiju_parser -p boseiju_lexer -p boseiju_tree
+
+# Did it work, over the whole corpus? Builds both configurations, then reports
+# the card count and the frontier against the baseline you started from. ~1
+# minute, and --nodes adds the new top blockers. Run it before you stop.
+dev/harness/check.sh
+dev/harness/check.sh --nodes
 ```
 
 `cargo run --bin debug` with no arguments falls back to a built-in example.
@@ -188,14 +194,21 @@ Run `debug_many` with `--release`. `--group` and `--file` over a long list are
 corpus-scale work and the debug profile makes them minutes instead of seconds.
 
 Your shell is allow-listed: `cargo build`, `cargo check`, `cargo fmt`,
-`cargo run --bin debug`, `cargo run --release --bin debug_many`, `git`
-(status/diff/log/show/add/commit/checkout), and the usual read-only tools (`ls`, `cat`, `head`, `tail`, `wc`, `sed -n`, `grep`,
+`cargo run --bin debug`, `cargo run --release --bin debug_many`,
+`dev/harness/check.sh`, `git` (status/diff/log/show/add/commit/checkout), and
+the usual read-only tools (`ls`, `cat`, `head`, `tail`, `wc`, `sed -n`, `grep`,
 `rg`, `find`). Anything else is refused — that is the harness, not a mistake, so
 do not retry it a different way. If you genuinely need a command that is not
 there, note it in `dev/notes/PROPOSALS.md` and work around it.
 
 The two lists at the end of this prompt are the output of a corpus run made
-before your session started. The harness makes another after you stop.
+before your session started. `check.sh` is how you find out what your change did
+to them: it is one command and about a minute, and it is the only thing that
+tells you whether a rule is reached at all. "It compiles" does not, and a card
+run through `debug` does not either — it says the wording you thought of works,
+not that nothing else broke. The gate re-runs the same corpus after you stop and
+reverts the iteration if the card count dropped, so a regression you did not
+look for costs the whole session.
 
 ## The two kinds of fix
 

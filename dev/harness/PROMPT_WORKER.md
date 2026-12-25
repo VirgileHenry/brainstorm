@@ -25,12 +25,18 @@ fix everything.
    you write anything.
 3. Investigate with the commands in "How to investigate". Find the root cause and
    fix it as a general rule, never per card (see "A good fix and a bad fix").
-4. Check it compiles, and run the one card you were given through
-   `cargo run --bin debug -- "<name>" "<oracle text>"` to confirm the fix does
-   what you think.
+4. Check it compiles, and run the cards you were given through
+   `cargo run --release --bin debug_many -- "<name>" "<text>" ...` to confirm the
+   fix does what you think. Use `cargo run --bin debug` on one card when you need
+   the tokens and the tree.
 5. Take the next group only if you still have clear room (see "Budget").
 6. Commit once per root cause: `fix(<area>): <the rule you implemented>`.
-7. Append your entry to `dev/notes/NOTES.md` using the template at its top, and
+7. Run `dev/harness/check.sh` before you stop. It is one command and a minute,
+   and it is the only thing that tells you whether the rule is reached and
+   whether anything regressed — the gate runs the same corpus afterwards and
+   reverts the iteration if the card count dropped. Put its numbers in your
+   notes.
+8. Append your entry to `dev/notes/NOTES.md` using the template at its top, and
    commit it. Put real care into "Next iteration should": it is handed to the
    next session as its starting target, so it is the single most useful thing
    you leave behind.
@@ -80,9 +86,9 @@ check whether yours is already filed before writing it again.
 
 ## Rules
 - Leaving errors unfixed is fine. Leaving code broken or half-changed is not.
-- There are no unit tests in this repo. The corpus is the test suite, and the
-  harness runs it after you stop — so "it compiles" is not evidence that a rule
-  does the right thing. Check with the debug binary.
+- There are no unit tests in this repo. The corpus is the test suite — so "it
+  compiles" is not evidence that a rule does the right thing. Check the wordings
+  you meant to fix with `debug_many`, then check the corpus with `check.sh`.
 - After you stop, a gate re-runs the full corpus. It rejects: a build failure,
   any drop in the number of cards that parse, any change outside
   `boseiju_parser/`, `boseiju_lexer/`, `boseiju_tree/` and `dev/notes/`, a card
