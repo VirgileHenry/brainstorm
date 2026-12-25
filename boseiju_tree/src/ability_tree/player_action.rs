@@ -1,5 +1,6 @@
 pub mod for_each;
 pub mod generate_continuous_effect;
+pub mod generate_delayed_triggered_ability;
 pub mod modal;
 
 /// All actions players can take.
@@ -40,6 +41,7 @@ pub enum PlayerAction {
     Discover(crate::ability_tree::deed::discover::DiscoverActive),
     Recruit(crate::ability_tree::deed::recruit::RecruitActive),
     RemoveCounters(crate::ability_tree::deed::remove_counters::RemoveCountersActive),
+    GenerateDelayedTriggeredAbility(generate_delayed_triggered_ability::GenerateDelayedTriggeredAbility),
 }
 
 impl Default for PlayerAction {

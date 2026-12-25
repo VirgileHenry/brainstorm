@@ -295,15 +295,55 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     })
                 }
             },
-            /* The sibling of the rule above, "the beginning of the *next* <step>", is
-             * deliberately absent: it would build an `IncomingInstant`, and nothing in the
-             * compiled grammar consumes one. The only rule that does lives in
-             * `rules/imperative/generate_delayed_triggered_ab_rules.rs`, which is one of the
-             * modules its parent's `mod` list leaves out, and it cannot simply be switched on --
-             * it builds a `boseiju_tree::ability_tree::imperative::ImperativeKind` that does not
-             * exist, `ImperativeKind` being a `NodeKind` with no node behind it. So the 500-odd
-             * "at the beginning of the next end step" abilities need that node first, and a rule
-             * here would be unreachable until then. See NOTES.md, iteration 78. */
+            /* "the beginning of the next <step>" is an incoming instant nobody owns:
+             * "exile it at the beginning of the next end step."
+             *
+             * The sibling of the rule above, and it reads the article the same way: the next end
+             * step is whichever comes first, whoever's turn it falls in, so the owner is the same
+             * elided any-player (D-074). Unlike "the beginning of the <step>" this one happens
+             * once rather than every turn, which is what makes it incoming rather than
+             * recurrent. */
+            rule! {
+                [
+                    ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span,
+                    })),
+                    ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Beginning {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _beginning_span,
+                    })),
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _of_span,
+                    })),
+                    ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _the_span,
+                    })),
+                    ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Next {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _next_span,
+                    })),
+                    /* The id depends on which step this rule was generated for, and the
+                     * pattern below only binds it -- hence the explicit id expression. */
+                    ParserNode::LexerToken(Token::Step(step)) = ParserNode::LexerToken(Token::Step(step)),
+                ] => ParserNode::IncomingInstant { instant } => {
+                    Ok(ParserNode::IncomingInstant {
+                        instant: boseiju_tree::ability_tree::time::IncomingInstant::NextStepOrPhase(
+                            boseiju_tree::ability_tree::time::IncomingNextStepOrPhase {
+                                step_or_phase: boseiju_tree::ability_tree::time::StepOrPhase::Step(step.clone()),
+                                owner: any_player(
+                                    #[cfg(feature = "spanned_tree")]
+                                    start_span.empty_at_start(),
+                                ),
+                                #[cfg(feature = "spanned_tree")]
+                                span: start_span.merge(&step.span()),
+                            },
+                        ),
+                    })
+                }
+            },
         ]
     });
 

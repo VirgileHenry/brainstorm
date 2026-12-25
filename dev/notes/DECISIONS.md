@@ -3512,3 +3512,55 @@ still has to be named.
   are unchanged. Corpus for this fix alone: 7923 -> 7945 cards, 25899 -> 25926 abilities,
   frontier 1485713 -> 1487413.
 - Iteration: 78
+
+## D-075 · setting up a delayed trigger is a player action, `GenerateDelayedTriggeredAbility`
+- Why: "at the beginning of the next end step" is the commonest delayed-trigger wording in the
+  corpus (467 occurrences) and iteration 78 found it walled off twice over: the instant rule would
+  have built an `IncomingInstant`, and **nothing in the compiled grammar consumed one**. The only
+  consumer, `rules/imperative/generate_delayed_triggered_ab_rules.rs`, is one of the 28 modules
+  missing from its parent's `mod` list, and switching it on was not enough -- it builds
+  `imperative::ImperativeKind`, a `NodeKind` with no node type behind it.
+- The decision is **not** to build `ImperativeKind`. The handover proposed it, but making
+  `Imperative` hold a kind enum rather than its `action: PlayerAction` child is a structural change
+  to a node eleven rules already destructure, which needs the user. It is also not necessary:
+  "exile it at the beginning of the next end step." *does* something when it resolves -- it creates
+  a delayed triggered ability [CR 603.7] -- and creating one is a thing a player does, so it is a
+  `PlayerAction` like any other. That is additive: one new variant appended last, so no exported
+  node kind id moves.
+- So the node is `player_action::generate_delayed_triggered_ability::GenerateDelayedTriggeredAbility
+  { ability: DelayedTriggerAbility }`, built with `#[derive(Node)]`'s struct path and placed beside
+  its exact sibling `GenerateContinuousEffect`: same shape (a "generate X" action whose whole
+  payload is the X), same trick of reusing the `...Imperative` `NodeKind` the enum already carries,
+  so `node_kind.rs` is untouched. The stale `imperative/generate_delayed_trigger_ab_imperative.rs`
+  is left where it is -- it was written against the `ImperativeKind` design this entry declines, so
+  reviving it would have meant adopting that design's naming.
+- Two rules, because the corpus writes the instant on either side of the deed:
+  - prefix, `"at" <incoming instant> "," <spell ability>` -- the clause after the comma runs to the
+    end of the sentence, so the effect is taken as a whole spell ability.
+  - postfix, `<imperative> "at" <incoming instant>` -- this is the one that pays, four of the five
+    commonest wordings use it. The deed side is **one imperative**, not a spell ability: the
+    instant qualifies the clause it hangs off, not every sentence before it, and taking a spell
+    ability there would let "destroy target creature. exile it at the beginning of the next end
+    step." put both sentences inside the delayed trigger. The one imperative is lifted into the
+    `SpellAbility` the node holds through the two nodes the grammar would have built anyway
+    (`ImperativeList`, `Statement`).
+- Both rules are keyed on the `IncomingInstant` *node*, so "your next upkeep" (which has had a rule
+  since before iteration 78 and was unreachable for want of a consumer) now works too, and so will
+  every incoming instant added later.
+- Plus the instant itself: "the beginning of the next <step>", the sibling D-074 marked as missing
+  in `instant.rs`. It reads the article exactly as D-074 does -- the next end step is whichever
+  comes first, whoever's turn it falls in -- so it takes the same elided `any_player` owner through
+  the same helper. What makes it incoming rather than recurrent is that it happens once.
+- Evidence: "exile it at the beginning of the next end step.", "sacrifice it at the beginning of
+  the next end step.", "destroy target creature at the beginning of the next end step.", "at the
+  beginning of the next end step, return that creature to its owner's hand.", "at the beginning of
+  the next end step, sacrifice it.", "exile it at the beginning of your next upkeep." and "at the
+  beginning of your next upkeep, draw a card." all parse end to end and none did before; "at the
+  beginning of your upkeep, draw a card." and "at the beginning of the end step, sacrifice this
+  creature." are unchanged. Corpus: 7945 -> 7963 cards, 25926 -> 25948 abilities, frontier
+  1487413 -> 1489550.
+- What still blocks the rest of the family, and it is the next job: **"under its owner's control"**
+  (324 occurrences, 585 for "under your control", 24 for "under their owner's control"). 55 of the
+  467 "next end step" abilities are "return it to the battlefield under its owner's control at the
+  beginning of the next end step.", which now reaches `@29` on `Under` instead of `@9` on `At`.
+- Iteration: 79

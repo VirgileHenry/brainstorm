@@ -1,5 +1,6 @@
 mod for_each;
 mod generate_continuous_effect;
+mod generate_delayed_triggered_ability;
 mod modal;
 
 use crate::ability_tree::rules::ParserNode;
@@ -475,5 +476,6 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     .into_iter()
     .chain(for_each::rules())
     .chain(generate_continuous_effect::rules())
+    .chain(generate_delayed_triggered_ability::rules())
     .chain(modal::rules())
 }
