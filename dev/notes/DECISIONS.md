@@ -1823,3 +1823,58 @@ The user seeds this with the decisions already made.
   and dies on the damage receiver downstream instead of on the noun. Both
   feature configurations build.
 - Iteration: 53
+
+## D-035 · the trailing conditional clause is a second word order over `ConditionalImperative`
+- Why: `Statement::ConditionalImperative` already carries exactly the shape a
+  trailing conditional needs — a `Conditional`, the clause it governs, and an
+  optional else-clause — but the only orders the grammar had were the two
+  *leading* ones in `rules/statement/conditional_imperative.rs`:
+  "if `<condition>`, `<imperatives>`" and the replacement form
+  "`<imperatives>`. if `<condition>`, `<imperatives>` instead". An imperative
+  could therefore be preceded by a condition but never followed by one, so
+  `Draw a card if you control a creature.` died **on the `If` token** with the
+  expectation set asking only for `Dot`, `Comma`, `And` or `For`. The same hole
+  blocked the whole `` `Unless` `` group (403 cards): `EnglishConditional::Unless`
+  already lexes and `Conditional::Unless` / `ConditionalUnless` already exist in
+  the tree, but **no rule anywhere built them** — grepping the parser for
+  `ConditionalUnless` and for `EnglishConditional::Unless` returned nothing, so
+  that whole tree branch was dead code waiting for its word order.
+  So the fix is two rules, in the module that already produces the node, and
+  **no tree change at all**:
+  - `<imperative list> "if" <condition>` → `Conditional::If`
+  - `<imperative list> "unless" <condition>` → `Conditional::Unless`
+  both with `cond_not_met_clause: None`.
+  Three decisions inside the fix:
+  - **The trailing order is a separate rule, not an alternative of the leading
+    one**, and the two can never derive the same sentence: the leading form
+    always has a comma between the condition and the imperatives, the trailing
+    form never has one between the imperatives and the "if". So no counted
+    wording gains a second derivation of the same node over the same span.
+  - **The left side is an `ImperativeList`, not a single `Imperative`**, to
+    mirror the leading rule. An `ImperativeList` of one is the common case, and
+    in English the trailing clause scopes over the whole preceding list
+    ("draw a card and gain 2 life if you control a creature"), which is what the
+    list-level attachment says.
+  - **"unless" negates in the `Conditional`, not in the clause.** The node's
+    `condition_met_clause` is the clause the conditional *governs*, and
+    `Conditional`'s own doc comment already defines `Unless` as "requires that
+    the condition has not been met", so "sacrifice this creature unless you
+    sacrifice two lands" puts the sacrifice in `condition_met_clause` under a
+    `Conditional::Unless`. No extra field and no inversion in the rule.
+- Evidence: `Draw a card if you control a creature.` and
+  `Sacrifice this creature unless you control a creature.` both parse end to end
+  and did not before, the second one as
+  `conditional imperative / conditional / unless / player controls permanent` —
+  the first `ConditionalUnless` the parser has ever produced. The trailing form
+  also works inside a trigger
+  (`When this creature enters, draw a card if you control a creature.`) and next
+  to a second statement (`Draw a card if you control a creature. Draw a card.`).
+  No regression on the two leading orders: `If you control a creature, draw a
+  card.` and `Draw a card. If you control a creature, draw two cards instead.`
+  both still parse. Both feature configurations build.
+  What is *not* fixed, and is the next blocker on both groups, is the condition
+  itself: `unless its controller pays {2}` dies on `Its`, `unless you pay {1}`
+  dies on `Pay`, and `an opponent sacrifices a land` does not reduce to a
+  `Condition` even in the **leading** position — so that gap is one level down,
+  in `rules/conditional/`, not in the word order fixed here.
+- Iteration: 54
