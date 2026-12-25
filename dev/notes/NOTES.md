@@ -2660,3 +2660,7 @@ its own entry is above.
 ## Iteration 63 · REJECTED: reviewer: VERDICT: REJECT
 Iteration 63's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 64 · REJECTED: reviewer: VERDICT: REJECT
+Iteration 64's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
