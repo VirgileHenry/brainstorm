@@ -1,10 +1,12 @@
 mod creature_cant_do_action;
 pub mod deed_cant_happen;
 pub mod maximum_hand_size;
+pub mod stack_object_cant_be_state;
 
 pub use creature_cant_do_action::CreatureCantDoAction;
 pub use deed_cant_happen::DeedCantHappenEffect;
 pub use maximum_hand_size::MaximumHandSizeEffect;
+pub use stack_object_cant_be_state::StackObjectCantBeStateEffect;
 
 /// Continuous effect that modify rules.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -15,6 +17,7 @@ pub enum ModifyRuleEffect {
     CreatureCantDoAction(CreatureCantDoAction),
     MaximumHandSize(MaximumHandSizeEffect),
     DeedCantHappen(DeedCantHappenEffect),
+    StackObjectCantBeState(StackObjectCantBeStateEffect),
 }
 
 impl Default for ModifyRuleEffect {

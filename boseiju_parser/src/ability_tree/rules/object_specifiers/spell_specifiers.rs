@@ -67,6 +67,29 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
     .collect::<Vec<_>>();
 
     let common_specifiers = vec![
+        /* "<control specifier>" is a spell specifier, as in "spells you control".
+         *
+         * A spell on the stack has a controller as well as a caster [CR 608.1], and the two are
+         * different specifiers: a spell cast from an opponent's library is controlled by whoever
+         * cast it, not by its owner. `SpellSpecifier::Control` had no rule building it, so
+         * "spells you cast" reduced to a spell and "spells you control" did not. */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::ControlSpecifier {
+                specifier: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::SpellSpecifier {
+                specifier: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::ControlSpecifier { specifier }] => Ok(ParserNode::SpellSpecifier {
+                    specifier: object::specified_object::SpellSpecifier::Control(specifier.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<color specifier>" is a spell specifier */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::ColorSpecifier {

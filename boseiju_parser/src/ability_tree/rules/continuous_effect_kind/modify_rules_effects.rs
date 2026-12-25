@@ -1,5 +1,6 @@
 mod deed_cant_happen;
 mod maximum_hand_size;
+mod stack_object_cant_be_state;
 
 use crate::ability_tree::rules::ParserNode;
 use crate::ability_tree::rules::ParserRule;
@@ -289,4 +290,5 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     .into_iter()
     .chain(maximum_hand_size::rules())
     .chain(deed_cant_happen::rules())
+    .chain(stack_object_cant_be_state::rules())
 }
