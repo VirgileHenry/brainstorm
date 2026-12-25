@@ -1,5 +1,6 @@
 mod any_number;
 mod flat_number;
+mod for_each_number;
 mod game_state_count_number;
 mod or_more_number;
 mod up_to_number;
@@ -10,6 +11,7 @@ pub mod x_definition;
 
 pub use any_number::AnyNumber;
 pub use flat_number::FlatNumber;
+pub use for_each_number::ForEachNumber;
 pub use game_state_count_number::GameStateCountNumber;
 pub use game_state_number::GameStateNumber;
 pub use or_more_number::OrMoreNumber;
@@ -33,6 +35,8 @@ use crate::Node;
 pub enum Number {
     AnyNumber(AnyNumber),
     Flat(FlatNumber),
+    /* An amount multiplied by a count read off the board: "+1/+1 for each Swamp you control". */
+    ForEach(ForEachNumber),
     GameState(GameStateCountNumber),
     OrMore(OrMoreNumber),
     UpTo(UpToNumber),
@@ -49,6 +53,7 @@ impl Node for Number {
         match self {
             Self::AnyNumber(child) => children.push(child as &dyn Node),
             Self::Flat(child) => children.push(child as &dyn Node),
+            Self::ForEach(child) => children.push(child as &dyn Node),
             Self::GameState(child) => children.push(child as &dyn Node),
             Self::OrMore(child) => children.push(child as &dyn Node),
             Self::UpTo(child) => children.push(child as &dyn Node),
@@ -61,6 +66,7 @@ impl Node for Number {
         match self {
             Self::AnyNumber(number) => number.display(out)?,
             Self::Flat(number) => number.display(out)?,
+            Self::ForEach(number) => number.display(out)?,
             Self::GameState(number) => number.display(out)?,
             Self::OrMore(number) => number.display(out)?,
             Self::UpTo(number) => number.display(out)?,
@@ -80,6 +86,7 @@ impl boseiju_span::Spanned for Number {
         match self {
             Self::AnyNumber(child) => child.span(),
             Self::Flat(child) => child.span(),
+            Self::ForEach(child) => child.span(),
             Self::GameState(child) => child.span(),
             Self::OrMore(child) => child.span(),
             Self::UpTo(child) => child.span(),

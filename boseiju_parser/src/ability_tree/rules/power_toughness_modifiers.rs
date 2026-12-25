@@ -3,12 +3,76 @@ use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
 use boseiju_lexer::Token;
+use boseiju_lexer::intermediate;
 use boseiju_lexer::intermediate::NumberOperation;
+use boseiju_tree::ability_tree::number;
 use boseiju_tree::ability_tree::power_toughness;
 use idris::Idris;
 
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
+
+/// Multiply one amount by a count read off the board.
+fn multiplied(amount: &number::Number, per: &number::GameStateNumber) -> number::Number {
+    number::Number::ForEach(number::ForEachNumber {
+        amount: Box::new(amount.clone()),
+        per: Box::new(per.clone()),
+        #[cfg(feature = "spanned_tree")]
+        span: amount.span().merge(&per.span()),
+    })
+}
+
+/// Multiply both halves of a power / toughness modifier by a count read off the board.
+///
+/// The count is duplicated into each half rather than applied once to the pair, because
+/// "+2/+2 for each Aura" means +2 power per Aura *and* +2 toughness per Aura.
+///
+/// A modifier that *sets* power and toughness names a final value rather than an amount to
+/// multiply, so there is nothing to multiply and the rule does not match.
+fn multiplied_modifiers(
+    modifiers: &power_toughness::PowerToughnessModifiers,
+    per: &number::GameStateNumber,
+) -> Result<power_toughness::PowerToughnessModifiers, &'static str> {
+    #[cfg(feature = "spanned_tree")]
+    let span = modifiers.span().merge(&per.span());
+    Ok(match modifiers {
+        power_toughness::PowerToughnessModifiers::PlusPlus(mods) => {
+            power_toughness::PowerToughnessModifiers::PlusPlus(power_toughness::PowerToughnessModifiersPlusPlus {
+                power_mod: multiplied(&mods.power_mod, per),
+                toughness_mod: multiplied(&mods.toughness_mod, per),
+                #[cfg(feature = "spanned_tree")]
+                span,
+            })
+        }
+        power_toughness::PowerToughnessModifiers::PlusMinus(mods) => {
+            power_toughness::PowerToughnessModifiers::PlusMinus(power_toughness::PowerToughnessModifiersPlusMinus {
+                power_mod: multiplied(&mods.power_mod, per),
+                toughness_mod: multiplied(&mods.toughness_mod, per),
+                #[cfg(feature = "spanned_tree")]
+                span,
+            })
+        }
+        power_toughness::PowerToughnessModifiers::MinusPlus(mods) => {
+            power_toughness::PowerToughnessModifiers::MinusPlus(power_toughness::PowerToughnessModifiersMinusPlus {
+                power_mod: multiplied(&mods.power_mod, per),
+                toughness_mod: multiplied(&mods.toughness_mod, per),
+                #[cfg(feature = "spanned_tree")]
+                span,
+            })
+        }
+        power_toughness::PowerToughnessModifiers::MinusMinus(mods) => {
+            power_toughness::PowerToughnessModifiers::MinusMinus(power_toughness::PowerToughnessModifiersMinusMinus {
+                power_mod: multiplied(&mods.power_mod, per),
+                toughness_mod: multiplied(&mods.toughness_mod, per),
+                #[cfg(feature = "spanned_tree")]
+                span,
+            })
+        }
+        power_toughness::PowerToughnessModifiers::Set(_) => {
+            return Err("Provided tokens do not match rule definition");
+        }
+    })
+}
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
@@ -227,6 +291,55 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             span: toughness.span().merge(start_span),
                         },
                     ),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<modifiers> for each <permanent>" multiplies the modifiers by the counted permanents.
+         *
+         * The adjunct is read here rather than at the `Number` level because the number right
+         * before "for" is the *toughness* half: a "<number> for each <permanent>" rule would
+         * multiply the toughness alone and silently read a different card.
+         *
+         * The "each" of "for each" is the active count specifier, so the permanent reference
+         * carries it and "each <permanent>" is already complete by the time "for" is read. */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::PowerToughnessModifiers {
+                    modifiers: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::For {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::PermanentActive {
+                    permanent: Default::default(),
+                }
+                .id(),
+            ]),
+            merged: ParserNode::PowerToughnessModifiers {
+                modifiers: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::PowerToughnessModifiers { modifiers },
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::For { .. })),
+                    ParserNode::PermanentActive { permanent },
+                ] => Ok(ParserNode::PowerToughnessModifiers {
+                    modifiers: multiplied_modifiers(
+                        modifiers,
+                        &number::GameStateNumber::NumberOfActivePermanents(
+                            number::game_state_number::NumberOfActivePermanents {
+                                permanent: permanent.clone(),
+                                #[cfg(feature = "spanned_tree")]
+                                span: permanent.span(),
+                            },
+                        ),
+                    )?,
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
             },

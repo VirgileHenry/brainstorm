@@ -284,6 +284,7 @@ pub enum NodeKind {
     ZoneSpecifier,
     LookedAtObject,
     CounteredSpell,
+    NumberForEach,
 }
 
 #[derive(idris_derive::Idris)]
