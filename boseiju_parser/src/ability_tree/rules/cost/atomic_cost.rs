@@ -43,6 +43,24 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<discard deed>" makes up an atomic cost */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedDiscardPassive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::AtomicCost {
+                cost: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedDiscardPassive { deed }] => Ok(ParserNode::AtomicCost {
+                    cost: boseiju_tree::ability_tree::cost::AtomicCost::Discard(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<sacrifice deed>" makes up an atomic cost */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedSacrificePassive {

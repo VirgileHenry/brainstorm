@@ -11,6 +11,8 @@ use crate::Node;
 #[derive(boseiju_derive::Node)]
 #[node(tag = "atomic cost", custom_display)]
 pub enum AtomicCost {
+    /// The discard a card ability cost: "discard a card:", "{1}, discard two cards:".
+    Discard(crate::ability_tree::deed::discard::DiscardPassive),
     Life(crate::ability_tree::deed::pay_life::PayLife),
     /// The loyalty symbol of a planeswalker's loyalty ability: "+2:", "−3:".
     Loyalty(super::LoyaltyCost),
@@ -24,6 +26,7 @@ impl AtomicCost {
     /// Called by the derived [`Node::display`].
     fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         match self {
+            Self::Discard(child) => child.display(out),
             Self::Life(child) => child.display(out),
             Self::Loyalty(child) => child.display(out),
             Self::Mana(child) => child.display(out),

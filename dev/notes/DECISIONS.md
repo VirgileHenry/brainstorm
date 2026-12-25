@@ -2861,3 +2861,34 @@ The user seeds this with the decisions already made.
   4 are false attributions — ability-word lines such as "lord of chaos — …" that have nothing
   to do with the keyword.
 - Iteration: 69
+
+## D-057 · "discard a card:" is an atomic cost, built from a passive discard deed
+- Why: the handover of iteration 67 measured it as the 5% tail of the `Colons` group, and the
+  corpus agrees it is not small: "Discard a card:" is 219 printings, "Discard two cards:" 16,
+  "Discard three cards:" 3, "Discard X cards:" 1. `AtomicCost` had `Life`, `Loyalty`, `Mana`,
+  `Sacrifice`, `Tap` and `Untap` but no discard, so every one of them died on the colon:
+  "discard a card" reduced fine as a `DeedDiscardActive`, and an active deed is a
+  `PlayerAction`, never a cost.
+- What: one `AtomicCost::Discard(DiscardPassive)` variant with its one `display_node` arm, one
+  rule lifting `ParserNode::DeedDiscardPassive` to `AtomicCost` in
+  `rules/cost/atomic_cost.rs` beside the sacrifice and tap lifts, and — the piece that was
+  actually missing — a passive twin of the existing implicit-"you" rule in
+  `rules/deed/discard.rs`. `DeedDiscardPassive` was only ever built from an explicit player
+  ("target player discards a card"), so the bare cost wording had no passive reading at all.
+  `rules/deed/sacrifice.rs` has carried exactly this pair since the start and its comment
+  states the discipline: the same wording gets both readings and the context picks one, because
+  only the passive deed reduces to an `AtomicCost` and only the active one to a `PlayerAction`.
+  The lift goes in `atomic_cost.rs`, not the `imperative_cost.rs` the handover named:
+  `atomic_cost.rs` holds every other deed-to-cost lift including a `TapPassive` one that
+  `imperative_cost.rs` duplicates, so the family lives there.
+- Not covered, and deliberately: "Discard this card:" (cycling- and madness-style costs). The
+  `Discard` deed holds a player and a `Number` and has no object child, so "this card" has
+  nowhere to go — it would need a card reference on the deed, which is a change to an existing
+  node's children and therefore a proposal, not a decision. It is also far smaller than the
+  492 raw matches suggest: almost all of them are inside the parenthesised reminder text that
+  `preprocess` strips.
+- Evidence: `Discard a card: Draw a card.`, `{1}, Discard a card: Draw a card.`,
+  `{1}, {T}, Discard a card: Draw a card.` and `Discard two cards: Draw a card.` all parse end
+  to end and none did before; `Discard a card.`, `Target player discards a card.` and
+  `{T}, Sacrifice a creature: Draw a card.` still parse.
+- Iteration: 69
