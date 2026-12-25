@@ -28,7 +28,10 @@ fn multiplied(amount: &number::Number, per: &number::GameStateNumber) -> number:
 /// "+2/+2 for each Aura" means +2 power per Aura *and* +2 toughness per Aura.
 ///
 /// A modifier that *sets* power and toughness names a final value rather than an amount to
-/// multiply, so there is nothing to multiply and the rule does not match.
+/// multiply, so there is nothing to multiply and the rule does not match. A reduction error
+/// fails the whole card rather than merely dropping the derivation, but no rule builds
+/// [`power_toughness::PowerToughnessModifiers::Set`] today, so that arm is unreachable; it is
+/// written out so that whoever adds the "becomes X/Y" rule sees what it costs.
 fn multiplied_modifiers(
     modifiers: &power_toughness::PowerToughnessModifiers,
     per: &number::GameStateNumber,
