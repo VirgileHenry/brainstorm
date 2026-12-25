@@ -321,6 +321,8 @@ pub enum DeedNodeKind {
     Mill,
     Blocks,
     BecomesBlocked,
+    Scry,
+    Surveil,
 }
 
 #[derive(idris_derive::Idris)]

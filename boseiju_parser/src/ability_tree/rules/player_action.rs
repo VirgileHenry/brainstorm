@@ -316,6 +316,42 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<active scry deed>" is a player action */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedScryActive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PlayerAction {
+                action: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedScryActive { deed }] => Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::Scry(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<active surveil deed>" is a player action */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedSurveilActive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PlayerAction {
+                action: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedSurveilActive { deed }] => Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::Surveil(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<active sacrifice deed>" is a player action */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedSacrificeActive {

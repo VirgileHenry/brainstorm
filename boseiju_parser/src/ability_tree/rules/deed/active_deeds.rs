@@ -384,6 +384,42 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<active scry deed>" is an active deed */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedScryActive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::DeedActiveForm {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedScryActive { deed }] => Ok(ParserNode::DeedActiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::Scry(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<active surveil deed>" is an active deed */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedSurveilActive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::DeedActiveForm {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedSurveilActive { deed }] => Ok(ParserNode::DeedActiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::Surveil(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<active untap deed>" is an active deed */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::UntapActive {

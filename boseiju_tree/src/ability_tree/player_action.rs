@@ -32,6 +32,8 @@ pub enum PlayerAction {
     LookAt(crate::ability_tree::deed::look_at::LookAtActive),
     Counter(crate::ability_tree::deed::counter::CounterActive),
     Mill(crate::ability_tree::deed::mill::MillActive),
+    Scry(crate::ability_tree::deed::scry::ScryActive),
+    Surveil(crate::ability_tree::deed::surveil::SurveilActive),
 }
 
 impl Default for PlayerAction {
