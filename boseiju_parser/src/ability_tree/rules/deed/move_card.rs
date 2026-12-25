@@ -2,6 +2,7 @@ use crate::ability_tree::rules::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use idris::Idris;
@@ -56,6 +57,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             },
                         ),
                         to: to_zone.clone(),
+                        controller: None,
                         #[cfg(feature = "spanned_tree")]
                         span: to_zone.span().merge(return_span),
                     },
@@ -115,6 +117,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         card: card.clone(),
                         from: from_zone.clone(),
                         to: to_zone.clone(),
+                        controller: None,
                         #[cfg(feature = "spanned_tree")]
                         span: to_zone.span().merge(return_span),
                     },
@@ -160,6 +163,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             #[cfg(feature = "spanned_tree")]
                             span: *exile_span,
                         }),
+                        controller: None,
                         #[cfg(feature = "spanned_tree")]
                         span: permanent.span().merge(exile_span),
                     },
@@ -167,6 +171,81 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<active move card deed> under <player>'s control" says who controls the object once
+         * it has moved: "return it to the battlefield under its owner's control.", "return that
+         * card to the battlefield under that player's control."
+         *
+         * Written over the finished deed rather than inside each of the rules above, so that
+         * every way of spelling the move -- "return <permanent> to <zone>", "return <card> from
+         * <zone> to <zone>" and whatever is added later -- takes the clause for free. The deed
+         * the text wrote without one has `controller: None`, so this rule fills it in; the
+         * corpus never writes two, and the later clause is the one that would win. */
+        rule! {
+            [
+                ParserNode::DeedMoveCardActive { deed },
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Under {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _under_span,
+                })),
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::ApostropheS {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _apostrophe_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                    token: intermediate::EnglishVerb::Control {
+                        #[cfg(feature = "spanned_tree")]
+                        span: control_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+            ] => ParserNode::DeedMoveCardActive { deed } => {
+                Ok(ParserNode::DeedMoveCardActive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        controller: Some(player.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: deed.span().merge(control_span),
+                        ..deed.clone()
+                    },
+                })
+            }
+        },
+        /* The same clause with the possessive pronoun, which has no apostrophe to match:
+         * "return it to the battlefield under your control." */
+        rule! {
+            [
+                ParserNode::DeedMoveCardActive { deed },
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Under {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _under_span,
+                })),
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Your {
+                    #[cfg(feature = "spanned_tree")]
+                    span: your_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                    token: intermediate::EnglishVerb::Control {
+                        #[cfg(feature = "spanned_tree")]
+                        span: control_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+            ] => ParserNode::DeedMoveCardActive { deed } => {
+                Ok(ParserNode::DeedMoveCardActive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        controller: Some(boseiju_tree::ability_tree::player::PlayerReference::You(
+                            boseiju_tree::ability_tree::player::You {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *your_span,
+                            },
+                        )),
+                        #[cfg(feature = "spanned_tree")]
+                        span: deed.span().merge(control_span),
+                        ..deed.clone()
+                    },
+                })
+            }
         },
     ]
     .into_iter()

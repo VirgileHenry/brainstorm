@@ -14,6 +14,14 @@ where
     pub card: crate::ability_tree::object::Card<Q>,
     pub from: crate::ability_tree::zone::ZoneReference,
     pub to: crate::ability_tree::zone::ZoneReference,
+    /// Who controls the object once it has moved: "return it to the battlefield **under its
+    /// owner's control**".
+    ///
+    /// Only a move onto the battlefield makes an object a permanent somebody controls
+    /// [CR 110.2], and even there the text usually leaves it out, so this is an option rather
+    /// than a fourth required participant. `None` is "the text did not say", not "nobody": a
+    /// card returned to a hand or a library has no controller to name.
+    pub controller: Option<crate::ability_tree::player::ActivePlayerReference>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -31,6 +39,13 @@ where
         children.push(&self.card as &dyn Node);
         children.push(&self.from as &dyn Node);
         children.push(&self.to as &dyn Node);
+        match self.controller.as_ref() {
+            Some(controller) => children.push(controller as &dyn Node),
+            None => {
+                let none_node = crate::dummy_terminal::TreeNodeDummyTerminal::none_node();
+                children.push(none_node as &dyn Node);
+            }
+        }
         children
     }
 
@@ -47,11 +62,21 @@ where
         out.push_final_branch()?;
         self.from.display(out)?;
         out.pop_branch();
-        out.next_final_branch()?;
+        out.next_inter_branch()?;
         write!(out, "to:")?;
         out.push_final_branch()?;
         self.to.display(out)?;
         out.pop_branch();
+        out.next_final_branch()?;
+        match self.controller.as_ref() {
+            Some(controller) => {
+                write!(out, "under the control of:")?;
+                out.push_final_branch()?;
+                controller.display(out)?;
+                out.pop_branch();
+            }
+            None => write!(out, "under the control of: none")?,
+        }
         out.pop_branch();
         Ok(())
     }
@@ -81,6 +106,7 @@ where
             card: Default::default(),
             from: Default::default(),
             to: Default::default(),
+            controller: None,
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }

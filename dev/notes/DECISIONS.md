@@ -3564,3 +3564,43 @@ still has to be named.
   467 "next end step" abilities are "return it to the battlefield under its owner's control at the
   beginning of the next end step.", which now reaches `@29` on `Under` instead of `@9` on `At`.
 - Iteration: 79
+
+## D-076 · who a moved card ends up under is a fourth participant of `MoveCard`
+- Why: "under <player>'s control" is written 933 times in the corpus (324 "its owner's", 585
+  "your", 24 "their owner's"), and 244 of those are "to the battlefield under its owner's control"
+  with another ~64 "to the battlefield under your control". It is also what was left of the
+  delayed-trigger family D-075 opened: "return it to the battlefield under its owner's control at
+  the beginning of the next end step." moved from failing at `@9` on `At` to failing at `@29` on
+  `Under`, which is 55 abilities on its own.
+- The decision is **where the clause attaches**. Grammatically it hangs off the destination, and
+  making `TheBattlefield` carry an owner would have been the smaller change -- every rule that
+  takes a destination zone would get it for free. But the battlefield is one shared zone; "under
+  your control" says who controls the *object* after it moves [CR 110.2], not which zone it went
+  to, and a zone-with-an-owner would be read as a falsehood by every consumer that walks the tree.
+  So it is a fourth child on `MoveCard`, `controller: Option<ActivePlayerReference>`, appended last
+  so the existing three keep their order.
+- `Option`, not a required participant, because the text usually leaves it out and because only a
+  move *onto the battlefield* has a controller to name at all -- a card returned to a hand or a
+  library does not. `None` means "the text did not say", and it displays as
+  "under the control of: none", the shape `TriggeredAbility::condition` already uses for an absent
+  optional child.
+- `ActivePlayerReference`, matching `zone::OwnedZone::owner`: "its owner's hand" and "its owner's
+  control" are the same player phrase in the same sentence, so they reduce through the same
+  `PlayerActive` family.
+- Two rules, both written **over the finished deed** rather than inside each of the three rules
+  that build one, so that every spelling of the move takes the clause for free and a later
+  spelling gets it without a fourth copy: `<deed> "under" <player active> "'s" "control"` covers
+  "its owner's" and "that player's", and `<deed> "under" "your" "control"` is the possessive
+  pronoun, which the lexer emits with no apostrophe to match. A deed that already has a controller
+  would simply be overwritten; the corpus never writes two.
+- Left out: "under **their** owner's control" (24 occurrences). `PlayerActive` has no rule for
+  "their owner" -- "return it to their owner's hand." fails at `Owner` too -- so that is a gap in
+  `rules/player.rs`, not here, and fixing it fixes both at once.
+- Evidence: "return it to the battlefield under its owner's control.", "return it to the
+  battlefield under your control.", "exile target creature, then return it to the battlefield under
+  its owner's control." and "return it to the battlefield under its owner's control at the
+  beginning of the next end step." all parse end to end and none did before; "return it to its
+  owner's hand.", "exile target creature.", "return target creature card from your graveyard to
+  your hand." and "return target creature to its owner's hand." are unchanged. Corpus for this fix
+  alone: 7963 -> 7977 cards, 25948 -> 25964 abilities, frontier 1489550 -> 1490838.
+- Iteration: 79
