@@ -10,6 +10,7 @@ pub mod discard;
 pub mod draw;
 pub mod etb;
 pub mod gain_life;
+pub mod look_at;
 pub mod lose_life;
 pub mod move_card;
 pub mod pay_life;
@@ -61,6 +62,7 @@ where
     TurnFaceUp(turn_face_up::TurnFaceUp<F::Quantifier>),
     LoseLife(lose_life::LoseLife<F::Quantifier>),
     Reveal(reveal::Reveal<F::Quantifier>),
+    LookAt(look_at::LookAt<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -96,6 +98,7 @@ where
             Self::TurnFaceUp(child) => children.push(child as &dyn Node),
             Self::LoseLife(child) => children.push(child as &dyn Node),
             Self::Reveal(child) => children.push(child as &dyn Node),
+            Self::LookAt(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -127,6 +130,7 @@ where
             Self::TurnFaceUp(child) => child.display(out)?,
             Self::LoseLife(child) => child.display(out)?,
             Self::Reveal(child) => child.display(out)?,
+            Self::LookAt(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -166,6 +170,7 @@ where
             Self::TurnFaceUp(child) => child.span(),
             Self::LoseLife(child) => child.span(),
             Self::Reveal(child) => child.span(),
+            Self::LookAt(child) => child.span(),
         }
     }
 }

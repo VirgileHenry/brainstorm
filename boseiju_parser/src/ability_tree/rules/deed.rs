@@ -11,6 +11,7 @@ mod discard;
 mod draw;
 mod etb;
 mod gain_life;
+mod look_at;
 mod lose_life;
 mod move_card;
 mod put_counters;
@@ -37,6 +38,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         draw::rules().collect::<Vec<_>>(),
         etb::rules().collect::<Vec<_>>(),
         gain_life::rules().collect::<Vec<_>>(),
+        look_at::rules().collect::<Vec<_>>(),
         lose_life::rules().collect::<Vec<_>>(),
         move_card::rules().collect::<Vec<_>>(),
         put_counters::rules().collect::<Vec<_>>(),

@@ -30,6 +30,7 @@ pub enum PlayerAction {
     ForEach(for_each::ForEachAction),
     Sacrifice(crate::ability_tree::deed::sacrifice::SacrificeActive),
     Reveal(crate::ability_tree::deed::reveal::RevealActive),
+    LookAt(crate::ability_tree::deed::look_at::LookAtActive),
 }
 
 impl Node for PlayerAction {
@@ -58,6 +59,7 @@ impl Node for PlayerAction {
             Self::ForEach(child) => children.push(child as &dyn Node),
             Self::Sacrifice(child) => children.push(child as &dyn Node),
             Self::Reveal(child) => children.push(child as &dyn Node),
+            Self::LookAt(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -85,6 +87,7 @@ impl Node for PlayerAction {
             Self::ForEach(child) => child.display(out)?,
             Self::Sacrifice(child) => child.display(out)?,
             Self::Reveal(child) => child.display(out)?,
+            Self::LookAt(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -117,6 +120,7 @@ impl boseiju_span::Spanned for PlayerAction {
             Self::ForEach(child) => child.span(),
             Self::Sacrifice(child) => child.span(),
             Self::Reveal(child) => child.span(),
+            Self::LookAt(child) => child.span(),
         }
     }
 }

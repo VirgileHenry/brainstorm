@@ -1277,3 +1277,52 @@ The user seeds this with the decisions already made.
   and sorceries are not permanents. Both are gaps in the object grammar, not in
   the deed.
 - Iteration: 43
+
+## D-024 · the `LookAt` deed, built as the twin of `Reveal`
+- Why: error group `` `LookAt` `` (383 cards) had nothing behind it at all.
+  `intermediate::PlayerAction::LookAt` lexes ("look at" in the base form,
+  "looks at" in the third person singular) and **no rule anywhere consumed it**,
+  so every card containing "look at" died on its first token. There was no
+  `deed::look_at` module, no `Deed::LookAt` variant and no `DeedNodeKind` for
+  it either, so the whole chain had to be built.
+  Looking and revealing differ only in who gets the information, and the corpus
+  writes them with the same grammar, so the new node is a twin of
+  `deed::reveal::Reveal` rather than a new shape:
+  - new tree node `deed::look_at::LookAt<Q> { player, looked_at }` with the
+    `LookAtActive` / `LookAtPassive` aliases, `Deed::LookAt`,
+    `PlayerAction::LookAt` and `DeedNodeKind::LookAt` (appended last, so no
+    existing deed node kind id moves);
+  - new `ParserNode::DeedLookAtActive` / `DeedLookAtPassive` /
+    `LookedAtObject`, their lifting rules in `deed/active_deeds.rs`,
+    `deed/passive_deeds.rs` and `player_action.rs`, and six rules in
+    `rules/deed/look_at.rs`.
+  What is looked at is its own three-way node `LookedAtObject { ActiveCard |
+  PassiveCard | Zone }` with `NodeKind::LookedAtObject`, for exactly the reason
+  `RevealedObject` is one (D-019): the quantifier family of the looked-at
+  object does not follow from the form of the deed. The imperative takes a
+  definite card ("look at the top four cards of your library", 230 printings
+  for the one-card form alone) or a zone ("look at target opponent's hand", 9,
+  plus 9 more for the "target player's hand" variant),
+  while a trigger condition over the same deed takes the passive family.
+  Three deed rules, not four: "look at <object>" with an implicit "you",
+  "<active player> looks at <object>", and "<passive player> looks at
+  <object>". The base-form plural ("whenever players look at …") that
+  `rules/deed/reveal.rs` carries has **no** counterpart here —
+  `grep -c "players look at"` over the corpus returns 0 — so that rule was
+  deliberately left out rather than copied for symmetry.
+- Evidence: "Look at the top card of your library.",
+  "Look at the top four cards of your library.",
+  "Look at target opponent's hand.", "{1}: Look at the top card of your
+  library.", "Target player looks at the top two cards of their library." and
+  "Whenever a player looks at the top card of their library, draw a card." all
+  parse end to end, the last two with the explicit player and the D-020 "them"
+  as the library's owner. "Flying\nWhen this creature enters, look at target
+  opponent's hand." is a whole parsed card. No regression and no new ambiguity
+  on the deed this one copies: "Reveal the top card of your library." still
+  parses, unchanged. Both feature configurations build.
+  Not covered, and deliberately: what follows the look-at clause on most of
+  those cards. 461 printings continue with ". You may …", which dies on `May`
+  — see the iteration 44 note, it is a statement-joining gap and not specific to
+  this deed — and 117 continue with ". Put one of them …", which dies on the
+  partitive "of them".
+- Iteration: 44
