@@ -288,6 +288,9 @@ pub enum NodeKind {
     NumberOfCounters,
     /* appended last so that no existing node kind id moves */
     ControllerReference,
+    LoyaltyCost,
+    AddLoyalty,
+    RemoveLoyalty,
 }
 
 #[derive(idris_derive::Idris)]

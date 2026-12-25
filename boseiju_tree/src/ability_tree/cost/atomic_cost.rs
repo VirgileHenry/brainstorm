@@ -12,6 +12,8 @@ use crate::Node;
 #[node(tag = "atomic cost", custom_display)]
 pub enum AtomicCost {
     Life(crate::ability_tree::deed::pay_life::PayLife),
+    /// The loyalty symbol of a planeswalker's loyalty ability: "+2:", "−3:".
+    Loyalty(super::LoyaltyCost),
     Mana(crate::ability_tree::deed::pay_mana::PayMana),
     Sacrifice(crate::ability_tree::deed::sacrifice::SacrificePassive),
     Tap(crate::ability_tree::deed::tap::TapPassive),
@@ -23,6 +25,7 @@ impl AtomicCost {
     fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         match self {
             Self::Life(child) => child.display(out),
+            Self::Loyalty(child) => child.display(out),
             Self::Mana(child) => child.display(out),
             Self::Sacrifice(child) => child.display(out),
             Self::Tap(child) => child.display(out),

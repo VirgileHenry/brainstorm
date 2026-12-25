@@ -15,6 +15,7 @@ use boseiju_tree::ability_tree::continuous_effect::ContinuousEffect;
 use boseiju_tree::ability_tree::continuous_effect::ContinuousEffectKind;
 use boseiju_tree::ability_tree::cost::AtomicCost;
 use boseiju_tree::ability_tree::cost::Cost;
+use boseiju_tree::ability_tree::cost::LoyaltyCost;
 use boseiju_tree::ability_tree::deed;
 use boseiju_tree::ability_tree::event::Event;
 use boseiju_tree::ability_tree::imperative::Imperative;
@@ -151,6 +152,7 @@ pub enum ParserNode {
     LandSpecifiers { specifiers: Specifiers<LandSpecifier> },
     LexerToken(boseiju_lexer::Token),
     LookedAtObject { looked_at: deed::look_at::LookedAtObject },
+    LoyaltyCost { cost: LoyaltyCost },
     ManaCost { mana_cost: ManaCost },
     ManaToAdd { mana: deed::add_mana::ManaToAdd },
     MultipleKeywordAbilities { abilities: MultipleKeywordAbilities },

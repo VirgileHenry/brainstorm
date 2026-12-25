@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use idris::Idris;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
@@ -77,6 +78,16 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<loyalty symbol>" makes up an atomic cost */
+        rule! {
+            [
+                ParserNode::LoyaltyCost { cost },
+            ] => ParserNode::AtomicCost { cost } => {
+                Ok(ParserNode::AtomicCost {
+                    cost: boseiju_tree::ability_tree::cost::AtomicCost::Loyalty(cost.clone()),
+                })
+            }
         },
         /* "<untap deed>" makes up an atomic cost */
         ParserRule {

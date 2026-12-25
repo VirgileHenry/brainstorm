@@ -189,7 +189,10 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for NumberOperation {
                 #[cfg(feature = "spanned_tree")]
                 span: span.into(),
             }),
-            "-" => Ok(Self::MinusSymbol {
+            /* Oracle text writes the minus of a loyalty cost ("−2:") and
+             * sometimes of a power/toughness modifier with U+2212 MINUS SIGN,
+             * not with the ASCII hyphen. Both spell the same operation. */
+            "-" | "\u{2212}" => Ok(Self::MinusSymbol {
                 #[cfg(feature = "spanned_tree")]
                 span: span.into(),
             }),

@@ -1,6 +1,8 @@
 mod atomic_cost;
+mod loyalty_cost;
 
 pub use atomic_cost::AtomicCost;
+pub use loyalty_cost::{AddLoyalty, LoyaltyCost, RemoveLoyalty};
 
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;

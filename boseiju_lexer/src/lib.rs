@@ -105,7 +105,8 @@ pub fn lex(input: &str) -> Result<Vec<token::Token>, error::LexerError> {
         static ref raw_token_regex: regex::Regex = {
             /* List of non words token we also want to match */
             const MATCHABLE_NON_WORDS: &[&'static str] = &[
-                "\\.", ",", "'", "{", "}", "~", "\\/", ":", "+", "\\-", "—", "•", "\n", "!", "?", "ˣ",
+                "\\.", ",", "'", "{", "}", "~", "\\/", ":", "+", "\\-", "\u{2212}", "—", "•", "\n",
+                "!", "?", "ˣ",
             ];
             let matchable_non_words: String = MATCHABLE_NON_WORDS.iter().cloned().collect();
             /* [0-9\p{Latin}] contains latin alphabetic characters (with accents), without weird stuff like ˣ */
