@@ -3128,3 +3128,119 @@ below it: much of what the previous handovers assumed is no longer true.**
     AGENT.md warns about: "exile target white permanent.", "enchanted creature
     has ~.", "you control enchanted creature." are three unrelated missing
     deeds, not one rule.
+
+## Iteration 69
+- Fixed, two root causes, two commits:
+  1. **amass, discover and recruit are three more deeds in the scry /
+     investigate family** (D-056). This was the handover's first target, taken
+     as handed over, and it paid what iteration 68 predicted. All three already
+     lexed to `Token::KeywordAction`, all three had `mtg_data::KeywordAction`
+     variants, and all three had no rule at all — `Amass` 76 cards, `Discover`
+     40, `Recruit` 18. `Recruit<Q>` is `Investigate<Q>` with the keyword
+     swapped (no amount); `Discover<Q>` is `Scry<Q>` with the keyword swapped;
+     `Amass<Q>` is `Scry<Q>` **plus a creature type** — `player`, `army_type`,
+     `amount` — because CR 701.44 makes the type what the Army token gets, and
+     every printing spells it out with no typeless wording anywhere.
+     `ParserNode::CreatureSubtype` already exists and is already produced by the
+     `CreatureType::all()` fan-out in `rules/token/token_type_line.rs`, and its
+     id does not depend on the subtype, so **one** rule covers every army type.
+     Three lexer arms fell out of it: "amasses" and "recruits" had none, and
+     "discovers" was mapped to `Tense::SimplePast` — a copy of the "discovered"
+     arm below it. Nothing matched `SimplePast` + `Discover` before, so fixing
+     it cannot regress anything, and without the three arms the third-person
+     half of each new family would be unreachable. On its own this fix was
+     **+27 cards, +54 abilities**.
+  2. **"discard a card:" is an atomic cost** (D-057), the handover's "unchanged
+     and still available" item, and the bigger of the two: **+70 cards, +105
+     abilities**. The handover under-counted it as "the 5% tail of `Colons`" —
+     the corpus has 219 "Discard a card:", 16 "Discard two cards:", 3 "Discard
+     three cards:", 1 "Discard X cards:". The missing piece was *not* only the
+     `AtomicCost` variant the handover named: `DeedDiscardPassive` was built
+     only from an explicit player ("target player discards a card"), so the bare
+     cost wording had no passive reading to lift at all. So it took three
+     pieces, not one — an `AtomicCost::Discard(DiscardPassive)` variant, a
+     passive twin of the existing implicit-"you" rule in `rules/deed/discard.rs`,
+     and the lift in `rules/cost/atomic_cost.rs` (**not** the
+     `imperative_cost.rs` the handover named: `atomic_cost.rs` holds every other
+     deed-to-cost lift, including a `TapPassive` one that `imperative_cost.rs`
+     duplicates).
+  Corpus, against the baseline this session started from:
+  **6948 -> 7045 cards (+97), 23796 -> 23955 abilities (+159), frontier
+  1362696 -> 1373816 (+11120).** Both feature configurations build; rule
+  registration ok.
+- Tried, didn't work: nothing was reverted. Two things that turned out to be
+  already solved, so no code was written for them: **"each player's graveyard"
+  and "target player's graveyard" both already parse** — the handover said
+  `Mortivore` "dies on the zone, not on the count" and that the zone "has no
+  owner to hang on", but `rules/zone.rs`'s third rule, `<player active> "'s"
+  <ownable zone>`, covers both; `Search each player's library for a creature
+  card.` and `~'s power is equal to the number of creature cards in target
+  player's graveyard.` are green today. The *only* zone wording `Mortivore`
+  still misses is the bare plural **"all graveyards"** (see below).
+- Learned about the codebase:
+  - **The dead `rules/keyword_action/**` tree contains a placeholder for a node
+    you may be about to build, and it is not a thing to revive.**
+    `boseiju_tree/.../imperative/keyword_action/amass.rs` has an
+    `AmassKeywordAction` with a type and an amount but **no player**, and its
+    `ability()` builds a `SpellAbility` with no effects behind a
+    `/* Fixme: unimplemented */`. A grep for "amass" lands there first and looks
+    like the work is half done. It is not: that is a stub for a deed, not a
+    deed. The same holds for `remove_counters_rules.rs` — see the next target.
+  - **`check.sh` run with `run_in_background: true` from the first call writes
+    an empty output file.** Two runs completed with exit code 0 and nothing in
+    the file. Run it in the foreground with a raised `timeout` (it takes ~2-3
+    minutes with the build) — a run that *starts* in the foreground and is
+    moved to the background on timeout does keep its output.
+  - A new deed is now a nine-line checklist and it has held four times (D-050,
+    D-055, D-056 x3): node file, `Deed` variant + 3 match arms, `DeedNodeKind`
+    variant, `PlayerAction` variant, `ParserNode` active + passive variants,
+    rule module, `mod` + `rules()` in `rules/deed.rs`, and a lift each in
+    `active_deeds.rs`, `passive_deeds.rs` and `rules/player_action.rs`.
+- Next iteration should: **take `Remove` (435 abilities) — "remove a +1/+1
+  counter from ~" — as a new deed plus an atomic cost. It is this iteration's
+  two fixes welded together, and both halves are now proven.**
+  - There is no remove-counters deed. `boseiju_tree/src/ability_tree/deed/` has
+    `counter.rs` and `put_counters.rs` and nothing else; `RemovableCounterKind`
+    exists but only in `node_kind.rs`, in the compiled-but-unreached
+    `imperative/remove_counters_imperative.rs`, and in
+    `rules/imperative/remove_counters_rules.rs`, which is one of the 28 modules
+    not in any `mod` list. Treat that last one as a stub, not as prior art —
+    D-056 learned that lesson on `keyword_action/amass.rs`.
+  - `boseiju_tree/src/ability_tree/deed/put_counters.rs` is the model for the
+    node (it holds an object and a list of counters) and
+    `rules/deed/put_counters.rs` for the rules. The wording is uniform across
+    the group: `"remove" <number> <counter kind> "from" <passive permanent>`,
+    with "up to five counters" and "a divinity counter" the only variation.
+  - Then do for it exactly what D-057 did for discard: the group's examples are
+    half imperatives ("remove up to five counters from target permanent.") and
+    half **activation costs** ("{t}, remove a +1/+1 counter from ~: draw a
+    card.", "remove a +1/+1 counter from this creature: add {c}."), so it wants
+    both readings of the bare verb — the active one for `PlayerAction`, the
+    passive one for `AtomicCost` — plus an `AtomicCost::RemoveCounters` variant
+    and a lift in `rules/cost/atomic_cost.rs`. `rules/deed/sacrifice.rs`'s
+    paired implicit-"you" rules and this iteration's `discard.rs` commit are the
+    two models, and its comment explains why offering both readings is safe.
+  - Smaller and still open, in rough order of cheapness:
+    - **"all graveyards"** (~82 printings, and the last thing between `Mortivore`
+      and a full parse). All the pieces exist: a rule
+      `CountSpecifier(All)` + `OwnableZone` -> `ZoneReference::OwnedZone` whose
+      `owner` is `PlayerReference::SpecifiedPlayer(SpecifiedPlayer { count:
+      ActiveQuantifier::All(All { span }), specifiers: None })`, with the
+      player's span `empty_at_start()` like every other implicit-subject rule.
+      Key it on the `All` count specifier only, not on `ParserNode::
+      QuantifierActive` — lifting the whole quantifier would make "target
+      graveyard" grammatical and buy spurious derivations, which is the mistake
+      D-053 spells out.
+    - `discard this card:` (cycling/madness-shaped costs) is **not** available
+      without a proposal: `Discard` holds a player and a `Number` and has no
+      object child, so "this card" has nowhere to go. See D-057's last
+      paragraph; the 492 raw grep matches are almost all stripped reminder text.
+    - The colour-setting halves of `Be` (576) and `Become` (351) — "~ is
+      colorless.", "all creatures are black.", "{u}: target creature becomes
+      blue until end of turn." Iteration 67 measured the `Be` half at 7
+      abilities alone, so it is only worth it bundled with `Become`, which is
+      the same effect with a different verb.
+  - `Dot` is still the largest group (680 abilities) and still the grab bag
+    AGENT.md warns about: "exile target white permanent.", "enchanted creature
+    has ~.", "you control enchanted creature." are three unrelated missing
+    deeds, not one rule.
