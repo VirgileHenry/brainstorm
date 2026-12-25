@@ -10,6 +10,7 @@ edition.workspace = true
 boseiju_lexer = { workspace = true }
 boseiju_parser = { workspace = true, features = ["spanned_tree"] }
 boseiju_tree = { workspace = true }
+idris = { workspace = true }
 indicatif = { version = "0.17", features = ["rayon"] }
 mtg_cardbase = { workspace = true }
 mtg_data = { workspace = true }

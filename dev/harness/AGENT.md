@@ -239,8 +239,25 @@ card, and the parser list below is where the corpus actually is. If the token
 list is empty, the lexer is not what is holding the corpus back.
 
 **Missing nodes** are cards that lexed cleanly and then hit a token sequence no
-rule covers. The node name in the list is the node the parser was stuck on; the
-module of the same name under `rules/` is where the fix goes.
+rule covers. The group is named after the token the parse was *sitting on* when
+it gave up, which is not the same as the thing that is missing and is often
+punctuation: there is no `rules/dot.rs`, and `Dot` at 468 cards is a set of
+deeds with no rule — "exile target white permanent.", "this creature can't block
+humans." — where the parse reached the end of the ability and had nothing to
+close it with.
+
+So read the examples, not the group name. They are the shortest cards in the
+group, which are the ones a single rule can finish, and they are shown as
+preprocessed text with the character the parse stopped at. Work out from them
+what construction is missing, then find the module named after the node that
+construction *produces*: `rules/deed/search.rs` builds `DeedSearchActive`,
+`rules/zone.rs` builds `ZoneReference`. `--group` on `debug_many` gives you more
+of the same cards when six is not enough to see the pattern.
+
+The counts are flat — the biggest group is a few percent of the failures and the
+next ten are within a factor of two — so there is no group whose size makes it
+the obvious choice. Pick the one whose examples show you a construction you can
+state as a rule.
 
 ## Invariants
 
