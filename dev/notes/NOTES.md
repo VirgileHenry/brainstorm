@@ -3358,3 +3358,141 @@ below it: much of what the previous handovers assumed is no longer true.**
   `Dot` is still the largest group (680 abilities) and still the grab bag
   AGENT.md warns about: "exile target white permanent.", "enchanted creature has
   ~.", "you control enchanted creature." are three unrelated missing deeds.
+
+## Iteration 71
+- **Did not take the handover's target** (finishing `protection from <quality>`).
+  Counted it first: the whole residue of that group is about 130 printings
+  spread over ten wordings — "from the color of your choice" 40, "the chosen
+  color" 19, "<color> and from <color>" 25, "artifacts" 9, "everything" 8,
+  "multicolored" 6, "creatures" 6, "each color" 6, then singles — i.e. a rule
+  and a `ProtectionQuality` variant each for a handful of printings each. The
+  `From` group has dropped out of the top twenty entirely since D-059. The
+  `Have` group (515 abilities) was in it and turned out to be one rule, so that
+  went first.
+- Fixed, four root causes, four commits:
+  1. **Any permanent, not only a creature, can be given abilities.** The
+     "<object> has/have/gains <ability list>" rules in
+     `object_mods/creature_has_ab.rs` were all keyed on
+     `ParserNode::CreatureActive`, although `ObjectModsEffect::object` has
+     always been an `ActivePermanent` and the rules called
+     `creature.to_permanent()` to fill it. So "all artifacts have shroud.",
+     "lands you control have indestructible.", "vehicles you control have
+     flying." and "all permanents have flying." had no rule, while "creatures
+     you control have hexproof." did. Keying them on `PermanentActive` is a
+     pure generalisation: `rules/object/permanent.rs` lifts every
+     `CreatureActive` to a `PermanentActive` through the *same*
+     `to_permanent()`, so a creature subject builds exactly the tree it built
+     before. **+22 cards, +44 abilities.**
+  2. **A permanent takes leading specifiers, and "other" is one of them.**
+     Two gaps, both in the permanent family only: `PermanentSpecifier` had no
+     rule lifting an `AnotherSpecifier` (the tree variant and all four sibling
+     specifier families had one), and `specified_permanent.rs` carried only the
+     "<kind> <specifiers>" shape, so a specifier written *before* the noun had
+     nowhere to go. Added the `Another` lift and the "<specifiers> <kind>" and
+     "<specifiers> <kind> <specifiers>" shapes that `specified_creature/` has
+     carried all along as three separate modules. **+37 cards, +60 abilities**
+     on top of (1).
+  3. **Six more cost keywords.** `encore`, `escalate`, `mayhem`, `offspring`,
+     `disturb` and `harmonize` are in `StandaloneKeywordAbility`, so they
+     reduced as argumentless keywords and the parse then sat on the mana symbol
+     ("encore {5}", "mayhem {b}", "escalate {1}" are literally the `ManaSymbol`
+     group's examples). Added to `keyword_ability/cost.rs`'s
+     `COST_KEYWORD_ABILITIES`; none of them owns a rule module that would give
+     its cards a second parse. `plot` is *not* one of these — it lexes as
+     something else and dies at @0.
+  4. **Mana runs and mana choice lists of any length (D-060).** "add <mana
+     symbol>" was written out at one symbol and at two and stopped, so "add
+     {b}{b}{b}." (Dark Ritual), "{t}: add {c}{c}{c}." and "add {w}{u}{b}{r}{g}."
+     had no rule; the choice list was written out once, comma-*less* and at
+     exactly three, so the Oracle wording "{t}: add {r}, {g}, or {w}." — every
+     tri-land and every obelisk — had none either. Both families are now
+     generated one rule per arity. See D-060 for the design point: the rules of
+     one such family share a single reduction that reads the run back by node
+     kind instead of mirroring one `expanded`, because twelve literal arms
+     would be twelve copies of one body, which is exactly what made the file
+     stop at two.
+- Tried, didn't work: nothing was reverted.
+- Learned about the codebase:
+  - **`RuleLhs::MAX_TOKENS` is 16 and `RuleLhs::new` *panics* above it.** A
+    generated rule family has to cap its arity or it brings the process down at
+    the first `parse_card` — the panic comes out of `RuleMap::default`, i.e.
+    before any card is looked at, so every card fails at once. Read the ceiling
+    off the structures (`RuleLhs::MAX_TOKENS`,
+    `boseiju_tree::MAX_CHILDREN_PER_NODE`, the node's own capacity), don't
+    guess it.
+  - **`Specifiers::merge_specifiers` contains `unimplemented!("fuck me")`** for
+    the case where *both* sides are already And-lists
+    (`boseiju_tree/.../specifiers.rs`). The creature rules have always been
+    exposed to it and the corpus does not reach it, and (2) gives the permanent
+    rules the same exposure. Worth knowing before adding a third specifier
+    position: a panic there takes the whole run down, not one card.
+  - **Don't use a one-letter fake card name with `debug_many`.** `preprocess`
+    replaces the card's own name everywhere, so `"B" "add {b}{b}{b}."` becomes
+    `add {~}{~}{~}.` and reports a *lexer* error. Use a real name.
+  - The `ManaToAdd` ladder in `deed/add_mana.rs` and the `ManaCost` ladder in
+    `mana.rs` are the same construction written twice and stopped at different
+    lengths (2 and 5). `mana.rs` is still hand-written at five; it is the
+    obvious next thing to generate the same way if a `ManaCost` longer than
+    five ever turns up.
+- Corpus, against the baseline this session started from: **7198 -> 7257 cards
+  (+59), 24238 -> 24342 abilities (+104), frontier 1392385 -> 1396711 (+4326)**
+  after fixes (1) and (2); fixes (3) and (4) were verified by `debug_many` on
+  the group's own examples and by both builds, but the confirming `check.sh`
+  run had not returned when the session's stop notice arrived — **the next
+  iteration should run `check.sh` first and record the real baseline.** Both
+  feature configurations build; rule registration ok.
+- Next iteration should: **run `dev/harness/check.sh --nodes` before anything
+  else** — this iteration's last two commits are unmeasured, and the node list
+  in your prompt predates all four. Then, in order of what the examples show:
+  - **"<player> have <ability>"** — "you have shroud.", "you have hexproof.",
+    "you have no maximum hand size." (Ivory Mask, True Believer, Aegis of the
+    Gods, Reliquary Tower, Spellbook, Graceful Adept) and **"<spell> have
+    <ability>"** — "spells you cast have delve.", "artifact spells you cast
+    have convoke.", "sliver spells you cast have cascade.". These are what is
+    left of the `Have` group after fix (1), and they are *one* question:
+    `ObjectModsEffect::object` is an `ActivePermanent`, so a player or a spell
+    cannot be the subject at all. Widening that child is **structural** — it
+    changes the meaning of an existing node's child, so it is a `P-nnn` in
+    PROPOSALS.md, not yours. The additive alternative, which *is* yours, is a
+    sibling node (a `PlayerModsEffect` / `SpellModsEffect`) reducing to the
+    same `ContinuousEffectKind`; measure the two halves before choosing, and
+    note that "you have no maximum hand size" is not an ability at all but a
+    rule modification, so it needs its own reading either way.
+  - **A card type used as a specifier on another type, and the `Non*` family.**
+    "destroy target artifact creature.", "artifact creatures you control have
+    flying.", "destroy all nonland permanents." (`NonLand`, 334 abilities),
+    "destroy target nonland permanent.", "enchant nonland permanent". The
+    lexer already has all of it: `intermediate::NonKind` has a variant per
+    negated quality (`NonLand`, `NonArtifact`, `NonBasic`, `NonBlack`,
+    `NonToken`, …) and **the parser mentions `NonKind` nowhere at all** — zero
+    grep hits under `boseiju_parser/src`. What is missing is a specifier node:
+    none of the specifier enums has a card-type variant or a negated variant.
+    That is an *additive* tree change (a new specifier node + a `NodeKind` + a
+    variant on `PermanentSpecifier` and `CreatureSpecifier`, which is where the
+    examples are), so it is yours under D-nnn. Two cautions: `NonKind` is an
+    `intermediate` token with no `all()` and no `Node` impl, and every lexer
+    token the tree stores today is a `terminal` one with its `Node` impl under
+    `boseiju_tree/src/ability_tree/terminal/` — decide deliberately whether to
+    store the token or a `mtg_data` type, and don't assume `NonKind::all()`
+    exists. This is the biggest single uniform group left and probably the best
+    use of a whole iteration.
+  - **"<type>cycling {cost}"** — "forestcycling {2}", "plainscycling {2}",
+    "islandcycling {2}" (Wirewood Guardian, Shoreline Ranger, Shepherding
+    Spirits) and **"web-slinging {w}"**. These sit in the `ManaSymbol` group
+    next to the six keywords fix (3) took, and they died the same way: the
+    keyword lexed, the cost had no rule. Check first whether they are one
+    `mtg_data::KeywordAbility` each (in which case they are two more lines in
+    `COST_KEYWORD_ABILITIES`) or a `Typecycling` family that needs its own
+    rule module — "forestcycling" lexed as a single 13-character token, so the
+    lexer is not the problem.
+  - **"<player> adds <mana>"**, the passive half of `add_mana.rs` — "a player
+    of your choice adds {c}." (Victory Chimes). The active half now covers runs
+    and Oxford-comma lists of any length; the passive half still has the
+    hand-written ladder at one and two symbols and the comma-less list at
+    three. Generating it is a copy of what (4) did, about thirty lines, and it
+    is the cheapest thing on this list.
+  - Still open from iteration 70's handover, unchanged and still costed there:
+    `protection from <quality>`'s ten remaining wordings (~130 printings),
+    "remove all counters from ..." and "all graveyards" (both blocked on the
+    same `CountSpecifier(All)` -> `Number` question), and the colour-setting
+    halves of `Be` (576) and `Become` (356).
