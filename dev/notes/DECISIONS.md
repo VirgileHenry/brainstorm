@@ -3067,3 +3067,40 @@ The user seeds this with the decisions already made.
   creature` still parses. Corpus for this fix alone: 7567 -> 7589 cards, 24842 -> 25104
   abilities.
 - Iteration: 72
+
+## D-063 · a card type used before another card type is a specifier
+- Why: a permanent may carry several card types at once [CR 205.2b] and Oracle text spells that
+  by stacking the type words, the last one being the noun the reference is built on: "artifact
+  creature", "artifact land", "enchantment creature". Every one of those words lexes as the same
+  `terminal::CardType` token, and the grammar only ever read that token as a *kind*, so the
+  second type word found a complete object reference already built and nothing to attach to.
+  "destroy target artifact creature." died on the dot with "creature" consumed and no deed
+  closed; "artifact creatures you control have flying." died on "have" the same way.
+- What: a `TypeSpecifier` node holding the `terminal::CardType` token, a `NodeKind::TypeSpecifier`,
+  a `Type(TypeSpecifier)` variant on the artifact, creature, enchantment, land and permanent
+  specifier enums, and one rule module `rules/object_specifiers/type_specifiers.rs`: one rule per
+  card type making the specifier, then one lift per family. Exactly the shape D-061 proved out,
+  and like D-061 **no placement rule was needed** — every family already carries a "<specifiers>
+  <kind>" shape, which is the position English puts the restricting type word in.
+- `terminal::CardType` already had a `Node` impl (`terminal/mtg_data_as_token/card_type.rs`) and
+  an `all()`, so the lexer side needed no change at all — strictly less work than `NonSpecifier`,
+  which had to gain four derives first.
+- The card and spell families were deliberately left out, which is the one place this differs
+  from D-061. "<card type> card" and "<card type> spell" already parse, through
+  `CardKind::Permanent` and the spell kinds, which take a whole `SpecifiedPermanent` as the noun's
+  content. A specifier lift there would hand the same span a second, differently-shaped
+  derivation for no new wording — the thing D-062 removed the literal "enchant creature" rule to
+  avoid. They get the type specifier transitively instead: "artifact creature card" is
+  `CardKind::Permanent` over the `SpecifiedCreature` these rules build, and it parses.
+- The over-generation is accepted: nothing stops "creature creature" or "sorcery land", because
+  the restriction on which card types may co-occur is a type-line fact, not a grammar fact, and
+  the corpus never writes those. Keyed per card type rather than on the token family because the
+  id a rule matches on is the id of the value inside the token.
+- Evidence: `Destroy target artifact creature.`, `Destroy target artifact land.`,
+  `Destroy target enchantment creature.`, `Exile target artifact creature you control.`,
+  `Destroy all artifact creatures.`, `Counter target artifact spell.`, `Enchant artifact creature`
+  and `Search your library for an artifact creature card.` all parse end to end and none did
+  before; `Destroy target creature.`, `Destroy target artifact.`, `Destroy target nonland
+  permanent.` and `Destroy target noncreature artifact.` still parse. Corpus: 7589 -> 7640 cards,
+  frontier 1443174 -> 1450497.
+- Iteration: 73

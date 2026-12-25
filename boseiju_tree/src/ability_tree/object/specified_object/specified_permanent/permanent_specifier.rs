@@ -4,6 +4,7 @@ use crate::ability_tree::object::specified_object::ControlSpecifier;
 use crate::ability_tree::object::specified_object::NonSpecifier;
 use crate::ability_tree::object::specified_object::OwnerSpecifier;
 use crate::ability_tree::object::specified_object::Specifier;
+use crate::ability_tree::object::specified_object::TypeSpecifier;
 use crate::ability_tree::object::specified_object::ZoneSpecifier;
 
 /// Specifiers for permanents.
@@ -18,6 +19,8 @@ pub enum PermanentSpecifier {
     /* "nonland permanent", "nontoken permanent". */
     Non(NonSpecifier),
     Owner(OwnerSpecifier),
+    /* "artifact permanent", "enchantment permanent". */
+    Type(TypeSpecifier),
     /* "on the battlefield" is the only zone a permanent can be spelled as being in [CR 110.1], so
      * only the rule built from those words reaches this variant. */
     Zone(ZoneSpecifier),

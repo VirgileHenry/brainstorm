@@ -267,6 +267,7 @@ pub enum NodeKind {
     TriggerConditionKind,
     TriggeredAbility,
     TypeLineIdMarker,
+    TypeSpecifier,
     UntapImperative,
     XDefinition,
     XFromCost,

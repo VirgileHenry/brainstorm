@@ -223,6 +223,7 @@ pub enum ParserNode {
     TokenDefinition { token: TokenLayout },
     TypeLine { type_line: TypeLine },
     TriggerCondition { condition: TriggerCondition },
+    TypeSpecifier { specifier: TypeSpecifier },
     UntapActive { deed: deed::untap::UntapActive },
     UntapPassive { deed: deed::untap::UntapPassive },
     WrittenAbility { ability: WrittenAbility },
