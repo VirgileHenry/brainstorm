@@ -242,17 +242,17 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for TensedKeywordAction {
                     span: span.into(),
                 })),
                 "sacrifices" => Ok(Tensed::third_person_singular_present(KeywordAction {
-                    keyword_action: mtg_data::KeywordAction::Search,
+                    keyword_action: mtg_data::KeywordAction::Sacrifice,
                     #[cfg(feature = "spanned_tree")]
                     span: span.into(),
                 })),
                 "sacrificed" => Ok(Tensed::simple_past(KeywordAction {
-                    keyword_action: mtg_data::KeywordAction::Search,
+                    keyword_action: mtg_data::KeywordAction::Sacrifice,
                     #[cfg(feature = "spanned_tree")]
                     span: span.into(),
                 })),
                 "sacrificing" => Ok(Tensed::present_participle(KeywordAction {
-                    keyword_action: mtg_data::KeywordAction::Search,
+                    keyword_action: mtg_data::KeywordAction::Sacrifice,
                     #[cfg(feature = "spanned_tree")]
                     span: span.into(),
                 })),
