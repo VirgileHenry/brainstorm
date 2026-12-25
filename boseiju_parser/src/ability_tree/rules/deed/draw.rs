@@ -120,6 +120,63 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<active player reference> draw <number>" is an active draw.
+         *
+         * The bare infinitive is the inner clause of the causative "have <player> draw <number>":
+         * the subject keeps its count ("have target player draw a card"), and only the agreement
+         * of the verb tells this apart from the finite "<player> draws <number>" above. */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::PlayerActive {
+                    player: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(boseiju_lexer::Token::PlayerAction(intermediate::TensedPlayerAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::PlayerAction::Draw {
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    },
+                }))
+                .id(),
+                ParserNode::Number {
+                    number: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(boseiju_lexer::Token::GameTerm(intermediate::GameTerm::Card {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::DeedDrawActive {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::PlayerActive { player },
+                    ParserNode::LexerToken(boseiju_lexer::Token::PlayerAction(intermediate::TensedPlayerAction {
+                        tense: boseiju_lexer::Tense::BaseForm,
+                        token: intermediate::PlayerAction::Draw { .. },
+                    })),
+                    ParserNode::Number { number },
+                    ParserNode::LexerToken(boseiju_lexer::Token::GameTerm(intermediate::GameTerm::Card {
+                        #[cfg(feature = "spanned_tree")]
+                            span: card_span,
+                    })),
+                ] => Ok(ParserNode::DeedDrawActive {
+                    deed: boseiju_tree::ability_tree::deed::draw::DrawActive {
+                        player: player.clone(),
+                        amount: number.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(card_span),
+                    },
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<passive player reference> draws <number>" is an passive draw */
         ParserRule {
             expanded: RuleLhs::new(&[

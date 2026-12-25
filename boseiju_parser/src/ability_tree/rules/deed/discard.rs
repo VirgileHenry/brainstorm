@@ -127,6 +127,66 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<active player reference> discard <number>" is an active discard.
+         *
+         * The bare infinitive is the inner clause of the causative "have <player> discard <number>". */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::PlayerActive {
+                    player: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(boseiju_lexer::Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: boseiju_lexer::intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Discard,
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    },
+                }))
+                .id(),
+                ParserNode::Number {
+                    number: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(boseiju_lexer::Token::GameTerm(intermediate::GameTerm::Card {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::DeedDiscardActive {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::PlayerActive { player },
+                    ParserNode::LexerToken(boseiju_lexer::Token::KeywordAction(intermediate::TensedKeywordAction {
+                        tense: boseiju_lexer::Tense::BaseForm,
+                        token:
+                            boseiju_lexer::intermediate::KeywordAction {
+                                keyword_action: mtg_data::KeywordAction::Discard,
+                                ..
+                            },
+                    })),
+                    ParserNode::Number { number },
+                    ParserNode::LexerToken(boseiju_lexer::Token::GameTerm(intermediate::GameTerm::Card {
+                        #[cfg(feature = "spanned_tree")]
+                            span: card_span,
+                    })),
+                ] => Ok(ParserNode::DeedDiscardActive {
+                    deed: boseiju_tree::ability_tree::deed::discard::DiscardActive {
+                        player: player.clone(),
+                        amount: number.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(card_span),
+                    },
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<passive player reference> discards <number>" is an passive discard */
         ParserRule {
             expanded: RuleLhs::new(&[
