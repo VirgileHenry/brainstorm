@@ -365,6 +365,124 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<number> mana of any color" is a mana to add, one free choice of color per mana */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::Number {
+                    number: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Mana {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Any {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Color {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::ManaToAdd {
+                mana: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::Number { number },
+                    ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Mana { .. })),
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of { .. })),
+                    ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Any { .. })),
+                    ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Color {
+                        #[cfg(feature = "spanned_tree")]
+                            span: color_span,
+                    })),
+                ] => Ok(ParserNode::ManaToAdd {
+                    mana: boseiju_tree::ability_tree::deed::add_mana::ManaToAdd::AnyColor(
+                        boseiju_tree::ability_tree::deed::add_mana::ManaToAddOfAnyColor {
+                            amount: number.clone(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: number.span().merge(color_span),
+                        },
+                    ),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<number> mana of any <number> color" is a mana to add, all of a single color.
+         * The inner number is always "one", which lexes as the same number literal
+         * terminal as the amount, so this rule is the previous one with one more
+         * `Number` between "any" and "color" and can never match the same input. */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::Number {
+                    number: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Mana {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Any {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::Number {
+                    number: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Color {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::ManaToAdd {
+                mana: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::Number { number },
+                    ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Mana { .. })),
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of { .. })),
+                    ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Any { .. })),
+                    ParserNode::Number { .. },
+                    ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Color {
+                        #[cfg(feature = "spanned_tree")]
+                            span: color_span,
+                    })),
+                ] => Ok(ParserNode::ManaToAdd {
+                    mana: boseiju_tree::ability_tree::deed::add_mana::ManaToAdd::AnyOneColor(
+                        boseiju_tree::ability_tree::deed::add_mana::ManaToAddOfAnyOneColor {
+                            amount: number.clone(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: number.span().merge(color_span),
+                        },
+                    ),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<mana symbol>" is a mana to add */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::LexerToken(boseiju_lexer::Token::ManaSymbol(Default::default())).id()]),

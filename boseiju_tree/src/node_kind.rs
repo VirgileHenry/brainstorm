@@ -275,6 +275,7 @@ pub enum NodeKind {
     NumberOfActivePermanents,
     RevealedObject,
     Them,
+    ManaToAddOfAnyOneColor,
 }
 
 #[derive(idris_derive::Idris)]
