@@ -8,6 +8,7 @@ edition.workspace = true
 
 [dependencies]
 arrayvec = { workspace = true }
+boseiju_derive = { workspace = true }
 boseiju_lexer = { workspace = true }
 boseiju_span = { workspace = true, optional = true }
 idris = { workspace = true }

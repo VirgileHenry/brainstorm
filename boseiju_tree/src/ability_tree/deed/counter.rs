@@ -95,45 +95,21 @@ where
 ///   as in "whenever a player counters a spell".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "countered spell", custom_display)]
 pub enum CounteredSpell {
     ActiveSpell(crate::ability_tree::object::ActiveSpell),
     PassiveSpell(crate::ability_tree::object::PassiveSpell),
 }
 
-impl Node for CounteredSpell {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::CounteredSpell
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::ActiveSpell(child) => children.push(child as &dyn Node),
-            Self::PassiveSpell(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+impl CounteredSpell {
+    /// Called by the derived [`Node::display`].
+    fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         match self {
             Self::ActiveSpell(child) => child.display(out)?,
             Self::PassiveSpell(child) => child.display(out)?,
         }
         Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "countered spell"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for CounteredSpell {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::ActiveSpell(child) => child.span(),
-            Self::PassiveSpell(child) => child.span(),
-        }
     }
 }
 

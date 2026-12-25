@@ -5,53 +5,14 @@ use crate::Node;
 /// For instance, "the beginning of your next turn" is an incoming instant.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "recurrent instant", label = "incoming instant:")]
 pub enum IncomingInstant {
     /// A next specific step, for instance, "your next end step"
     NextStepOrPhase(IncomingNextStepOrPhase),
     /// A step or phase in player the next turn, "end of your next turn"
     StepInNextTurn(IncomingStepInNextTurn),
     /* Next time <event> */
-}
-
-impl Node for IncomingInstant {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::IncomingInstant
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::NextStepOrPhase(child) => children.push(child as &dyn Node),
-            Self::StepInNextTurn(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
-        use std::io::Write;
-        write!(out, "incoming instant:")?;
-        out.push_final_branch()?;
-        match self {
-            Self::NextStepOrPhase(child) => child.display(out)?,
-            Self::StepInNextTurn(child) => child.display(out)?,
-        }
-        out.pop_branch();
-        Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "recurrent instant"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for IncomingInstant {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::NextStepOrPhase(child) => child.span(),
-            Self::StepInNextTurn(child) => child.span(),
-        }
-    }
 }
 
 impl Default for IncomingInstant {

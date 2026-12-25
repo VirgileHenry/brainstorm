@@ -70,53 +70,14 @@ impl Default for TriggerCondition {
 /// This is always an event, and can optionnaly have conditions for the event to happen.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "trigger condition", label = "trigger condition kind:")]
 pub enum TriggerConditionKind {
     Event(crate::ability_tree::event::Event),
     /// Triggered ability that triggers at a given instant.
     /// The instant has to be a recurrent instant I think ?
     /// Maybe some cards will prove me wrong here
     AtInstant(crate::ability_tree::time::RecurrentInstant),
-}
-
-impl Node for TriggerConditionKind {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::TriggerConditionKind
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::Event(child) => children.push(child as &dyn Node),
-            Self::AtInstant(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
-        use std::io::Write;
-        write!(out, "trigger condition kind:")?;
-        out.push_final_branch()?;
-        match self {
-            Self::Event(child) => child.display(out)?,
-            Self::AtInstant(child) => child.display(out)?,
-        }
-        out.pop_branch();
-        Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "trigger condition"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for TriggerConditionKind {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::Event(child) => child.span(),
-            Self::AtInstant(child) => child.span(),
-        }
-    }
 }
 
 impl Default for TriggerConditionKind {

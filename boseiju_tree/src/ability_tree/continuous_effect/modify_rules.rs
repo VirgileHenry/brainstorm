@@ -2,52 +2,13 @@ mod creature_cant_do_action;
 
 pub use creature_cant_do_action::CreatureCantDoAction;
 
-use crate::MAX_CHILDREN_PER_NODE;
-use crate::Node;
-
 /// Continuous effect that modify rules.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "modify rule effect", label = "modify rule effect")]
 pub enum ModifyRuleEffect {
     CreatureCantDoAction(CreatureCantDoAction),
-}
-
-impl Node for ModifyRuleEffect {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::ModifyRuleEffect
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::CreatureCantDoAction(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
-        use std::io::Write;
-        write!(out, "modify rule effect")?;
-        out.push_final_branch()?;
-        match self {
-            Self::CreatureCantDoAction(child) => child.display(out)?,
-        }
-        out.pop_branch();
-        Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "modify rule effect"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for ModifyRuleEffect {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::CreatureCantDoAction(child) => child.span(),
-        }
-    }
 }
 
 impl Default for ModifyRuleEffect {

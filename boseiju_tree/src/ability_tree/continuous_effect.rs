@@ -79,58 +79,13 @@ impl Default for ContinuousEffect {
 /// See also <https://mtg.fandom.com/wiki/Continuous_effect>
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "continuous effect kind", label = "continuous effect kind")]
 pub enum ContinuousEffectKind {
     CostModificationEffect(crate::ability_tree::ability::statik::cost_modification_effect::CostModificationEffect),
     ModifyRule(modify_rules::ModifyRuleEffect),
     ObjectModEffect(crate::ability_tree::object_mods::ObjectModsEffect),
     ReplacementEffect(crate::ability_tree::replacement_effect::ReplacementEffect),
-}
-
-impl Node for ContinuousEffectKind {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::ContinuousEffectKind
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::CostModificationEffect(child) => children.push(child as &dyn Node),
-            Self::ModifyRule(child) => children.push(child as &dyn Node),
-            Self::ObjectModEffect(child) => children.push(child as &dyn Node),
-            Self::ReplacementEffect(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
-        use std::io::Write;
-        write!(out, "continuous effect kind")?;
-        out.push_final_branch()?;
-        match self {
-            Self::CostModificationEffect(child) => child.display(out)?,
-            Self::ModifyRule(child) => child.display(out)?,
-            Self::ObjectModEffect(child) => child.display(out)?,
-            Self::ReplacementEffect(child) => child.display(out)?,
-        }
-        out.pop_branch();
-        Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "continuous effect kind"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for ContinuousEffectKind {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::CostModificationEffect(child) => child.span(),
-            Self::ModifyRule(child) => child.span(),
-            Self::ObjectModEffect(child) => child.span(),
-            Self::ReplacementEffect(child) => child.span(),
-        }
-    }
 }
 
 impl Default for ContinuousEffectKind {

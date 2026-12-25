@@ -74,6 +74,9 @@ number that tells you whether your rule worked.
   - `src/card/*`: the non-text parts of a card (type line, mana cost, colors,
     legalities, layout).
 
+- **`boseiju_derive`** — `#[derive(Node)]`. Read-only to you, but the thing to
+  reach for when adding a node: see "Use `#[derive(Node)]`" below.
+
 - **`boseiju_tree`** — the tree types themselves.
   - `src/ability_tree/**`: the node types, mirroring the rules tree.
   - `src/lib.rs`: the `Node` trait every node implements, and the two shapes a
@@ -153,6 +156,46 @@ A new node needs the same span discipline as a new rule: every span field and
 every span merge inside `#[cfg(feature = "spanned_tree")]`, so both feature
 configurations compile.
 
+### Use `#[derive(Node)]`
+
+Most of a `Node` impl is dictated by the declaration, so derive it. Adding a
+variant then means **editing the enum and nothing else** — there is no
+`children` arm, no `display` arm and no `Spanned` arm to keep in step, which is
+where the work used to go.
+
+```rust
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "number", label = "game state number")]
+pub enum GameStateNumber {
+    NumberOfPermanents(NumberOfPermanents),
+    NumberOfCounters(NumberOfCounters),
+}
+```
+
+- `tag` is **required**: it is the family the node belongs to ("number",
+  "object", "deed"), which the type name does not say.
+- `label` is what `display` writes first; it defaults to the type name as words
+  (`NumberOfCounters` → "number of counters"). Copy the surrounding files on
+  whether it ends in a colon — most do, a few do not.
+- `kind = Ident` when the `NodeKind` variant is not the type name.
+- `custom_display` when the node labels its variants rather than itself, or
+  passes straight through to its child. A trait impl cannot be split in two, so
+  the derive still provides `display` and forwards it to an inherent
+  `fn display_node(&self, out: &mut crate::TreeFormatter<'_>)` you write.
+- `no_span` when there is nothing to take a span from — an enum with a variant
+  that holds no child. Then write `Spanned` by hand.
+
+On a struct every field is a child in declaration order, `span` is skipped, and
+`#[node(label = "...")]`, `#[node(data)]` and `#[node(skip)]` adjust a field.
+`Box<T>` children are handled; a child whose type can reach back to its own enum
+has to be boxed or the crate fails to compile with a layout cycle.
+
+Five enums and most structs are still hand-written, because their `children` or
+`display` does something the derive does not generate. Leaving one alone is
+fine; what is not fine is adding a *new* node by copying one of them.
+
 ## How to investigate
 
 ```sh
@@ -204,6 +247,31 @@ ability and had nothing to close it with.
 
 Run `debug_many` with `--release`. `--group` and `--file` over a long list are
 corpus-scale work and the debug profile makes them minutes instead of seconds.
+
+**The tree a card prints is not reproducible, and this will waste your time if
+you do not know it.** The grammar is ambiguous on purpose and the Earley table
+dedupes competing derivations of the same rule over the same span by keeping
+whichever was inserted first — into a `rapidhash` set, which is seeded randomly
+per process. So two runs of the *same binary* on the *same card* can print two
+different trees:
+
+```sh
+for i in 1 2 3 4 5 6; do
+  cargo run --release --bin debug -- "Wilt" "Destroy target artifact or enchantment."     | md5sum
+done     # two distinct hashes, in no fixed proportion
+```
+
+What this means in practice:
+
+- Do not diff tree output against a tree you captured earlier and conclude your
+  change moved something. Run the card several times first and see whether it is
+  stable at all.
+- Whether a card *parses* is not affected — only which of several equally valid
+  derivations is rebuilt. `card_count` and `ability_count` are stable run to run,
+  so `check.sh` is a sound oracle and tree dumps are not.
+- If a card alternates between two trees, you have found an ambiguity, not a
+  bug in your rule. Adding an overlapping rule is not a regression by itself;
+  only a reduction that can return `Err` is, because that fails the whole card.
 
 Your shell is allow-listed: `cargo build`, `cargo check`, `cargo fmt`,
 `cargo run --bin debug`, `cargo run --release --bin debug_many`,

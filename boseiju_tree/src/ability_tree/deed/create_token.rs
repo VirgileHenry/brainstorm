@@ -148,46 +148,10 @@ impl boseiju_span::Spanned for TokenCreation {
 /// "create twice as many of those tokens instead".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "token kind", label = "token kind:", kind = ReplacedTokenKind)]
 pub enum CreatedTokenKind {
     NewToken(crate::card::layout::TokenLayout),
-}
-
-impl Node for CreatedTokenKind {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::ReplacedTokenKind
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::NewToken(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
-        use std::io::Write;
-        write!(out, "token kind:")?;
-        out.push_final_branch()?;
-        match self {
-            Self::NewToken(token) => token.display(out)?,
-        }
-        out.pop_branch();
-        Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "token kind"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for CreatedTokenKind {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::NewToken(child) => child.span(),
-        }
-    }
 }
 
 impl Default for CreatedTokenKind {

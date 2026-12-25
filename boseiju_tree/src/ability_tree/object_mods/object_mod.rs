@@ -9,51 +9,12 @@ use crate::Node;
 /// Fixme: some of those only works on creatures, they should be properly separated
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "object modification", label = "object modification:", kind = ObjectAbilitiesMod)]
 pub enum ObjectMod {
     /// Fixme: some of these are only for creatures
     CreaturePowerToughness(creature_power_toughness_modifier::CreaturePowerToughnessModifier),
     GainAbility(ObjectGainAbility),
-}
-
-impl Node for ObjectMod {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::ObjectAbilitiesMod
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::CreaturePowerToughness(child) => children.push(child as &dyn Node),
-            Self::GainAbility(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
-        use std::io::Write;
-        write!(out, "object modification:")?;
-        out.push_final_branch()?;
-        match self {
-            Self::CreaturePowerToughness(child) => child.display(out)?,
-            Self::GainAbility(child) => child.display(out)?,
-        }
-        out.pop_branch();
-        Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "object modification"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for ObjectMod {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::CreaturePowerToughness(child) => child.span(),
-            Self::GainAbility(child) => child.span(),
-        }
-    }
 }
 
 impl Default for ObjectMod {

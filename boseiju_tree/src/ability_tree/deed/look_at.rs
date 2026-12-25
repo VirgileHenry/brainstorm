@@ -95,49 +95,23 @@ where
 /// - a whole zone: "look at target opponent's hand".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "looked at object", custom_display)]
 pub enum LookedAtObject {
     ActiveCard(crate::ability_tree::object::ActiveCard),
     PassiveCard(crate::ability_tree::object::PassiveCard),
     Zone(crate::ability_tree::zone::ZoneReference),
 }
 
-impl Node for LookedAtObject {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::LookedAtObject
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::ActiveCard(child) => children.push(child as &dyn Node),
-            Self::PassiveCard(child) => children.push(child as &dyn Node),
-            Self::Zone(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+impl LookedAtObject {
+    /// Called by the derived [`Node::display`].
+    fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         match self {
             Self::ActiveCard(child) => child.display(out)?,
             Self::PassiveCard(child) => child.display(out)?,
             Self::Zone(child) => child.display(out)?,
         }
         Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "looked at object"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for LookedAtObject {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::ActiveCard(child) => child.span(),
-            Self::PassiveCard(child) => child.span(),
-            Self::Zone(child) => child.span(),
-        }
     }
 }
 

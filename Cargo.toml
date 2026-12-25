@@ -2,6 +2,7 @@
 [workspace]
 members = [
     "boseiju_bin",
+    "boseiju_derive",
     "boseiju_lexer",
     "boseiju_parser",
     "boseiju_span",
@@ -23,6 +24,7 @@ edition = "2024"
 
 [workspace.dependencies]
 # Own crates as dependencies
+boseiju_derive = { path = "boseiju_derive" }
 boseiju_lexer = { path = "boseiju_lexer" }
 boseiju_parser = { path = "boseiju_parser" }
 boseiju_span = { path = "boseiju_span" }

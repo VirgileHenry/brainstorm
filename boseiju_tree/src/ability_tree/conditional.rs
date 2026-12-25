@@ -26,50 +26,11 @@ use crate::Node;
 /// and an "unless" that requires that the condition has not been met.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "conditional", label = "conditional:")]
 pub enum Conditional {
     If(ConditionalIf),
     Unless(ConditionalUnless),
-}
-
-impl Node for Conditional {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::Conditional
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::If(child) => children.push(child as &dyn Node),
-            Self::Unless(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
-        use std::io::Write;
-        write!(out, "conditional:")?;
-        out.push_final_branch()?;
-        match self {
-            Self::If(child) => child.display(out)?,
-            Self::Unless(child) => child.display(out)?,
-        }
-        out.pop_branch();
-        Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "conditional"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for Conditional {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::If(child) => child.span(),
-            Self::Unless(child) => child.span(),
-        }
-    }
 }
 
 impl Default for Conditional {
@@ -183,6 +144,8 @@ impl Default for ConditionalUnless {
 /// A condition regroups what can be used as conditions for conditinals.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "condition", label = "condition:")]
 pub enum Condition {
     CreatureHasState(ConditionCreatureHasState),
     EventHappens(ConditionEventHappens),
@@ -192,65 +155,6 @@ pub enum Condition {
     PlayerControlsObject(ConditionPlayerControlsPermanent),
     StackObjectHasState(ConditionStackObjectHasState),
     ThisIsYourTurn(ConditionThisIsYourTurn),
-}
-
-impl Node for Condition {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::Condition
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::CreatureHasState(child) => children.push(child as &dyn Node),
-            Self::EventHappens(child) => children.push(child as &dyn Node),
-            Self::EventOccured(child) => children.push(child as &dyn Node),
-            Self::ObjectMatchSpecifiers(child) => children.push(child as &dyn Node),
-            Self::PermanentHasState(child) => children.push(child as &dyn Node),
-            Self::PlayerControlsObject(child) => children.push(child as &dyn Node),
-            Self::StackObjectHasState(child) => children.push(child as &dyn Node),
-            Self::ThisIsYourTurn(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
-        use std::io::Write;
-        write!(out, "condition:")?;
-        out.push_final_branch()?;
-        match self {
-            Self::CreatureHasState(child) => child.display(out)?,
-            Self::EventHappens(child) => child.display(out)?,
-            Self::EventOccured(child) => child.display(out)?,
-            Self::ObjectMatchSpecifiers(child) => child.display(out)?,
-            Self::PermanentHasState(child) => child.display(out)?,
-            Self::PlayerControlsObject(child) => child.display(out)?,
-            Self::StackObjectHasState(child) => child.display(out)?,
-            Self::ThisIsYourTurn(child) => child.display(out)?,
-        }
-        out.pop_branch();
-        Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "condition"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for Condition {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::CreatureHasState(child) => child.span(),
-            Self::EventHappens(child) => child.span(),
-            Self::EventOccured(child) => child.span(),
-            Self::ObjectMatchSpecifiers(child) => child.span(),
-            Self::PermanentHasState(child) => child.span(),
-            Self::PlayerControlsObject(child) => child.span(),
-            Self::StackObjectHasState(child) => child.span(),
-            Self::ThisIsYourTurn(child) => child.span(),
-        }
-    }
 }
 
 impl Default for Condition {

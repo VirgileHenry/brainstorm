@@ -18,47 +18,21 @@ use crate::Node;
 /// - Written, which is the standard ability as text.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "ability", custom_display, kind = AbilityKind)]
 pub enum Ability {
     AbilityWord(AbilityWordAbility),
     KeywordAbility(KeywordAbility),
     Written(WrittenAbility),
 }
 
-impl Node for Ability {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::node_kind::NodeKind::AbilityKind
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut abilities = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::AbilityWord(ability) => abilities.push(ability as &dyn Node),
-            Self::KeywordAbility(ability) => abilities.push(ability as &dyn Node),
-            Self::Written(ability) => abilities.push(ability as &dyn Node),
-        };
-        abilities
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+impl Ability {
+    /// Called by the derived [`Node::display`].
+    fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         match self {
             Self::AbilityWord(ability) => ability.display(out),
             Self::KeywordAbility(ability) => ability.display(out),
             Self::Written(ability) => ability.display(out),
-        }
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "ability"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for Ability {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::AbilityWord(child) => child.span(),
-            Self::KeywordAbility(child) => child.span(),
-            Self::Written(child) => child.span(),
         }
     }
 }
@@ -79,6 +53,8 @@ impl Default for Ability {
 /// See also <https://mtg.fandom.com/wiki/Ability>
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "text ability", custom_display, kind = Ability)]
 pub enum WrittenAbility {
     /// A spell abilty, [CR 113.3a]
     Spell(spell::SpellAbility),
@@ -90,23 +66,9 @@ pub enum WrittenAbility {
     Static(statik::StaticAbility),
 }
 
-impl Node for WrittenAbility {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::node_kind::NodeKind::Ability
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut abilities = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::Spell(ability) => abilities.push(ability as &dyn Node),
-            Self::Activated(ability) => abilities.push(ability as &dyn Node),
-            Self::Triggered(ability) => abilities.push(ability as &dyn Node),
-            Self::Static(ability) => abilities.push(ability as &dyn Node),
-        };
-        abilities
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+impl WrittenAbility {
+    /// Called by the derived [`Node::display`].
+    fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         match self {
             WrittenAbility::Spell(spell) => spell.display(out)?,
             WrittenAbility::Activated(activated) => activated.display(out)?,
@@ -114,22 +76,6 @@ impl Node for WrittenAbility {
             WrittenAbility::Static(statik) => statik.display(out)?,
         }
         Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "text ability"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for WrittenAbility {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::Spell(child) => child.span(),
-            Self::Activated(child) => child.span(),
-            Self::Triggered(child) => child.span(),
-            Self::Static(child) => child.span(),
-        }
     }
 }
 

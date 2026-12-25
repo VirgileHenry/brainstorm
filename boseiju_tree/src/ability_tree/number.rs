@@ -19,7 +19,6 @@ pub use up_to_number::UpToNumber;
 pub use x_definition::XDefinition;
 pub use x_number::XNumber;
 
-use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
 
 /// A number.
@@ -32,6 +31,8 @@ use crate::Node;
 #[derive(idris_derive::Idris)]
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "number", custom_display)]
 pub enum Number {
     AnyNumber(AnyNumber),
     Flat(FlatNumber),
@@ -43,26 +44,9 @@ pub enum Number {
     X(XNumber),
 }
 
-impl Node for Number {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::Number
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::AnyNumber(child) => children.push(child as &dyn Node),
-            Self::Flat(child) => children.push(child as &dyn Node),
-            Self::ForEach(child) => children.push(child as &dyn Node),
-            Self::GameState(child) => children.push(child as &dyn Node),
-            Self::OrMore(child) => children.push(child as &dyn Node),
-            Self::UpTo(child) => children.push(child as &dyn Node),
-            Self::X(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+impl Number {
+    /// Called by the derived [`Node::display`].
+    fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         match self {
             Self::AnyNumber(number) => number.display(out)?,
             Self::Flat(number) => number.display(out)?,
@@ -73,25 +57,6 @@ impl Node for Number {
             Self::X(number) => number.display(out)?,
         }
         Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "number"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for Number {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::AnyNumber(child) => child.span(),
-            Self::Flat(child) => child.span(),
-            Self::ForEach(child) => child.span(),
-            Self::GameState(child) => child.span(),
-            Self::OrMore(child) => child.span(),
-            Self::UpTo(child) => child.span(),
-            Self::X(child) => child.span(),
-        }
     }
 }
 

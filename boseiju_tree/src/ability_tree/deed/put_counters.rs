@@ -146,46 +146,10 @@ impl boseiju_span::Spanned for CounterOnPermanent {
 /// a previously mentionned kind of counter, e.g. "that many counters on...".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "counter kind", label = "counter kind:")]
 pub enum CounterKind {
     NewCounter(boseiju_lexer::terminal::Counter),
-}
-
-impl Node for CounterKind {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::CounterKind
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::NewCounter(counter) => children.push(counter as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
-        use std::io::Write;
-        write!(out, "counter kind:")?;
-        out.push_final_branch()?;
-        match self {
-            Self::NewCounter(counter) => counter.display(out)?,
-        }
-        out.pop_branch();
-        Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "counter kind"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for CounterKind {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::NewCounter(child) => child.span(),
-        }
-    }
 }
 
 impl Default for CounterKind {

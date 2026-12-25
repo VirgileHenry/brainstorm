@@ -79,62 +79,14 @@ impl idris::Idris for PowerToughness {
 #[derive(idris_derive::Idris)]
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "power / toughness modifiers", label = "power toughness modifier:")]
 pub enum PowerToughnessModifiers {
     MinusMinus(PowerToughnessModifiersMinusMinus),
     MinusPlus(PowerToughnessModifiersMinusPlus),
     PlusMinus(PowerToughnessModifiersPlusMinus),
     PlusPlus(PowerToughnessModifiersPlusPlus),
     Set(PowerToughnessModifiersSet),
-}
-
-impl Node for PowerToughnessModifiers {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::PowerToughnessModifiers
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::MinusMinus(child) => children.push(child as &dyn Node),
-            Self::MinusPlus(child) => children.push(child as &dyn Node),
-            Self::PlusMinus(child) => children.push(child as &dyn Node),
-            Self::PlusPlus(child) => children.push(child as &dyn Node),
-            Self::Set(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
-        use std::io::Write;
-        write!(out, "power toughness modifier:")?;
-        out.push_final_branch()?;
-        match self {
-            Self::MinusMinus(child) => child.display(out)?,
-            Self::MinusPlus(child) => child.display(out)?,
-            Self::PlusMinus(child) => child.display(out)?,
-            Self::PlusPlus(child) => child.display(out)?,
-            Self::Set(child) => child.display(out)?,
-        }
-        out.pop_branch();
-        Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "power / toughness modifiers"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for PowerToughnessModifiers {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::MinusMinus(child) => child.span(),
-            Self::MinusPlus(child) => child.span(),
-            Self::PlusMinus(child) => child.span(),
-            Self::PlusPlus(child) => child.span(),
-            Self::Set(child) => child.span(),
-        }
-    }
 }
 
 impl Default for PowerToughnessModifiers {

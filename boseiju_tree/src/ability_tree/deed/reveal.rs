@@ -101,49 +101,23 @@ where
 /// quantifier-free card node to collapse the two into.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "revealed object", custom_display)]
 pub enum RevealedObject {
     ActiveCard(crate::ability_tree::object::ActiveCard),
     PassiveCard(crate::ability_tree::object::PassiveCard),
     Zone(crate::ability_tree::zone::ZoneReference),
 }
 
-impl Node for RevealedObject {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::RevealedObject
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::ActiveCard(child) => children.push(child as &dyn Node),
-            Self::PassiveCard(child) => children.push(child as &dyn Node),
-            Self::Zone(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+impl RevealedObject {
+    /// Called by the derived [`Node::display`].
+    fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         match self {
             Self::ActiveCard(child) => child.display(out)?,
             Self::PassiveCard(child) => child.display(out)?,
             Self::Zone(child) => child.display(out)?,
         }
         Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "revealed object"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for RevealedObject {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::ActiveCard(child) => child.span(),
-            Self::PassiveCard(child) => child.span(),
-            Self::Zone(child) => child.span(),
-        }
     }
 }
 
