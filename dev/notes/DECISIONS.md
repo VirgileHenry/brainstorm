@@ -961,6 +961,19 @@ The user seeds this with the decisions already made.
   `mana of any one color: amount: 3`, and "{T}: Add {G}.",
   "{T}: Add {W} or {B}." and "{T}: Add two mana of any color." all parse with no
   ambiguity. Both feature configurations build.
+- Update, iteration 38: iteration 37 was rejected, so its code went with it and
+  the repo was back to the half-landed state the update above describes — the
+  `AnyColor` side present, the `AnyOneColor` side and both rules absent.
+  Iteration 38 re-landed exactly what that update specifies and re-verified
+  every probe. Two notes for anyone who has to do this a third time:
+  `boseiju_tree/src/node_kind.rs` holds **nine** enums, not one; `NodeKind`
+  itself ends around line 278 and the `Step(…)` variant near the bottom of the
+  file belongs to `TerminalNodeKind`, so "append last in the file" is the wrong
+  instruction and the compiler's error for it is a confusing
+  "no variant … found for enum `NodeKind`" pointing at the right enum. And the
+  pre-existing failure of "{T}: Add {U}, {R}, or {W}." is **not** this group:
+  it dies on the comma before "or", because the three-possibility rules here
+  expect "<mana>, <mana> or <mana>" with no comma before the conjunction.
 
 ## D-019 · the `Reveal` deed, with the revealed object as its own three-way node
 - Why: error group `` `Reveal` `` (426 cards) had no rule at all — `reveal`

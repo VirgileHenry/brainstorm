@@ -1293,3 +1293,7 @@ its own entry is above.
 ## Iteration 37 · REJECTED: reviewer: VERDICT: REJECT
 Iteration 37's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 38 · REJECTED: reviewer: VERDICT: REJECT
+Iteration 38's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
