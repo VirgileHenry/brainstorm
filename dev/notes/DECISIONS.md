@@ -2758,3 +2758,27 @@ The user seeds this with the decisions already made.
   battlefield", "… for each Aura on the battlefield" and "… for each creature
   on the battlefield" all parse end to end and none did before.
 - Iteration: 68
+
+## D-054 · a bare "permanent" noun takes specifiers, like every other object noun
+- Why: `rules/specified_object/specified_permanent.rs` had exactly one rule,
+  `<permanent kind>` → `SpecifiedPermanent` with `specifiers: None`, and
+  nothing anywhere consumed `ParserNode::PermanentSpecifiers`. So the whole
+  `rules/object_specifiers/permanent_specifiers.rs` module was dead — "permanents
+  you control" did not parse, even though "creatures you control" has all along
+  — and D-053's new `PermanentSpecifier::Zone` would have been dead with it.
+  `specified_card.rs` has carried the equivalent rule for cards from the start;
+  this is the permanent twin of it, not a new idea.
+- What: one rule, `<permanent kind> <permanent specifiers>` →
+  `SpecifiedPermanent`. No tree change: `SpecifiedPermanent::specifiers` is
+  already an `Option` and was simply never filled.
+  It does buy a second derivation for the kinds that carry a noun of their own:
+  "creatures you control" already reduces as a specified *creature* that then
+  lifts to a permanent kind, and can now also reduce as a permanent kind
+  plus permanent specifiers. That overlap is the same shape `specified_card.rs`
+  lives with, and it costs only ambiguity, never an `Err` — measured on the
+  corpus it gains 5 cards and 13 abilities and loses none.
+- Evidence: "you gain 1 life for each permanent you control", "you gain 1 life
+  for each permanent on the battlefield" parse and did not before; "destroy all
+  permanents" and "whenever another creature you control enters, you gain 1
+  life" still parse.
+- Iteration: 68
