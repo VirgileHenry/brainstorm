@@ -2820,3 +2820,94 @@ below it: much of what the previous handovers assumed is no longer true.**
     for `TapPassive`. Same for the "put a -1/-1 counter on this creature:" and
     "exile this creature:" forms behind it — `PutCountersPassive` and the exile
     deed exist too. Worth maybe 40 abilities for a very small diff.
+
+## Iteration 66
+- Fixed, two root causes, one commit each:
+  1. **"<artifact subtype> token" is a predefined token** (D-049). This was the
+     handover's target, `Token` (501 abilities), and it was one construction:
+     "create a treasure token.", "create a food token.", "create a clue token.",
+     "create two treasure tokens." All of them lexed and then died on the word
+     `token` itself. CR 111.10 says a predefined token's name, types and
+     abilities come from the rules and not from the effect, so there is no
+     `TokenLayout` to rebuild -- the subtype *is* the description.
+     `CreatedTokenKind::PredefinedToken(PredefinedToken)` carries it, and the
+     rule is generated over every `mtg_data::ArtifactType`. The three deed rules
+     now consume a new `ParserNode::CreatedTokenKind` where they consumed
+     `ParserNode::TokenDefinition`, with a one-element rule wrapping the
+     spelled-out form into `NewToken`, so both kinds reach the same deed.
+     **+119 cards, +226 abilities.**
+  2. **"scry <number>" and "surveil <number>" are deeds** (D-050), the
+     handover's second suggestion. `Scry` (281 cards) and `Surveil` (168) both
+     lexed and had no rule at all. Both are `Mill` again -- a player and an
+     amount -- so each got a deed node, a `Deed` variant, a `PlayerAction`
+     variant and mill's five tense-and-subject rules. **+239 cards,
+     +366 abilities.**
+  Corpus, both together, against the baseline this session started from:
+  **6471 -> 6829 cards (+358), 22994 -> 23586 abilities (+592), frontier
+  1331797 -> 1346641 (+14844).** Both feature configurations build; rule
+  registration ok.
+- Tried, didn't work: the first cut of scry had the deed rules plus the lifting
+  rules into `DeedActiveForm`/`DeedPassiveForm`, and "scry 3." still failed at
+  character 0 -- see below, it is the one thing worth taking from this entry.
+- Learned about the codebase:
+  - **A new deed needs four registrations, not two.** `rules/deed/<x>.rs` and
+    the lift into `active_deeds.rs`/`passive_deeds.rs` are not enough: the
+    generic `Deed` form is how *events and triggers* reach a deed, while an
+    **imperative** reaches one through `PlayerAction`, so a deed with no rule in
+    `rules/player_action.rs` is invisible to every "do this" line. The symptom
+    is nasty: the parse fails at character 0 on the keyword and the new node
+    never appears in the expectation list, which reads exactly like "my rule is
+    not registered". Grep an existing deed's `ParserNode::Deed<X>Active` across
+    all of `rules/` before concluding anything -- mill is in four files.
+  - The expectation list that `debug` prints is **truncated** ("And 55 others"),
+    so "my node is not in it" is not evidence that the rule is missing. Two
+    tool calls went into that.
+  - `rule!` handles a pattern nested two structs deep
+    (`Token::KeywordAction(TensedKeywordAction { token: KeywordAction { .. } })`)
+    with concrete values at both levels, and keys the rule on them correctly.
+    AGENT.md's example shows a flat `Tensed { keyword_action, tense, span }`
+    that does not exist; write the real nested shape and it works. The `=`
+    escape is not needed for it.
+  - `rules/token/known_tokens.rs` is a **dead stub that never compiled** -- it
+    calls `ability::common::treasure_token_ability`, and there is no
+    `ability::common` module. It is one of the 28 unregistered files, it only
+    ever covered treasure, and D-049 supersedes it. A comment in
+    `rules/token.rs` says so; it cannot be deleted (`git rm` is not
+    allow-listed), so the unregistered count stays at 28.
+  - `#[derive(Node)]` still cannot do two things: a node generic over the
+    quantifier, and a `NodeKind` that is nested
+    (`NodeKind::DeedKind(DeedNodeKind::Scry)`), which `kind = Ident` cannot
+    spell. Every deed node is hand-written for those two reasons, so copying
+    `mill.rs` is the correct move for a new one, not a shortcut.
+- Next iteration should: **take `Be` (646 abilities), which is now the biggest
+  group and is one construction -- a characteristic-setting static ability,
+  "<object> is <characteristic>".** Run
+  `cargo run --release --bin debug_many -- --group Be 40` first. The shortest
+  abilities are "~ is colorless.", "~ is all colors.", "all creatures are
+  black.", "all slivers are colorless.", "all permanents are colorless.",
+  "~ is every creature type.", and they all stop **on the verb** (character 2
+  for "~ is ...", character 14 for "all creatures are ..."), so the subject
+  already reduces and what is missing is the copula rule plus the predicate.
+  CR 105.2 / 205.1b make this a type-changing or colour-setting continuous
+  effect, which means `ContinuousEffectKind` is where it belongs -- look for an
+  existing "becomes" or "object mods" effect to reuse before adding a node,
+  because `Become` (344 abilities, "{0}: this permanent becomes an
+  enchantment.", "target land becomes a swamp until end of turn.") is the same
+  effect written with a different verb and the two should share whatever node
+  this produces. Doing `is` and `becomes` together is about 990 abilities for
+  one effect family, and the colour-only subset ("is/are colorless", "is/are
+  black", "is all colors") is the cheapest half of it: `Colors` already parses
+  as a node, `rules/token/custom_tokens.rs` builds it from single and dual
+  colour tokens.
+  Two smaller things still on the list from the previous handover, both
+  untouched and both still cheap:
+  - `discard a card:` as an activation cost, the 5% tail of `Colons`:
+    `DiscardPassive` already exists and already reduces, so it wants
+    `AtomicCost::Discard` plus one rule in `rules/cost/imperative_cost.rs`,
+    which is the module that already does this for `TapPassive`.
+  - The remaining saga-chapter effects now that scry and surveil are done:
+    `investigate.` (78 cards), `recruit.`, `discover 4.`, `amass zombies 2.`
+    each fail at character 0 on their own keyword with no deed rule. They are
+    each a copy of this iteration's second fix, and D-050 lists the four places
+    to register one; `investigate` takes no number at all, so it is the one
+    shape that is not quite mill.
