@@ -172,21 +172,29 @@ of this prompt are that run's output.
 
 Read the error lists carefully: they mix two different jobs.
 
-**Missing tokens** are words `lex` could not match at all. Most are genuine
-vocabulary gaps — a new keyword like `storied` or `recruit` needs an arm in the
-right `intermediate/` or `terminal/` token file, with every tense the corpus
-uses. But a large share are **card names** (`gandalf`, `bilbo`, `mox`, `dáin`).
-Those are not grammar:
+**Missing tokens** are words `lex` could not match at all, and each entry comes
+with the answer to "which kind is this" already worked out from the corpus:
 
-- A name that another card's text refers to ("conjure a card named Mox Ruby",
-  "search for a card named Command Tower") belongs in the matching
+- *a vocabulary gap* — a keyword like `storied` or `recruit` with no token at
+  all. Add an arm in the right `intermediate/` or `terminal/` token file, with
+  every tense the corpus uses.
+- *another card's name* — the cards it blocks say "conjure a card named Mox
+  Ruby" or "search for a card named Command Tower". It belongs in the matching
   `src/token/terminal/named_*.rs` table, as a lowercase literal.
-- A name that is the card's *own* name in shortened form ("Whenever **Gandalf**
-  enters" on a card called "Gandalf, Friend of the Shire") is an epithet-map
-  gap: `preprocess` should have turned it into `~`. Fix it in
-  `src/epithets.rs`.
-- Only add a name you can show another card's Oracle text actually refers to.
-  Card names anywhere outside those two files are rejected by the gate.
+- *the card's own name* — a card referring to itself in shortened form
+  ("Whenever **Gandalf** enters" on "Gandalf, Friend of the Shire").
+  `preprocess` should have turned it into `~`; it is an epithet-map gap, fixed
+  in `src/epithets.rs`.
+
+Trust the classification but check the examples before acting on a name: only
+add one you can show another card's Oracle text actually refers to. Card names
+anywhere outside those two files are rejected by the gate.
+
+The list is filtered to words blocking at least three cards, so expect it to be
+short — often two entries, sometimes none. That is not a bug and it is not an
+invitation to go digging for the rest: a word blocking one card is worth one
+card, and the parser list below is where the corpus actually is. If the token
+list is empty, the lexer is not what is holding the corpus back.
 
 **Missing nodes** are cards that lexed cleanly and then hit a token sequence no
 rule covers. The node name in the list is the node the parser was stuck on; the

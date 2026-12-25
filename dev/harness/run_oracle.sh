@@ -4,9 +4,17 @@
 #
 # Writes three files, nothing on stdout:
 #
-# - dev/state/missing_tokens.txt: the top 50 words the lexer could not match,
-#   ordered by how many cards each one blocks. A card stuck here never reaches
-#   the parser, so these come first.
+# - dev/state/missing_tokens.txt: the words the lexer could not match, ordered by
+#   how many cards each one blocks and classified by where the fix belongs (an
+#   epithet-map gap, a named_*.rs table entry, or a real vocabulary gap). A card
+#   stuck here never reaches the parser, so these come first.
+#
+#   Words blocking fewer than --min-cards cards are dropped. They are not
+#   interesting and they are not few: this list held 26 entries and 22 of them
+#   were card names from one set worth one or two cards each, which the loop was
+#   pasting into every worker prompt. Iteration 62 wrote "do not spend the
+#   iteration on the missing-token list" in its handover, which is the harness
+#   asking the agent to ignore what the harness just told it.
 #
 # - dev/state/missing_nodes.txt: the top 20 nodes that no rule could parse,
 #   ordered by how many cards each one blocks. These are cards that lexed fine
@@ -33,7 +41,7 @@ mkdir -p dev/state/coverage
 
 # Each of these is a full pass over ~30k cards, about 20s wall each.
 echo "Coverage for missing tokens..."
-./target/release/most_required_tokens 50 > dev/state/missing_tokens.txt
+./target/release/most_required_tokens 50 --min-cards 3 > dev/state/missing_tokens.txt
 echo "Coverage for missing nodes..."
 ./target/release/most_required_nodes 20 > dev/state/missing_nodes.txt
 echo "Total card coverage..."
