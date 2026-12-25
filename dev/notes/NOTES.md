@@ -3496,3 +3496,102 @@ below it: much of what the previous handovers assumed is no longer true.**
     "remove all counters from ..." and "all graveyards" (both blocked on the
     same `CountSpecifier(All)` -> `Number` question), and the colour-setting
     halves of `Be` (576) and `Become` (356).
+
+## Iteration 72
+- Fixed: two root causes, both "the lexer had the word and the grammar had
+  never heard of it".
+  1. **A negated quality is an object specifier (D-061).**
+     `intermediate::NonKind` has one arm per negated quality — `NonLand`,
+     `NonCreature`, `NonToken`, `NonBasic`, `NonBlack`, seventeen in all — and
+     **the parser mentioned it nowhere**: zero grep hits under
+     `boseiju_parser/src`. Every wording spelling one died on that token.
+     Added a `NonSpecifier` node holding the token, a `NodeKind::NonSpecifier`,
+     a `TerminalNodeKind::NonKind` pair, a `Non(NonSpecifier)` variant on the
+     artifact / card / creature / enchantment / land / permanent / spell
+     specifier enums, and `rules/object_specifiers/non_specifiers.rs`: one rule
+     per quality making the specifier, then one lift per family. **No placement
+     rule was needed** — every family already carries a "<specifiers> <kind>"
+     shape (the permanent one since iteration 71's fix 2), which is exactly
+     where English puts a negated quality. **+206 cards, +323 abilities.**
+  2. **"enchant" takes any specified permanent (D-062).** The rule was keyed on
+     the literal `CardType::Creature` token and hand-built the entire
+     `PermanentReference`, so "enchant creature" was the only aura subject in
+     the grammar. Replaced with "enchant <specified permanent>", keeping the
+     implicit target quantifier CR 702.5b gives an aura. **+22 cards, +262
+     abilities** on top of (1) — note the ratio: this one is almost all
+     *abilities*, because an aura is two abilities and the second one is still
+     unparsed.
+- Tried, didn't work: nothing was reverted. The planeswalker specifier family
+  was given a `Non` variant and then had it taken back out: there is no
+  `ParserNode::PlaneswalkerSpecifier` (only the plural `PlaneswalkerSpecifiers`)
+  to lift into, so the variant would have been dead on arrival.
+- Learned about the codebase:
+  - **A lexer token can enter the tree even though it lives in
+    `intermediate/`.** `NonKind` is a terminal in everything that matters — one
+    arm per word, a concrete game value, nothing built on top — so its `Node`
+    impl went in `boseiju_tree/src/ability_tree/terminal/non_kind.rs` next to
+    `order.rs`. What that costs on the lexer side is four small additive
+    derives/impls: `idris_derive::ConstVariants` (required by
+    `TerminalNodeKind`'s own `ConstVariants`, which walks its inner types),
+    `serde` (the tree node derives `Serialize`), `Default` and `Display`.
+  - **`all()` does not have to be written out.** `ConstVariants` generates a
+    `VARIANTS` const, so `NonKind::all()` is three lines reading it back rather
+    than seventeen literal constructors like `DamageKind::all()` — and it
+    cannot fall behind the enum. Worth copying for the next token family that
+    needs a generated rule per variant.
+  - **A hand-built reference in a reduction is a grammar hole wearing a rule's
+    clothes.** `enchant.rs` did not consume a `SpecifiedPermanent`; it consumed
+    the *word* "creature" and constructed `PermanentKind::Creature` itself. The
+    tell is a reduction body much longer than its `expanded`. Worth grepping for
+    others: a rule that builds three or four nested nodes from one token is
+    almost always covering exactly one wording of a family.
+  - The parse frontier is the sensitive number: +43079 against +228 cards. When
+    a fix lands in the middle of a card's text rather than at the end, that is
+    where it shows.
+- Corpus, against the baseline this session started from (which is iteration
+  71's real, previously unmeasured, result): **7361 -> 7589 cards (+228),
+  24519 -> 25104 abilities (+585), frontier 1400095 -> 1443174 (+43079)**.
+  Both feature configurations build; rule registration ok.
+- Next iteration should: the node list in your prompt predates both of this
+  session's commits, so **run `dev/harness/check.sh --nodes` first** — `NonLand`
+  (335) is gone from it and the `Or` and `Dot` groups both shrank. Then, in
+  order of what the examples showed before:
+  - **"enchant <player>"**, the half D-062 could not take (51 printings:
+    "enchant player" 47, "enchant opponent" 4).
+    `EnchantKeywordAbility::enchantable_object` is an `object::Permanent`, so a
+    player cannot be the subject at all. Widening that child is **structural**
+    — a `P-nnn`, not yours. The additive alternative, which *is* yours, is a
+    second variant on `ExpandedKeywordAbility` (an `EnchantPlayerKeywordAbility`
+    holding an `ActivePlayerReference`), reducing to the same
+    `ParserNode::KeywordAbility`. Cheap, and the two rules sit side by side in
+    the module you already have open.
+  - **A card type used as a specifier on another card type.** "destroy target
+    artifact creature.", "artifact creatures you control have flying.",
+    "noncreature artifact" already works but "artifact creature" does not. This
+    is the *other* half of what iteration 71's handover bundled with the `Non*`
+    family, and D-061 did not touch it: none of the specifier enums has a
+    card-type variant. It is the same additive shape D-061 just proved out — a
+    `TypeSpecifier` holding a `terminal::CardType` (which already has a `Node`
+    impl, so it is strictly less work than `NonSpecifier` was), a `NodeKind`, a
+    variant per family, and one generated rule per card type plus the lifts.
+    `rules/object_specifiers/non_specifiers.rs` is the model to copy line for
+    line. Watch one thing D-061 did not have to: a bare `CardType` token
+    already reduces to a kind in several families, so a card-type *specifier*
+    rule overlaps those — expect new ambiguity on "artifact", and confirm with
+    `check.sh` rather than with a tree dump.
+  - **"<player> have <ability>"** and **"<spell> have <ability>"** — "you have
+    shroud.", "spells you cast have delve." — still the `Have` group's residue
+    and still blocked the way iteration 71 described: `ObjectModsEffect::object`
+    is an `ActivePermanent`. Same shape of answer as "enchant <player>" above: a
+    sibling node reducing to the same `ContinuousEffectKind`, additive, yours.
+    Note "you have no maximum hand size" is a rule modification, not an
+    ability, and needs its own reading.
+  - **"<type>cycling {cost}"** ("forestcycling {2}", "plainscycling {2}") and
+    **"web-slinging {w}"** — unchanged from iteration 71's handover, still
+    uncosted. Check first whether each is one `mtg_data::KeywordAbility` (two
+    more lines in `COST_KEYWORD_ABILITIES`) or a `Typecycling` family needing
+    its own module; the lexer is not the problem, "forestcycling" lexes as one
+    token.
+  - **"<player> adds <mana>"**, the passive half of `add_mana.rs` — still the
+    cheapest thing on the list, ~30 lines copying what iteration 71's fix 4 did
+    to the active half.
