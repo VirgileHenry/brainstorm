@@ -202,6 +202,18 @@ for (( i = start; i < start + MAX_ITERS; i++ )); do
       echo "$plan"
       echo
     fi
+    if [[ -s $S/last_rejection.txt ]]; then
+      echo "### Why the previous iteration was rejected"
+      echo
+      echo "The iteration before you was reverted. Its notes, decisions and proposals"
+      echo "survived but its code did not, so the tree you have does not contain what"
+      echo "it wrote. Read this before you start: if its target is still the right one"
+      echo "you will be writing a similar diff, and this is what was wrong with the"
+      echo "last one."
+      echo
+      cat "$S/last_rejection.txt"
+      echo
+    fi
     echo "### Missing tokens (lexer)"
     cat "$S/missing_tokens.txt"
     echo
@@ -321,7 +333,7 @@ grades the code instead of discarding it."
   if ! cargo build --release --quiet 2> "$S/build_error.txt"; then
     echo "build failed, see $S/build_error.txt" > "$S/gate_reason.txt"
     verdict=rejected
-  elif $H/gate.sh "$base"; then
+  elif ITER=$i $H/gate.sh "$base"; then
     verdict=accepted
   else
     verdict=rejected
@@ -343,17 +355,45 @@ grades the code instead of discarding it."
     git clean -qfd
     cp -a "$keep/." dev/notes/
     rm -rf "$keep"
+    # The reasons, not just the verdict. The reviewer is asked for up to ten
+    # lines explaining itself and gate.sh now keeps them; without this they go
+    # no further than dev/state, which is gitignored and which the next worker
+    # cannot read anyway (the sandbox mounts it read-only but the prompt is what
+    # it actually sees). 16 of the first 30 rejections said only
+    # "reviewer: VERDICT: REJECT".
+    reasons=$(tail -n +2 "$S/review_reasons.txt" 2>/dev/null | sed '/^$/d' || true)
     {
       echo
       echo "## Iteration $i · REJECTED: $(cat "$S/gate_reason.txt")"
       echo "Iteration $i's code was reverted. Its notes, proposals and decisions were kept;"
       echo "its own entry is above."
+      if [[ -n $reasons ]]; then
+        echo
+        echo "What the reviewer said:"
+        echo
+        sed 's/^/  > /' <<<"$reasons"
+      fi
     } >> "$NOTES"
     git add dev/notes
     git commit -qm "harness: log rejected iteration $i"
+
+    # Handed to the *next* session as a prompt section. NOTES.md records this
+    # too, but a worker reads the tail of NOTES by hand and may not reach it;
+    # the single most useful thing it can know at the start is why the diff it
+    # is about to write again was thrown away.
+    {
+      echo "Iteration $i was rejected: $(cat "$S/gate_reason.txt")"
+      if [[ -n $reasons ]]; then
+        echo
+        echo "$reasons"
+      fi
+    } > "$S/last_rejection.txt"
+
     # Back to the accepted tree, so the oracle below measures that and not the
     # rejected build.
     cargo build --release --quiet
+  else
+    rm -f "$S/last_rejection.txt"
   fi
 
   # Refresh the error lists and the count from whatever tree we ended up on.

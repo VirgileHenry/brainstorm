@@ -114,6 +114,9 @@ whenever `cards.jsonl` is newer.
   costing more turns than `WORKER_TURNS` allows, not that the agents are lost
 - `dev/state/coverage/`: the snapshots are kept, so `diff` two of them to see
   which categories moved
+- `dev/state/review_reasons.txt` and `dev/state/logs/<n>.review.jsonl`: what the
+  reviewer actually said, and the session it said it in. The reasons are also
+  copied into the rejection entry in `NOTES.md` and handed to the next worker
 - a run of rejections with the same `gate_reason` means the harness is fighting
   the agent, not the agent fighting the parser — fix the harness. This has
   happened: iterations 1-3 each wrote a good fix and each was rejected for

@@ -8,6 +8,10 @@ fix everything.
 ## Inputs
 - The handover from the previous iteration, if there is one: where it stopped
   and what it judged to come next. Start there.
+- Why the previous iteration was rejected, if it was: the gate's reason and the
+  reviewer's own words. Its code is not in the tree you have, so if you take the
+  same target you are writing that diff again — read what was wrong with it
+  first.
 - The two lists at the end of this prompt: the tokens and the nodes blocking the
   most cards, most blocking first.
 - `dev/notes/DECISIONS.md`, `dev/notes/PROPOSALS.md`, and the last few entries of

@@ -87,13 +87,42 @@ base_count=$(cat "$S/baseline_count.txt" 2>/dev/null || echo 0)
 (( new_count >= base_count )) || fail "regression: $base_count -> $new_count cards parsed"
 
 # 5. Skeptical review of the diff, read-only tools only
+#
+# PROMPT_REVIEWER.md asks for a verdict line and then "at most 10 lines of
+# reasons". Those ten lines used to be thrown away: the call was piped through
+# `head -n1` with stderr sent to /dev/null, so 16 of the first 30 rejections
+# were recorded as the bare string "reviewer: VERDICT: REJECT" and nothing else.
+# Neither you nor the next worker ever learned what was wrong, and a worker that
+# cannot see why its predecessor was reverted will write the same diff again.
+#
+# So the whole answer is kept now, and the session itself is logged the way the
+# worker's is -- under dev/state/logs/<n>.review.jsonl, with its own stderr
+# beside it. loop.sh reads the reasons back into the rejection entry in NOTES.md
+# and into the next worker's prompt.
+rm -f "$S/review_reasons.txt"
+
 if [[ $(git rev-parse HEAD) != "$base" ]]; then
-  review=$(timeout "$REVIEW_TIMEOUT" $H/sandbox.sh claude -p \
+  review_log=$S/logs/${ITER:-unknown}.review.jsonl
+
+  # Not `set -e`-fatal: a non-zero exit here is the reviewer failing to answer,
+  # which is a verdict problem to report, not a gate crash.
+  timeout "$REVIEW_TIMEOUT" $H/sandbox.sh claude -p \
       "$(cat $H/AGENT.md $H/PROMPT_REVIEWER.md; echo; echo "BASE=$base")" \
       --max-turns "$REVIEWER_TURNS" \
       --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)" \
-      2>/dev/null | head -n1)
-  [[ $review == "VERDICT: ACCEPT" ]] || fail "reviewer: ${review:-no verdict}"
+      --output-format stream-json --verbose \
+      > "$review_log" 2> "$S/logs/${ITER:-unknown}.review.stderr" || true
+
+  # stream-json so the subtype is readable as a field rather than guessed from
+  # the prose: an exhausted reviewer used to arrive as the English sentence
+  # "Error: Reached max turns (30)" in the same slot a verdict goes.
+  review=$(jq -rs 'map(select(.type == "result")) | last | .result // empty' \
+    "$review_log" 2>/dev/null || true)
+
+  printf '%s\n' "$review" > "$S/review_reasons.txt"
+
+  verdict=$(head -n1 <<<"$review")
+  [[ $verdict == "VERDICT: ACCEPT" ]] || fail "reviewer: ${verdict:-no verdict}"
 fi
 
 # Accepted. loop.sh owns baseline_count.txt: it re-measures and writes it after
