@@ -26,6 +26,7 @@ mod ninjutsu;
 mod numeric;
 mod outlast;
 mod prototype;
+mod protection;
 mod rampage;
 mod reconfigure;
 mod reinforce;
@@ -65,6 +66,8 @@ pub use ninjutsu::NinjutsuKeywordAbility;
 pub use numeric::NumericKeywordAbility;
 pub use outlast::OutlastKeywordAbility;
 pub use prototype::PrototypeKeywordAbility;
+pub use protection::ProtectionKeywordAbility;
+pub use protection::ProtectionQuality;
 pub use rampage::RampageKeywordAbility;
 pub use reconfigure::ReconfigureKeywordAbility;
 pub use reinforce::ReinforceKeywordAbility;
@@ -129,6 +132,7 @@ pub enum ExpandedKeywordAbility {
     /* Appended last so that no already-exported variant id moves. */
     Numeric(NumericKeywordAbility),
     Cost(CostKeywordAbility),
+    Protection(ProtectionKeywordAbility),
 }
 
 impl Default for ExpandedKeywordAbility {

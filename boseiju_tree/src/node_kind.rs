@@ -297,6 +297,7 @@ pub enum NodeKind {
     PowerToughnessModifiersSetPower,
     PowerToughnessModifiersSetToughness,
     NumberOfCards,
+    ProtectionQuality,
 }
 
 #[derive(idris_derive::Idris)]
@@ -407,6 +408,7 @@ pub enum KeywordAbilityNodeKind {
     /* Appended last so that no already-exported node kind id moves. */
     Numeric,
     Cost,
+    Protection,
 }
 
 #[derive(idris_derive::Idris)]

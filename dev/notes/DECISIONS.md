@@ -2943,3 +2943,29 @@ The user seeds this with the decisions already made.
   `Discard a card: Draw a card.` still parse. Corpus: 7045 -> 7129 cards, 23955 -> 24128
   abilities.
 - Iteration: 70
+
+## D-059 · "protection from <quality>" is a keyword ability with an argument
+- Why: the `From` group was 383 abilities and almost all of it is one line — "protection from
+  red" (49 printings), "from black" (63), "from white" (43), "from blue" (18), "from green"
+  (16), then a tail of card types ("from artifacts" 15, "from creatures" 11) and subtypes
+  ("from vampires", "from demons", "from zombies"). The word "protection" is in
+  `boseiju_lexer::terminal::StandaloneKeywordAbility`, so it *did* reduce — to a keyword
+  ability with no argument — and then the parse sat on the preposition with nothing to do.
+- What: a `ProtectionKeywordAbility` node holding a `ProtectionQuality`, its
+  `KeywordAbilityNodeKind::Protection` and `ExpandedKeywordAbility::Protection` variants, a
+  `NodeKind::ProtectionQuality`, and one rule in
+  `rules/keyword_ability/protection.rs`: keyword + `From` + `ParserNode::ColorSpecifier`.
+- Why a `ProtectionQuality` enum rather than a bare colour child: CR 702.16b lists what a
+  quality may be — a colour, a card type, a subtype, a card name, "everything" — and each of
+  those reduces to a *different* node, so the quality is a choice, not a colour. Only the
+  colour variant is built; `ParserNode::ColorSpecifier` already covers the five colours and
+  colorless in one rule, which is about half the group. The rest is a rule and a variant each,
+  and the next iteration's first candidate.
+- The standalone reading of the bare word is left in place. It is not wrong to have both —
+  the Earley table explores both and only the longer derivation completes on a real printing —
+  and removing `Protection` from the standalone list is a subtractive change to a generated
+  lexer vocabulary.
+- Evidence: `Protection from red`, `Protection from white`, `Protection from colorless` and
+  `Flying, protection from blue` all parse end to end and none did before; `Flying` still
+  parses. Corpus over the whole iteration: 7045 -> 7198 cards, 23955 -> 24238 abilities.
+- Iteration: 70

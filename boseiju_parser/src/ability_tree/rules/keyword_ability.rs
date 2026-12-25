@@ -26,6 +26,7 @@ mod multiple_keyword_abilities;
 mod ninjutsu;
 mod numeric;
 mod outlast;
+mod protection;
 mod prototype;
 mod rampage;
 mod reconfigure;
@@ -99,6 +100,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         multiple_keyword_abilities::rules().collect::<Vec<_>>(),
         ninjutsu::rules().collect::<Vec<_>>(),
         numeric::rules().collect::<Vec<_>>(),
+        protection::rules().collect::<Vec<_>>(),
         prototype::rules().collect::<Vec<_>>(),
         outlast::rules().collect::<Vec<_>>(),
         rampage::rules().collect::<Vec<_>>(),
