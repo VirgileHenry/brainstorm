@@ -4080,3 +4080,90 @@ What the reviewer said:
     the `characteristic_defining.rs` family is next door and may already carry it.
   - Do **not** re-take "this land / this artifact": it is done, and so is "this saga" and "this
     permanent". The `Deal` group's shortest examples will be different next session.
+
+## Iteration 78
+- Fixed: two root causes, two commits.
+  1. **D-073: "<permanent> is/are/becomes/become <colors>" sets the object's colors.** The
+     handover named `Become` (381 abilities) as the second target and it turned out to be the
+     same construction as the `Be` group's head (607): "target creature becomes blue until end of
+     turn.", "this creature becomes colorless until end of turn.", "all creatures are black.",
+     "~ is all colors." New `ObjectMod::SetColors(ObjectSetColors { colors })` -- colors are a
+     characteristic like power/toughness and gained abilities, so this is the third variant of a
+     two-variant enum, appended last. One rule generated over the four verb forms, because the
+     difference between stating an effect and generating one is carried *above* this node by the
+     duration (D-069), so the rule does not consume it. Two things found on the way, both in
+     `rules/token/custom_tokens.rs`: "all colors" (`CountSpecifier::All` + the bare noun
+     `AmbiguousToken::Color`) had no rule at all, and the two existing `Colors` lifts left the
+     node's span at its default, which starts at character zero.
+  2. **D-074: "the beginning of the <step>" is a step nobody owns.** "at the beginning of the
+     end step, sacrifice this creature." was failing on the article at `@20`; `instant.rs` had
+     "your <step>" and "each <step>" and not "the <step>". The article is the distributive one, so
+     it takes the same any-player owner "each <step>" does, now through one `any_player` helper.
+- Tried, didn't work: **"the beginning of the next <step>"**, the bigger half of that family
+  (517 corpus occurrences, the commonest delayed-trigger wording there is). The rule is six
+  tokens and I wrote it; it is unreachable. It builds an `IncomingInstant`, and nothing in the
+  compiled grammar consumes one -- see "Learned" below. I removed it rather than leave dead
+  grammar, and left a comment in `instant.rs` at the point where it belongs.
+  Also measured and rejected, so the next session does not re-measure them: the `Cant` group has
+  fragmented (no remaining wording above 13 abilities, and most of what is left fails elsewhere
+  in the sentence than at "can't", so the handover's first target is spent); "<land> becomes a
+  swamp" is only 21 corpus occurrences; "becomes red and gains haste" and "gets +3/+1 and is
+  black", the conjunctions of two object modifications, are ~15 between them -- the big
+  conjunction "gets +n/+n and has <ability>" already has `creature_get_p_t_and_has_ab.rs`.
+- Learned about the codebase:
+  - **An unreachable node is a silent wall, and the expectation list does not show it.** A rule
+    whose `merged` node has no consumer is never *predicted* by the Earley table, so its tokens
+    never get an item and the parse dies on the first of them with no hint that a rule exists.
+    That is why "at the beginning of your next upkeep" fails at `Next` even though
+    `instant.rs` has carried a correct rule for it since before this session. The check is one
+    grep: `grep -rn "ParserNode::IncomingInstant" rules/` -- two hits, both in the same
+    unregistered module. **Do that grep before writing a rule, not after.**
+  - **The 28 unregistered rule modules are not all one switch away.** `rules/imperative/
+    generate_delayed_triggered_ab_rules.rs` reads like it only needs its `mod` line back and a
+    rename (`EnglishPreprosition` -> `EnglishPreposition`), but it builds
+    `boseiju_tree::ability_tree::imperative::ImperativeKind`, and `ImperativeKind` is a
+    `NodeKind` variant with **no node type behind it** -- `grep -rn ImperativeKind boseiju_tree/`
+    returns exactly one hit, in `node_kind.rs`. Registering it is a tree job, not a registration.
+  - **`#[derive(Node)]`'s struct path works.** `ObjectSetColors` is the first node built through
+    it, and its `display` output is byte-for-byte the shape the hand-written siblings produce
+    ("object becomes colors:" then one labelled branch). AGENT.md's warning that the path is
+    untested can be downgraded: it is tested now, at least for the one-child-plus-span shape.
+  - A group's size in the error list is the number of cards whose parse *stopped* at that token,
+    so one rule can empty most of a group without completing many cards: `Become` went 365 -> 23
+    cards and `Be`/`Become` both fell out of the top twenty, for +19 cards. The frontier number is
+    the one that shows that work; the card number lags it by however many abilities a card has.
+- Corpus, against the baseline this session started from: **7904 -> 7945 cards (+41), 25873 ->
+  25926 abilities (+53), frontier 1482549 -> 1487413 (+4864)**. Of that, +19/+26 is D-073 and
+  +22/+27 is D-074. Both feature configurations build; rule registration ok.
+- Next iteration should: **build the `ImperativeKind` node, then "at the beginning of the next
+  <step>" falls out.** This is the single biggest identified blocker left and it is now fully
+  diagnosed, which is most of the work:
+  - 517 corpus occurrences of "the next end step" ("exile it at the beginning of the next end
+    step.", "sacrifice them at the beginning of the next end step.", "return it to the battlefield
+    under its owner's control at the beginning of the next end step.", "at the beginning of the
+    next end step, return that creature to its owner's hand."), plus 58 "next turn's upkeep" and
+    14 "next cleanup step" behind it.
+  - What exists: `ParserNode::IncomingInstant`, `time::IncomingInstant::NextStepOrPhase`,
+    `time::IncomingNextStepOrPhase`, `ability::triggered::DelayedTriggerAbility { instant,
+    effect: SpellAbility }`, `NodeKind::ImperativeKind`, and `instant.rs`'s "the beginning of your
+    next <step>" rule. What is missing is only the node that lets an imperative *be* a delayed
+    trigger: a `boseiju_tree::ability_tree::imperative::ImperativeKind` enum (additive, one
+    `## D-nnn`), with at least a `GenerateDelayedTriggeredAbility(GenerateDelayedTriggeredAbility
+    Imperative)` variant, and `Imperative` holding it. Read
+    `rules/imperative/generate_delayed_triggered_ab_rules.rs` first -- it is a complete rule for
+    the *prefix* form written against that node, so it tells you the shape the node was meant to
+    have. It will need `EnglishPreprosition` -> `EnglishPreposition` and its `mod` line.
+  - Then **two** rules, and the postfix one is the one that pays: `At + IncomingInstant + Comma +
+    SpellAbility` (the prefix form, already written) and `SpellAbility + At + IncomingInstant`
+    (the postfix form, which is what four of the five commonest wordings above use). Plus the
+    "the beginning of the next <step>" rule in `instant.rs` -- the comment in that file marks the
+    exact spot and D-074 records the owner decision it should copy (`any_player`, which is now a
+    helper right there).
+  - If that turns out to be more than one session, the fallback with the best size-to-difficulty
+    ratio is **"<objects> of the chosen type"** (132 corpus occurrences of "the chosen type", 101
+    of "the chosen color", 76 of "the chosen name"), the `Of` group's head: "creatures of the
+    chosen type get +1/+1.", "creatures of the chosen type have fear." It needs a reference node
+    for a value chosen earlier plus a specifier variant, and the `choose a <characteristic>` half
+    of it is the `Card` group's head ("as ~ enters, choose a card type.") and the `Creature`
+    group's ("as ~ enters, choose a creature type."), so one node serves three of the top five
+    groups. Do not take it as a *second* fix in a session -- it is the whole session.
