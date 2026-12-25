@@ -24,6 +24,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[ParserNode::ManaCost { mana_cost }] => Ok(ParserNode::PayMana {
                     deed: boseiju_tree::ability_tree::deed::pay_mana::PayMana {
+                        /* In cost position the payer is never written down. */
+                        player: None,
                         amount: mana_cost.clone(),
                         #[cfg(feature = "spanned_tree")]
                         span: mana_cost.span(),
@@ -66,6 +68,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     ParserNode::ManaCost { mana_cost },
                 ] => Ok(ParserNode::PayMana {
                     deed: boseiju_tree::ability_tree::deed::pay_mana::PayMana {
+                        /* In cost position the payer is never written down. */
+                        player: None,
                         amount: mana_cost.clone(),
                         #[cfg(feature = "spanned_tree")]
                         span: mana_cost.span().merge(pay_span),

@@ -121,6 +121,7 @@ pub enum ParserNode {
     DeedMillPassive { deed: deed::mill::MillPassive },
     DeedMoveCardActive { deed: deed::move_card::MoveCardActive },
     DeedMoveCardPassive { deed: deed::move_card::MoveCardPassive },
+    DeedPayManaPassive { deed: deed::pay_mana::PayMana },
     DeedPutCountersActive { deed: deed::put_counters::PutCountersActive },
     DeedPutCountersPassive { deed: deed::put_counters::PutCountersPassive },
     DeedRevealActive { deed: deed::reveal::RevealActive },

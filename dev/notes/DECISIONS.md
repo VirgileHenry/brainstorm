@@ -1977,3 +1977,46 @@ The user seeds this with the decisions already made.
   `Draw a card if you control a creature.` all still parse. Both feature
   configurations build.
 - Iteration: 55
+
+## D-038 · `PayMana` gains an optional, passive payer, so paying can be an event
+- Why: `unless you pay {1}` is 229 printings and `unless its controller pays {2}`
+  149, and after D-037 made the event a condition they consumed the whole
+  subject and died on the `Pay` token: the expectation set listed every
+  `Deed*Passive` node there is, and there was no pay one.
+  `deed::pay_mana::PayMana` existed as a tree node, as a `Deed<F>` variant for
+  **both** forms, and as a `ParserNode` variant — but `rules/deed/` had no
+  `pay_mana.rs`, so it was built only in *cost* position, by
+  `cost/mana_cost.rs`, `cost/atomic_cost.rs` and `keyword_ability/ward.rs`.
+  That is why it had no player child at all: in "{2}, {T}:" or "ward {1}" the
+  payer is whoever pays the cost and is never written down.
+  Three decisions inside the fix:
+  - **A new child on the existing node, not a second pay node.** `player` is
+    additive and the three cost-position call sites now pass `None`, which keeps
+    them honest: they have no payer *in the text*, and a `None` reads as that
+    rather than as a fabricated implicit "you".
+  - **The payer is `Option<PassivePlayerReference>`, not an active one.** The
+    handover suggested the active family, but the reachable wording proves
+    otherwise: a pay deed is only ever needed inside an `Event`, which holds a
+    `Deed<PassiveForm>`, so the subject the grammar offers at that position is a
+    `PlayerPassive`. This follows the precedent of
+    `deed::etb::EntersTheBattlefield::permanent`, a form-fixed child on a
+    non-generic deed inside the generic `Deed<F>`, whose doc comment makes the
+    same "this can only ever be a passive reference" argument. A payer is always
+    written as a bare noun phrase — "you", "an opponent", "that player" — never
+    a targeted or counted one.
+  - **A distinct `ParserNode::DeedPayManaPassive`, not a reuse of
+    `ParserNode::PayMana`.** The two hold the same tree type, but `PayMana` is
+    what `cost/atomic_cost.rs` consumes to make an `AtomicCost`; reducing
+    "you pay {2}" to it would silently make a payment event a payable cost.
+  - Consequence worth recording: `unless its controller pays {2}` is still
+    blocked, and not by anything here. "its controller" reduces only to
+    `PlayerActive`, so it cannot be the subject of a passive-form deed — exactly
+    the same wall that stops `unless its controller sacrifices a land`. That is
+    P-003, the parameterised-quantifier proposal, not a pay gap.
+- Evidence: `Counter target spell unless you pay {2}.` and
+  `Counter target spell unless an opponent pays {2}.` both parse end to end and
+  did not before, as `unless / event happens / pay mana / player / amount`. No
+  regression in cost position: `Ward {2}` and `{2}, {T}: Draw a card.` both
+  still parse and now show `player: none` under their `pay mana`. Both feature
+  configurations build.
+- Iteration: 55

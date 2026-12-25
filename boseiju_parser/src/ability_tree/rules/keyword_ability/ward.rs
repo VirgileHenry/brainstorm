@@ -46,6 +46,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             ability::keyword_ability::WardKeywordAbility {
                                 cost: cost::Cost {
                                     costs: [cost::AtomicCost::Mana(deed::pay_mana::PayMana {
+                                        /* In cost position the payer is never written down. */
+                                        player: None,
                                         amount: mana_cost.clone(),
                                         #[cfg(feature = "spanned_tree")]
                                         span: mana_cost.span(),
