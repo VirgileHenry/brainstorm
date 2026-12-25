@@ -15,6 +15,7 @@ pub mod move_card;
 pub mod pay_life;
 pub mod pay_mana;
 pub mod put_counters;
+pub mod reveal;
 pub mod sacrifice;
 pub mod search;
 pub mod tap;
@@ -59,6 +60,7 @@ where
     OneAmong(crate::ability_tree::object::OneAmong<Self>),
     TurnFaceUp(turn_face_up::TurnFaceUp<F::Quantifier>),
     LoseLife(lose_life::LoseLife<F::Quantifier>),
+    Reveal(reveal::Reveal<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -93,6 +95,7 @@ where
             Self::OneAmong(child) => children.push(child as &dyn Node),
             Self::TurnFaceUp(child) => children.push(child as &dyn Node),
             Self::LoseLife(child) => children.push(child as &dyn Node),
+            Self::Reveal(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -123,6 +126,7 @@ where
             Self::OneAmong(child) => child.display(out)?,
             Self::TurnFaceUp(child) => child.display(out)?,
             Self::LoseLife(child) => child.display(out)?,
+            Self::Reveal(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -161,6 +165,7 @@ where
             Self::OneAmong(child) => child.span(),
             Self::TurnFaceUp(child) => child.span(),
             Self::LoseLife(child) => child.span(),
+            Self::Reveal(child) => child.span(),
         }
     }
 }

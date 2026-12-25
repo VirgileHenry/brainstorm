@@ -14,6 +14,7 @@ mod gain_life;
 mod lose_life;
 mod move_card;
 mod put_counters;
+mod reveal;
 mod sacrifice;
 mod search;
 mod shared_subject;
@@ -39,6 +40,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         lose_life::rules().collect::<Vec<_>>(),
         move_card::rules().collect::<Vec<_>>(),
         put_counters::rules().collect::<Vec<_>>(),
+        reveal::rules().collect::<Vec<_>>(),
         sacrifice::rules().collect::<Vec<_>>(),
         search::rules().collect::<Vec<_>>(),
         shared_subject::rules().collect::<Vec<_>>(),

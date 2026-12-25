@@ -990,4 +990,7 @@ The user seeds this with the decisions already made.
   because `rules/zone.rs` has an owner rule for "your <zone>" and
   "<player>'s <zone>" but none for "their <zone>" — the `Zone` variant is
   already waiting for it.
-- Iteration: 35
+- Iteration: 35 (written), 36 (landed). Iteration 35 was rejected for a build
+  failure in an unrelated, half-finished `player::Them` node and took this
+  change with it; iteration 36 re-implemented the entry as written and
+  re-verified every probe in "Evidence" above.

@@ -273,6 +273,7 @@ pub enum NodeKind {
     ZoneReferenceTheBattlefield,
     ForEachAction,
     NumberOfActivePermanents,
+    RevealedObject,
 }
 
 #[derive(idris_derive::Idris)]
@@ -294,6 +295,7 @@ pub enum DeedNodeKind {
     TurnFaceUp,
     LoseLife,
     Sacrifice,
+    Reveal,
 }
 
 #[derive(idris_derive::Idris)]
