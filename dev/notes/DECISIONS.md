@@ -3104,3 +3104,23 @@ The user seeds this with the decisions already made.
   permanent.` and `Destroy target noncreature artifact.` still parse. Corpus: 7589 -> 7640 cards,
   frontier 1443174 -> 1450497.
 - Iteration: 73
+
+## D-064 · `Specifiers::merge_specifiers` is total
+- Why: `merge_specifiers` had two arms and `_ => unimplemented!("fuck me")`, and D-063 reached it.
+  The panic is not a failed card — it aborts the process, so `ability_count` printed nothing at
+  all and `check.sh` reported `abilities parsed 25104 -> (-25104)` while `card_count` happened to
+  survive. Reproduced with `debug_many --group Dot 3`, which parses every ability in the corpus to
+  attribute them: `panicked at specifiers.rs:34: not implemented: fuck me`.
+- What: two more arms, both exact. The two sides of the function are the specifiers written before
+  and after the same noun, so the result is their conjunction; `add_factor_specifier` already
+  distributes a single factor over any shape including an or-list, so the only thing missing was
+  to reduce the other side to factors. A `Single` is one factor (the arms that existed) and an
+  `And` is a list of them, folded one at a time.
+- The leftover case is a disjunction on *both* sides, which is a product of two or-lists and
+  cannot be held by `SpecifierOrOfAndList` at all — its outer list caps at three
+  (`or_of_ands.rs`), so two or-lists of two would need four. That arm keeps the left-hand reading
+  rather than panicking. Verified unreachable: the arm was temporarily made
+  `unimplemented!("PROBE: ...")` and a full per-ability corpus scan did not reach it.
+- Not a reduction returning `Err` instead, which was the other option: an `Err` fails the *whole
+  card*, including abilities that parse, so it would have cost cards that a correct merge keeps.
+- Iteration: 73

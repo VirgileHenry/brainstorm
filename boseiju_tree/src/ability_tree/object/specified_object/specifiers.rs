@@ -27,11 +27,33 @@ impl<T> Specifiers<T>
 where
     T: Specifier + Node + Clone,
 {
+    /// Conjoin two specifier sets.
+    ///
+    /// The two sides are the specifiers written before and after the same noun ("white artifact
+    /// creature you control"), so the result is everything on the left *and* everything on the
+    /// right. `add_factor_specifier` already distributes one factor over any shape, including an
+    /// or-list, so the work is to reduce the right-hand side to factors.
+    ///
+    /// A `Single` is one factor and an `And` is a list of factors, which covers every shape the
+    /// grammar builds on both sides at once — an or-list only ever appears on one side of a noun.
+    /// A disjunction on *both* sides would be a product of two or-lists, which
+    /// `SpecifierOrOfAndList` cannot hold (its outer list caps at three), so that case keeps the
+    /// left-hand reading and drops the right-hand disjunction rather than panicking: it is not
+    /// reachable from any wording in the corpus, and a `#[non_exhaustive]`-style abort in a
+    /// reduction takes down the whole process, not just the card.
     pub fn merge_specifiers(&self, other: Self) -> Self {
         match (self, other) {
             (current, Self::Single(single)) => current.add_factor_specifier(single),
             (Self::Single(single), current) => current.add_factor_specifier(single.clone()),
-            _ => unimplemented!("fuck me"),
+            (current, Self::And(and)) => and
+                .specifiers
+                .iter()
+                .fold(current.clone(), |acc, factor| acc.add_factor_specifier(factor.clone())),
+            (Self::And(and), current) => and
+                .specifiers
+                .iter()
+                .fold(current, |acc, factor| acc.add_factor_specifier(factor.clone())),
+            (current, _) => current.clone(),
         }
     }
 }
