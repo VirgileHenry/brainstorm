@@ -5,28 +5,17 @@ use crate::ability_tree::imperative_list::ImperativeList;
 /// Fixme: doc
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "statement", custom_display)]
 pub enum Statement {
     Imperatives(ImperativeList),
     May(MayAbility),
     ConditionalImperative(ConditionalImperative),
 }
 
-impl crate::Node for Statement {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::Statement
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut abilities = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::Imperatives(ability) => abilities.push(ability as &dyn Node),
-            Self::May(ability) => abilities.push(ability as &dyn Node),
-            Self::ConditionalImperative(ability) => abilities.push(ability as &dyn Node),
-        };
-        abilities
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+impl Statement {
+    /// Called by the derived [`Node::display`].
+    fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         use std::io::Write;
         write!(out, "statement:")?;
         out.push_final_branch()?;
@@ -37,21 +26,6 @@ impl crate::Node for Statement {
         }
         out.pop_branch();
         Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "statement"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for Statement {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::Imperatives(child) => child.span(),
-            Self::May(child) => child.span(),
-            Self::ConditionalImperative(child) => child.span(),
-        }
     }
 }
 

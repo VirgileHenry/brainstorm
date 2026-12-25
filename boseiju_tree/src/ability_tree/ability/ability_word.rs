@@ -12,50 +12,11 @@ use crate::Node;
 #[derive(idris_derive::Idris)]
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "ability word", label = "ability word:", kind = ExpandedAbilityWordIdMarker)]
 pub enum ExpandedAbilityWord {
     Descend(DescendAbilityWord),
     Standalone(StandaloneAbilityWord),
-}
-
-impl crate::Node for ExpandedAbilityWord {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::ExpandedAbilityWordIdMarker
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::Descend(child) => children.push(child as &dyn Node),
-            Self::Standalone(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
-        use std::io::Write;
-        write!(out, "ability word:")?;
-        out.push_final_branch()?;
-        match self {
-            Self::Descend(child) => child.display(out)?,
-            Self::Standalone(child) => child.display(out)?,
-        }
-        out.pop_branch();
-        Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "ability word"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for ExpandedAbilityWord {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::Descend(child) => child.span(),
-            Self::Standalone(child) => child.span(),
-        }
-    }
 }
 
 impl Default for ExpandedAbilityWord {

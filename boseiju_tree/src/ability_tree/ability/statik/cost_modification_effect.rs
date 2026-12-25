@@ -64,54 +64,12 @@ impl Default for CostModificationEffect {
 /// Either an additional cost, a reduction cost or a "set to" cost.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "cost modification", label = "cost modification effect:")]
 pub enum CostModification {
     More(CostModificationCostMore),
     Less(CostModificationCostLess),
     Set(CostModificationCostSet),
-}
-
-impl crate::Node for CostModification {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::CostModification
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::More(child) => children.push(child as &dyn Node),
-            Self::Less(child) => children.push(child as &dyn Node),
-            Self::Set(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
-        use std::io::Write;
-        write!(out, "cost modification effect:")?;
-        out.push_final_branch()?;
-        match self {
-            Self::More(child) => child.display(out)?,
-            Self::Less(child) => child.display(out)?,
-            Self::Set(child) => child.display(out)?,
-        }
-        out.pop_branch();
-        Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "cost modification"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for CostModification {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::More(child) => child.span(),
-            Self::Less(child) => child.span(),
-            Self::Set(child) => child.span(),
-        }
-    }
 }
 
 impl Default for CostModification {

@@ -91,54 +91,12 @@ pub type AddManaPassive = AddMana<crate::ability_tree::quantifier::PassiveQuanti
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "mana to add", label = "mana to add")]
 pub enum ManaToAdd {
     AnyColor(ManaToAddOfAnyColor),
     Symbols(ManaToAddSymbols),
     AnyOneColor(ManaToAddOfAnyOneColor),
-}
-
-impl crate::Node for ManaToAdd {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::ManaToAdd
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::AnyColor(child) => children.push(child as &dyn Node),
-            Self::Symbols(child) => children.push(child as &dyn Node),
-            Self::AnyOneColor(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
-        use std::io::Write;
-        write!(out, "mana to add")?;
-        out.push_final_branch()?;
-        match self {
-            Self::AnyColor(child) => child.display(out)?,
-            Self::Symbols(child) => child.display(out)?,
-            Self::AnyOneColor(child) => child.display(out)?,
-        }
-        out.pop_branch();
-        Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "mana to add"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for ManaToAdd {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::AnyColor(child) => child.span(),
-            Self::Symbols(child) => child.span(),
-            Self::AnyOneColor(child) => child.span(),
-        }
-    }
 }
 
 impl Default for ManaToAdd {

@@ -9,6 +9,8 @@ use crate::ability_tree::object::specified_object::Specifier;
 /// Specifiers for lands.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "land specifier", label = "land specifier:")]
 pub enum LandSpecifier {
     Another(AnotherObjectSpecifier),
     Color(ColorSpecifier),
@@ -18,56 +20,6 @@ pub enum LandSpecifier {
 }
 
 impl Specifier for LandSpecifier {}
-
-impl crate::Node for LandSpecifier {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::LandSpecifier
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::Another(child) => children.push(child as &dyn Node),
-            Self::Color(child) => children.push(child as &dyn Node),
-            Self::Control(child) => children.push(child as &dyn Node),
-            Self::Owner(child) => children.push(child as &dyn Node),
-            Self::Subtype(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
-        use std::io::Write;
-        write!(out, "land specifier:")?;
-        out.push_final_branch()?;
-        match self {
-            Self::Another(child) => child.display(out)?,
-            Self::Color(child) => child.display(out)?,
-            Self::Control(child) => child.display(out)?,
-            Self::Owner(child) => child.display(out)?,
-            Self::Subtype(child) => child.display(out)?,
-        }
-        out.pop_branch();
-        Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "land specifier"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for LandSpecifier {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::Another(child) => child.span(),
-            Self::Color(child) => child.span(),
-            Self::Control(child) => child.span(),
-            Self::Owner(child) => child.span(),
-            Self::Subtype(child) => child.span(),
-        }
-    }
-}
 
 impl Default for LandSpecifier {
     fn default() -> Self {

@@ -9,6 +9,8 @@ use crate::ability_tree::object::specified_object::Specifier;
 /// Specifiers for artifacts.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "artifact specifier", label = "artifact specifier:")]
 pub enum ArtifactSpecifier {
     Another(AnotherObjectSpecifier),
     Color(ColorSpecifier),
@@ -18,56 +20,6 @@ pub enum ArtifactSpecifier {
 }
 
 impl Specifier for ArtifactSpecifier {}
-
-impl crate::Node for ArtifactSpecifier {
-    fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::ArtifactSpecifier
-    }
-
-    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let mut children = arrayvec::ArrayVec::new_const();
-        match self {
-            Self::Another(child) => children.push(child as &dyn Node),
-            Self::Color(child) => children.push(child as &dyn Node),
-            Self::Control(child) => children.push(child as &dyn Node),
-            Self::Owner(child) => children.push(child as &dyn Node),
-            Self::Subtype(child) => children.push(child as &dyn Node),
-        }
-        children
-    }
-
-    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
-        use std::io::Write;
-        write!(out, "artifact specifier:")?;
-        out.push_final_branch()?;
-        match self {
-            Self::Another(child) => child.display(out)?,
-            Self::Color(child) => child.display(out)?,
-            Self::Control(child) => child.display(out)?,
-            Self::Owner(child) => child.display(out)?,
-            Self::Subtype(child) => child.display(out)?,
-        }
-        out.pop_branch();
-        Ok(())
-    }
-
-    fn node_tag(&self) -> &'static str {
-        "artifact specifier"
-    }
-}
-
-#[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for ArtifactSpecifier {
-    fn span(&self) -> boseiju_span::Span {
-        match self {
-            Self::Another(child) => child.span(),
-            Self::Color(child) => child.span(),
-            Self::Control(child) => child.span(),
-            Self::Owner(child) => child.span(),
-            Self::Subtype(child) => child.span(),
-        }
-    }
-}
 
 impl Default for ArtifactSpecifier {
     fn default() -> Self {

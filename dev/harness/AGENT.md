@@ -247,9 +247,24 @@ On a struct every field is a child in declaration order, `span` is skipped, and
 `Box<T>` children are handled; a child whose type can reach back to its own enum
 has to be boxed or the crate fails to compile with a layout cycle.
 
-Five enums and most structs are still hand-written, because their `children` or
-`display` does something the derive does not generate. Leaving one alone is
-fine; what is not fine is adding a *new* node by copying one of them.
+What is still hand-written, and why:
+
+- **13 enums**, because a variant of theirs has named fields rather than one
+  unnamed child — the nine `object/kind/*Kind` enums each have a bare
+  `Permanent { span }`-style variant, and `CounterKind`,
+  `RemovableCounterKind`, `CreatedTokenKind` and `CreatureState` are the same
+  shape. The derive rejects that on purpose: a variant with named fields is a
+  struct node wearing an enum's clothes. Extending the derive to accept a
+  span-only variant would take this group to about four.
+- **254 structs**, which are not a decision so much as unfinished work. The
+  derive supports the struct shape, but nothing has been migrated through it, so
+  that path is **untested**: be the first carefully. Of those, 8 would come out
+  byte-identical, about 50 need a `#[node(label = "...")]` per field, and the
+  rest do something the derive does not generate — `data()`, match-based
+  `children`, or a `display` with `new_line` and extra labels.
+
+Leaving one of those alone is fine. What is not fine is adding a *new* node by
+copying one of them.
 
 ## How to investigate
 
@@ -313,8 +328,13 @@ different trees:
 ```sh
 for i in 1 2 3 4 5 6; do
   cargo run --release --bin debug -- "Wilt" "Destroy target artifact or enchantment."     | md5sum
-done     # two distinct hashes, in no fixed proportion
+done     # two distinct hashes
 ```
+
+How often each one wins varies from card to card — "Soul Warden" is an even
+12/12 over 24 runs, others pick the same tree nineteen times in twenty. So a
+handful of runs can make an ambiguous card look settled: if you are going to
+rely on a tree being stable, run it twenty times, not three.
 
 What this means in practice:
 
