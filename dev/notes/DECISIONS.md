@@ -3042,3 +3042,28 @@ The user seeds this with the decisions already made.
   `Destroy target nonbasic land.` and `Destroy target noncreature artifact.` all parse end to
   end and none did before. Corpus: 7361 -> 7567 cards, 24519 -> 24842 abilities.
 - Iteration: 72
+
+## D-062 · "enchant" takes any specified permanent, not the literal word "creature"
+- Why: `rules/keyword_ability/enchant.rs` was keyed on the literal `CardType::Creature` token
+  and built the whole `PermanentReference` out of nothing — kind, specifiers and all — so
+  "enchant creature" was the only aura subject the grammar had. "enchant land" (85 printings),
+  "enchant creature you control" (47), "enchant permanent" (23), "enchant artifact" (20),
+  "enchant nonland permanent" (6, reached by D-061) and the rest of the tail all died on the
+  noun; some of them are the `Or` group's examples ("enchant creature or land").
+- What: one rule, "enchant <specified permanent>", replacing the literal one. The quantifier is
+  still the implicit "target" CR 702.5b gives an aura, built empty at the end of the keyword the
+  way `deed/draw.rs` builds the elided "you"; the subject is now whatever `SpecifiedPermanent`
+  derived, which covers "creature" as a strict special case of what it covered before.
+- The literal rule was removed rather than left beside the general one: it produced a *different*
+  tree for the same span (a hand-built `CreatureKind::Creature` rather than the one the kind
+  rules build), so keeping both would have made every aura in the corpus print one of two trees
+  at random for no gain. Verified `Enchant creature` still parses before and after.
+- Not covered, and deliberately left: "enchant player" and "enchant opponent" (51 printings).
+  `EnchantKeywordAbility::enchantable_object` is an `object::Permanent`, so a player cannot be
+  the subject at all; widening it is a change to an existing node's child, which is a P-entry,
+  not a D-entry.
+- Evidence: `Enchant land`, `Enchant permanent`, `Enchant artifact`, `Enchant creature you
+  control` and `Enchant nonland permanent` all parse end to end and none did before; `Enchant
+  creature` still parses. Corpus for this fix alone: 7567 -> 7589 cards, 24842 -> 25104
+  abilities.
+- Iteration: 72
