@@ -3604,3 +3604,27 @@ still has to be named.
   your hand." and "return target creature to its owner's hand." are unchanged. Corpus for this fix
   alone: 7963 -> 7977 cards, 25948 -> 25964 abilities, frontier 1489550 -> 1490838.
 - Iteration: 79
+
+## D-077 · "put <card> onto <zone>" is a move with an unsaid source zone
+- Why: "onto the battlefield" is written 1476 times in the corpus ("put it onto the battlefield"
+  alone is 465, "from your hand onto the battlefield" 177), and the grammar only knew "return ...
+  **to** <zone>". Both verbs build the same deed; "onto" is simply how a card written as a *card*
+  rather than as a permanent gets to the battlefield.
+- The decision is what to put in `from`, which `MoveCard` requires. "put it onto the battlefield."
+  does not say where "it" is -- library, hand or graveyard, depending on the sentence before it --
+  so the honest answer is `ZoneReference::Anywhere`, the reference that already means "the text did
+  not say", with an empty span at the verb the way an elided node is located. Inventing a library
+  there would be a guess the text does not support, and the `from` of the sibling "return
+  <permanent> to <zone>" rule is only `TheBattlefield` because a *permanent* is on the battlefield
+  by definition.
+- Two rules, mirroring the two "return" rules exactly: `"put" <card> "onto" <zone>` and `"put"
+  <card> "from" <zone> "onto" <zone>`. The cross spellings ("return ... onto", "put ... to") are
+  not in the corpus and are not written.
+- Evidence: "put it onto the battlefield.", "put target creature card from your graveyard onto the
+  battlefield." and "put it onto the battlefield under your control." (which needs D-076 as well)
+  parse end to end and none did before; "put a +1/+1 counter on target creature." is unchanged, so
+  the `Put` keyword's other use is untouched. Corpus for this fix alone: 7977 -> 7979 cards,
+  25964 -> 25969 abilities, frontier 1490838 -> 1492371 -- few cards, because what the 465 "put it
+  onto the battlefield" abilities mostly sit behind is "search your library for a basic land card,
+  ... , then shuffle.", which still fails at `Basic`.
+- Iteration: 79

@@ -172,6 +172,81 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "put <active card> onto <zone>" is an active move card deed: "put it onto the
+         * battlefield.", "put that card onto the battlefield."
+         *
+         * "onto" is how a card written as a card, rather than as a permanent, is moved to the
+         * battlefield, and the source zone is left unsaid -- "it" may be in a library, a hand or
+         * a graveyard depending on the sentence before it -- so `from` is `Anywhere`, the zone
+         * reference for "the text did not say", located empty at the verb. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::ActionKeyword(intermediate::TensedActionKeyword {
+                    token: intermediate::ActionKeyword::Put {
+                        #[cfg(feature = "spanned_tree")]
+                        span: put_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+                ParserNode::CardActive { card },
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Onto {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _onto_span,
+                })),
+                ParserNode::ZoneReference { zone: to_zone },
+            ] => ParserNode::DeedMoveCardActive { deed } => {
+                Ok(ParserNode::DeedMoveCardActive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        card: card.clone(),
+                        from: boseiju_tree::ability_tree::zone::ZoneReference::Anywhere(
+                            boseiju_tree::ability_tree::zone::Anywhere {
+                                #[cfg(feature = "spanned_tree")]
+                                span: put_span.empty_at_end(),
+                            },
+                        ),
+                        to: to_zone.clone(),
+                        controller: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: put_span.merge(&to_zone.span()),
+                    },
+                })
+            }
+        },
+        /* "put <active card> from <zone> onto <zone>" names the source zone as well:
+         * "put target creature card from your graveyard onto the battlefield." */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::ActionKeyword(intermediate::TensedActionKeyword {
+                    token: intermediate::ActionKeyword::Put {
+                        #[cfg(feature = "spanned_tree")]
+                        span: put_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+                ParserNode::CardActive { card },
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::From {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _from_span,
+                })),
+                ParserNode::ZoneReference { zone: from_zone },
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Onto {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _onto_span,
+                })),
+                ParserNode::ZoneReference { zone: to_zone },
+            ] => ParserNode::DeedMoveCardActive { deed } => {
+                Ok(ParserNode::DeedMoveCardActive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        card: card.clone(),
+                        from: from_zone.clone(),
+                        to: to_zone.clone(),
+                        controller: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: put_span.merge(&to_zone.span()),
+                    },
+                })
+            }
+        },
         /* "<active move card deed> under <player>'s control" says who controls the object once
          * it has moved: "return it to the battlefield under its owner's control.", "return that
          * card to the battlefield under that player's control."
