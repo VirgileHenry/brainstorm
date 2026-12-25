@@ -57,7 +57,19 @@
 //! - `data` — this field is the node's `data()`, not a child.
 //! - `skip` — neither. A field named `span` is skipped without asking.
 
+mod rule;
+
 use quote::quote;
+
+/// A parser rule, with its shape stated once instead of twice. See [`mod@rule`].
+#[proc_macro]
+pub fn rule(stream: proc_macro::TokenStream) -> proc_macro::TokenStream {
+    let parsed = syn::parse_macro_input!(stream as rule::Rule);
+    match rule::expand(parsed) {
+        Ok(tokens) => tokens.into(),
+        Err(error) => error.to_compile_error().into(),
+    }
+}
 
 #[proc_macro_derive(Node, attributes(node))]
 pub fn node_derive(stream: proc_macro::TokenStream) -> proc_macro::TokenStream {

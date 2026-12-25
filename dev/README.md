@@ -14,6 +14,7 @@ dev/
 │   ├── PROMPT_REVIEWER.md     the reviewer's task
 │   ├── run_oracle.sh          full corpus run -> the two error lists + a coverage snapshot
 │   ├── check.sh               the agent's own corpus run: build + the three counts
+│   ├── rule_registration.sh   is every rule module actually consulted?
 │   ├── gate.sh                accept or reject an iteration
 │   ├── loop.sh                the loop
 │   ├── sandbox.sh             bubblewrap jail for the agent
@@ -166,6 +167,29 @@ whenever `cards.jsonl` is newer.
 
 Merge what you want with `git log --stat <your-branch>..<the loop's branch>`,
 then delete the loop's branch.
+
+## The rule-registration check
+
+A rule module has to appear twice: `mod foo;` in its parent and `foo::rules()`
+in that parent's `rules()` list. Miss the second and the module compiles, links,
+type-checks and is never consulted — no warning, no dead-code lint, nothing.
+`AGENT.md` calls it the classic failure and used to ask the reviewer to catch it
+by eye.
+
+`rule_registration.sh` checks it instead. `check.sh` runs it first, before the
+corpus, because it is the one failure a corpus run cannot distinguish from "the
+rule covers a wording nothing uses". The gate rejects on it.
+
+It also reports the reverse trap, which turned out to be larger than anyone
+seems to have noticed: **28 files under `rules/`, 4099 lines and 56 rules
+between them, are not in their parent's `mod` list at all.** Every submodule of
+`rules/imperative/`, most of
+`rules/continuous_effect_kind/object_gains_abilities_rules/`, and
+`rules/keyword_action.rs`. Not being in the module tree, they are not compiled
+and not type-checked, so they have had years to rot. That is reported and does
+not fail the gate — it is a standing fact about the tree, not something an
+iteration broke — but it is worth a decision: revive them or delete them.
+`dev/harness/rule_registration.sh --list` names them.
 
 ## The card-name check
 

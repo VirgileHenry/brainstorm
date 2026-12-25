@@ -96,14 +96,61 @@ you), `mtg_data` (keyword/type vocabulary), `mtg_cardbase` (the corpus),
 
 - `expanded: RuleLhs` — the sequence of node ids this rule consumes, built with
   `RuleLhs::new(&[ParserNode::Foo { .. }.id(), …])`. Ids come from `Idris::id()`
-  on a dummy value, so the payload in those constructors is irrelevant: use
-  `Default::default()` and `#[cfg(feature = "spanned_tree")] span: Default::default()`.
+  on a value, so for a node whose identity does not depend on its payload the
+  payload is irrelevant: `Default::default()` and
+  `#[cfg(feature = "spanned_tree")] span: Default::default()`. For a lexer token
+  it **does** depend on the payload — `Dot` and `Comma` are both
+  `Token::ControlFlow` and have different ids — so a rule generated over a list
+  of kinds needs the real value there.
 - `merged: usize` — the id of the node the rule produces, same `.id()` trick.
 - `reduction: fn(&[ParserNode]) -> Result<ParserNode, &'static str>` — matches
   the consumed nodes again, by pattern, and builds the result. The arm must
   mirror `expanded` exactly; the fallback is
   `_ => Err("Provided tokens do not match rule definition")`.
 - `creation_loc: ParserRuleDeclarationLocation::here()` — always this.
+
+### Write new rules with `rule!`
+
+`expanded` and `reduction` say the same thing twice — one constructs where the
+other binds — and nothing checks that they agree. When they disagree the rule
+matches a sequence its reduction then rejects, and **a reduction that returns
+`Err` fails the whole card**, not just that derivation. `rule!` takes the shape
+once and generates both:
+
+```rust
+use boseiju_derive::rule;
+
+rule! {
+    [
+        ParserNode::LexerToken(Token::KeywordAction(Tensed {
+            keyword_action: mtg_data::KeywordAction::Search,
+            tense,
+            #[cfg(feature = "spanned_tree")]
+            span,
+        })),
+        ParserNode::ZoneReference { zone },
+    ] => ParserNode::DeedSearchActive { deed } => {
+        Ok(ParserNode::DeedSearchActive { deed: /* built from zone */ })
+    }
+}
+```
+
+Read the list as patterns. Every binding becomes `Default::default()` on the id
+side and stays a binding in the reduction; concrete values like
+`keyword_action: KeywordAction::Search` are kept, because that is what decides
+which id the rule is keyed on. `#[cfg(feature = "spanned_tree")]` on a field
+carries to both sides, so one spelling compiles in both configurations. The
+`_ => Err(...)` fallback and `creation_loc` are generated.
+
+Two things it will not do. `..` is rejected — the id side would have to name the
+fields it stands for and the macro cannot know them, so write `field_name` on
+its own, which becomes `Default::default()`. And when the id depends on a value
+the pattern only binds, as in a rule generated over every counter or every zone,
+write that element as `<pattern> = <expression>`; `rules/zone.rs` does this and
+is the model to copy.
+
+Rules written the old way still work and most of the tree is still written that
+way. Use `rule!` for new ones.
 
 Under the `spanned_tree` feature every node also carries a `Span`, merged from
 its parts (`a.span().merge(b_span)`, or `span.empty_at_start()` for an implicit
@@ -117,10 +164,18 @@ crates alone to check the feature-off arms too.
 
 **A new rule module must be registered in two places**: `mod foo;` plus an entry
 in the parent's `rules()` list. Missing the second is the classic failure — the
-module compiles, the rules are never consulted, and nothing happens. Check both
-lists when a rule you added seems to do nothing, and remember the reverse trap:
-a file under `rules/` that is *not* in its parent's `mod` list is dead code, so a
-grep hit there is not proof the rule is live.
+module compiles, the rules are never consulted, and nothing happens.
+
+You do not have to remember this. `dev/harness/rule_registration.sh` checks it,
+`check.sh` runs it first, and the gate rejects an iteration that gets it wrong.
+
+The reverse trap is still yours to watch: **28 files under `rules/`, 4099 lines
+and 56 rules between them, are not in their parent's `mod` list at all** — every
+submodule of `rules/imperative/`, most of
+`rules/continuous_effect_kind/object_gains_abilities_rules/`, and
+`rules/keyword_action.rs`. They are not compiled, so they are not even
+type-checked, and a grep hit in one of them is not proof of anything. The
+registration check prints the count; `--list` names them.
 
 ## Changing the tree
 

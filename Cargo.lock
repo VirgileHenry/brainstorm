@@ -114,6 +114,7 @@ name = "boseiju_parser"
 version = "0.0.1"
 dependencies = [
  "arrayvec",
+ "boseiju_derive",
  "boseiju_lexer",
  "boseiju_span",
  "boseiju_tree",

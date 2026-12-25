@@ -45,6 +45,12 @@ CARGO_TARGET_DIR=target/no-spans \
   cargo build --release --quiet -p boseiju_parser -p boseiju_lexer -p boseiju_tree \
   || fail "build failed without the spanned_tree feature"
 
+# A rule module that is not in its parent's rules() list compiles, links and
+# does nothing. AGENT.md calls that "the classic failure" and asked the reviewer
+# to catch it by eye; a script catches it in a second and never gets tired.
+$H/rule_registration.sh > "$S/rule_registration.txt" 2>&1 \
+  || fail "a rule module is compiled and never consulted: $(grep -m1 'NOT CONSULTED' "$S/rule_registration.txt")"
+
 added=$(git diff "$base" -- "${SRC[@]}" | grep '^+[^+]' || true)
 if grep -qF -e 'todo!' -e 'unimplemented!' -e '#[ignore]' <<<"$added"; then
   fail "new todo!/unimplemented!/#[ignore]"

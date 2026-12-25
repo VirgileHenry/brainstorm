@@ -78,6 +78,24 @@ fi
 echo "ok"
 echo
 
+# Before the corpus, because this is the one failure a corpus run cannot see: a
+# rule module absent from its parent's rules() list contributes nothing, and the
+# numbers below would simply not move.
+echo -n "rule registration ... "
+if registration=$(dev/harness/rule_registration.sh 2>&1); then
+  echo "ok"
+  grep -q 'not in the module tree' <<<"$registration" && sed 's/^/  /' <<<"$registration"
+else
+  echo "FAILED"
+  echo
+  sed 's/^/  /' <<<"$registration"
+  echo
+  echo "  The gate rejects this. A module missing from its parent's rules() list is"
+  echo "  compiled and never consulted, so your rule is simply not in the grammar."
+  exit 1
+fi
+echo
+
 base_count=$(cat "$S/baseline_count.txt" 2>/dev/null || echo "")
 base_abilities=$(cat "$S/baseline_abilities.txt" 2>/dev/null || echo "")
 base_frontier=$(cat "$S/baseline_frontier.txt" 2>/dev/null || echo "")
