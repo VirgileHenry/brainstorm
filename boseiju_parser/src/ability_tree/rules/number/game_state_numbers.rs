@@ -91,4 +91,155 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
+    .chain(object_characteristic_rules())
+}
+
+/// The characteristic an "equal to its <characteristic>" phrase reads, mapped from the card
+/// property token that actually arrived.
+///
+/// A [`ParserRule::reduction`] is a plain `fn` pointer and so cannot close over the
+/// characteristic its rule was generated for; `expanded` has already gated which token can
+/// reach here, so matching it again is the same trick `deed/deal_damages.rs` uses for its
+/// damage kind.
+fn counted_characteristic(
+    property: &intermediate::CardProperty,
+) -> Result<number::game_state_number::ObjectCharacteristicKind, &'static str> {
+    use intermediate::CardProperty;
+    use number::game_state_number::ObjectCharacteristicKind as Characteristic;
+
+    match property {
+        CardProperty::Loyalty { .. } => Ok(Characteristic::Loyalty {
+            #[cfg(feature = "spanned_tree")]
+            span: property.span(),
+        }),
+        CardProperty::ManaValue { .. } => Ok(Characteristic::ManaValue {
+            #[cfg(feature = "spanned_tree")]
+            span: property.span(),
+        }),
+        CardProperty::Power { .. } => Ok(Characteristic::Power {
+            #[cfg(feature = "spanned_tree")]
+            span: property.span(),
+        }),
+        CardProperty::Toughness { .. } => Ok(Characteristic::Toughness {
+            #[cfg(feature = "spanned_tree")]
+            span: property.span(),
+        }),
+        _ => Err("Provided tokens do not match rule definition"),
+    }
+}
+
+/// "its power", "that creature's mana value": a numeric characteristic of a single object.
+///
+/// The rules are generated over the four card properties that *are* an amount, not over
+/// [`intermediate::CardProperty`] as a whole: "equal to its name" is not a number, and a rule
+/// that accepted every card property here would read one as one. Note that
+/// `CardProperty::ManaValue` is also the lexer's token for "mana cost", which is correct for
+/// this slot, as "equal to its mana cost" is the old wording of the same number.
+fn object_characteristic_rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
+    [
+        intermediate::CardProperty::Loyalty {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::CardProperty::ManaValue {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::CardProperty::Power {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::CardProperty::Toughness {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+    ]
+    .into_iter()
+    .flat_map(|characteristic| {
+        [
+            /* "its <characteristic>" is the characteristic of a previously mentionned object, as
+             * in "it deals damage equal to its power to target creature". "its" names no object
+             * of its own, so the object it belongs to is a previously mentionned one spanning
+             * the possessive itself, exactly as the "its controller" rule in `player.rs`. */
+            ParserRule {
+                expanded: RuleLhs::new(&[
+                    ParserNode::LexerToken(Token::EnglishPossessive(intermediate::EnglishPossessive::Its {
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    }))
+                    .id(),
+                    ParserNode::LexerToken(Token::CardProperty(characteristic)).id(),
+                ]),
+                merged: ParserNode::GameStateNumber {
+                    number: Default::default(),
+                }
+                .id(),
+                reduction: |nodes: &[ParserNode]| match &nodes {
+                    &[
+                        ParserNode::LexerToken(Token::EnglishPossessive(intermediate::EnglishPossessive::Its {
+                            #[cfg(feature = "spanned_tree")]
+                                span: its_span,
+                        })),
+                        ParserNode::LexerToken(Token::CardProperty(characteristic)),
+                    ] => Ok(ParserNode::GameStateNumber {
+                        number: number::GameStateNumber::ObjectCharacteristic(
+                            number::game_state_number::ObjectCharacteristicValue {
+                                object: Box::new(boseiju_tree::ability_tree::object::Permanent::PreviouslyMentionned(
+                                    boseiju_tree::ability_tree::object::PreviouslyMentionned {
+                                        #[cfg(feature = "spanned_tree")]
+                                        span: *its_span,
+                                    },
+                                )),
+                                characteristic: counted_characteristic(characteristic)?,
+                                #[cfg(feature = "spanned_tree")]
+                                span: its_span.merge(&characteristic.span()),
+                            },
+                        ),
+                    }),
+                    _ => Err("Provided tokens do not match rule definition"),
+                },
+                creation_loc: ParserRuleDeclarationLocation::here(),
+            },
+            /* "<permanent active>'s <characteristic>" names the object outright, as in "it deals
+             * damage equal to that creature's power". The possessive "'s" lexes as
+             * `AmbiguousToken::ApostropheS`, as the "<object>'s controller" rule already spells. */
+            ParserRule {
+                expanded: RuleLhs::new(&[
+                    ParserNode::PermanentActive {
+                        permanent: Default::default(),
+                    }
+                    .id(),
+                    ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::ApostropheS {
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    }))
+                    .id(),
+                    ParserNode::LexerToken(Token::CardProperty(characteristic)).id(),
+                ]),
+                merged: ParserNode::GameStateNumber {
+                    number: Default::default(),
+                }
+                .id(),
+                reduction: |nodes: &[ParserNode]| match &nodes {
+                    &[
+                        ParserNode::PermanentActive { permanent },
+                        ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::ApostropheS { .. })),
+                        ParserNode::LexerToken(Token::CardProperty(characteristic)),
+                    ] => Ok(ParserNode::GameStateNumber {
+                        number: number::GameStateNumber::ObjectCharacteristic(
+                            number::game_state_number::ObjectCharacteristicValue {
+                                object: Box::new(permanent.clone()),
+                                characteristic: counted_characteristic(characteristic)?,
+                                #[cfg(feature = "spanned_tree")]
+                                span: permanent.span().merge(&characteristic.span()),
+                            },
+                        ),
+                    }),
+                    _ => Err("Provided tokens do not match rule definition"),
+                },
+                creation_loc: ParserRuleDeclarationLocation::here(),
+            },
+        ]
+        .into_iter()
+    })
 }

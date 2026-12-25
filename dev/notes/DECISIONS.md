@@ -2201,4 +2201,8 @@ The user seeds this with the decisions already made.
   `Destroy target creature with power 4 or greater.`,
   `Target player loses 2 life.`, `Draw a card for each creature you control.` or
   `{T}: Add {G}.`. Both feature configurations build.
-- Iteration: 58
+- Iteration: 58, re-landed unchanged in 59 (iteration 58 was rejected because the
+  gate's reviewer ran out of turns, not for anything in the diff; the two new
+  node files, the `GameStateNumber` variant and the two `NodeKind` entries are
+  the same, and the rules live in `rules/number/game_state_numbers.rs` beside the
+  "the number of …" rules D-040 put there, since both produce `GameStateNumber`).
