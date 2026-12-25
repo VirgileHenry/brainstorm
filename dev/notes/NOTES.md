@@ -864,3 +864,104 @@ its own entry is above.
 ## Iteration 31 · REJECTED: reviewer: Error: Reached max turns (30)
 Iteration 31's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 32
+- Fixed: two root causes, as two commits.
+  1. **the "<keyword> <cost>" keyword abilities had no rule** — error group
+     `` `…::mana_symbol::ManaSymbol` `` (441 cards), the handover's target.
+     Twenty-four of them (aura swap, buyback, embalm, emerge, entwine,
+     eternalize, evoke, foretell, fortify, level up, madness, miracle,
+     multikicker, mutate, overload, prowl, recover, replicate, scavenge,
+     spectacle, squad, transfigure, transmute, unearth) reduced to a bare
+     `KeywordAbility` and then had nowhere to put the cost. One new tree node
+     `keyword_ability::CostKeywordAbility { keyword_ability, cost }` +
+     `ExpandedKeywordAbility::Cost` + `KeywordAbilityNodeKind::Cost` (all
+     appended last), and one rule per keyword in
+     `rules/keyword_ability/cost.rs` sharing one reduction. See **D-017**; it
+     is D-016's argument moved from numbers to costs. The child is a
+     `ParserNode::Cost`, not a `ManaCost`, because every existing cost-taking
+     keyword module takes `Cost` and `rules/cost/cost_grouping.rs` already
+     derives it from a bare mana cost. Verified: all twenty-four parse with
+     their cost (two debug runs of twelve keyword lines each), the real card
+     **Dregscape Zombie** ("Unearth {B} (…)") now parses end to end, and a
+     twelve-line card of the keywords that already had cost modules (ward,
+     equip, kicker, flashback, cycling, morph, bestow, dash, surge, ninjutsu,
+     echo, outlast) still parses, each to its own node and unambiguously.
+  2. **"add <number> mana of any (one) color" had no live rule** — the other
+     half of error group `NumberLiteral` (493 cards, still the largest), and
+     the half iteration 31 had fixed before being reverted. 625 printings say
+     "add <n> mana of any color", 91 say "any **one** color". Ported the "any
+     color" rule out of the dead `rules/imperative/add_mana_rules.rs` into
+     `rules/deed/add_mana.rs`, which owns `ManaToAdd` today — the target node
+     `ManaToAddOfAnyColor` already existed and was simply unreachable. Added
+     `ManaToAddOfAnyOneColor` + `ManaToAdd::AnyOneColor` +
+     `NodeKind::ManaToAddOfAnyOneColor` for the other wording rather than
+     collapsing the two, because the single-color restriction is real; see
+     **D-018**. Verified: "{T}: Add one mana of any color." and "{T}: Add three
+     mana of any one color." parse end to end, and so does the whole of **Birds
+     of Paradise**; "{T}: Add {G}." and "{T}: Add {W} or {B}." still parse.
+  Both feature configurations build; `cargo fmt --check` is clean on every file
+  I touched.
+- Tried, didn't work: nothing was written and reverted. Two things were
+  deliberately left out of scope: the em-dash wordings of the same keywords
+  ("evoke—exile a creature", "buyback—sacrifice a land",
+  "eternalize—{2}{w}{w}, exile two cards" — about 25 printings), which need the
+  em dash handled first and would not match a `<keyword> <cost>` rule; and the
+  "where X is <definition>" clause that "{T}: Add X mana of any one color,
+  where X is …" now reaches.
+- Learned about the codebase:
+  - **A rejected iteration's DECISIONS entry survives but its code does not.**
+    D-016 describes the `NumericKeywordAbility` work in full detail — and
+    `rules/keyword_ability/numeric.rs` does not exist, because iteration 31 was
+    rejected for `reviewer: Error: Reached max turns (30)` and reverted. So
+    DECISIONS.md can describe code that is not in the tree. Check the `mod`
+    list before trusting a D-entry's past tense: the first thing I did was
+    `ls rules/keyword_ability/`, and `numeric.rs` was not there.
+  - **That rejection reason is a diff-size signal.** The reviewer ran out of
+    turns on a diff of one node plus sixteen rules plus a ported module. I kept
+    this session to two commits and resisted re-doing D-016 on top of them for
+    that reason.
+  - `cargo run --bin debug` is allow-listed *exactly* as written — adding
+    `--quiet` makes the harness refuse it. And the card name is replaced by `~`
+    in the oracle text, so a one-letter test name like "T" turns "{T}:" into
+    "{~}:" and the lex fails; use a multi-word fake name.
+  - `MAX_CHILDREN_PER_NODE` is 12 and `AbilityTree` holds its abilities as
+    children, so a synthetic test card of more than twelve ability lines panics
+    in `arrayvec::push` rather than failing to parse. Split long probe cards.
+- Next iteration should: **re-do the half of D-016 that was reverted** — the
+  `<keyword> <number>` keyword abilities. `NumberLiteral` (493 cards) is still
+  the largest group precisely because of them, and this session only fixed its
+  other half: verified just now, "Modular 1" →
+  `Unexpected token at position 8: "NumberLiteral"`, expecting only
+  `AbilityTree requiring "Dot", "NewLine"` and
+  `MultipleKeywordAbilities requiring "Comma"`.
+  **D-016 already specifies the whole design** — read it, it is the
+  reasoned-out plan, not a record of work still present. In short: one tree
+  node `keyword_ability::NumericKeywordAbility { keyword_ability, amount }`
+  holding a `boseiju_lexer::terminal::StandaloneKeywordAbility` next to a
+  `Number`, plus `ExpandedKeywordAbility::Numeric` and
+  `KeywordAbilityNodeKind::Numeric`, both appended **last**; then one rule per
+  keyword in a new `rules/keyword_ability/numeric.rs`, sharing one reduction.
+  **`rules/keyword_ability/cost.rs`, added this session, is now the model to
+  copy**: it is that exact shape one step over, and the reduction differs only
+  in reading a `ParserNode::Number` where cost.rs reads a `ParserNode::Cost`.
+  Copy its `const` keyword list idiom, its comment explaining why there is one
+  rule per keyword, and its `super::standalone::keyword_to_abilities` trick for
+  getting the keyword back out of the consumed token.
+  The keyword list from D-016, re-checked against the `mod` list of
+  `rules/keyword_ability.rs` this session and still correct: modular, dredge,
+  toxic, soulshift, fading, graft, devour, afflict, amplify, poisonous,
+  casualty, absorb, frenzy, tribute, hideaway, saddle. Rampage, crew,
+  annihilator, vanishing, afterlife, bloodthirst, bushido, reinforce, renown
+  and ripple own modules already and must stay out of the list — a second rule
+  over `<that keyword> <number>` would give those cards two complete parses and
+  drop the parsed count, which is a gate rejection.
+  Register the module in **both** places (`mod numeric;` and the `rules()`
+  list), and keep the diff to that one commit: the group after it is `Become`
+  (487 cards, "whenever this creature becomes the target of …", "this artifact
+  becomes a 3/6 Golem artifact creature until end of turn"), which is a much
+  bigger piece of grammar and deserves its own session.
+
+## Iteration 32 · REJECTED: reviewer: Error: Reached max turns (30)
+Iteration 32's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.

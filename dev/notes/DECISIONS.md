@@ -803,3 +803,123 @@ The user seeds this with the decisions already made.
   keywords that already had a numeric rule are untouched and unambiguous:
   "Rampage 1" and "Crew 2" still parse to their own nodes.
 - Iteration: 31
+
+## D-017 · one `CostKeywordAbility` node for every "<keyword> <cost>" keyword
+- Why: error group
+  `` `boseiju_lexer::token::terminal::mtg_data_as_token::mana_symbol::ManaSymbol` ``
+  (441 cards) is, for its five listed examples and most of the group, one
+  shape: a keyword ability whose whole parameter is a cost written right after
+  it — "madness {1}{b}", "squad {3}", "overload {1}{r}", "multikicker {w/u}",
+  "level up {u}". The keyword reduced to a `KeywordAbility` on its own and the
+  cost had nowhere to attach, which is exactly the failure "modular 2" had
+  before **D-016**.
+  This is the same argument as D-016, one step over from numbers to costs, and
+  the same answer: **one** node,
+  `keyword_ability::CostKeywordAbility { keyword_ability, cost }`, holding the
+  keyword as a `boseiju_lexer::terminal::StandaloneKeywordAbility` next to a
+  `cost::Cost`, plus `ExpandedKeywordAbility::Cost` and
+  `KeywordAbilityNodeKind::Cost`. Twenty-four clones of
+  `KickerKeywordAbility` — a struct whose only field is a `Cost` — would be
+  about 2 500 lines of boilerplate saying nothing the keyword's own name does
+  not already say. The precedent inside the tree is
+  `ExpandedKeywordAbility::Standalone`, which likewise holds the lexer's
+  keyword enum rather than having one node per parameterless keyword; the new
+  node reuses the same `TreeNodeDummyTerminal` trick for its keyword child, so
+  a `Node`-trait consumer sees what it already sees under `Standalone`, with
+  the cost as a second child.
+  Four consequences, mirroring D-016's:
+  - **the child is a `Cost`, not a `ManaCost`.** Every existing cost-taking
+    keyword module (kicker, equip, flashback, ward, …) takes
+    `ParserNode::Cost`, and `rules/cost/cost_grouping.rs` already derives it
+    from a bare mana cost as well as from "pay 2 life" and from
+    comma-separated composites. Taking `Cost` follows the house pattern and
+    costs nothing.
+  - **the existing per-keyword cost nodes are left exactly as they are.**
+    Folding `KickerKeywordAbility` and friends into the new node is
+    subtractive, so it is the user's call. The two shapes coexist, and
+    `rules/keyword_ability/cost.rs` documents in its doc comment that the
+    twenty keywords owning a module of their own (bestow, blitz, cleave,
+    cycling, dash, disguise, echo, equip, flashback, freerunning, kicker,
+    megamorph, morph, ninjutsu, outlast, prototype, reconfigure, surge, ward,
+    warp) are deliberately absent from its list — a second rule over
+    `<that keyword> <cost>` would give those cards two complete parses and
+    turn passing cards into `AmbiguousCandidates`.
+  - **the list of cost keywords lives in the parser, as a `const`.**
+    `mtg_data::KeywordAbility` carries no "takes a cost" metadata and
+    `mtg_data` is read-only (P-002), so the set has to be written down
+    somewhere. It is vocabulary, like `StandaloneKeywordAbility::all()`: no
+    card name appears, and each rule applies to every card carrying its
+    keyword.
+  - **one rule per keyword, not one rule for all of them**, for the Earley
+    reason spelled out in D-016: `intermediate::KeywordAbility` reports its
+    `mtg_data::KeywordAbility`'s `Idris::id()`, so each keyword is a distinct
+    terminal. The twenty-four rules share one `reduction`, which reads the
+    keyword back out of the token it consumed and maps it through the existing
+    `standalone::keyword_to_abilities`, so the `mtg_data` -> `terminal`
+    mapping is not duplicated.
+  The em-dash wordings of the same keywords — "evoke—exile a creature",
+  "buyback—sacrifice a land", "eternalize—{2}{w}{w}, exile two cards" — are a
+  different shape and deliberately out of scope; they are a minority (about 25
+  printings) and need the em dash handled first.
+  Both new variants are appended **last** in their enum, so no existing
+  exported id moves.
+- Evidence: before the change "Madness {1}{R}" ->
+  `Unexpected token at position 8: "…::ManaSymbol"`, expecting only
+  `MultipleKeywordAbilities requiring "Comma"` and
+  `AbilityTree requiring "Dot", "NewLine"`. After it, all twenty-four keywords
+  parse with their cost — checked in two debug runs of twelve keyword lines
+  each, both `Parsing successefull: true` — and the real card **Dregscape
+  Zombie** ("Unearth {B} (…)"), whose whole oracle text is that one line, now
+  parses end to end. The keywords that already had a cost rule are untouched
+  and unambiguous: a twelve-line card of "Ward {3} / Equip {2} / Kicker {1}{R}
+  / Flashback {4}{G}{G}{G} / Cycling {2} / Morph {2}{U}{U} / Bestow {5}{W} /
+  Dash {1}{R} / Surge {2}{R} / Ninjutsu {1}{B} / Echo {2}{W} / Outlast {1}{W}"
+  still parses, each to its own node.
+- Iteration: 32
+
+## D-018 · "<number> mana of any (one) color" is two nodes, not one
+- Why: error group `NumberLiteral` (493 cards, the largest) has a second half
+  besides the keyword abilities of D-016: "add one mana of any color" and its
+  relatives. 625 printings say "add <n> mana of any color" and 91 say
+  "add <n> mana of any **one** color"; neither had a live rule, so both died
+  on the number right after "add". `ManaToAdd` could only be a list of mana
+  symbols, which is why "{T}: Add {G}." parsed and "{T}: Add one mana of any
+  color." did not.
+  `deed::add_mana::ManaToAddOfAnyColor { amount }` and
+  `NodeKind::ManaToAddOfAnyColor` already existed, unreachable: the only rule
+  that ever built them sits in the dead `rules/imperative/add_mana_rules.rs`,
+  written against the pre-rename `boseiju_tree::ability_tree::imperative::*`
+  types and the misspelled `EnglishPreprosition` token, so it cannot even
+  compile. The fix is to port it into `rules/deed/add_mana.rs`, which owns
+  `ManaToAdd` today — no tree change needed for that half.
+  The "any one color" half does need one, and the point of this entry is why it
+  is a **second node** rather than the same one:
+  - the restriction is real and is the whole reason the wording differs. "Add
+    three mana of any one color" gives three mana of a single color; the
+    colorless-filter and Cavern-of-Souls-style cards that say it would be
+    misread as free-choice-per-mana if both wordings collapsed into
+    `ManaToAddOfAnyColor`. Squeezing the second meaning into the first node
+    would lose that silently, which is exactly what the guide warns against.
+  - so: a new node `deed::add_mana::ManaToAddOfAnyOneColor { amount }`, a new
+    `ManaToAdd::AnyOneColor` variant and a new `NodeKind::ManaToAddOfAnyOneColor`,
+    all three appended **last** in their enum so no already exported id moves.
+    The node is a twin of `ManaToAddOfAnyColor` — same single `amount` child,
+    same `node_tag` — which is the cheapest shape that keeps the distinction.
+  - the two rules can never both match: "one" lexes as
+    `Number(NumberLiteral { num: 1 })`, the same terminal as the amount, so the
+    second rule is the first with an extra `Number` between "any" and "color".
+    An input matching one cannot match the other, so no card gains a second
+    parse.
+- Evidence: before the change "{T}: Add one mana of any color." ->
+  `Unexpected token at position 9: "NumberLiteral"`, expecting only
+  `ManaToAdd requiring "…::ManaSymbol"`. After it, both
+  "{T}: Add one mana of any color." and "{T}: Add three mana of any one color."
+  parse end to end, to `mana of any color: amount: 1` and
+  `mana of any one color: amount: 3` respectively, and so does the whole of
+  **Birds of Paradise** ("Flying\n{T}: Add one mana of any color."). The
+  symbol forms are unaffected and unambiguous: "{T}: Add {G}." and
+  "{T}: Add {W} or {B}." still parse. The X form,
+  "{T}: Add X mana of any one color, where X is …", now reaches the `Where`
+  token instead of dying on the number — the next blocker for those cards is
+  the "where X is <definition>" clause, not this rule.
+- Iteration: 32
