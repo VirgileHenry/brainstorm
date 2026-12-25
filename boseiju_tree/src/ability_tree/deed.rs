@@ -13,6 +13,7 @@ pub mod discard;
 pub mod draw;
 pub mod etb;
 pub mod gain_life;
+pub mod investigate;
 pub mod look_at;
 pub mod lose_life;
 pub mod mill;
@@ -75,6 +76,7 @@ where
     BecomesBlocked(becomes_blocked::BecomesBlocked<F::Quantifier>),
     Scry(scry::Scry<F::Quantifier>),
     Surveil(surveil::Surveil<F::Quantifier>),
+    Investigate(investigate::Investigate<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -117,6 +119,7 @@ where
             Self::BecomesBlocked(child) => children.push(child as &dyn Node),
             Self::Scry(child) => children.push(child as &dyn Node),
             Self::Surveil(child) => children.push(child as &dyn Node),
+            Self::Investigate(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -155,6 +158,7 @@ where
             Self::BecomesBlocked(child) => child.display(out)?,
             Self::Scry(child) => child.display(out)?,
             Self::Surveil(child) => child.display(out)?,
+            Self::Investigate(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -201,6 +205,7 @@ where
             Self::BecomesBlocked(child) => child.span(),
             Self::Scry(child) => child.span(),
             Self::Surveil(child) => child.span(),
+            Self::Investigate(child) => child.span(),
         }
     }
 }

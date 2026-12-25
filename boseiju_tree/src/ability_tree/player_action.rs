@@ -34,6 +34,7 @@ pub enum PlayerAction {
     Mill(crate::ability_tree::deed::mill::MillActive),
     Scry(crate::ability_tree::deed::scry::ScryActive),
     Surveil(crate::ability_tree::deed::surveil::SurveilActive),
+    Investigate(crate::ability_tree::deed::investigate::InvestigateActive),
 }
 
 impl Default for PlayerAction {

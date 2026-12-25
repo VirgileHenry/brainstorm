@@ -2782,3 +2782,32 @@ The user seeds this with the decisions already made.
   permanents" and "whenever another creature you control enters, you gain 1
   life" still parse.
 - Iteration: 68
+
+## D-055 · investigate is a deed of its own, shaped like scry without the amount
+- Why: `Investigate` was 78 cards / 47 sampled abilities failing at character 0
+  on the keyword itself, with no rule at all — the same shape D-050 found for
+  scry and surveil. CR 701.33 makes it "create a Clue token": one token, no
+  number, so the deed is a player and nothing else.
+  Sampling the group, the corpus writes it bare on 60 abilities
+  ("investigate.", "{4}, {T}: investigate.", "creatures you control get +2/+1
+  until end of turn. investigate.") against 5 for "investigate twice", 2 for
+  "investigate X times", 2 for "investigates", and single cards for
+  "investigate three times", "investigate an additional time" and "investigate
+  once for each …". The repetition wordings modify the whole deed rather than
+  naming a quantity inside it — "investigate twice" creates two Clues the way
+  doing the deed twice would — so they are left to a repetition rule and the
+  node deliberately has no amount child to put them in.
+- What: `deed::investigate::Investigate<Q>` in `boseiju_tree` (hand-written for
+  the reason D-050 gives: generic over the quantifier, and its `NodeKind` is
+  the nested `DeedKind(DeedNodeKind::Investigate)` that `#[node(kind = ...)]`
+  cannot express), one `Deed` variant with its three match arms, one
+  `DeedNodeKind` variant and one `PlayerAction` variant, all appended last so
+  no existing id moves. In the parser, `rules/deed/investigate.rs` carries
+  scry's five rules with the `Number` taken out, plus the four registrations
+  D-050 enumerates: `deed.rs`'s `mod` line and `rules()` list,
+  `active_deeds.rs`, `passive_deeds.rs` and `player_action.rs`.
+- Evidence: `Investigate.`, `{4}, {T}: Investigate.` and `Target player
+  investigates.` all parse end to end and none did before; `Create a Treasure
+  token.` still parses. Over the corpus this fix alone is +38 cards and +59
+  abilities.
+- Iteration: 68

@@ -132,6 +132,10 @@ pub enum ParserNode {
     DeedRevealPassive { deed: deed::reveal::RevealPassive },
     DeedSacrificeActive { deed: deed::sacrifice::SacrificeActive },
     DeedSacrificePassive { deed: deed::sacrifice::SacrificePassive },
+    DeedInvestigateActive { deed: deed::investigate::InvestigateActive },
+    DeedInvestigatePassive {
+        deed: deed::investigate::InvestigatePassive,
+    },
     DeedScryActive { deed: deed::scry::ScryActive },
     DeedScryPassive { deed: deed::scry::ScryPassive },
     DeedSearchActive { deed: deed::search::SearchActive },
