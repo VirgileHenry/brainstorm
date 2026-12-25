@@ -110,6 +110,7 @@ impl CardType {
             Self::Scheme,
             Self::Sorcery,
             Self::Vanguard,
-        ].into_iter()
+        ]
+        .into_iter()
     }
 }

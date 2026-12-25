@@ -1,5 +1,6 @@
 Absorb
 Affinity
+Affinitycycling
 Afflict
 Afterlife
 Aftermath
@@ -15,6 +16,7 @@ Banding
 Bargain
 Basic landcycling
 Battle Cry
+Beam me up
 Bestow
 Blitz
 Bloodthirst
@@ -95,6 +97,7 @@ Fuse
 Gift
 Graft
 Gravestorm
+Halflingcycling
 Harmonize
 Haste
 Haunt
@@ -191,14 +194,16 @@ Split second
 Spree
 Squad
 Station
+Storied
 Storm
 Sunburst
 Surge
 Suspend
 Swampcycling
 Swampwalk
+Teamwork
 Tiered
-To Solve
+To solve
 Toxic
 Training
 Trample

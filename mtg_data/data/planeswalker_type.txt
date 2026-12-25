@@ -3,6 +3,7 @@ Ajani
 Aminatou
 Angrath
 Arlinn
+Arzakon
 Ashiok
 B.O.B.
 Bahamut
@@ -22,14 +23,18 @@ Domri
 Dovin
 Duck
 Dungeon
+Dyfed
 Ellywick
 Elminster
 Elspeth
 Ersta
 Estrid
+Explainer
+Feroz
 Freyalise
 Garruk
 Gideon
+Greensleeves
 Grist
 Guff
 Huatli
@@ -65,6 +70,7 @@ Saheeli
 Samut
 Sarkhan
 Serra
+Sifa
 Sivitri
 Sorin
 Svega
@@ -74,6 +80,7 @@ Tasha
 Teferi
 Teyo
 Tezzeret
+Thomil
 Tibalt
 Tyvar
 Ugin
@@ -85,6 +92,7 @@ Vronos
 Wanderer
 Will
 Windgrace
+Worzel
 Wrenn
 Xenagos
 Yanggu

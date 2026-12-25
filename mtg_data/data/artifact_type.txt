@@ -3,6 +3,7 @@ Blood
 Bobblehead
 Book
 Clue
+Communicator
 Contraption
 Equipment
 Food

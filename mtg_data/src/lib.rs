@@ -18,6 +18,7 @@ mod mana_cost;
 mod planeswalker_type;
 mod spell_type;
 mod supertype;
+mod watermark;
 
 pub use ability_word::*;
 pub use artifact_type::*;
@@ -37,3 +38,4 @@ pub use mana_cost::*;
 pub use planeswalker_type::*;
 pub use spell_type::*;
 pub use supertype::*;
+pub use watermark::*;

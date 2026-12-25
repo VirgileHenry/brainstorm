@@ -62,6 +62,7 @@ impl Supertype {
             Self::Snow,
             Self::Token,
             Self::World,
-        ].into_iter()
+        ]
+        .into_iter()
     }
 }

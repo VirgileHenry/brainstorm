@@ -36,8 +36,6 @@ impl std::fmt::Display for BattleType {
 
 impl BattleType {
     pub fn all() -> impl Iterator<Item = Self> {
-        [
-            Self::Siege,
-        ].into_iter()
+        [Self::Siege].into_iter()
     }
 }

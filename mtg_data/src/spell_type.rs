@@ -58,6 +58,7 @@ impl SpellType {
             Self::Lesson,
             Self::Omen,
             Self::Trap,
-        ].into_iter()
+        ]
+        .into_iter()
     }
 }

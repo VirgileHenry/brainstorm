@@ -86,6 +86,7 @@ impl EnchantmentType {
             Self::Saga,
             Self::Shard,
             Self::Shrine,
-        ].into_iter()
+        ]
+        .into_iter()
     }
 }

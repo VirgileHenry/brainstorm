@@ -4,6 +4,7 @@ Adapt
 Airbend
 Amass
 Assemble
+Assimilate
 Attach
 Behold
 Blight
@@ -22,18 +23,24 @@ Detain
 Discard
 Discover
 Double
+Draft from a spellbook
 Earthbend
+Empower Jace
 Endure
 Exchange
 Exert
 Exile
 Explore
+Face a dilemma
 Fateseal
 Fight
+Food
 Forage
 Goad
 Harness
+Heal
 Heist
+Incorporate
 Incubate
 Investigate
 Learn
@@ -48,9 +55,12 @@ Planeswalk
 Play
 Plot
 Populate
+Prepared
 Proliferate
+Recruit
 Regenerate
 Reveal
+Role token
 Roll to Visit Your Attractions
 Sacrifice
 Scry
@@ -64,6 +74,7 @@ Suspect
 Tap
 Time Travel
 Transform
+Treasure
 Triple
 Untap
 Venture into the dungeon

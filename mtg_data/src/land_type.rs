@@ -106,6 +106,7 @@ impl LandType {
             Self::Tower,
             Self::Town,
             Self::Urzas,
-        ].into_iter()
+        ]
+        .into_iter()
     }
 }

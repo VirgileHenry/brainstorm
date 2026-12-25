@@ -9,6 +9,7 @@ pub enum ArtifactType {
     Bobblehead,
     Book,
     Clue,
+    Communicator,
     Contraption,
     Equipment,
     Food,
@@ -37,6 +38,7 @@ impl std::str::FromStr for ArtifactType {
             "bobblehead" => Ok(Self::Bobblehead),
             "book" => Ok(Self::Book),
             "clue" => Ok(Self::Clue),
+            "communicator" => Ok(Self::Communicator),
             "contraption" => Ok(Self::Contraption),
             "equipment" => Ok(Self::Equipment),
             "food" => Ok(Self::Food),
@@ -70,6 +72,7 @@ impl ArtifactType {
             Self::Bobblehead => "bobblehead",
             Self::Book => "book",
             Self::Clue => "clue",
+            Self::Communicator => "communicator",
             Self::Contraption => "contraption",
             Self::Equipment => "equipment",
             Self::Food => "food",
@@ -105,6 +108,7 @@ impl ArtifactType {
             Self::Bobblehead,
             Self::Book,
             Self::Clue,
+            Self::Communicator,
             Self::Contraption,
             Self::Equipment,
             Self::Food,
@@ -122,6 +126,7 @@ impl ArtifactType {
             Self::Treasure,
             Self::Vehicle,
             Self::Vibranium,
-        ].into_iter()
+        ]
+        .into_iter()
     }
 }

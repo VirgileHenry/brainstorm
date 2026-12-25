@@ -59,7 +59,6 @@ pub fn keyword_to_ability_word(ab_word: intermediate::AbilityWord) -> Result<Exp
         mtg_data::AbilityWord::Strive => terminal::StandaloneAbilityWord::Strive,
         mtg_data::AbilityWord::Survival => terminal::StandaloneAbilityWord::Survival,
         mtg_data::AbilityWord::Sweep => terminal::StandaloneAbilityWord::Sweep,
-        mtg_data::AbilityWord::Teamwork => terminal::StandaloneAbilityWord::Teamwork,
         mtg_data::AbilityWord::TemptingOffer => terminal::StandaloneAbilityWord::TemptingOffer,
         mtg_data::AbilityWord::Threshold => terminal::StandaloneAbilityWord::Threshold,
         mtg_data::AbilityWord::Underdog => terminal::StandaloneAbilityWord::Underdog,

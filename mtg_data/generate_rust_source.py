@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 
 import re
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from unidecode import unidecode
@@ -36,23 +38,47 @@ def snake_to_pascal(snake: str) -> str:
     return "".join(part.capitalize() for part in snake.split("_"))
 
 
+def rustfmt(path: Path) -> None:
+    """Format the generated file in place, so `cargo fmt` stays a no-op.
+
+    Without this every regeneration fights the next `cargo fmt --all` over the
+    same whitespace.
+    """
+    binary = shutil.which("rustfmt")
+    if binary is None:
+        print(f"  warning: rustfmt not found, leaving {path} unformatted")
+        return
+    subprocess.run([binary, "--edition", "2024", str(path)], check=True)
+
+
 def generate_enum(enum_name: str, source_file: Path, dest_file: Path) -> None:
     lines = [
         line.strip()
         for line in source_file.read_text(encoding="utf-8").splitlines()
         if line.strip()
     ]
-    variants = [(line.lower(), sanitize(line)) for line in lines]
-
-    # Detect duplicate variant names (would cause Rust compile error)
-    seen: dict[str, str] = {}
-    for original, variant in variants:
-        if variant in seen and seen[variant] != original:
+    # `as_str` and `FromStr` both key on the lowercased value, so two lines that
+    # differ only in case are the same variant. That is not hypothetical: the
+    # flavor word "Family gathering" is printed as "Family Gathering" on
+    # Applejack (SLD) and "Family gathering" on Season's Beatings (HHO), and
+    # Scryfall lists both. Collapse them instead of emitting the variant twice.
+    variants: list[tuple[str, str]] = []
+    first_seen: dict[str, str] = {}
+    for line in lines:
+        original = line.lower()
+        if original in first_seen:
+            continue
+        variant = sanitize(line)
+        # A genuine collision: two different values that sanitize alike. Those
+        # cannot be collapsed, since each needs its own round-trip.
+        if variant in first_seen.values():
+            clash = next(k for k, v in first_seen.items() if v == variant)
             raise ValueError(
                 f"{source_file}: duplicate variant {variant!r} "
-                f"from {seen[variant]!r} and {original!r}"
+                f"from {clash!r} and {original!r}"
             )
-        seen[variant] = original
+        first_seen[original] = variant
+        variants.append((original, variant))
 
     out: list[str] = []
     w = out.append
@@ -115,6 +141,7 @@ def generate_enum(enum_name: str, source_file: Path, dest_file: Path) -> None:
     w("}")
 
     dest_file.write_text("\n".join(out) + "\n", encoding="utf-8")
+    rustfmt(dest_file)
     print(f"  {source_file}  ->  {dest_file}  ({len(variants)} variants)")
 
 

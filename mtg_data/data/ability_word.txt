@@ -1,7 +1,9 @@
+Actualize
 Adamant
 Addendum
 Alliance
 Battalion
+Battlefront
 Bloodrush
 Celebration
 Channel
@@ -12,6 +14,7 @@ Converge
 Corrupted
 Council's dilemma
 Coven
+Covercast
 Delirium
 Descend
 Disappear
@@ -21,6 +24,7 @@ Eminence
 Enrage
 Fateful hour
 Fathomless descent
+Federation
 Ferocious
 Flurry
 Formidable
@@ -52,12 +56,13 @@ Renew
 Repartee
 Revolt
 Secret council
+Seek out
 Spell mastery
 Start your engines!
+Strange new worlds
 Strive
 Survival
 Sweep
-Teamwork
 Tempting offer
 Threshold
 Underdog

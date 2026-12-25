@@ -1,0 +1,185 @@
+{
+  "_comment": [
+    "Corrections applied on top of the raw Scryfall catalogs by data_fetcher.py.",
+    "This file is the single source of truth for SCRYFALL_ERRORS.md: every entry",
+    "below is rendered into that report, so keep `reason` and `evidence` factual",
+    "and checkable. `evidence` should name the card(s) and set code that prove",
+    "the claim, so a future maintainer can re-verify with a Scryfall search.",
+    "",
+    "  patches     -> actually change the generated data/*.txt",
+    "  report_only -> wrong upstream, but left untouched on purpose (see `kept_because`)",
+    "  resolved    -> past reports that Scryfall has since fixed; kept as a paper trail"
+  ],
+  "patches": {
+    "artifact_type": {
+      "add": [
+        {
+          "value": "Lander",
+          "reason": "Real artifact subtype absent from the artifact-types catalog. Scryfall builds the type catalogs from regular cards only, so subtypes that exist exclusively on predefined tokens are never listed.",
+          "evidence": "Lander (TEOE, 'Token Artifact - Lander'); also Lander Rizzi (UNK, 'Legendary Artifact Creature - Rogue Lander'), which is not a token at all."
+        },
+        {
+          "value": "Mutagen",
+          "reason": "Token-only artifact subtype missing from the artifact-types catalog, same cause as Lander.",
+          "evidence": "Mutagen (TTMT, 'Token Artifact - Mutagen')."
+        },
+        {
+          "value": "Vibranium",
+          "reason": "Token-only artifact subtype missing from the artifact-types catalog, same cause as Lander.",
+          "evidence": "Vibranium (TMSC, 'Token Artifact - Vibranium')."
+        }
+      ],
+      "remove": [
+        {
+          "value": "Terminus",
+          "reason": "Listed as an artifact subtype but no object in Scryfall's own database carries it. `t:Terminus` with include_extras=true matches zero cards and zero tokens, so nothing can ever parse into it. Most likely bled in from the card name Terminus (JDG/AVR).",
+          "evidence": "https://api.scryfall.com/cards/search?q=t%3ATerminus&include_extras=true -> 404 not_found."
+        }
+      ]
+    },
+    "keyword_ability": {
+      "add": [
+        {
+          "value": "To solve",
+          "reason": "Scryfall lists the second half of the Case mechanic ('Solved') as a keyword ability but not the first half ('To solve'), even though both are printed the same way on every Case. Asymmetric, so the pair is unusable for parsing without this entry.",
+          "evidence": "Case of the Burning Masks (MKM) prints 'To solve - ...' and 'Solved - ...'; `keyword:Solved` matches 15 cards, `keyword:\"To solve\"` matches none."
+        },
+        {
+          "value": "Trample over planeswalkers",
+          "reason": "A distinct printed keyword (CR 702.19c) that Scryfall collapses into plain 'Trample' in the card keywords array, so it never reaches the keyword-abilities catalog.",
+          "evidence": "Thrasta, Tempest's Roar (MH2) and Kevin, Questing Dragon (UNK) both print 'trample over planeswalkers'; Kevin's keywords array reports only 'Trample'."
+        }
+      ],
+      "remove": []
+    },
+    "keyword_action": {
+      "add": [
+        {
+          "value": "Search",
+          "reason": "A keyword action since CR 701.18, but Scryfall never tags it on any card, so it is absent from the keyword-actions catalog while Scry, Shuffle and Reveal are all present.",
+          "evidence": "`keyword:Search` matches zero cards despite thousands printing 'Search your library for ...'."
+        },
+        {
+          "value": "Pass the Ball",
+          "reason": "Printed keyword action with its own reminder text, never tagged by Scryfall.",
+          "evidence": "All-Star Kicker (MB2): 'your team may pass the ball. ... (To pass the ball, one of the players on your team gives a permanent or card in hand to another player on your team.)'; `keyword:\"Pass the Ball\"` matches zero cards."
+        }
+      ],
+      "remove": []
+    },
+    "flavor_word": {
+      "add": [
+        {
+          "value": "Fight!",
+          "reason": "Flavor word swallowed by the keyword action 'Fight'. The card prints three flavor words on its chapter bullets; Scryfall catalogues two of them and mis-tags the third as the keyword action, dropping the exclamation mark in the process.",
+          "evidence": "Summon: Magus Sisters (FIC) prints 'Combine Powers!', 'Defense!' and 'Fight!'; its keywords array is ['Combine Powers!', 'Haste', 'Fight', 'Defense!'] and only the first two reach the flavor-words catalog."
+        }
+      ],
+      "remove": []
+    }
+  },
+  "report_only": [
+    {
+      "catalog": "keyword_action",
+      "values": [
+        "Food",
+        "Treasure",
+        "Role token"
+      ],
+      "issue": "misclassified",
+      "reason": "These are predefined token types (CR 111.10), not keyword actions (CR 701). 'Create a Food token' is the keyword action Create applied to a Food token. Scryfall's keyword-actions catalog is derived from its card keywords array, which conflates mechanics, token types and set-specific labels.",
+      "evidence": "`keyword:Food` matches 201 cards, `keyword:Treasure` 432, `keyword:\"Role token\"` 43 - none of which print a keyword action by that name.",
+      "kept_because": "mtg_data is used to ingest Scryfall card data, and these values do appear in the keywords array of real cards. Dropping them would make KeywordAction::from_str fail on ordinary cards. Terminus is removed instead because no card carries it, so removing it cannot break ingestion."
+    },
+    {
+      "catalog": "flavor_word",
+      "values": [
+        "ChoH'a’",
+        "Hero’s Sundering",
+        "I’ve Come Up with a New Recipe!",
+        "Lightbringer and Hero’s Shield",
+        "Perseus’s Bow",
+        "The Minstrel’s Ballad"
+      ],
+      "issue": "inconsistent-encoding",
+      "reason": "flavor-words is the only catalog that mixes apostrophe characters: 6 values use U+2019 RIGHT SINGLE QUOTATION MARK while 13 use U+0027 APOSTROPHE, and ChoH'a’ manages to use both inside a single value. Every other catalog is U+0027 throughout, and so is Scryfall's own oracle_text.",
+      "evidence": "Straight: Bigby's Hand, Calim's Breath, Chef's Knife, Dark One's Own Luck, Everypony's Invited, Genestealer's Kiss, It's Probably Nothing, Mama's Coming, Pavitr's Sevā, Scions' Secretary, Shiva's Aid, Time Lord's Prerogative, Wasp's Sting.",
+      "kept_because": "Handled generically rather than per-value: data_fetcher.py folds U+2019 to U+0027 in every catalog, so the generated enums round-trip against oracle_text. Listed here because the upstream data is still inconsistent."
+    },
+    {
+      "catalog": "flavor_word",
+      "values": [
+        "Top of the Food Chain"
+      ],
+      "issue": "duplicate-entry",
+      "reason": "The catalog is not a set: this value is listed twice, byte for byte. `total_values` counts it twice as well (732 entries, 731 distinct), so a consumer validating the advertised count against the array length sees nothing wrong.",
+      "evidence": "https://api.scryfall.com/catalog/flavor-words -> collections.Counter(data)['Top of the Food Chain'] == 2. The only card behind it, Kraven, Proud Predator (SPM), tags it once, so the duplication happens when the catalog is assembled.",
+      "kept_because": "Handled generically: data_fetcher.py drops exact repeats from every catalog and logs each one. Listed here because the upstream payload is still malformed."
+    },
+    {
+      "catalog": "flavor_word",
+      "values": [
+        "Family gathering",
+        "Family Gathering"
+      ],
+      "issue": "case-split",
+      "reason": "One flavor word under two capitalisations, which collide once sanitised into a Rust identifier. This one is on Wizards rather than Scryfall - the two cards really are printed differently - but it still has to be reconciled, since the catalog offers no canonical form.",
+      "evidence": "Applejack (SLD) prints 'Family Gathering - At the beginning of your end step, ...'; Season's Beatings (HHO) prints 'Family gathering - Each creature target player controls ...'. Both cards are also double-tagged: Applejack's keywords array holds 'Family gathering' and 'Family Gathering'.",
+      "kept_because": "Both printed forms are kept in data/. generate_rust_source.py folds values that differ only in case into a single variant, which is sound because as_str and FromStr already key on the lowercased value."
+    }
+  ],
+  "resolved": [
+    {
+      "catalog": "artifact_type",
+      "values": [
+        "Communicator"
+      ],
+      "note": "Now present upstream. Added with the Star Trek sets (Combadge, Starfleet Communicator)."
+    },
+    {
+      "catalog": "keyword_action",
+      "values": [
+        "Triple"
+      ],
+      "note": "Previously reported missing; Scryfall now lists it (City on Fire, Fiery Emancipation, Jeska, Thrice Reborn)."
+    },
+    {
+      "catalog": "ability_word",
+      "values": [
+        "Teamwork"
+      ],
+      "note": "Previously mis-filed upstream as an ability word and carried here as such. Scryfall has reclassified it as a keyword ability, which is correct: it takes a numeric parameter and has reminder text ('Teamwork 4 (As an additional cost to cast this spell, you may tap any number of creatures you control with total power 4 or more.)', Atlantis Attacks, MSH). It now generates as KeywordAbility::Teamwork instead of AbilityWord::Teamwork."
+    },
+    {
+      "catalog": "flavor_word",
+      "values": [
+        "No One Dies!",
+        "Cosmic Awareness",
+        "Trick Arrows",
+        "Seismic Takedown",
+        "Sonic Attack",
+        "Designed Only for Killing",
+        "Mental Organism",
+        "Cybernetic Senses",
+        "I LOVE Squirrels!",
+        "Solar Beam",
+        "Street Justice",
+        "Legal Justice",
+        "Unbreakable Skin",
+        "Lethal Voice",
+        "Sense the Good",
+        "Insatiable Hunger",
+        "Origami-Fu"
+      ],
+      "note": "All 17 were reported missing and have since been added upstream."
+    },
+    {
+      "catalog": "flavor_word",
+      "values": [
+        "Net, Explosive, Boomerang",
+        "Chain"
+      ],
+      "note": "Not upstream bugs - transcription mistakes in the old report. Hawkeye, Master Marksman (MSH) prints three separate flavor words, one per bullet, and Scryfall correctly lists Net, Explosive and Boomerang individually. 'Chain' was a clipped reading of 'Top of the Food Chain' (Kraven, Proud Predator, SPM), which is also listed upstream. No standalone flavor word 'Chain' exists."
+    }
+  ]
+}
