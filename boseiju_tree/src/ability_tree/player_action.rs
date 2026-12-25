@@ -31,6 +31,7 @@ pub enum PlayerAction {
     Sacrifice(crate::ability_tree::deed::sacrifice::SacrificeActive),
     Reveal(crate::ability_tree::deed::reveal::RevealActive),
     LookAt(crate::ability_tree::deed::look_at::LookAtActive),
+    Counter(crate::ability_tree::deed::counter::CounterActive),
 }
 
 impl Node for PlayerAction {
@@ -60,6 +61,7 @@ impl Node for PlayerAction {
             Self::Sacrifice(child) => children.push(child as &dyn Node),
             Self::Reveal(child) => children.push(child as &dyn Node),
             Self::LookAt(child) => children.push(child as &dyn Node),
+            Self::Counter(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -88,6 +90,7 @@ impl Node for PlayerAction {
             Self::Sacrifice(child) => child.display(out)?,
             Self::Reveal(child) => child.display(out)?,
             Self::LookAt(child) => child.display(out)?,
+            Self::Counter(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -121,6 +124,7 @@ impl boseiju_span::Spanned for PlayerAction {
             Self::Sacrifice(child) => child.span(),
             Self::Reveal(child) => child.span(),
             Self::LookAt(child) => child.span(),
+            Self::Counter(child) => child.span(),
         }
     }
 }

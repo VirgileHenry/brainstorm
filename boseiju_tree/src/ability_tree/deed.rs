@@ -3,6 +3,7 @@ pub mod form;
 pub mod add_mana;
 pub mod attack;
 pub mod cast;
+pub mod counter;
 pub mod create_token;
 pub mod deal_damages;
 pub mod destroy;
@@ -63,6 +64,7 @@ where
     LoseLife(lose_life::LoseLife<F::Quantifier>),
     Reveal(reveal::Reveal<F::Quantifier>),
     LookAt(look_at::LookAt<F::Quantifier>),
+    Counter(counter::Counter<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -99,6 +101,7 @@ where
             Self::LoseLife(child) => children.push(child as &dyn Node),
             Self::Reveal(child) => children.push(child as &dyn Node),
             Self::LookAt(child) => children.push(child as &dyn Node),
+            Self::Counter(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -131,6 +134,7 @@ where
             Self::LoseLife(child) => child.display(out)?,
             Self::Reveal(child) => child.display(out)?,
             Self::LookAt(child) => child.display(out)?,
+            Self::Counter(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -171,6 +175,7 @@ where
             Self::LoseLife(child) => child.span(),
             Self::Reveal(child) => child.span(),
             Self::LookAt(child) => child.span(),
+            Self::Counter(child) => child.span(),
         }
     }
 }

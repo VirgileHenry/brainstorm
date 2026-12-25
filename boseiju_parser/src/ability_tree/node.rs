@@ -69,6 +69,7 @@ pub enum ParserNode {
     Cost { cost: Cost },
     CostModification { cost_modification: CostModification },
     CostModificationEffect { cost_modification: CostModificationEffect },
+    CounteredSpell { spell: deed::counter::CounteredSpell },
     CreatureAction { action: CreatureAction },
     CreatureActive { creature: ActiveCreature },
     CreatureKind { creature: CreatureKind },
@@ -86,6 +87,8 @@ pub enum ParserNode {
     DeedAttackPassive { deed: deed::attack::AttackPassive },
     DeedCastActive { deed: deed::cast::CastActive },
     DeedCastPassive { deed: deed::cast::CastPassive },
+    DeedCounterActive { deed: deed::counter::CounterActive },
+    DeedCounterPassive { deed: deed::counter::CounterPassive },
     DeedPassiveForm { deed: deed::PassiveFormDeed },
     /// A passive deed whose subject is not written next to its verb, because it is
     /// shared with the deed it is enumerated with: the bare "attacks" of

@@ -278,6 +278,7 @@ pub enum NodeKind {
     ManaToAddOfAnyOneColor,
     ZoneSpecifier,
     LookedAtObject,
+    CounteredSpell,
 }
 
 #[derive(idris_derive::Idris)]
@@ -301,6 +302,7 @@ pub enum DeedNodeKind {
     Sacrifice,
     Reveal,
     LookAt,
+    Counter,
 }
 
 #[derive(idris_derive::Idris)]
