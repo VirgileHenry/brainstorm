@@ -3811,3 +3811,91 @@ below it: much of what the previous handovers assumed is no longer true.**
     two target creatures each get +2/+2"** (the `each`-distributed power/toughness modifier, which
     is a different family from this session's counters and is the larger half of `Get` by
     printing count).
+
+## Iteration 75
+- Fixed: two root causes, one commit each, both inside the handover's `Have` group.
+  1. **A player gaining an ability is its own continuous effect, `PlayerGainsAbilitiesEffect`
+     (D-067).** "you have shroud.", "you have hexproof.", "you have protection from <quality>" —
+     `rules/object_mods/creature_has_ab.rs` already parses "<permanent> has/have/gains <ability>"
+     for every *permanent* subject, but it builds an `ObjectModsEffect`, whose `object` is an
+     `ActivePermanent`. Third time this wall has been hit (D-062, D-066), same answer: a sibling
+     node, not a widened field. New `ability_tree::player_mods::PlayerGainsAbilitiesEffect
+     { player: ActivePlayerReference, abilities: AbilityTree }`, a `ContinuousEffectKind::
+     PlayerGainsAbilities` variant, `rules/player_mods.rs` (three rules, one per verb) and the
+     one-element lift in `rules/continuous_effect_kind.rs`. Keyed on `ParserNode::PlayerActive`,
+     so "each opponent has shroud." and "target player gains shroud until end of turn." came
+     free. **+6 cards, +14 abilities.**
+  2. **Maximum hand size is a rule modification, not an object modification (D-068).** "you have
+     no maximum hand size." (22 abilities, the biggest single wording in the `Have` group) and
+     "your maximum hand size is <number>." (14 more, sitting in the `Your` group) change CR 402.2,
+     a rule of the game. `ModifyRuleEffect` is the family — it already holds
+     `CreatureCantDoAction` — and it is a derived enum, so the variant is one line. New
+     `continuous_effect::modify_rules::maximum_hand_size` with `MaximumHandSizeEffect`,
+     `MaximumHandSize { Unlimited, Exactly(Number) }` and `NoMaximumHandSize`, plus
+     `rules/continuous_effect_kind/modify_rules_effects/maximum_hand_size.rs`. The lexer needed
+     nothing: `PlayerProperties::MaximumHandSize` has existed all along and **no rule anywhere
+     mentioned `Token::PlayerProperties`** — ten player properties (devotion, life total, speed,
+     starting hand size, minimum deck size…) are lexed and unused. **+6 cards, +27 abilities.**
+- Tried, didn't work: nothing was reverted. Two handover items were checked and dropped, both
+  because the corpus does not back them — see below.
+- Learned about the codebase:
+  - **`#[derive(Node)]` on a struct works.** AGENT.md flags that path as supported but untested;
+    `PlayerGainsAbilitiesEffect`, `MaximumHandSizeEffect` and `NoMaximumHandSize` are the first
+    three nodes through it and the printed trees are the same shape the hand-written siblings
+    print. Two things to know: a field label defaults to the field name as words, so a field named
+    `size` prints "size:" and wants `#[node(label = "...")]` to read as a sentence; and a struct
+    whose only field is `span` is legal and prints as its bare label, which is how a span-only
+    node ("no maximum hand size") gets written without the enum-with-unit-variant problem the
+    derive rejects. **254 hand-written structs could be migrated; this is the evidence.**
+  - **Not every new node needs a `ParserNode` and a lift.** D-068's rules reduce straight to
+    `ParserNode::ContinuousEffectKind`, the way the `<creature> can't <action>` rules in the same
+    file do. Iteration 74's lesson (a node nobody expects is never predicted) has a corollary:
+    the fewer new parser nodes a fix introduces, the fewer lifts there are to forget. Reduce to
+    something already predicted when the new node has exactly one possible parent.
+  - **"<player> adds <mana>" is one card, not a group.** Three handovers in a row have named it as
+    the next target. `debug_many --group Add 2000` returns **one** card (Yurlok of Scorch Thrash,
+    "{1}, {t}: each player adds {b}{r}{g}."). `rules/deed/add_mana.rs` being ~30 lines is not
+    evidence of a gap. **Please stop handing this one on.**
+  - **The `Have` group is 453 abilities but its tractable core is ~50.** Measured by dumping
+    `--group Have 2000`: "you have …" 37, "<spell> you cast have <ability>" 10, and the remaining
+    ~400 are long abilities whose *first* failure is a `have`/`has` buried in a conditional ("as
+    long as you have the city's blessing" 45, "if you have N or more life" 68, "~ has
+    indestructible as long as it has a divinity counter on it"). Those need player-state
+    comparisons, not a subject family. Worth knowing before the group's headline count tempts
+    anyone again.
+- Corpus, against the baseline this session started from: **7658 -> 7670 cards (+12), 25352 ->
+  25393 abilities (+41), frontier 1456118 -> 1457932 (+1814)**. Both feature configurations build;
+  rule registration ok; `cargo fmt --check` clean on every file I touched.
+- Next iteration should: **"this turn" as a duration on a continuous effect.** It is the cheapest
+  wide unlock I found and I scouted it specifically so the next session can start writing code.
+  - The finding: "target creature gains flying **until end of turn**." parses today, and "this
+    creature can't be blocked **this turn**." does not — it fails at `@0` with the group `ThisTurn`,
+    meaning the effect itself reduced and the trailing duration had nothing to attach to. Verify
+    in one command: `cargo run --release --bin debug_many -- "A" "This creature can't block this
+    turn." "B" "This creature can't block."` → B is `ok`, A is `parse @0 ThisTurn`.
+  - Size: `--group ThisTurn` is 187 abilities / 92 cards on its own, and it is the *blocking* half
+    of a much bigger family. Inside the `Cant` group (433 abilities) 269 abilities say "can't
+    attack / can't block / can't be blocked", and the single largest wordings there are "target
+    creature can't be blocked **this turn**." and "{N}{r}: target creature can't block **this
+    turn**." — perhaps 90 abilities that are *one* rule away each, once the duration attaches.
+  - Where to start: find how "until end of turn" attaches. `ForwardDuration` is a lexer terminal
+    (it is imported in `boseiju_parser/src/ability_tree/node.rs`), so grep
+    `grep -rn "ForwardDuration" boseiju_parser/src/ability_tree/rules/` and copy whatever rule
+    consumes it onto the `ThisTurn` token. If "this turn" turns out to lex as a different token
+    family from "until end of turn" (likely — the group is named `ThisTurn`, not `ForwardDuration`),
+    the fix may be as small as a second rule over the same node, which is the best kind of
+    iteration.
+  - Second, if the duration lands early: **an active-quantifier subject for "can't <action>"**,
+    which is the *other* half of the `Cant` group. `rules/continuous_effect_kind/
+    modify_rules_effects.rs` keys every "can't" rule on `ParserNode::CreaturePassive`, so "this
+    creature can't block." and "a creature can't block." parse while "creatures can't block.",
+    "all creatures can't block.", "creatures you control can't block." and "beasts can't block."
+    all die on the `can't` token — every one of those subjects is an `ActiveQuantifier` (`All` /
+    `Target`), and `CreatureBlocksAction::creature` is a `PassiveCreature`. **Do not try to lift
+    `CreatureActive` to `CreaturePassive`**: the quantifiers do not correspond ("all" has no
+    passive form, "any" no active one) and a blanket lift would make every active creature
+    ambiguous with a passive one across the whole grammar. The additive move is a restriction node
+    family of its own over an `ActiveCreature` — `CreatureAction` is an *event* node ("whenever a
+    creature blocks") that the can't-rules borrowed, and a restriction is not an event. On its own
+    that only unlocks ~8 durationless abilities, which is why it is second: it is worth doing
+    *after* "this turn", when the two together reach the ~90.
