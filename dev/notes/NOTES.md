@@ -1563,3 +1563,97 @@ its own entry is above.
   under `rules/deed/` is the exact model — `Attack` is already a deed with a
   passive form feeding triggers, and `Blocks` is its mirror, with the extra
   "becomes blocked (by <object>)" passive voice on top.
+
+## Iteration 49
+- Fixed: two root causes, one commit each.
+  1. **"this card" had no active form** (`` `Card` ``, 471 cards, the largest
+     group). `rules/object/card.rs` gave "this <specified card>" only the
+     **passive** rule and gave "<card own name>" only the **active** one, so a card
+     that calls itself "this card" could not be the object of any imperative.
+     Added "this card" → `CardActive`. "Return this card from your graveyard to
+     your hand." and "{1}{W}: Return this card from your graveyard to the
+     battlefield." now parse; "Exile this card." moved from dying on `Card` to
+     dying on `Dot`. See **D-029** for why the rule consumes the bare
+     `GameTerm::Card` token rather than mirroring the passive rule's
+     `SpecifiedCard`: the kinds that carry their own noun ("this creature") already
+     reach `CardActive` through the permanent path, and that derivation keeps the
+     kind while a self referencing card throws it away, so a mirrored rule would
+     have been a silent coin flip between the two.
+  2. **The `Blocks` deed did not exist** (`` `Blocks` ``, 279 cards). Built it on
+     the `Attack` model: new tree node `deed::blocks::Blocks<Q> { creature,
+     blocked_creature }`, `Deed::Blocks`, `DeedNodeKind::Blocks`, four rules in
+     `rules/deed/blocks.rs` (intransitive and transitive, each in both forms), the
+     two lifting rules, and a bare-"blocks" rule in `deed/shared_subject.rs` for
+     the second verb of "attacks or blocks". Five wordings that failed now parse.
+     See **D-030**.
+- Tried, didn't work: nothing was abandoned, but the handover's target was
+  **not** taken, deliberately. Its item (1), the "<player> have <n> <object> in
+  <zone>" condition, is blocked behind a second gap it did not mention: once the
+  condition rule exists, "you have no cards in hand" still dies on `Hand`, because
+  **there is no rule for a bare ownable zone**. `rules/zone.rs` has exactly four
+  rules and every one of them needs an owner ("your hand", "their hand",
+  "<player specifier>'s hand"); "in hand" with the owner elided has no derivation.
+  And the corpus wants the bare form specifically: `grep` gives 39 printings of
+  "you have no cards in hand" and zero of "in your hand" for that wording, plus
+  ~25 more of "you have <n> or more/fewer cards in hand". So that group needs an
+  implicit-owner zone rule first, and the honest implicit owner is the *sentence
+  subject*, not "you" — "each opponent with no cards in hand" would be wrong with
+  a hardcoded "you". That is a `PlayerReference` question, so it was left for a
+  session that can give it a whole iteration. `Blocks` was taken instead because
+  it was the handover's own second choice and needed nothing it did not already
+  have.
+- Learned about the codebase:
+  - **`rules/event/**` is dead code, all of it.** It is not in any `mod` list
+    (`rules/event.rs` declares no `mod creature_performs_action;`) and it builds
+    `event::Event::CreaturePerformsAction`, a variant of an enum that no longer
+    exists — `Event` is now a struct with one `deed` child. This matters because
+    `rules/event/creature_performs_action/creature_blocks_action.rs` is a
+    ready-looking "<creature> blocks" rule that even fills a `blocked_creature`
+    field, so a grep for the group you are fixing lands straight in it and looks
+    like the fix is already written. It is the third such subtree found
+    (`rules/keyword_action/**`, iteration 1;
+    `rules/continuous_effect_kind/object_gains_abilities_rules/`, iteration 48).
+    **The reliable test is not grep, it is the `mod` chain**: walk from
+    `rules.rs` down, and if any link is missing the file is inert. The secondary
+    tell is that a dead module references tree types that no longer exist, since
+    it never has to compile.
+  - **Interior ambiguity is silent, only the top level errors.** `ambiguity` in
+    `ability_tree.rs` is checked exactly once, on the completed `AbilityTree`
+    items; `EarleyItem`'s `PartialEq` compares only `(rule, start_index,
+    position_index)` and ignores the backpointers, so two different *rules* that
+    complete the same node over the same span both live in the row, and whichever
+    advanced its parent first silently supplies the tree. The corpus count cannot
+    see this. So "does it still parse?" is not enough evidence for a rule that
+    overlaps an existing derivation — you have to ask which of the two trees you
+    get, and prefer the narrower rule when the trees are not equivalent (D-029).
+  - `CardActions::Blocks` is **tenseless**: "block", "blocks" and "blocked" all
+    lex to the one variant with no `Tensed` wrapper, unlike the verbs in
+    `PlayerAction`/`EnglishVerb`. The voice has to be read off the neighbours
+    ("can't" before it, "becomes" before it), not off the token.
+- Next iteration should: take **`` `Blocks` `` again**, for the passive voice this
+  iteration deliberately left: "whenever this creature **becomes blocked**",
+  "whenever enchanted creature becomes blocked", "whenever this creature becomes
+  blocked by a creature". Probed: "Whenever this creature blocks or becomes
+  blocked by one or more blue creatures, draw a card." now dies on **`Become`**,
+  i.e. the active half reduces and only the passive half is missing. The node is
+  there — `deed::blocks::Blocks` is new and yours — but the subject/object swap
+  around it is not: in "A becomes blocked by B", A is the *blocked* creature and B
+  is the blocker, the reverse of the rules added here, so it is a third and fourth
+  rule in `rules/deed/blocks.rs` and not a variant of the two. `TapPassive` and
+  `UntapPassive` both already match a `Become` token (they show up in the
+  expectation set for exactly this sentence), so copy whichever of them handles
+  "becomes tapped by" for the token shape. Mind that `blocked_creature` means
+  "the attacker that this creature blocked": for the passive voice the creature
+  the text names first goes in `creature` only if you keep the field meanings,
+  which you should, so the "by <creature>" object fills `creature` and the subject
+  fills `blocked_creature`. Say so in a comment, it reads backwards.
+  **After that**, the biggest single untouched wording is the causative
+  **"you may have <object> <verb>"** — 322 printings by `grep -ci "you may have "`,
+  of which 59 are "you may have this creature enter" and 15 "you may have this
+  creature deal". It is the first and largest sub-grammar of `` `Have` `` (467
+  cards) and nothing in the parser consumes it. It wants a deed with an explicit
+  subject in the bare infinitive ("have target player draw a card" against the
+  existing "target player draws a card"), so check first whether the base-form
+  rules in `deed/draw.rs` already accept the subject form and only the "have"
+  wrapper is missing — if so it is one rule per deed family at worst and a single
+  rule over `DeedActiveForm` at best.
