@@ -3,6 +3,7 @@ use crate::Node;
 use crate::ability_tree::object::specified_object::AnotherObjectSpecifier;
 use crate::ability_tree::object::specified_object::ColorSpecifier;
 use crate::ability_tree::object::specified_object::ControlSpecifier;
+use crate::ability_tree::object::specified_object::NonSpecifier;
 use crate::ability_tree::object::specified_object::OwnerSpecifier;
 use crate::ability_tree::object::specified_object::Specifier;
 use crate::ability_tree::object::specified_object::ZoneSpecifier;
@@ -16,6 +17,8 @@ pub enum EnchantmentSpecifier {
     Another(AnotherObjectSpecifier),
     Color(ColorSpecifier),
     Control(ControlSpecifier),
+    /* "noncreature enchantment", "nontoken enchantment". */
+    Non(NonSpecifier),
     Owner(OwnerSpecifier),
     Subtype(EnchantmentSubtypeSpecifier),
     /* "on the battlefield" is the only zone an enchantment can be spelled as being in [CR 110.1],

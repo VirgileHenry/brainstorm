@@ -178,6 +178,7 @@ pub enum ParserNode {
     ManaCost { mana_cost: ManaCost },
     ManaToAdd { mana: deed::add_mana::ManaToAdd },
     MultipleKeywordAbilities { abilities: MultipleKeywordAbilities },
+    NonSpecifier { specifier: NonSpecifier },
     Number { number: Number },
     ObjectModsEffect { effect: ObjectModsEffect },
     PayLife { deed: deed::pay_life::PayLife },

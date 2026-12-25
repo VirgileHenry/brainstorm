@@ -1,6 +1,7 @@
 use crate::ability_tree::object::specified_object::AnotherObjectSpecifier;
 use crate::ability_tree::object::specified_object::ColorSpecifier;
 use crate::ability_tree::object::specified_object::ControlSpecifier;
+use crate::ability_tree::object::specified_object::NonSpecifier;
 use crate::ability_tree::object::specified_object::OwnerSpecifier;
 use crate::ability_tree::object::specified_object::Specifier;
 use crate::ability_tree::object::specified_object::ZoneSpecifier;
@@ -14,6 +15,8 @@ pub enum PermanentSpecifier {
     Another(AnotherObjectSpecifier),
     Color(ColorSpecifier),
     Control(ControlSpecifier),
+    /* "nonland permanent", "nontoken permanent". */
+    Non(NonSpecifier),
     Owner(OwnerSpecifier),
     /* "on the battlefield" is the only zone a permanent can be spelled as being in [CR 110.1], so
      * only the rule built from those words reaches this variant. */

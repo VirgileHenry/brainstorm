@@ -5,6 +5,7 @@ mod controller_reference;
 mod creature_specifiers;
 mod enchantment_specifiers;
 mod land_specifiers;
+mod non_specifiers;
 mod permanent_specifiers;
 mod spell_specifiers;
 
@@ -17,6 +18,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         creature_specifiers::rules().collect::<Vec<_>>(),
         enchantment_specifiers::rules().collect::<Vec<_>>(),
         land_specifiers::rules().collect::<Vec<_>>(),
+        non_specifiers::rules().collect::<Vec<_>>(),
         permanent_specifiers::rules().collect::<Vec<_>>(),
         spell_specifiers::rules().collect::<Vec<_>>(),
     ]

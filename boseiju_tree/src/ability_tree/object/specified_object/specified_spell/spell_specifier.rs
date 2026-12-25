@@ -3,6 +3,7 @@ use crate::Node;
 use crate::ability_tree::object::specified_object::AnotherObjectSpecifier;
 use crate::ability_tree::object::specified_object::ColorSpecifier;
 use crate::ability_tree::object::specified_object::ControlSpecifier;
+use crate::ability_tree::object::specified_object::NonSpecifier;
 use crate::ability_tree::object::specified_object::Specifier;
 
 /// Specifiers for spells.
@@ -15,6 +16,8 @@ pub enum SpellSpecifier {
     Caster(CasterSpecifier),
     Color(ColorSpecifier),
     Control(ControlSpecifier),
+    /* "noncreature spell", "nonartifact spell". */
+    Non(NonSpecifier),
 }
 
 impl Specifier for SpellSpecifier {}

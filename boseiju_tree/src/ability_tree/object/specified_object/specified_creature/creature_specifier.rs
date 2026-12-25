@@ -7,6 +7,7 @@ pub use subtype_specifier::*;
 use crate::ability_tree::object::specified_object::AnotherObjectSpecifier;
 use crate::ability_tree::object::specified_object::ColorSpecifier;
 use crate::ability_tree::object::specified_object::ControlSpecifier;
+use crate::ability_tree::object::specified_object::NonSpecifier;
 use crate::ability_tree::object::specified_object::OwnerSpecifier;
 use crate::ability_tree::object::specified_object::Specifier;
 use crate::ability_tree::object::specified_object::ZoneSpecifier;
@@ -20,6 +21,8 @@ pub enum CreatureSpecifier {
     Another(AnotherObjectSpecifier),
     Color(ColorSpecifier),
     Control(ControlSpecifier),
+    /* "nontoken creature", "nonblack creature", "nonlegendary creature". */
+    Non(NonSpecifier),
     Owner(OwnerSpecifier),
     Subtype(CreatureSubtypeSpecifier),
     WithCharacteristic(CreatureCharacteristicSpecifier),

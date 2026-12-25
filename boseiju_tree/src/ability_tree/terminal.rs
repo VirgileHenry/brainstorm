@@ -14,6 +14,7 @@ mod named_partner;
 mod named_token;
 mod named_transformation;
 mod named_vote;
+mod non_kind;
 mod order;
 mod ownable_zone;
 mod owner_specifier;

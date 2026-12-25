@@ -3000,3 +3000,45 @@ The user seeds this with the decisions already made.
   to end and none did before; `{t}: add {g}.`, `{t}: add one mana of any color.` and the
   comma-less `add {r}, {g} or {w}.` still parse.
 - Iteration: 71
+
+## D-061 · a negated quality is a specifier, keyed on the whole word
+- Why: `intermediate::NonKind` has one arm per negated quality ("nonland", "noncreature",
+  "nontoken", "nonbasic", …) and **the parser mentioned it nowhere at all** — zero grep hits
+  under `boseiju_parser/src`. So every wording that spells one died on that token: `NonLand`
+  alone was 335 abilities, and over the corpus "nonland permanent" is 615 printings,
+  "nonland card" 500, "noncreature spell" 401, "nontoken creature" 238, "nonbasic land" 86,
+  "noncreature artifact" 60.
+- What: a `NonSpecifier` node holding the `NonKind` token, a `NodeKind::NonSpecifier`, a
+  `TerminalNodeKind::NonKind` pair for the token itself, a `Non(NonSpecifier)` variant on the
+  artifact, card, creature, enchantment, land, permanent and spell specifier enums, and one
+  rule module `rules/object_specifiers/non_specifiers.rs`: one rule per quality making the
+  specifier, then one lift per family.
+- Why the token and not a tree-side enum: Magic writes a negated quality as *one word* and so
+  does the lexer — "nonland" is a single token, not "non" applied to "land" — so there is
+  nothing to compose it out of. And the qualities are not one family: `NonLand` and
+  `NonCreature` negate card types, `NonBlack` a colour, `NonBasic`/`NonLegendary`/`NonSnow`
+  supertypes, `NonToken`/`NonAttacking` states. Reducing them to any one of those would need a
+  four-way split for no gain, so the specifier keeps the token and the node walks it the way
+  `ColorSpecifier` walks `terminal::Color`.
+- `NonKind` lives in the lexer's `intermediate` module and every other token the tree stores is
+  a `terminal` one, but it is a terminal in everything that matters: one arm per word, a
+  concrete game value, nothing built on top of it. Its `Node` impl therefore went in
+  `boseiju_tree/src/ability_tree/terminal/non_kind.rs` alongside `order.rs` and
+  `damage_kind.rs`, with the same dummy-terminal child per quality so a consumer can tell
+  "nonland" from "nontoken" through `children()` without matching on the node type. The lexer
+  side gained `ConstVariants`, `serde`, `Default`, `Display` and an `all()` read off
+  `ConstVariants::VARIANTS` — all additive, and `all()` is derived rather than written out so
+  it cannot fall behind the enum.
+- **No placement rule was needed.** Every specified-object family already carries a
+  "<specifiers> <kind>" shape (the permanent one since iteration 71), which is exactly the
+  position English puts a negated quality in, so the lift alone placed the word in all seven.
+  The planeswalker family was left out on purpose: there is no `ParserNode::PlaneswalkerSpecifier`
+  to lift into, so a variant there would have been dead.
+- Evidence: `Exile all nonland permanents.`, `Destroy all nonland creatures.`,
+  `Exile target nonland permanent.`, `Tap X target nonland permanents.`,
+  `Whenever you cast a noncreature spell, draw a card.`,
+  `Search your library for a nonbasic land card.`, `Tap target nontoken creature.`,
+  `Destroy target nonblack creature.`, `Return target nonland permanent to its owner's hand.`,
+  `Destroy target nonbasic land.` and `Destroy target noncreature artifact.` all parse end to
+  end and none did before. Corpus: 7361 -> 7567 cards, 24519 -> 24842 abilities.
+- Iteration: 72

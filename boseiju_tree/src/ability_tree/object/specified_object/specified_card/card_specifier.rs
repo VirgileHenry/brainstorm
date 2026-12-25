@@ -4,6 +4,7 @@ pub use characteristic_specifier::*;
 
 use crate::ability_tree::object::specified_object::AnotherObjectSpecifier;
 use crate::ability_tree::object::specified_object::ColorSpecifier;
+use crate::ability_tree::object::specified_object::NonSpecifier;
 use crate::ability_tree::object::specified_object::OwnerSpecifier;
 use crate::ability_tree::object::specified_object::Specifier;
 use crate::ability_tree::object::specified_object::ZoneSpecifier;
@@ -16,6 +17,8 @@ use crate::ability_tree::object::specified_object::ZoneSpecifier;
 pub enum CardSpecifier {
     Another(AnotherObjectSpecifier),
     Color(ColorSpecifier),
+    /* "nonland card", "noncreature card". */
+    Non(NonSpecifier),
     Owner(OwnerSpecifier),
     WithCharacteristic(CardCharacteristicSpecifier),
     Zone(ZoneSpecifier),

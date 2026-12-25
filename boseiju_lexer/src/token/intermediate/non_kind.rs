@@ -1,4 +1,6 @@
 #[derive(idris_derive::Idris)]
+#[derive(idris_derive::ConstVariants)]
+#[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash)]
 pub enum NonKind {
     Non {
@@ -69,6 +71,51 @@ pub enum NonKind {
         #[cfg(feature = "spanned_tree")]
         span: boseiju_span::Span,
     },
+}
+
+impl NonKind {
+    /// Every negated quality, each carrying an empty span.
+    ///
+    /// Rules are generated one per quality, so they need the list; it is read off the
+    /// `ConstVariants` derive rather than written out again, which is what keeps it from
+    /// falling behind the enum.
+    pub fn all() -> impl Iterator<Item = Self> {
+        <Self as idris::ConstVariants>::VARIANTS.iter().copied()
+    }
+}
+
+impl Default for NonKind {
+    fn default() -> Self {
+        Self::Non {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
+    }
+}
+
+impl std::fmt::Display for NonKind {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        let text = match self {
+            Self::Non { .. } => "non-",
+            Self::NonArtifact { .. } => "nonartifact",
+            Self::NonAttacking { .. } => "nonattacking",
+            Self::NonBasic { .. } => "nonbasic",
+            Self::NonBlack { .. } => "nonblack",
+            Self::NonBlocking { .. } => "nonblocking",
+            Self::NonBlue { .. } => "nonblue",
+            Self::NonCommander { .. } => "noncommander",
+            Self::NonCreature { .. } => "noncreature",
+            Self::NonEnchantment { .. } => "nonenchantment",
+            Self::NonGreen { .. } => "nongreen",
+            Self::NonLand { .. } => "nonland",
+            Self::NonLegendary { .. } => "nonlegendary",
+            Self::NonRed { .. } => "nonred",
+            Self::NonSnow { .. } => "nonsnow",
+            Self::NonToken { .. } => "nontoken",
+            Self::NonWhite { .. } => "nonwhite",
+        };
+        write!(f, "{text}")
+    }
 }
 
 #[cfg(feature = "spanned_tree")]
