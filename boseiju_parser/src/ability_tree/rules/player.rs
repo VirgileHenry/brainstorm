@@ -303,6 +303,91 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: super::ParserRuleDeclarationLocation::here(),
         },
+        /* "its controller" is the controller of a previously mentionned object, as in
+         * "counter target spell unless its controller pays {2}". It is the anaphoric form of
+         * the "<object>'s controller" rule above: "its" names no object of its own, so the
+         * object it owns is a previously mentionned one spanning the possessive itself. */
+        super::ParserRule {
+            expanded: super::RuleLhs::new(&[
+                ParserNode::LexerToken(Token::EnglishPossessive(intermediate::EnglishPossessive::Its {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::Controller {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::PlayerActive {
+                player: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::EnglishPossessive(intermediate::EnglishPossessive::Its {
+                        #[cfg(feature = "spanned_tree")]
+                            span: its_span,
+                    })),
+                    ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::Controller {
+                        #[cfg(feature = "spanned_tree")]
+                            span: controller_span,
+                    })),
+                ] => Ok(ParserNode::PlayerActive {
+                    player: player::PlayerReference::ObjectController(player::ObjectController {
+                        object: Box::new(boseiju_tree::ability_tree::object::Permanent::PreviouslyMentionned(
+                            boseiju_tree::ability_tree::object::PreviouslyMentionned {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *its_span,
+                            },
+                        )),
+                        #[cfg(feature = "spanned_tree")]
+                        span: its_span.merge(controller_span),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: super::ParserRuleDeclarationLocation::here(),
+        },
+        /* "its owner" is the owner of a previously mentionned card, as in "return it to its
+         * owner's hand". The anaphoric counterpart of the "<object>'s owner" rule above; note
+         * that the lexer fuses the whole phrase into a single token, so there is no
+         * possessive to match separately the way "its controller" has one. */
+        super::ParserRule {
+            expanded: super::RuleLhs::new(&[ParserNode::LexerToken(Token::OwnerSpecifier(
+                boseiju_lexer::terminal::OwnerSpecifier::ObjectOwner {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                },
+            ))
+            .id()]),
+            merged: ParserNode::PlayerActive {
+                player: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::OwnerSpecifier(boseiju_lexer::terminal::OwnerSpecifier::ObjectOwner {
+                        #[cfg(feature = "spanned_tree")]
+                            span: owner_span,
+                    })),
+                ] => Ok(ParserNode::PlayerActive {
+                    player: player::PlayerReference::ObjectOwner(player::ObjectOwner {
+                        object: Box::new(boseiju_tree::ability_tree::object::Card::PreviouslyMentionned(
+                            boseiju_tree::ability_tree::object::PreviouslyMentionned {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *owner_span,
+                            },
+                        )),
+                        #[cfg(feature = "spanned_tree")]
+                        span: *owner_span,
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: super::ParserRuleDeclarationLocation::here(),
+        },
         /* "Defending player" as an active specified player */
         super::ParserRule {
             expanded: super::RuleLhs::new(&[ParserNode::LexerToken(Token::PlayerSpecifier(

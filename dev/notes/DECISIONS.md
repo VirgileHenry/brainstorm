@@ -1878,3 +1878,59 @@ The user seeds this with the decisions already made.
   `Condition` even in the **leading** position — so that gap is one level down,
   in `rules/conditional/`, not in the word order fixed here.
 - Iteration: 54
+
+## D-036 · "its owner" and "its controller" are anaphoric possessives, not object descriptions
+- Why: the possessive anaphors had no derivation at all, and they are the largest
+  single wording left in the corpus — `its owner` is **1498 printings**,
+  `its controller` **650**, 2148 together. `Return target creature to its owner's
+  hand.` died on the `ObjectOwner` token and `Counter target spell unless its
+  controller pays {2}.` died on `Its`, both at the possessive itself. The parser
+  already had the non-anaphoric forms, `<permanent active>'s controller` and
+  `<card active>'s owner` in `rules/player.rs`, so the gap was only the pronoun
+  that names no object of its own. This is the same shape as D-029, D-032 and
+  D-034, one level up: the anaphor stands where a counted object would.
+  **No tree change was needed**: `ObjectController` and `ObjectOwner` already
+  hold a boxed object, and `Permanent` and `Card` already carry the
+  `PreviouslyMentionned` variant those two rules put in it.
+  Three decisions inside the fix:
+  - **The two rules are not symmetric, because the lexer is not.** "its owner"
+    is lexed as a *single* token, `terminal::OwnerSpecifier::ObjectOwner`, while
+    "its controller" is two, `EnglishPossessive::Its` plus
+    `PlayerSpecifier::Controller`. The greedy lexer always prefers the longer
+    token, so there is no way to get `Its` + `Owner` and the owner rule has to
+    match the fused token. Checked with the debug binary's token dump rather
+    than assumed — writing the owner rule against `Its` would have compiled and
+    silently never fired. `OwnerSpecifier` was until now consumed by **no rule
+    at all** (its own doc comment asks "is this bullshit?"), so matching
+    `ObjectOwner` adds no second derivation anywhere; its `YouOwn` /
+    `YouDontOwn` siblings are object specifiers, a different job, and stay
+    unconsumed.
+  - **The object the possessive owns spans the possessive itself**, not
+    `span.empty_at_start()`. An elided subject ("draw a card" → you) is invisible
+    in the text and takes an empty span, but "its" *is* written: it is the
+    anaphor, so the `PreviouslyMentionned` it builds spans those three letters,
+    the way "it" and "that permanent" do in their own rules.
+  - **Active only, mirroring the two rules above them.** `ObjectController` and
+    `ObjectOwner` are reached through `PlayerActive`, and the pre-existing
+    `<object>'s controller` rule produces only that, so the anaphors do too.
+    Giving them a passive counterpart as well is the parameterised-quantifier
+    question already filed as P-003, not something to settle here.
+  - **"its controller" owns a `Permanent`**, because that is what
+    `ObjectController` holds, even where the text means a spell ("unless its
+    controller pays"). The anaphor is deliberately unresolved, so the compromise
+    costs nothing a resolver would not have to redo anyway, and it keeps the
+    anaphoric and the explicit form building the same node.
+- Evidence: `Return target creature to its owner's hand.` parses end to end and
+  did not before, as `to / owned zone / zone: hand / owner: object's owner /
+  card / previously mentionned` — the whole effect, which is one of the most
+  printed in the game. `Return it to its owner's hand.` and
+  `Its controller draws a card.` / `Its controller sacrifices a creature.` also
+  parse and did not before. On the biggest `Unless` wording,
+  `Counter target spell unless its controller pays {2}.` now consumes "unless
+  its controller" and dies on `Pay` instead of on `Its`, i.e. two blockers
+  further than before this iteration. No regression: `Return target creature to
+  its owner's hand. Draw a card.` and `Target player draws two cards.` both
+  parse, and the only other rule that matches `Its` wants a `ManaCost` after it
+  ("paying its mana cost"), never `Controller`. Both feature configurations
+  build.
+- Iteration: 54
