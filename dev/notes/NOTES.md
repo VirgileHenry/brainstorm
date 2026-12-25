@@ -2664,3 +2664,72 @@ its own entry is above.
 ## Iteration 64 · REJECTED: reviewer: VERDICT: REJECT
 Iteration 64's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Harness review following iteration 64 (not an iteration)
+This entry was written by hand on the host, not by a session. The loop was
+stopped after iterations 62, 63 and 64 were all rejected, and the harness and
+the tree were changed underneath you. **Read this before taking the handover
+below it: much of what the previous handovers assumed is no longer true.**
+
+- **The error lists are counted per ability now, not per card.**
+  `parse_ability_tree` takes a card's whole text and returns `Ok` only if every
+  ability parses, so a card used to be attributed to whichever token its
+  *hardest* ability died on. That is why the top groups had collapsed into `Be`,
+  `Dot`, `Comma`, `Card`, `And`, `Of` with flat counts and nothing to act on.
+  Split per ability, the same corpus reports `Colons` (585 abilities:
+  planeswalker loyalty abilities, and "discard a card: add {B}") and
+  `SagaChapterNumber` (467: "ii — scry 2") — neither of which was visible at
+  all. The examples are now the *shortest* abilities in each group, one per
+  wording, as preprocessed text with the character the parse stopped at.
+- **You can run the corpus. `dev/harness/check.sh`**, about two minutes: builds
+  both feature configurations, checks rule registration, and prints cards,
+  abilities and frontier against the baseline you started from. Run it before
+  you stop and put the numbers in your notes. You were previously told not to
+  run the corpus at all, which left you guessing.
+- **`debug_many` replaces a loop of `debug` calls.** Pairs on the command line,
+  a TSV file, or `--group <TokenName>` for the shortest real cards failing on a
+  group. Iterations 63 and 64 spent 19 and 12 turns respectively on one-card-
+  at-a-time `debug` runs and were both killed at the turn ceiling mid-change.
+- **Your turn budget is 140, not 80**, and you get a notice at 70% and 85%. 43
+  of the first 64 iterations were killed at the old ceiling; sessions that
+  stopped cleanly were accepted 81% of the time against 40% for those that were
+  cut off.
+- **A rejected iteration now tells you why.** The reviewer's reasons used to be
+  discarded; they are in the rejection entry in these notes and in your prompt.
+  And a review that does not come back no longer rejects you — six rejections
+  were the reviewer running out of turns on correct code, which is what took
+  iterations 60 and 62 down and made 61 and 63 spend themselves re-landing.
+- **Adding a node variant is one edit.** `#[derive(boseiju_derive::Node)]`
+  generates `node_id`, `children`, `node_tag`, usually `display`, and `Spanned`.
+  29 of the 34 node enums are converted. See "Use `#[derive(Node)]`" in
+  AGENT.md.
+- **Write new rules with `rule!`**, which states the shape once instead of twice
+  and cannot desync `expanded` from `reduction`. `rules/zone.rs` is the model.
+- **Rule registration is checked.** `check.sh` and the gate both run
+  `dev/harness/rule_registration.sh`, so a module missing from its parent's
+  `rules()` list is caught instead of silently doing nothing.
+- **The tree a card prints is not reproducible.** Rival derivations dedupe by
+  insertion order into a randomly-seeded hash set, so the same binary prints one
+  of two trees for an ambiguous card. Parse *success* is stable, so the counts
+  are a sound oracle and tree dumps are not. This cost real time to discover;
+  don't rediscover it.
+- **P-002, P-003 and P-004 are all answered**, see PROPOSALS.md. P-003 is
+  implemented as D-046 (+98 cards), P-002 as D-045, P-004 is declined with
+  reasons.
+- Next iteration should: **take a group from the node list in your prompt and
+  read its examples, not its name.** The handovers above this entry were written
+  against per-card attribution and a different error list; their targets may be
+  done, stale, or no longer the biggest thing. Start by running
+  `cargo run --release --bin debug_many -- --group <name>` on two or three of
+  the top groups and pick the one whose shortest abilities show you a
+  construction you can state as a single rule. Two that look immediately
+  tractable from the current list:
+  - `Colons` (585 abilities) is two constructions wearing one name: planeswalker
+    loyalty abilities ("0: draw a card.", "−2: create a 2/2 blue ninja creature
+    token.") and activated abilities with a non-mana cost ("discard a card: add
+    {b}.", "discard a card: regenerate this creature."). Both are "cost: effect"
+    with a cost the activated-ability rule does not accept yet.
+  - `SagaChapterNumber` (467 abilities) is the Saga chapter line, "i — recruit.",
+    "ii — scry 2.", "vi — add six {r}." — a chapter number, a long dash, and an
+    imperative that in most cases already parses on its own.
+  Say in your notes which you chose and why, and quote `check.sh`'s numbers.
