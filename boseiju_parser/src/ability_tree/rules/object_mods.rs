@@ -2,6 +2,7 @@ mod characteristic_defining;
 mod creature_get_p_t;
 mod creature_get_p_t_and_has_ab;
 mod creature_has_ab;
+mod object_set_colors;
 
 /// Collects the abilities an object is given by one clause into one ability tree.
 ///
@@ -30,6 +31,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         creature_get_p_t::rules().collect::<Vec<_>>(),
         creature_get_p_t_and_has_ab::rules().collect::<Vec<_>>(),
         creature_has_ab::rules().collect::<Vec<_>>(),
+        object_set_colors::rules().collect::<Vec<_>>(),
     ]
     .into_iter()
     .flatten()

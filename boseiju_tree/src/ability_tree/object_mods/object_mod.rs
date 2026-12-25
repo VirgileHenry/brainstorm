@@ -15,6 +15,8 @@ pub enum ObjectMod {
     /// Fixme: some of these are only for creatures
     CreaturePowerToughness(creature_power_toughness_modifier::CreaturePowerToughnessModifier),
     GainAbility(ObjectGainAbility),
+    /* Appended last so that no already-exported node kind id moves. */
+    SetColors(ObjectSetColors),
 }
 
 impl Default for ObjectMod {
@@ -68,6 +70,31 @@ impl Default for ObjectGainAbility {
     fn default() -> Self {
         Self {
             ability: Default::default(),
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
+    }
+}
+
+/// An object modification that sets the object's colors.
+///
+/// "target creature becomes blue until end of turn." replaces the colors the object had rather
+/// than adding to them [CR 613.1d, layer 5], which is why this carries the whole [`Colors`] set
+/// and not one color: "becomes white and blue" names two, and "becomes colorless" names none.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "object modification", label = "object becomes colors")]
+pub struct ObjectSetColors {
+    pub colors: crate::ability_tree::colors::Colors,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+impl Default for ObjectSetColors {
+    fn default() -> Self {
+        Self {
+            colors: Default::default(),
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }

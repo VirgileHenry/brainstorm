@@ -26,6 +26,18 @@ impl Colors {
         }
     }
 
+    /// Places this color set in the text.
+    ///
+    /// Every other constructor builds the set from colors alone -- a bitmask, a list of names,
+    /// a single [`mtg_data::Color`] -- none of which knows where it was written. The rules that
+    /// build a `Colors` from color *tokens* do, so they say so here rather than leaving the span
+    /// at its default, which would start at character zero and make every node above merge wrong.
+    #[cfg(feature = "spanned_tree")]
+    pub fn with_span(mut self, span: boseiju_span::Span) -> Self {
+        self.span = span;
+        self
+    }
+
     pub fn contains(&self, other: &Self) -> bool {
         (self.white || !other.white)
             && (self.blue || !other.blue)

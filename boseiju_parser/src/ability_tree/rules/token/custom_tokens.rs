@@ -2,6 +2,7 @@ use crate::ability_tree::rules::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use idris::Idris;
@@ -19,7 +20,12 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[ParserNode::LexerToken(Token::Color(color))] => Ok(ParserNode::Colors {
-                    colors: boseiju_tree::ability_tree::colors::Colors::from_iter([color.color.clone()].into_iter()),
+                    colors: {
+                        let colors = boseiju_tree::ability_tree::colors::Colors::from_iter([color.color.clone()].into_iter());
+                        #[cfg(feature = "spanned_tree")]
+                        let colors = colors.with_span(color.span());
+                        colors
+                    },
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
             },
@@ -51,13 +57,53 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And { .. })),
                     ParserNode::LexerToken(Token::Color(c2)),
                 ] => Ok(ParserNode::Colors {
-                    colors: boseiju_tree::ability_tree::colors::Colors::from_iter([c1.color, c2.color].into_iter()),
+                    colors: {
+                        let colors = boseiju_tree::ability_tree::colors::Colors::from_iter([c1.color, c2.color].into_iter());
+                        #[cfg(feature = "spanned_tree")]
+                        let colors = colors.with_span(c1.span().merge(&c2.span()));
+                        colors
+                    },
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         })
         .collect::<Vec<_>>();
+
+    /* "all colors" names the five of them at once: "~ is all colors.",
+     * "{1}: this creature becomes all colors until end of turn."
+     *
+     * The distributive "all" lexes as `CountSpecifier::All` -- the same token "each creature"
+     * carries -- and the bare noun "colors" as `AmbiguousToken::Color`, so the pair is the only
+     * thing that says this is a color set rather than a reference to some objects. Written as
+     * one rule rather than as a five color spelling of the list above, because the corpus never
+     * writes the five out. */
+    let all_colors = vec![rule! {
+        [
+            ParserNode::LexerToken(Token::CountSpecifier(intermediate::CountSpecifier::All {
+                #[cfg(feature = "spanned_tree")]
+                span: all_span,
+            })),
+            ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Color {
+                #[cfg(feature = "spanned_tree")]
+                span: color_span,
+            })),
+        ] => ParserNode::Colors { colors } => {
+            let colors = boseiju_tree::ability_tree::colors::Colors::from_iter(
+                [
+                    mtg_data::Color::White,
+                    mtg_data::Color::Blue,
+                    mtg_data::Color::Black,
+                    mtg_data::Color::Red,
+                    mtg_data::Color::Green,
+                ]
+                .into_iter(),
+            );
+            #[cfg(feature = "spanned_tree")]
+            let colors = colors.with_span(all_span.merge(color_span));
+            Ok(ParserNode::Colors { colors })
+        }
+    }];
 
     let create_token_rules = vec![
         /* "<p/t> <colors> <creature token type line>" is a token definition for creatures  */
@@ -161,7 +207,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ];
 
-    [single_color_to_colors, dual_color_to_colors, create_token_rules]
+    [single_color_to_colors, dual_color_to_colors, all_colors, create_token_rules]
         .into_iter()
         .flatten()
 }

@@ -3442,3 +3442,47 @@ they quote were reproduced exactly (7670 -> 7806 cards, 25393 -> 25632 abilities
 rules D-069 rewires in `player_action/generate_continuous_effect.rs` bind the comma's span and
 never use it, so the binding is `_comma_span` -- `rule!` rejects `..`, so a field you do not want
 still has to be named.
+
+## D-073 · setting an object's colors is one object modification, `ObjectSetColors`
+- Why: the `Become` group (381 abilities) and the `Be` group (607) are the same construction told
+  twice. `Become`'s shortest examples are "{u}: target creature becomes blue until end of turn.",
+  "{2}: this creature becomes colorless until end of turn.", "{1}: this creature becomes all colors
+  until end of turn." and "one or more target creatures become red until end of turn."; `Be`'s are
+  "~ is colorless.", "~ is all colors." and "all creatures are black." Every one of them says the
+  object's colors are now these, and nothing in the tree could say it.
+- What was missing: an `ObjectMod` variant. `ObjectModsEffect { object: ActivePermanent,
+  modifications }` is already the continuous effect over a named permanent -- it is what "creatures
+  you control get +1/+1" and "all artifacts have shroud" build -- but `ObjectMod` had exactly two
+  variants, power/toughness and gained abilities. Colors are a characteristic like the other two
+  [CR 613.1d, layer 5], so this is a third variant, `SetColors(ObjectSetColors { colors })`,
+  appended last so no exported node kind id moves. `ObjectSetColors` is the first node in the tree
+  built with `#[derive(Node)]`'s *struct* path; the derive's output is exactly the hand-written
+  shape ("object becomes colors:" then one labelled branch), so that path is no longer untested.
+- Why one rule over four verbs rather than two constructions: "becomes blue" generates an effect
+  and "is blue" states one, but the difference is already carried *above* this node -- a generated
+  effect closes with a `ForwardDuration` in `player_action/generate_continuous_effect.rs` and a
+  stated one becomes a static ability. So the rule deliberately does not consume the duration, and
+  the shape is written once and generated for `is`/`are`/`becomes`/`become`. "until end of turn"
+  and "until your next turn" come free from D-069.
+- Keyed on `PermanentActive`, the subject every other rule in `rules/object_mods/` takes, for the
+  reason `creature_has_ab.rs` records: the sentence is the same whatever the subject is a permanent
+  of, and restricting it to a creature would lose "target permanent becomes white" and
+  "all lands become black".
+- Two things found on the way, both in `rules/token/custom_tokens.rs`: **"all colors" was the one
+  color set with no rule at all** -- it lexes as `CountSpecifier::All` plus the bare noun
+  `AmbiguousToken::Color`, written as one rule rather than as a five-color spelling of the list
+  because the corpus never writes the five out -- and the two existing `Colors` lifts left the
+  node's span at its default, which starts at character zero and would have made every span merged
+  above it wrong. `Colors::with_span` (new, additive, feature-gated) is how they say where they
+  were written.
+- Left out deliberately, and they are the next two jobs in this group: "<land> becomes a swamp"
+  (a land type, not a color), and "becomes red and gains haste" / "gains flying and becomes blue",
+  which is a conjunction of two modifications over one subject and belongs to whatever rule
+  combines them, not here.
+- Evidence: "{u}: target creature becomes blue until end of turn.", "{2}: this creature becomes
+  colorless until end of turn.", "{1}: this creature becomes all colors until end of turn.",
+  "one or more target creatures become red until end of turn.", "{w}: target permanent becomes
+  white until end of turn.", "all creatures are black.", "~ is colorless." and "~ is all colors."
+  all parse end to end and none did before. Corpus for this fix alone: 7904 -> 7923 cards,
+  25873 -> 25899 abilities, frontier 1482549 -> 1485713.
+- Iteration: 78
