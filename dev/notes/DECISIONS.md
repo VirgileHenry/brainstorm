@@ -1230,3 +1230,50 @@ The user seeds this with the decisions already made.
   "becomes a 4/4 Juggernaut artifact creature until end of turn" (~400) is the
   deed half and needs a whole type-changing grammar.
 - Iteration: 42
+
+## D-023 · the `Counter` deed, with the countered spell as its own two-way node
+- Why: error group `` `Counter` `` (337 cards) is two grammars under one token
+  name, because "counter" and "counters" both lex to the single untensed
+  `intermediate::AmbiguousToken::Counter` — the same token the noun of "put a
+  +1/+1 counter on it" would use if it were not already covered by
+  `terminal::Counter`. The noun half of the group ("creatures you control with
+  counters on them") is a specifier problem; this entry settles the verb half,
+  which had no rule at all and no node to build: `Deed` had no `Counter`
+  variant and `boseiju_tree::ability_tree::deed` had no `counter` module.
+  Built the whole chain on the `Reveal` model of D-019, since that is the
+  closest deed in shape (a player, an object, both wordings):
+  - new tree node `deed::counter::Counter<Q> { player, spell }` with the
+    `CounterActive` / `CounterPassive` aliases, `Deed::Counter`,
+    `PlayerAction::Counter` and `DeedNodeKind::Counter` (appended last, so no
+    existing deed node kind id moves);
+  - new `ParserNode::DeedCounterActive` / `DeedCounterPassive`, their lifting
+    rules in `deed/active_deeds.rs`, `deed/passive_deeds.rs` and
+    `player_action.rs`, and three deed rules in `rules/deed/counter.rs`.
+  Because the token carries no tense, the imperative and the third person are
+  told apart by the shape of the rule alone — a leading player reference or the
+  lack of one — so the deed needs three rules where a tensed keyword action
+  needs four.
+  What is countered is its own two-way node `CounteredSpell { ActiveSpell |
+  PassiveSpell }` with `NodeKind::CounteredSpell`, for exactly the reason
+  `RevealedObject` is one: the quantifier family of the countered spell does not
+  follow from the form of the deed. The imperative always targets ("counter
+  target spell", 283 printings; "counter target creature spell", 28), while the
+  trigger condition always takes a bare one ("whenever a player counters a
+  spell"). Fixing the field to `ActiveSpell` would have made the passive rule
+  unreachable; fixing it to `PassiveSpell` would have lost every counterspell in
+  the corpus.
+- Evidence: 467 cards in the corpus contain "counter target"; "Counter target
+  spell." (Counterspell) and "Counter target creature spell." are now whole
+  parsed cards, as is "Whenever a player counters a spell, draw a card." No
+  regression on the noun: "Put a +1/+1 counter on target creature." and
+  "Put a +1/+1 counter on this creature.\nSacrifice a creature: Draw a card."
+  still parse, and nothing became `AmbiguousCandidates`. Both feature
+  configurations build.
+  Not covered, and deliberately: "counter target **noncreature** spell" (31
+  printings) dies on `NonCreature`, because the whole `Token::NonKind` family is
+  consumed by **no rule anywhere in the parser**; and "counter target
+  **instant or sorcery** spell" (14) dies on `Instant`, because `SpellKind`
+  comes only from the bare "spell" or from a `SpecifiedPermanent`, and instants
+  and sorceries are not permanents. Both are gaps in the object grammar, not in
+  the deed.
+- Iteration: 43

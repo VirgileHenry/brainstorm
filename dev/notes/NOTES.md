@@ -1305,3 +1305,7 @@ its own entry is above.
 ## Iteration 42 · REJECTED: reviewer: VERDICT: REJECT
 Iteration 42's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 43 · REJECTED: reviewer: VERDICT: REJECT
+Iteration 43's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
