@@ -1060,3 +1060,109 @@ its own entry is above.
   The group after it is `Become` (487 cards, "whenever this creature becomes
   the target of …", "this artifact becomes a 3/6 Golem artifact creature until
   end of turn"), a much bigger piece of grammar that deserves its own session.
+
+## Iteration 34
+- Fixed: **D-017, the "<keyword> <cost>" keyword abilities** — error group
+  `` `…::mana_symbol::ManaSymbol` `` (441 cards). Twenty-four keyword abilities
+  whose whole parameter is a cost written right after the keyword
+  ("madness {1}{r}", "squad {3}", "level up {u}", "transmute {1}{u}{u}",
+  "overload {1}{r}", …) reduced to a bare `KeywordAbility` via the standalone
+  rule and then died on the first mana symbol, because the cost had nowhere to
+  attach — the same failure "modular 2" had before D-016.
+  One new tree node
+  `keyword_ability::CostKeywordAbility { keyword_ability, cost }` holds the
+  keyword as a `terminal::StandaloneKeywordAbility` next to a `cost::Cost`,
+  reusing the `TreeNodeDummyTerminal` trick that
+  `ExpandedKeywordAbility::Standalone` already uses for its keyword child,
+  rather than twenty-four clones of `KickerKeywordAbility`.
+  `ExpandedKeywordAbility::Cost` and `KeywordAbilityNodeKind::Cost` are
+  appended **last** so no exported id moves. `rules/keyword_ability/cost.rs`
+  emits one rule per keyword over a `const COST_KEYWORD_ABILITIES` list, all
+  sharing one reduction that reads the keyword back out of the consumed token
+  and maps it through `standalone::keyword_to_abilities`.
+  This is iterations 32's and 33's design shipped third time lucky: D-017 was
+  written in 32 and both 32 and 33 were rejected for unrelated reasons, taking
+  it with them. It was a near-verbatim copy of `numeric.rs` (tree + rules) with
+  `Number` swapped for `Cost`, exactly as iteration 33's handover predicted.
+  Verified with the debug binary: all twenty-four keywords parse with their
+  cost (three probe runs of 9/8/7 keyword lines, plus "Madness {1}{R}" alone,
+  which goes from `Unexpected token at position 8: "…::ManaSymbol"` to
+  `Parsing successefull: true`). No regression on the twenty keywords that own
+  a cost-taking module and are deliberately off the list: a probe card of
+  "Kicker {B} / Equip {2} / Cycling {2} / Ward {3} / Flashback {7}{U}{U} /
+  Dash {1}{R} / Bestow {4}{W} / Morph {3}{U}" still parses, each to its own
+  node and unambiguously, and "Modular 2 / Toxic 4" still reduce through
+  `NumericKeywordAbility`. Both feature configurations build.
+- Tried, didn't work: **the commit body was refused by the path guard.** `git
+  commit -F -` with a heredoc, and `git commit` with five `-m` flags, are both
+  rejected by `dev/harness/hooks/guard_paths.sh` with "That command touches a
+  protected path" — the hook scans the *command text* for paths, and a message
+  mentioning `rules/keyword_ability/cost.rs` or `dev/notes/DECISIONS.md` trips
+  it even though the staged diff is clean. The fix landed with the subject line
+  only; the rationale lives in D-017 and here. **Write commit subjects that
+  name no file paths**, or the commit silently fails and you waste turns.
+- Learned about the codebase:
+  - **`rules/imperative/**` is entirely dead.** `rules/imperative.rs` has all
+    twelve of its submodules commented out and contains exactly one live rule,
+    `PlayerAction -> Imperative`. So `draw_rules.rs`, `exile_rules.rs`,
+    `choose_rules.rs` and the rest are not consulted — a grep hit in that
+    directory is not a live rule. (D-018 said this of `add_mana_rules.rs`; it
+    is true of the whole directory.) Same trap as the commented-out
+    `// mod keyword_action;` in `rules.rs`.
+  - **The live chain for a game action is**
+    `DeedXActive` -> `PlayerAction::X` (one rule per deed in
+    `rules/player_action.rs`) -> `Imperative` -> `ImperativeList`. Adding a new
+    action means touching all of: a tree node under `ability_tree/deed/`, a
+    `Deed` enum variant in `ability_tree/deed.rs` (children/display/span arms),
+    a `NodeKind`, a `ParserNode::DeedXActive`/`Passive` pair in
+    `parser/src/ability_tree/node.rs`, a `PlayerAction` variant, a rule module
+    under `rules/deed/` registered in `rules/deed.rs`'s two lists, arms in
+    `rules/deed/active_deeds.rs` and `passive_deeds.rs`, and a rule in
+    `rules/player_action.rs`. Budget a whole session for one.
+  - Node-kind practice is not uniform for deeds: `draw.rs` reports
+    `NodeKind::DeedKind(DeedNodeKind::Draw)` while `search.rs` reports a
+    bespoke `NodeKind::SearchImperative`, and `DeedNodeKind` has no `Search`,
+    `AddMana`, `Attack`, `CreateToken`, `Etb` or `MoveCard` variant at all.
+    Follow `draw.rs` (append a `DeedNodeKind` variant last) for anything new.
+  - `cargo fmt --check` is still not clean repo-wide; the only `^Diff in` line
+    now is `mtg_data/src/keyword_ability.rs:918`, which is read-only. Grep for
+    your own filenames rather than reading the exit code.
+- Next iteration should: **implement the `Reveal` deed** — error group
+  `` `Reveal` `` (423 cards), e.g. "target opponent reveals their hand",
+  "reveal the top five cards of your library", "reveal this card as you draft
+  it". There is **no `reveal.rs` under `rules/deed/` and no `Reveal` variant in
+  `ParserNode`**, so this is a greenfield deed, and the chain to build is the
+  one spelled out under "Learned" above. **Model it on `deed/search.rs`
+  (rules) and `ability_tree/deed/search.rs` (tree)**, which is the closest
+  existing deed: both handle the implicit-"you" active form and the explicit
+  "<player> <verb>s" passive form as two rules over one node, and `reveal`
+  already lexes as
+  `Token::KeywordAction(Tensed { keyword_action: mtg_data::KeywordAction::Reveal, .. })`
+  in both `BaseForm` ("reveal the top card") and
+  `ThirdPersonSingularPresent` ("that player reveals their hand").
+  Note the trap: `boseiju_tree/src/ability_tree/imperative/keyword_action/reveal.rs`
+  already defines a `RevealKeywordAction` node with a
+  `KeywordActionNodeKind::Reveal` node kind. That is the **old** design — it
+  belongs to the `imperative::keyword_action` namespace whose only parser-side
+  rules live in the commented-out `// mod keyword_action;` tree. Do not try to
+  revive it; add a `deed::reveal` node next to `deed::search` instead, and log
+  the new node and the new `DeedNodeKind`/`PlayerAction` variants as a `D-nnn`
+  entry (all three are additive, so they are yours to make).
+  Why `Reveal` and not `Become` (489 cards, the nominal top group): `Become` is
+  two different grammars in one group — an event ("whenever this creature
+  becomes tapped / becomes blocked / becomes the target of a spell") and a deed
+  ("this artifact becomes a 4/4 Juggernaut artifact creature until end of
+  turn", "target Forest becomes an X/X Treefolk creature in addition to its
+  other types"), the second of which also needs type-changing and
+  "in addition to its other types" grammar that does not exist. `Reveal` is one
+  shape and has a direct model. Take `Become` when `Reveal` is done, and expect
+  to split it into the event half and the deed half.
+  One cheap side-finding worth a few minutes if `Reveal` lands early: the
+  canonical search wording "search your library for **a basic land card**,
+  reveal it, …" now dies at `Unexpected token at position 26: "Basic"`, i.e.
+  on the card spec, *before* it ever reaches "reveal" — `SpecifiedCard` expects
+  `"CardKind", "CardKind"` and has no rule for a `Basic` modifier. With a
+  plain spec ("search your library for a card, reveal it, then shuffle.") the
+  chain does reach "reveal" and dies there, so `Reveal` genuinely unblocks part
+  of the 662-card `Search` group too — but "basic land card" is a separate,
+  small `object_mods`/`specified_object` gap that gates a large share of it.

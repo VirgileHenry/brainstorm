@@ -883,7 +883,12 @@ The user seeds this with the decisions already made.
   / Flashback {4}{G}{G}{G} / Cycling {2} / Morph {2}{U}{U} / Bestow {5}{W} /
   Dash {1}{R} / Surge {2}{R} / Ninjutsu {1}{B} / Echo {2}{W} / Outlast {1}{W}"
   still parses, each to its own node.
-- Iteration: 32
+- Iteration: 32 (written), 34 (landed). Iterations 32 and 33 were both
+  rejected for unrelated reasons and took this change with them, so the entry
+  above described a tree that did not have it. The node and the rule module are
+  in the tree as of iteration 34, verified by `ls` on both `mod` lists and by
+  re-running the probes in "Evidence" above. **Before trusting any D-entry's
+  past tense, `ls` the `mod` list.**
 
 ## D-018 · "<number> mana of any (one) color" is two nodes, not one
 - Why: error group `NumberLiteral` (493 cards, the largest) has a second half
