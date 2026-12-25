@@ -1084,3 +1084,67 @@ The user seeds this with the decisions already made.
   library.", "Search your library for a creature card." and "{T}: Add {G}."
   all still parse. Both feature configurations build.
 - Iteration: 36
+
+## D-021 · "from/in <zone>" is one zone specifier on the object, not a deed argument
+- Why: the `` `From` `` group (448 cards, the fourth largest) is dominated by one
+  shape — a card picked out by the zone it sits in. In the corpus,
+  "from your graveyard" occurs 2505 times, "from your hand" 919, "from a
+  graveyard" 268, "from their hand" 127, "from their graveyard" 79; the whole
+  "card from <some> graveyard" family is 2013 printings on its own. Every one of
+  them died on `EnglishPreposition(From)`, because no rule anywhere consumed
+  that token after an object.
+  Two places could own it. The *deed* could take a source zone — "exile
+  <object> from <zone>", "return <object> from <zone> to <zone>" — or the
+  *object* could carry the zone as a specifier. The object wins:
+  - the restriction is on which objects the reference may pick, and it survives
+    the deed. "Target creature card in your graveyard" and "target creature card
+    from your graveyard" denote the same set of cards; only the second is about
+    to move. Writing it on the deed would need the same zone child on exile,
+    return, cast, play, put, reveal and discard, and would still not reach the
+    wordings where no deed is in sight ("as long as a creature card in your
+    graveyard …").
+  - it is where the sibling restrictions already live: `CardSpecifier` already
+    carries `Color`, `Owner`, `Another` and `WithCharacteristic`, and
+    `rules/object_specifiers/card_specifiers.rs` already builds the "with mana
+    value <n>" and "with <keyword ability>" ones.
+  So: a new common specifier node `ZoneSpecifier { zone: ZoneReference }` next to
+  `OwnerSpecifier` and `ControlSpecifier`, a `NodeKind::ZoneSpecifier` appended
+  last, and a `CardSpecifier::Zone(ZoneSpecifier)` variant appended last so no
+  existing card-specifier id moves. The parser gets `ParserNode::ZoneSpecifier`
+  and three rules: "from <zone>" / "in <zone>" → `ZoneSpecifier` (in
+  `common_specifiers.rs`, so every object family can reuse it), "<zone
+  specifier>" → `CardSpecifier`, and the two attachment rules the card family was
+  missing entirely.
+  **"from" and "in" reduce to the same specifier.** They name the same
+  restriction from two sides — where the object is now versus where it is leaving
+  from — and no rule in the tree distinguishes them. Keeping the preposition as
+  data would be recording English, not game state.
+  The attachment rules are the second half of this entry, and they were the real
+  hole: `ParserNode::CardSpecifiers` was **produced and never consumed**. Nothing
+  in the whole rule set attached card specifiers to a `SpecifiedCard`, so
+  "card with mana value 3" was as unreachable as "card from your graveyard".
+  Two rules fix it, both with the specifiers **after** the kind:
+  "<card kind> <card specifiers>" for the kinds written with their own noun
+  ("card from your graveyard", "creature from your graveyard") and
+  "<card kind> card <card specifiers>" for the ones that spell the marker
+  ("creature card from your graveyard"). The pre-kind form
+  ("<card specifiers> <card kind> card") is deliberately **not** written: it
+  would make "white creature card" ambiguous, because the colour could attach
+  either to the creature inside the kind or to the card around it, and the
+  corpus gains nothing by it that the creature family does not already parse.
+- Evidence: "Reveal a card from your hand." parses end to end, to
+  `specified card { kind: card, specifier(s): zone specifier: owned zone: hand,
+  owner: you }`, and so do "Reveal a creature card from your hand.", "Reveal a
+  card in your graveyard." (the "in" half), "Reveal a card with mana value 3
+  from your hand." (two specifiers, which exercises the and-list) and "Target
+  opponent reveals a card from their hand." (the D-020 zone owner). No
+  regression: "Search your library for an artifact card.", "Reveal the top card
+  of your library.", "Target opponent reveals their hand." and "{T}: Add one
+  mana of any color." all still parse, and no probe turned up an
+  `AmbiguousCandidates`. Both feature configurations build.
+  Still out of reach, and both for reasons outside this entry: "from **a**
+  graveyard" (268 printings), because `OwnedZone.owner` is a `PlayerReference`
+  with no owner-unspecified form, and "from **an opponent's** graveyard" (46),
+  because "an opponent" is a passive player and `rules/zone.rs` asks for an
+  active one — the same active/passive asymmetry as P-003 and P-004.
+- Iteration: 40
