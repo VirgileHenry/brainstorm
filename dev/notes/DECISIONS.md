@@ -2076,3 +2076,64 @@ The user seeds this with the decisions already made.
   target.`, `Whenever this creature deals combat damage to a player, draw a
   card.` and `{T}: Add {G}.` all still parse. Both feature configurations build.
 - Iteration: 56
+
+## D-040 · a count read off the game state is a `Number`
+- Why: "equal to" is the amount slot of 1949 printings, and every one of them was
+  blocked because the tree had no number derived from the game state: the five
+  `Number` variants (`AnyNumber`, `Flat`, `OrMore`, `UpTo`, `X`) are all literal
+  or player-chosen. `GameStateNumber` existed as a node and had two consumers
+  ("where X is …", "for each …"), but nothing bridged it into `Number`, and
+  nothing produced it from words either.
+  - **Additive, in two pieces.** `Number::GameState(GameStateCountNumber)` is a
+    new variant on an existing node enum, and `GameStateCountNumber` is a new
+    node type (plus its `NodeKind::NumberGameStateCountNumber`). The wrapper
+    struct is needed, not cosmetic: `Number` → `GameStateNumber` →
+    `PassiveQuantifier`/`CountQuantifier` → `Number` is a type cycle, so the
+    recursion has to pass through a `Box`, and the `Idris` derive requires every
+    enum variant's field to implement `Idris`, which `Box<T>` does not. A struct
+    with a boxed child is the shape the tree already uses for exactly this
+    (`OrMoreNumber.minimum`, `UpToNumber.maximum`, `XNumber.x_definition`).
+  - **The words belong in the rule.** `rules/number/game_state_numbers.rs` was
+    commented out of its parent because its one rule was a bare
+    `<permanent passive>` → `GameStateNumber`, which would have made every
+    permanent reference in the corpus also a count. It is now
+    `"the number" "of" <permanent active>`, and enabled.
+  - **The counted reference is the *active* one.** "the number of creatures you
+    control" is the bare plural, which this grammar already reads as the
+    implicit-"all" *active* quantifier (verified: "Creatures you control get
+    +1/+1" builds `active quantifier → all`), so the phrase builds
+    `NumberOfActivePermanents`, exactly as `player_action/for_each.rs` does for
+    "for each <permanent active>". `NumberOfPermanents` stays unproduced; it
+    will be what a genuinely passive count ("a creature", "no creature") needs,
+    if one is ever written.
+  - **"the number" is one token, and that had already killed a rule.**
+    `lex` prefers the longest word run, and `"the number" => Number::ThatNumber`
+    is matched before the bare article, so "the number of" always arrives as
+    `ThatNumber` + `Of` — never as `The` + `NumberOf`. The pre-existing
+    `x_definition.rs` rule spells the second form and therefore can never fire,
+    which is why `Where` is still a 277-card error group. A sibling rule
+    `"where" X "is" <game state number>` is now beside it; the dead one is left
+    in place rather than removed, since removing it is not needed to fix
+    anything and `"the amount of"` may yet lex that way.
+  - **"equal to <number>" is always trailing, so it is the deed's word order
+    that changes, not the number's.** Every one of the 1949 printings writes the
+    expression *after* the noun ("damage equal to", 504; "life equal to", 325;
+    "cards equal to", 138; "counters equal to", 69) and never before it, so
+    wrapping "equal to <number>" into a `Number` would buy nothing: the deed
+    rules all want their amount before the noun. The fix is a mirrored rule per
+    deed — `<player> lose/gain life "equal" "to" <number>` beside the existing
+    `<player> lose/gain <number> life` — which is also where the "equal to"
+    words get consumed. Done here for `lose_life` and `gain_life` (the 325
+    "life equal to" printings); `deal_damages`, `draw` and `put_counters` are
+    the same shape and are left for a later iteration.
+- Evidence: `Target player loses life equal to the number of creatures you
+  control.`, `You gain life equal to the number of Zombies you control.` and the
+  real card `When this creature enters, target opponent loses life equal to the
+  number of Elves you control.` all parse end to end and none did before, with
+  the amount showing as `game state number → number of permanents`. No
+  regression: `Target player loses 2 life.`, `Draw a card for each creature you
+  control.`, `Creatures you control get +1/+1.` and `You may have target player
+  lose 2 life.` all still parse. No rule consumed `Number::ThatNumber` before
+  this commit, so no card that parsed previously had those words read by a rule.
+  Both feature configurations build.
+- Iteration: 57

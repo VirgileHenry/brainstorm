@@ -1,5 +1,6 @@
 mod any_number;
 mod flat_number;
+mod game_state_count_number;
 mod or_more_number;
 mod up_to_number;
 mod x_number;
@@ -9,6 +10,7 @@ pub mod x_definition;
 
 pub use any_number::AnyNumber;
 pub use flat_number::FlatNumber;
+pub use game_state_count_number::GameStateCountNumber;
 pub use game_state_number::GameStateNumber;
 pub use or_more_number::OrMoreNumber;
 pub use up_to_number::UpToNumber;
@@ -31,6 +33,7 @@ use crate::Node;
 pub enum Number {
     AnyNumber(AnyNumber),
     Flat(FlatNumber),
+    GameState(GameStateCountNumber),
     OrMore(OrMoreNumber),
     UpTo(UpToNumber),
     X(XNumber),
@@ -46,6 +49,7 @@ impl Node for Number {
         match self {
             Self::AnyNumber(child) => children.push(child as &dyn Node),
             Self::Flat(child) => children.push(child as &dyn Node),
+            Self::GameState(child) => children.push(child as &dyn Node),
             Self::OrMore(child) => children.push(child as &dyn Node),
             Self::UpTo(child) => children.push(child as &dyn Node),
             Self::X(child) => children.push(child as &dyn Node),
@@ -57,6 +61,7 @@ impl Node for Number {
         match self {
             Self::AnyNumber(number) => number.display(out)?,
             Self::Flat(number) => number.display(out)?,
+            Self::GameState(number) => number.display(out)?,
             Self::OrMore(number) => number.display(out)?,
             Self::UpTo(number) => number.display(out)?,
             Self::X(number) => number.display(out)?,
@@ -75,6 +80,7 @@ impl boseiju_span::Spanned for Number {
         match self {
             Self::AnyNumber(child) => child.span(),
             Self::Flat(child) => child.span(),
+            Self::GameState(child) => child.span(),
             Self::OrMore(child) => child.span(),
             Self::UpTo(child) => child.span(),
             Self::X(child) => child.span(),

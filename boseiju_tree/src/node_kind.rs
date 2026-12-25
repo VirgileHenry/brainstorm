@@ -158,6 +158,7 @@ pub enum NodeKind {
     Number,
     NumberAnyNumber,
     NumberFlatNumber,
+    NumberGameStateCountNumber,
     NumberGameStateNumber,
     NumberOfPermanents,
     NumberOrMoreNumber,
