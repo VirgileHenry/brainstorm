@@ -4167,3 +4167,90 @@ What the reviewer said:
     of it is the `Card` group's head ("as ~ enters, choose a card type.") and the `Creature`
     group's ("as ~ enters, choose a creature type."), so one node serves three of the top five
     groups. Do not take it as a *second* fix in a session -- it is the whole session.
+
+## Iteration 79
+- Fixed: four root causes, four commits. Took the handover's target and the family behind it.
+  1. **D-075: setting up a delayed trigger is a player action, not an `ImperativeKind`.** The
+     handover asked for a `boseiju_tree::ability_tree::imperative::ImperativeKind` enum with
+     `Imperative` holding it. **I declined that and did something smaller**: making `Imperative`
+     hold a kind enum instead of its `action: PlayerAction` child is a *structural* change to a
+     node eleven rules destructure, which needs the user -- and it is not needed. "exile it at the
+     beginning of the next end step." does do something when it resolves: it creates a delayed
+     triggered ability [CR 603.7], and creating one is a thing a player does. So the node is
+     `player_action::generate_delayed_triggered_ability::GenerateDelayedTriggeredAbility`, placed
+     beside its exact structural twin `GenerateContinuousEffect`, reusing the
+     `GenerateDelayedTriggeredAbilityImperative` `NodeKind` the enum already carried (so
+     `node_kind.rs` is untouched) and appended last to `PlayerAction` (so no exported id moves).
+     Then the two rules the handover identified -- prefix `at <instant>, <spell ability>` and
+     postfix `<imperative> at <instant>` -- plus "the beginning of the next <step>" in
+     `instant.rs`, which D-074 had marked as the missing sibling. The postfix rule takes **one
+     imperative**, not a spell ability, so "destroy target creature. exile it at the beginning of
+     the next end step." cannot put both sentences inside the delayed trigger.
+  2. **D-076: "under <player>'s control" is a fourth participant of `MoveCard`.** 933 corpus
+     occurrences. New `controller: Option<ActivePlayerReference>` child, appended last. Two rules
+     written **over the finished deed** (`<deed> under <player>'s control`, `<deed> under your
+     control`) rather than inside each of the three rules that build one, so every spelling of the
+     move gets the clause for free.
+  3. **D-077: "put <card> onto <zone>" is a move card deed.** 1476 occurrences of "onto the
+     battlefield". `from` is `ZoneReference::Anywhere` -- the text does not say where "it" is.
+  4. **D-078: "into" is the same move**, so D-077's two rules are now generated over
+     `[Onto, Into]`. 1426 occurrences of "into your hand".
+- Tried, didn't work: nothing was reverted this session. The one thing deliberately *not* done is
+  the handover's `ImperativeKind`; see above for why, and D-075 for the full argument. The stale
+  `boseiju_tree/src/ability_tree/imperative/` directory (every file in it, not just the parser's 28
+  unregistered rule modules) is still dead -- `imperative.rs` has no `pub mod` lines at all -- and
+  `generate_delayed_trigger_ab_imperative.rs` in it is now superseded rather than revived, because
+  it was written against the design D-075 declines.
+- Learned about the codebase:
+  - **The tree has its own graveyard, not just the rules do.** AGENT.md warns about 28 unregistered
+    rule modules; `boseiju_tree/src/ability_tree/imperative/` is the same thing one crate over --
+    21 files, none compiled. `grep -n "pub mod" <parent>.rs` before trusting a hit in
+    `boseiju_tree/` too.
+  - **A `NodeKind` variant with no node behind it is not always a blocker.** Two live nodes
+    (`GenerateContinuousEffect`, `MoveCard`) already use a `NodeKind` whose name does not match
+    their type (`...Imperative`, `ChangeZoneImperative`), left over from the same old design. So a
+    new "generate X" action can reuse the orphaned kind instead of adding one, and `node_kind.rs`
+    stays untouched.
+  - **The `rule!` macro's tense field must be a concrete `Tense`, not `_`.** `tense: _` does not
+    compile -- the macro has to produce a value for the id side and `_` is not a binding. Write
+    `tense: boseiju_lexer::Tense::BaseForm`. Also, the tensed wrapper inside a rule is
+    `intermediate::TensedEnglishVerb` / `intermediate::TensedActionKeyword`, not
+    `boseiju_lexer::Tensed`.
+  - **Appending an `Option` child to a node is genuinely cheap.** `MoveCard` has exactly three
+    construction sites in the whole parser, all in one file. `TriggeredAbility::condition` is the
+    model for the `children()` / `display()` arms (dummy `none_node()`, "label: none").
+  - A rule written over a *finished deed* (`<deed> + <clause>` -> same deed, with a field filled
+    in) is the cheapest way to add an optional trailing clause: one rule covers every way the deed
+    can be spelled, and `..deed.clone()` in the reduction keeps the rest.
+- Corpus, against the baseline this session started from: **7945 -> 7979 cards (+34), 25926 ->
+  25969 abilities (+43), frontier 1487413 -> 1493815 (+6402)**. Per fix: D-075 +18/+22, D-076
+  +14/+16, D-077 +2/+5, D-078 +0/+0 but +1444 frontier. Both feature configurations build; rule
+  registration ok.
+- Next iteration should: **"search your library for a basic land card, put it onto the battlefield
+  tapped, then shuffle."** -- the single sentence the corpus writes most, now blocked in three
+  places at once, each of which is worth taking alone. After this session "put it onto the
+  battlefield" and "put it into your hand" parse, so what is left of it is:
+  - **`Basic` (405 occurrences of "basic land card").** "search your library for a land card."
+    parses; "search your library for a basic land card." fails at `@26` on `Basic`. `Basic` is a
+    supertype, so this is one more specifier in the land/card specifier family -- look for where
+    `Snow` or `Legendary` is handled (`rules/object_specifiers/`) and whether `mtg_data` has the
+    supertype. This is the cheapest of the three and it gates the other two.
+  - **`Tapped` (412 occurrences of "onto the battlefield tapped").** "put it onto the battlefield
+    tapped." fails at `@28`. It is a state the object enters with, so it is probably an
+    `Option<CreatureState>`-shaped child on `MoveCard` -- and `MoveCard` now has the precedent for
+    exactly that, D-076's `controller`, plus the "<deed> + trailing clause" rule shape that filled
+    it. Note "tapped and attacking" and "with a +1/+1 counter on it" are the same slot.
+  - **`Shuffle` (1179 occurrences of "then shuffle").** "search your library for a land card, put
+    it onto the battlefield, then shuffle." fails at `@71` on `Shuffle`. A bare intransitive
+    imperative with an elided "your library" -- check `rules/deed/` for a shuffle module before
+    writing one.
+  - Do **not** re-take the delayed-trigger family: "the next end step", "your next upkeep" and
+    both the prefix and postfix forms are done. What is left of *that* group is "under **their**
+    owner's control" (24 occurrences), which is really a `rules/player.rs` gap -- `PlayerActive`
+    has no rule for "their owner", so "return it to their owner's hand." (55 occurrences) and
+    "return them to their owners' hands." (110) fail on it too. One rule in `player.rs` next to the
+    "its owner" rule at line ~356 fixes all three; it is small but it is 189 occurrences and it is
+    unambiguous.
+  - The handover's own fallback, **"<objects> of the chosen type"** (the `Of` group's head, 132 +
+    101 + 76 occurrences, and the `Card`/`Creature` groups' heads too), is still untouched and
+    still the biggest single-node job in the list. It is a whole session on its own.
