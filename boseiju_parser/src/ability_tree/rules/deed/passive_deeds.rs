@@ -2,6 +2,7 @@ use crate::ability_tree::rules::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use idris::Idris;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
@@ -545,6 +546,16 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<passive remove counters deed>" is a passive deed */
+        rule! {
+            [
+                ParserNode::DeedRemoveCountersPassive { deed },
+            ] => ParserNode::DeedPassiveForm { deed } => {
+                Ok(ParserNode::DeedPassiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::RemoveCounters(deed.clone()),
+                })
+            }
         },
         /* "<passive untap deed>" is a passive deed */
         ParserRule {

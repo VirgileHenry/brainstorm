@@ -330,6 +330,7 @@ pub enum DeedNodeKind {
     Amass,
     Discover,
     Recruit,
+    RemoveCounters,
 }
 
 #[derive(idris_derive::Idris)]

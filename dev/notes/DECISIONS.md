@@ -2892,3 +2892,54 @@ The user seeds this with the decisions already made.
   to end and none did before; `Discard a card.`, `Target player discards a card.` and
   `{T}, Sacrifice a creature: Draw a card.` still parse.
 - Iteration: 69
+
+## D-058 · removing counters is a deed of its own, and an atomic cost
+- Why: `Remove` was the handover's target at 435 abilities and the corpus wording is almost
+  uniform — `"remove" <number> <counter kind> "from" <permanent>`, 100 printings of
+  "+1/+1 counter", 38 "time counter", 36 "charge counter", 26 "fade counter", 25 "shield
+  counter", down a long tail — plus 58 with no kind stated at all ("remove a counter from
+  target permanent", "remove up to five counters from target permanent"). Nothing covered any
+  of it: `boseiju_tree/src/ability_tree/deed/` had `counter.rs` (countering a *spell*) and
+  `put_counters.rs` and nothing between them.
+- What: a `RemoveCounters<Q>` deed mirroring
+  [`deed::put_counters::PutCounters`] — an object the counters come off and a list of
+  amount-and-kind pairs — with its `DeedNodeKind::RemoveCounters`, `Deed::RemoveCounters`,
+  `PlayerAction::RemoveCounters`, `AtomicCost::RemoveCounters` and the two `ParserNode`
+  variants, and four rules in `rules/deed/remove_counters.rs`: the stated-kind and the
+  unstated-kind wording, each in its active and its passive reading.
+- Two things that are *not* copies of `put_counters`:
+  - **the kind may be unstated.** "remove a counter from target permanent" names no counter;
+    the bare noun lexes to the untensed `intermediate::AmbiguousToken::Counter`, the very
+    token the "counter a spell" verb uses, so the two are told apart by the shape of the rule
+    alone (D-023's discipline). That reading needs a counter kind that can say "any", hence
+    `RemovableCounterKind { AnyCounter, NewCounter }` next to `put_counters`'s
+    `CounterKind { NewCounter }` rather than a shared type — counters are always *put* on by
+    name, so the put side has no use for the variant.
+  - **both readings of the bare verb are offered**, exactly as D-057 did for discard, because
+    half of this group is activation costs ("{T}, remove a +1/+1 counter from ~: draw a
+    card.", "remove a charge counter from this artifact: add {C}.") where only the passive
+    deed reduces to an `AtomicCost`, and half is imperatives ("remove up to five counters from
+    target permanent.") where only the active deed reduces to a `PlayerAction`. Here the
+    quantifier family hangs on the **object**, not on a player as it does for discard and
+    sacrifice, so the pair is `PermanentActive` / `PermanentPassive`.
+- The two node kinds `RemovableCounterKind` and `RemovableCounterOnPermanent` were already in
+  `node_kind.rs`, unused: `boseiju_tree/src/ability_tree/imperative/` declares no `mod` for any
+  of its files, so **nothing under it is compiled** — the handover of iteration 69 called
+  `remove_counters_imperative.rs` "compiled-but-unreached" and that is wrong, it is not
+  compiled at all. The new types reuse those two ids, which is what they were minted for; the
+  dead file was not revived (D-056's lesson on `keyword_action/amass.rs`).
+- Not covered, deliberately: **"remove all counters from ..."** ("Aether Snap", "Vampire
+  Hexmage", ~20 printings). "all" lexes to `CountSpecifier(All)`, not to a `Number`, and
+  `Number` has no "all" variant, so the amount has nowhere to go. Also untouched, and a
+  different effect entirely despite sharing the verb: "remove <creature> from combat"
+  ("Reconnaissance", "Labyrinth of Skophos", "Gustcloak Runner").
+- Evidence: `Remove up to five counters from target permanent.`,
+  `Remove a +1/+1 counter from this creature: Add {C}.`,
+  `{3}: Remove an ice counter from ~.`, `{T}, Remove a +1/+1 counter from ~: Draw a card.`,
+  `Remove a divinity counter from ~: Destroy all lands.`,
+  `Remove a charge counter from this artifact: Add {C}.` and
+  `Remove two +1/+1 counters from target creature.` all parse end to end and none did before;
+  `Counter target spell.`, `Put a +1/+1 counter on target creature.` and
+  `Discard a card: Draw a card.` still parse. Corpus: 7045 -> 7129 cards, 23955 -> 24128
+  abilities.
+- Iteration: 70

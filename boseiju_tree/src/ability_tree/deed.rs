@@ -24,6 +24,7 @@ pub mod pay_life;
 pub mod pay_mana;
 pub mod put_counters;
 pub mod recruit;
+pub mod remove_counters;
 pub mod reveal;
 pub mod sacrifice;
 pub mod scry;
@@ -83,6 +84,7 @@ where
     Amass(amass::Amass<F::Quantifier>),
     Discover(discover::Discover<F::Quantifier>),
     Recruit(recruit::Recruit<F::Quantifier>),
+    RemoveCounters(remove_counters::RemoveCounters<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -129,6 +131,7 @@ where
             Self::Amass(child) => children.push(child as &dyn Node),
             Self::Discover(child) => children.push(child as &dyn Node),
             Self::Recruit(child) => children.push(child as &dyn Node),
+            Self::RemoveCounters(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -171,6 +174,7 @@ where
             Self::Amass(child) => child.display(out)?,
             Self::Discover(child) => child.display(out)?,
             Self::Recruit(child) => child.display(out)?,
+            Self::RemoveCounters(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -221,6 +225,7 @@ where
             Self::Amass(child) => child.span(),
             Self::Discover(child) => child.span(),
             Self::Recruit(child) => child.span(),
+            Self::RemoveCounters(child) => child.span(),
         }
     }
 }

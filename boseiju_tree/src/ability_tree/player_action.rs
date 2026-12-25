@@ -38,6 +38,7 @@ pub enum PlayerAction {
     Amass(crate::ability_tree::deed::amass::AmassActive),
     Discover(crate::ability_tree::deed::discover::DiscoverActive),
     Recruit(crate::ability_tree::deed::recruit::RecruitActive),
+    RemoveCounters(crate::ability_tree::deed::remove_counters::RemoveCountersActive),
 }
 
 impl Default for PlayerAction {

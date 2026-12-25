@@ -61,6 +61,16 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<remove counters deed>" makes up an atomic cost */
+        rule! {
+            [
+                ParserNode::DeedRemoveCountersPassive { deed },
+            ] => ParserNode::AtomicCost { cost } => {
+                Ok(ParserNode::AtomicCost {
+                    cost: boseiju_tree::ability_tree::cost::AtomicCost::RemoveCounters(deed.clone()),
+                })
+            }
+        },
         /* "<sacrifice deed>" makes up an atomic cost */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedSacrificePassive {
