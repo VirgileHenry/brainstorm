@@ -71,6 +71,75 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<card kind> <card specifiers>" makes a specified card, for the kinds that carry their
+         * own noun: "a card from your graveyard", "a creature from your graveyard" */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::CardKind {
+                    card: Default::default(),
+                }
+                .id(),
+                ParserNode::CardSpecifiers {
+                    specifiers: Default::default(),
+                }
+                .id(),
+            ]),
+            merged: ParserNode::SpecifiedCard {
+                card: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::CardKind { card }, ParserNode::CardSpecifiers { specifiers }] => Ok(ParserNode::SpecifiedCard {
+                    card: object::specified_object::SpecifiedCard {
+                        kind: card.clone(),
+                        specifiers: Some(specifiers.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: card.span().merge(&specifiers.span()),
+                    },
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<card kind> card <card specifiers>" makes a specified card, for the kinds that spell
+         * the card marker: "a creature card from your graveyard" */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::CardKind {
+                    card: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Card {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::CardSpecifiers {
+                    specifiers: Default::default(),
+                }
+                .id(),
+            ]),
+            merged: ParserNode::SpecifiedCard {
+                card: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::CardKind { card },
+                    ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Card { .. })),
+                    ParserNode::CardSpecifiers { specifiers },
+                ] => Ok(ParserNode::SpecifiedCard {
+                    card: object::specified_object::SpecifiedCard {
+                        kind: card.clone(),
+                        specifiers: Some(specifiers.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: card.span().merge(&specifiers.span()),
+                    },
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
     ]
     .into_iter()
 }

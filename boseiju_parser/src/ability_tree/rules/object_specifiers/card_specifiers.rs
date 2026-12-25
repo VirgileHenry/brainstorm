@@ -11,23 +11,44 @@ use idris::Idris;
 use boseiju_span::Spanned;
 
 pub fn rules() -> impl Iterator<Item = ParserRule> {
-    let common_specifiers = vec![/* "<color specifier>" is a card specifier */ ParserRule {
-        expanded: RuleLhs::new(&[ParserNode::ColorSpecifier {
-            specifier: Default::default(),
-        }
-        .id()]),
-        merged: ParserNode::CardSpecifier {
-            specifier: Default::default(),
-        }
-        .id(),
-        reduction: |nodes: &[ParserNode]| match &nodes {
-            &[ParserNode::ColorSpecifier { specifier }] => Ok(ParserNode::CardSpecifier {
-                specifier: object::specified_object::CardSpecifier::Color(specifier.clone()),
-            }),
-            _ => Err("Provided tokens do not match rule definition"),
+    let common_specifiers = vec![
+        /* "<color specifier>" is a card specifier */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::ColorSpecifier {
+                specifier: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::CardSpecifier {
+                specifier: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::ColorSpecifier { specifier }] => Ok(ParserNode::CardSpecifier {
+                    specifier: object::specified_object::CardSpecifier::Color(specifier.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
         },
-        creation_loc: ParserRuleDeclarationLocation::here(),
-    }];
+        /* "<zone specifier>" is a card specifier: "a card from your graveyard" */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::ZoneSpecifier {
+                specifier: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::CardSpecifier {
+                specifier: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::ZoneSpecifier { specifier }] => Ok(ParserNode::CardSpecifier {
+                    specifier: object::specified_object::CardSpecifier::Zone(specifier.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+    ];
 
     let characteristic_specifiers = vec![
         /* "with mana value <number>" makes a mana value specifier */

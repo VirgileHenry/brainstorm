@@ -1148,3 +1148,33 @@ The user seeds this with the decisions already made.
   because "an opponent" is a passive player and `rules/zone.rs` asks for an
   active one — the same active/passive asymmetry as P-003 and P-004.
 - Iteration: 40
+
+## D-021, update: re-implemented in iteration 41, unchanged in design
+- Why: iteration 40 wrote this entry and the code, then broke the build on an
+  unrelated half-finished supertype-specifier rule — a doc comment containing
+  `rules/token/**`, whose `/*` opens a nested block comment in Rust and ate the
+  rest of the file (`dev/state/build_error.txt`). The gate reverted the whole
+  iteration, so D-021's code went with it while the entry survived. Iteration 41
+  re-implemented it from the entry, with no design change: the tree gets
+  `ZoneSpecifier { zone: ZoneReference }` under
+  `object/specified_object/specifiers/common_specifier/`, `NodeKind::ZoneSpecifier`
+  appended last and `CardSpecifier::Zone(ZoneSpecifier)` appended last; the parser
+  gets `ParserNode::ZoneSpecifier`, the two "from <zone>" / "in <zone>" rules in
+  `rules/object_specifiers/common_specifiers.rs` (one `map` over the two
+  prepositions, since they reduce identically), the "<zone specifier>" ->
+  `CardSpecifier` lift in `card_specifiers.rs`, and the two attachment rules in
+  `rules/specified_object/specified_card.rs`.
+- Evidence: re-verified with the debug binary, each probe alone. Parses now:
+  "Reveal a card from your hand." (to `specified card { kind: card,
+  specifier(s): zone specifier: owned zone: hand, owner: you }`), "Reveal a
+  creature card from your hand.", "Reveal a card in your graveyard.", "Reveal a
+  card with mana value 3 from your hand." (the and-list of two specifiers) and
+  "Target opponent reveals a card from their hand." (the D-020 owner). No
+  regression and no `AmbiguousCandidates`: "Search your library for an artifact
+  card.", "Reveal the top card of your library.", "Discard a card.",
+  "{T}: Add one mana of any color." and — the one derivation worth checking,
+  because `rules/deed/move_card.rs` is the only other consumer of
+  `EnglishPreposition(From)` — "Return target creature card from your graveyard
+  to your hand." all still parse. `EnglishPreposition(In)` has no other consumer
+  in the parser at all. Both feature configurations build.
+- Iteration: 41

@@ -261,5 +261,48 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ];
 
-    [color_to_specifier, control_specifier].into_iter().flatten()
+    /* "from <zone>" and "in <zone>" both restrict an object to the zone it sits in: the first
+     * names where it is about to leave from, the second where it currently is, and both denote
+     * the same set of objects. They reduce to the same specifier. */
+    let zone_specifier = [
+        intermediate::EnglishPreposition::From {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::EnglishPreposition::In {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+    ]
+    .into_iter()
+    .map(|preposition| ParserRule {
+        expanded: RuleLhs::new(&[
+            ParserNode::LexerToken(Token::EnglishPreposition(preposition)).id(),
+            ParserNode::ZoneReference {
+                zone: Default::default(),
+            }
+            .id(),
+        ]),
+        merged: ParserNode::ZoneSpecifier {
+            specifier: Default::default(),
+        }
+        .id(),
+        reduction: |nodes: &[ParserNode]| match &nodes {
+            &[
+                ParserNode::LexerToken(Token::EnglishPreposition(_preposition)),
+                ParserNode::ZoneReference { zone },
+            ] => Ok(ParserNode::ZoneSpecifier {
+                specifier: boseiju_tree::ability_tree::object::specified_object::ZoneSpecifier {
+                    zone: zone.clone(),
+                    #[cfg(feature = "spanned_tree")]
+                    span: zone.span().merge(&_preposition.span()),
+                },
+            }),
+            _ => Err("Provided tokens do not match rule definition"),
+        },
+        creation_loc: ParserRuleDeclarationLocation::here(),
+    })
+    .collect::<Vec<_>>();
+
+    [color_to_specifier, control_specifier, zone_specifier].into_iter().flatten()
 }

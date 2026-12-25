@@ -8,6 +8,7 @@ use crate::ability_tree::object::specified_object::AnotherObjectSpecifier;
 use crate::ability_tree::object::specified_object::ColorSpecifier;
 use crate::ability_tree::object::specified_object::OwnerSpecifier;
 use crate::ability_tree::object::specified_object::Specifier;
+use crate::ability_tree::object::specified_object::ZoneSpecifier;
 
 /// Specifiers for cards.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -17,6 +18,7 @@ pub enum CardSpecifier {
     Color(ColorSpecifier),
     Owner(OwnerSpecifier),
     WithCharacteristic(CardCharacteristicSpecifier),
+    Zone(ZoneSpecifier),
 }
 
 impl Specifier for CardSpecifier {}
@@ -33,6 +35,7 @@ impl crate::Node for CardSpecifier {
             Self::Color(child) => children.push(child as &dyn Node),
             Self::Owner(child) => children.push(child as &dyn Node),
             Self::WithCharacteristic(child) => children.push(child as &dyn Node),
+            Self::Zone(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -46,6 +49,7 @@ impl crate::Node for CardSpecifier {
             Self::Color(child) => child.display(out)?,
             Self::Owner(child) => child.display(out)?,
             Self::WithCharacteristic(child) => child.display(out)?,
+            Self::Zone(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -64,6 +68,7 @@ impl boseiju_span::Spanned for CardSpecifier {
             Self::Color(child) => child.span(),
             Self::Owner(child) => child.span(),
             Self::WithCharacteristic(child) => child.span(),
+            Self::Zone(child) => child.span(),
         }
     }
 }

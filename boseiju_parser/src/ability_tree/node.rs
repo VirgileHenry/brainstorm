@@ -188,6 +188,7 @@ pub enum ParserNode {
     WrittenAbility { ability: WrittenAbility },
     XDefinition { definition: XDefinition },
     ZoneReference { zone: ZoneReference },
+    ZoneSpecifier { specifier: ZoneSpecifier },
 }
 
 impl From<boseiju_lexer::Token> for ParserNode {

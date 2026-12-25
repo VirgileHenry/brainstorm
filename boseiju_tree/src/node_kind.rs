@@ -276,6 +276,7 @@ pub enum NodeKind {
     RevealedObject,
     Them,
     ManaToAddOfAnyOneColor,
+    ZoneSpecifier,
 }
 
 #[derive(idris_derive::Idris)]
