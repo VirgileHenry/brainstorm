@@ -339,6 +339,29 @@ grades the code instead of discarding it."
     verdict=rejected
   fi
 
+  # gate.sh accepts an iteration whose review never came back rather than
+  # reverting code that passed every mechanical check. That is the right call
+  # but it must not be silent, so it leaves a note and the loop records it.
+  #
+  # Guarded on the verdict as well as the file: gate.sh clears the file when it
+  # starts, but a build failure above means it never ran, and a stale flag from
+  # an earlier iteration would then be read as this one's.
+  review=reviewed
+  if [[ $verdict == accepted && -f $S/needs_review.txt ]]; then
+    review=inconclusive
+    {
+      echo
+      echo "## Iteration $i · ACCEPTED UNREVIEWED"
+      sed 's/^/  /' "$S/needs_review.txt"
+    } >> "$NOTES"
+    # Committed here and not left for the next iteration's leftovers sweep,
+    # which would fold a harness note into a worker's wip commit.
+    git add dev/notes
+    git commit -qm "harness: iteration $i was accepted without a review"
+    echo "iteration $i: accepted without a review, see $S/needs_review.txt"
+  fi
+  rm -f "$S/needs_review.txt"
+
   if [[ $verdict == rejected ]]; then
     # Keep the whole of dev/notes/, drop the code.
     #
@@ -403,7 +426,7 @@ grades the code instead of discarding it."
   count=$after
   frontier=$(./target/release/parse_frontier)
 
-  echo "{\"iter\":$i,\"before\":$before,\"after\":$after,\"frontier_before\":$frontier_before,\"frontier\":$frontier,\"verdict\":\"$verdict\",\"time\":\"$(date -Is)\"}" >> "$S/history.jsonl"
+  echo "{\"iter\":$i,\"before\":$before,\"after\":$after,\"frontier_before\":$frontier_before,\"frontier\":$frontier,\"verdict\":\"$verdict\",\"review\":\"$review\",\"time\":\"$(date -Is)\"}" >> "$S/history.jsonl"
   echo "iteration $i: $verdict, $before -> $after cards, frontier $frontier_before -> $frontier"
 
   # Either signal counts as progress. A card usually needs several rules before

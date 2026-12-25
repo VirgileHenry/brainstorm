@@ -106,7 +106,10 @@ whenever `cards.jsonl` is newer.
 
 ## Morning check
 
-- `dev/state/history.jsonl`: parsed count and verdict per iteration
+- `dev/state/history.jsonl`: parsed count, verdict and review state per
+  iteration. `"review":"inconclusive"` means the gate accepted it without a
+  review because the reviewer never answered — read that diff yourself:
+  `jq -r 'select(.review=="inconclusive") | .iter' dev/state/history.jsonl`
 - `git log --stat`
 - new entries in `notes/NOTES.md`, open items in `notes/PROPOSALS.md`
 - `grep -c 'wrote this entry, not the session' dev/notes/NOTES.md`: how many
@@ -185,6 +188,14 @@ they are given, and the fix is in `config.sh`, not in the prompt.
 ## What survives a rejection
 
 A rejected iteration is hard-reset away, with two exceptions.
+
+An *unanswered* review is not a rejection. Six of the first 30 rejections were
+the reviewer running out of turns on code that had already passed every
+mechanical check, and twice that cost a whole extra iteration to re-land what
+had been reverted. The gate now retries the review once, telling the reviewer to
+work from the diff, and if it still does not answer the iteration is accepted and
+flagged `inconclusive` for you instead of thrown away.
+
 
 `dev/notes/` is restored wholesale afterwards, so `NOTES.md`, `DECISIONS.md` and
 `PROPOSALS.md` all outlive the code that was reverted. They have to: PROPOSALS is

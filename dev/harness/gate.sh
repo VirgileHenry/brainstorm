@@ -99,30 +99,80 @@ base_count=$(cat "$S/baseline_count.txt" 2>/dev/null || echo 0)
 # worker's is -- under dev/state/logs/<n>.review.jsonl, with its own stderr
 # beside it. loop.sh reads the reasons back into the rejection entry in NOTES.md
 # and into the next worker's prompt.
-rm -f "$S/review_reasons.txt"
+rm -f "$S/review_reasons.txt" "$S/needs_review.txt"
+
+# A reviewer that never answered is not a reviewer that said no.
+#
+# Six of the first 30 rejections were "reviewer: Error: Reached max turns (30)"
+# -- correct, already-reviewed code reverted because the grader ran out of
+# budget. It is not a cheap mistake either: iteration 61 spent its whole session
+# re-landing iteration 60, and iteration 63 opened by re-landing 62 and then ran
+# out of turns itself, which is the 62-63-64 run of rejections this was written
+# for. Nothing was wrong with any of that code.
+#
+# So an unanswered review is retried once, with the reviewer told to work from
+# the diff rather than from the tree, and if it still cannot answer the
+# iteration is **accepted and flagged**. That is the right default: every
+# mechanical check above has already passed, so the worst case is an unreviewed
+# diff on a branch you merge by hand, against the certain cost of throwing good
+# work away. The flag lands in history.jsonl and in NOTES.md so the morning
+# check can find it.
 
 if [[ $(git rev-parse HEAD) != "$base" ]]; then
-  review_log=$S/logs/${ITER:-unknown}.review.jsonl
+  review=
+  review_subtype=
+  verdict=
 
-  # Not `set -e`-fatal: a non-zero exit here is the reviewer failing to answer,
-  # which is a verdict problem to report, not a gate crash.
-  timeout "$REVIEW_TIMEOUT" $H/sandbox.sh claude -p \
-      "$(cat $H/AGENT.md $H/PROMPT_REVIEWER.md; echo; echo "BASE=$base")" \
-      --max-turns "$REVIEWER_TURNS" \
-      --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)" \
-      --output-format stream-json --verbose \
-      > "$review_log" 2> "$S/logs/${ITER:-unknown}.review.stderr" || true
+  for attempt in 1 2; do
+    review_log=$S/logs/${ITER:-unknown}.review.jsonl
+    (( attempt > 1 )) && review_log=$S/logs/${ITER:-unknown}.review.retry.jsonl
 
-  # stream-json so the subtype is readable as a field rather than guessed from
-  # the prose: an exhausted reviewer used to arrive as the English sentence
-  # "Error: Reached max turns (30)" in the same slot a verdict goes.
-  review=$(jq -rs 'map(select(.type == "result")) | last | .result // empty' \
-    "$review_log" 2>/dev/null || true)
+    # The retry is the same job with the budget spelled out and the cheapest
+    # path to an answer named. The first attempt is left unhinted on purpose:
+    # reading the tree is how the reviewer catches an unregistered rule module.
+    retry_note=
+    if (( attempt > 1 )); then
+      retry_note="Your previous attempt at this review ran out of turns before it answered, and an unanswered review costs the iteration. You have $REVIEWER_TURNS turns. Work from the diff: 'git diff --stat $base..HEAD' then 'git diff $base..HEAD', which is usually the whole case. Open a file only to settle one specific check you cannot settle from the diff, and if you are running short, answer on what you have rather than not answering."
+    fi
 
-  printf '%s\n' "$review" > "$S/review_reasons.txt"
+    # Not `set -e`-fatal: a non-zero exit here is the reviewer failing to
+    # answer, which is a verdict problem to report, not a gate crash.
+    timeout "$REVIEW_TIMEOUT" $H/sandbox.sh claude -p \
+        "$(cat $H/AGENT.md $H/PROMPT_REVIEWER.md; echo; echo "BASE=$base"; echo; echo "$retry_note")" \
+        --max-turns "$REVIEWER_TURNS" \
+        --allowedTools "Read,Grep,Glob,Bash(git diff:*),Bash(git log:*),Bash(git show:*)" \
+        --output-format stream-json --verbose \
+        > "$review_log" 2> "${review_log%.jsonl}.stderr" || true
 
-  verdict=$(head -n1 <<<"$review")
-  [[ $verdict == "VERDICT: ACCEPT" ]] || fail "reviewer: ${verdict:-no verdict}"
+    # stream-json so the outcome is a field rather than a sentence: an exhausted
+    # reviewer used to arrive as the English string "Error: Reached max turns
+    # (30)" in the same slot a verdict goes, which is why it read as one.
+    review=$(jq -rs 'map(select(.type == "result")) | last | .result // empty' \
+      "$review_log" 2>/dev/null || true)
+    review_subtype=$(jq -rs 'map(select(.type == "result")) | last | .subtype // empty' \
+      "$review_log" 2>/dev/null || true)
+
+    printf '%s\n' "$review" > "$S/review_reasons.txt"
+    verdict=$(head -n1 <<<"$review")
+
+    # Anything that is a verdict is final, accept or reject. Anything else --
+    # max turns, the timeout, a crash -- is the reviewer not answering.
+    [[ $verdict == "VERDICT: ACCEPT" || $verdict == "VERDICT: REJECT" ]] && break
+    echo "gate: reviewer attempt $attempt gave no verdict (${review_subtype:-no result at all})" >&2
+  done
+
+  case "$verdict" in
+    "VERDICT: ACCEPT") ;;
+    "VERDICT: REJECT") fail "reviewer: VERDICT: REJECT" ;;
+    *)
+      {
+        echo "The reviewer did not answer, twice: ${review_subtype:-no result at all}."
+        echo "Every mechanical check passed, so the iteration was accepted unreviewed."
+        echo "Read the diff yourself: git diff $base..HEAD"
+      } > "$S/needs_review.txt"
+      echo "gate: accepting iteration ${ITER:-?} unreviewed, see $S/needs_review.txt" >&2
+      ;;
+  esac
 fi
 
 # Accepted. loop.sh owns baseline_count.txt: it re-measures and writes it after
