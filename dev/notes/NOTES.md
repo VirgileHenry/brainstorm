@@ -2911,3 +2911,118 @@ below it: much of what the previous handovers assumed is no longer true.**
     each a copy of this iteration's second fix, and D-050 lists the four places
     to register one; `investigate` takes no number at all, so it is the one
     shape that is not quite mill.
+
+## Iteration 67
+- Fixed, one root cause, one commit: **"<object>'s power is equal to <number>"
+  is a characteristic defining ability** (D-051). This was the handover's
+  target, `Be` (646 abilities), but *not* the construction the handover
+  predicted. `--group Be 400` dumped 822 lines and the frequency of what
+  follows the copula is flat except for one spike: `is equal to` at 59, against
+  `is in your <zone>` at 16 and the colour predicates the handover named
+  ("is colorless", "is all colors", "are black") at **7 between them**. The
+  colour subset is real but tiny; the characteristic defining ability is the
+  group. Corpus-wide: 190 card texts say "'s power and toughness are each equal
+  to", 91 say "'s power is equal to", 9 say "'s toughness is equal to".
+  Every one of them lexed and died on the verb, with the possessive prefix
+  already reduced -- and reduced to a *number*, because
+  `rules/number/game_state_numbers.rs` reads "<permanent>'s power" as the value
+  of that characteristic. The missing piece is the other direction: CR 604.3
+  makes "~'s power is equal to N" a static ability fixing that characteristic,
+  which is the same shape as "creatures you control get +1/+1" -- an
+  `ObjectModsEffect` over a permanent reference with one
+  `ObjectMod::CreaturePowerToughness`. The pair wording needed **no tree change
+  at all**: it is exactly the existing `PowerToughnessModifiers::Set` with both
+  halves reading the same number node. Only the single-characteristic form
+  needed anything new, two variants (`SetPower`, `SetToughness`), because `Set`
+  holds both amounts and a creature whose power alone is defined keeps its
+  printed toughness.
+  Corpus, against the baseline this session started from:
+  **6829 -> 6861 cards (+32), 23586 -> 23654 abilities (+68), frontier
+  1346641 -> 1356016 (+9375).** Both feature configurations build; rule
+  registration ok.
+  The card gain is small and the frontier gain is nine times the usual, and
+  that is the honest shape of this fix: the ~290 abilities it covers almost all
+  moved one clause to the right and stalled inside the *count*, not on the
+  verb. See "Next iteration should".
+- Tried, didn't work: nothing was reverted. The one thing checked and dropped
+  was keying the rule on the already-reduced
+  `GameStateNumber::ObjectCharacteristic` instead of on the possessive tokens.
+  It would have been three short rules instead of three long ones, but
+  `GameStateNumber` also covers "the number of creatures you control", so the
+  reduction would have had to return `Err` for every non-characteristic
+  number -- and a reduction that returns `Err` fails the whole card. The rules
+  spell the tokens out instead and overlap the reading direction on the prefix,
+  which is free.
+- Learned about the codebase:
+  - **The struct path of `#[derive(Node)]` works.** AGENT.md flags it as
+    supported but never exercised (254 hand-written structs, "be the first
+    carefully"); `PowerToughnessModifiersSetPower` and `…SetToughness` are the
+    first two nodes through it and they came out right first time --
+    `children`, `Spanned`, and a `display` of `"power set mod:"` then a
+    labelled `"power set to:"` branch, identical in shape to the hand-written
+    siblings in the same file. `#[node(label = "...")]` on the field is what
+    names the branch; the container `label` must *not* end in a colon, because
+    `struct_parts` appends one (the enum path does not, which is why the
+    existing enum attributes carry their own colon). The derive does **not**
+    emit `idris::Idris`, so a payload of an `Idris`-deriving enum still needs
+    the one-variant impl by hand, copied from a sibling.
+  - A reduction that can return `Err` is a *latent* trap, not only an immediate
+    one. `multiplied_modifiers` in `rules/power_toughness_modifiers.rs` errors
+    on a modifier that sets rather than shifts, and its comment said the arm
+    was unreachable "because no rule builds `Set`". Now three variants reach
+    it -- but only if one of them ever reduces to a bare
+    `ParserNode::PowerToughnessModifiers`, which the new rules deliberately do
+    not: they build the `ObjectMod` directly. If you add a "becomes X/Y" rule
+    that *does* produce the modifier node, that `Err` fires and fails cards.
+    The comment now says which invariant is holding it back.
+  - `--group <name> 400` plus `grep -oE "\b(is|are) <two words>"` and
+    `uniq -c | sort -rn` is a much better first move on a big group than
+    reading the examples: it took one command to find that the handover's
+    reading of `Be` was a 7-ability corner and the real family was 290. Mind
+    the word boundary -- "this" contains "is", and without `\b` the histogram
+    is noise.
+- Next iteration should: **take "the number of <X>" where X is not a bare
+  permanent reference.** It is now the single highest-leverage thing on the
+  board, because this iteration parked about 250 abilities one clause away from
+  done and they are all parked on the same node. `the number of` reduces today
+  only through `"the number" "of" <permanent active>`
+  (`rules/number/game_state_numbers.rs`), and the corpus counts for what else
+  follows it are: **"cards in your hand" 69, "creature cards in your graveyard"
+  41, "instant and sorcery cards in your graveyard" 16, "cards in their hand"
+  15** -- a *card* in a zone, not a permanent -- plus **78** counting phrases
+  ending "on the battlefield" ("the number of Forests on the battlefield",
+  "for each Elf on the battlefield").
+  Two separate fixes, and the second is the cheaper one:
+  - **"<permanent> on the battlefield"** is a missing specifier, confirmed:
+    `Fruition` ("you gain 1 life for each forest on the battlefield") dies at
+    the `on` with `LandSpecifier`, `CreatureSpecifier`, `ColorSpecifier` and
+    `PermanentKind` in the expectation list, i.e. the parser wants one more
+    specifier and there is none for a zone. `ZoneSpecifier` already exists and
+    `CardSpecifier::Zone(ZoneSpecifier)` already lifts it, so this is one
+    `Zone(ZoneSpecifier)` variant on `CreatureSpecifier`, `LandSpecifier` and
+    `PermanentSpecifier` (creatures are the overwhelming majority, then lands,
+    then a handful of enchantments and artifacts) plus one lifting rule each in
+    `rules/object_specifiers/`. Do **not** do it by adding `On` to the
+    preposition list of the `zone_specifier` rule in `common_specifiers.rs` and
+    lifting the result wholesale: that also makes "a creature in your
+    graveyard" grammatical, which CR 110.1 says is not a thing, and a looser
+    grammar buys spurious derivations that can win the ambiguity coin-flip.
+    Build the specifier from "on" + the battlefield zone only, and say CR 110.1
+    in the comment.
+  - **"the number of <card active>"** wants a `NumberOfActiveCards` beside the
+    existing `NumberOfActivePermanents` in
+    `boseiju_tree/.../game_state_number/`, holding
+    `Card<ActiveQuantifier>` where its sibling holds `Permanent<…>`, plus one
+    rule. `Mortivore` and `Maro` are the two-line test for it, and both are
+    already down to one failing clause.
+  Everything else on the list is unchanged and still available, in order of how
+  cheap it looked from here: `discard a card:` as an activation cost (the 5%
+  tail of `Colons`; `DiscardPassive` reduces today, so it wants
+  `AtomicCost::Discard` plus one rule in `rules/cost/imperative_cost.rs`
+  alongside the `TapPassive` one), the remaining saga-chapter deeds
+  (`investigate.` 78 cards, `recruit.`, `discover 4.`, `amass zombies 2.` --
+  each a copy of D-050, with D-050 listing the four registrations a new deed
+  needs), and the colour-setting half of `Be` that this iteration did not take
+  ("~ is colorless.", "all creatures are black.", 7 abilities on the sample so
+  worth it only bundled with `Become`, 344 abilities, which is the same effect
+  with a different verb).
