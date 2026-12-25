@@ -1,3 +1,5 @@
+mod maximum_hand_size;
+
 use crate::ability_tree::rules::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
@@ -284,4 +286,5 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
+    .chain(maximum_hand_size::rules())
 }

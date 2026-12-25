@@ -301,6 +301,9 @@ pub enum NodeKind {
     NumberOfCards,
     ProtectionQuality,
     PlayerGainsAbilitiesEffect,
+    MaximumHandSizeEffect,
+    MaximumHandSize,
+    NoMaximumHandSize,
 }
 
 #[derive(idris_derive::Idris)]

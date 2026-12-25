@@ -3247,3 +3247,38 @@ The user seeds this with the decisions already made.
   and none did before; "creatures you control have shroud." still parses. Corpus: 7658 -> 7664
   cards, 25352 -> 25366 abilities, frontier 1456118 -> 1456580.
 - Iteration: 75
+
+## D-068 · maximum hand size is a rule modification, not an object modification
+- Why: "you have no maximum hand size." (22 abilities, the largest single wording in the `Have`
+  group) and "your maximum hand size is <number>." (14 more, in the `Your` group) had no node.
+  Both change CR 402.2, a rule of the game: nothing about the permanent that prints them changes,
+  so neither is an `ObjectModsEffect`, and the player who has the hand size is not gaining an
+  ability either, so neither is D-067's `PlayerGainsAbilitiesEffect`. `ModifyRuleEffect` is
+  exactly the family — it already holds `CreatureCantDoAction`, the other "the rules are different
+  now" effect — and it is a derived enum, so the variant is one line.
+- What, all additive: `continuous_effect::modify_rules::maximum_hand_size` with
+  `MaximumHandSizeEffect { player: ActivePlayerReference, size: MaximumHandSize }`,
+  `MaximumHandSize { Unlimited(NoMaximumHandSize), Exactly(Number) }` and the span-only
+  `NoMaximumHandSize`; three `NodeKind` variants appended last; a
+  `ModifyRuleEffect::MaximumHandSize` variant; and
+  `rules/continuous_effect_kind/modify_rules_effects/maximum_hand_size.rs`, chained from its
+  parent's `rules()`.
+- No new `ParserNode`. The rules reduce straight to `ParserNode::ContinuousEffectKind`, the way
+  the `<creature> can't <action>` rules in the same file do. A rule modification is reached only
+  through `ContinuousEffectKind`, which is already predicted, so an intermediate node would have
+  bought nothing but a second lift to forget — the reachability trap iteration 74 documented cuts
+  both ways.
+- `Exactly` holds a plain `Number` rather than a wrapper struct, so "eight", "eleven" and "twenty"
+  are one rule. "is equal to the number of hour counters on this enchantment" still fails, on
+  `Equal`: that is a missing `Number` form, not a missing hand size form, and it will fall out of
+  whatever fixes "equal to" everywhere else. "is reduced by two" / "is increased by one" (6
+  abilities) are deliberately left out: a delta is not a value, so they want a third variant
+  carrying a direction, and that is a design question worth more evidence than six printings.
+- "your maximum hand size" names its player by the possessive, which `rules/zone.rs` already
+  treats as `PlayerReference::You` for "your library"; the same reading is used here, spanning the
+  word "your". The "you have no maximum hand size" form is generated over both tenses of "have",
+  so "each opponent has no maximum hand size." parses too although no card writes it.
+- Evidence: "you have no maximum hand size.", "each opponent has no maximum hand size." and "your
+  maximum hand size is eight." all parse end to end and none did before. Corpus for this fix
+  alone: 7664 -> 7670 cards, 25366 -> 25393 abilities, frontier 1456580 -> 1457932.
+- Iteration: 75

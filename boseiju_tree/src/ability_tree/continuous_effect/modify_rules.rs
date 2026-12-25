@@ -1,6 +1,8 @@
 mod creature_cant_do_action;
+pub mod maximum_hand_size;
 
 pub use creature_cant_do_action::CreatureCantDoAction;
+pub use maximum_hand_size::MaximumHandSizeEffect;
 
 /// Continuous effect that modify rules.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -9,6 +11,7 @@ pub use creature_cant_do_action::CreatureCantDoAction;
 #[node(tag = "modify rule effect", label = "modify rule effect")]
 pub enum ModifyRuleEffect {
     CreatureCantDoAction(CreatureCantDoAction),
+    MaximumHandSize(MaximumHandSizeEffect),
 }
 
 impl Default for ModifyRuleEffect {
