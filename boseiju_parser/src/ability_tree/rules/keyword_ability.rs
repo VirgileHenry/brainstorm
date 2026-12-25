@@ -7,6 +7,7 @@ mod blitz;
 mod bloodthirst;
 mod bushido;
 mod cleave;
+mod cost;
 mod crew;
 mod cumulative_upkeep;
 mod cycling;
@@ -80,6 +81,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         bloodthirst::rules().collect::<Vec<_>>(),
         bushido::rules().collect::<Vec<_>>(),
         cleave::rules().collect::<Vec<_>>(),
+        cost::rules().collect::<Vec<_>>(),
         crew::rules().collect::<Vec<_>>(),
         cumulative_upkeep::rules().collect::<Vec<_>>(),
         cycling::rules().collect::<Vec<_>>(),

@@ -369,6 +369,7 @@ pub enum KeywordAbilityNodeKind {
     Warp,
     /* Appended last so that no already-exported node kind id moves. */
     Numeric,
+    Cost,
 }
 
 #[derive(idris_derive::Idris)]

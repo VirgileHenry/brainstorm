@@ -7,6 +7,7 @@ mod blitz;
 mod bloodthirst;
 mod bushido;
 mod cleave;
+mod cost;
 mod crew;
 mod cumulative_upkeep;
 mod cycling;
@@ -45,6 +46,7 @@ pub use blitz::BlitzKeywordAbility;
 pub use bloodthirst::BloodthirstKeywordAbility;
 pub use bushido::BushidoKeywordAbility;
 pub use cleave::CleaveKeywordAbility;
+pub use cost::CostKeywordAbility;
 pub use crew::CrewKeywordAbility;
 pub use cumulative_upkeep::CumulativeUpkeepKeywordAbility;
 pub use cycling::CyclingKeywordAbility;
@@ -124,6 +126,7 @@ pub enum ExpandedKeywordAbility {
     Warp(WarpKeywordAbility),
     /* Appended last so that no already-exported variant id moves. */
     Numeric(NumericKeywordAbility),
+    Cost(CostKeywordAbility),
 }
 
 impl crate::Node for ExpandedKeywordAbility {
@@ -172,6 +175,7 @@ impl crate::Node for ExpandedKeywordAbility {
             Self::Ward(child) => children.push(child as &dyn Node),
             Self::Warp(child) => children.push(child as &dyn Node),
             Self::Numeric(child) => children.push(child as &dyn Node),
+            Self::Cost(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -219,6 +223,7 @@ impl crate::Node for ExpandedKeywordAbility {
             Self::Ward(child) => child.display(out)?,
             Self::Warp(child) => child.display(out)?,
             Self::Numeric(child) => child.display(out)?,
+            Self::Cost(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -271,6 +276,7 @@ impl boseiju_span::Spanned for ExpandedKeywordAbility {
             Self::Ward(child) => child.span(),
             Self::Warp(child) => child.span(),
             Self::Numeric(child) => child.span(),
+            Self::Cost(child) => child.span(),
         }
     }
 }
