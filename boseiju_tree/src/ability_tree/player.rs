@@ -32,6 +32,9 @@ where
     You(You),
     /* appended last so that no existing player reference id moves */
     Them(Them),
+    /// The anaphoric "that player", which names no count of its own and points
+    /// back at a player the surrounding text already picked out.
+    PreviouslyMentionned(crate::ability_tree::object::PreviouslyMentionned),
 }
 
 impl<Q> Node for PlayerReference<Q>
@@ -51,6 +54,7 @@ where
             Self::SpecifiedPlayer(child) => children.push(child as &dyn Node),
             Self::You(child) => children.push(child as &dyn Node),
             Self::Them(child) => children.push(child as &dyn Node),
+            Self::PreviouslyMentionned(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -66,6 +70,7 @@ where
             Self::SpecifiedPlayer(child) => child.display(out)?,
             Self::You(child) => child.display(out)?,
             Self::Them(child) => child.display(out)?,
+            Self::PreviouslyMentionned(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -89,6 +94,7 @@ where
             Self::SpecifiedPlayer(child) => child.span(),
             Self::You(child) => child.span(),
             Self::Them(child) => child.span(),
+            Self::PreviouslyMentionned(child) => child.span(),
         }
     }
 }

@@ -1671,3 +1671,59 @@ The user seeds this with the decisions already made.
   and "Whenever ~ becomes tapped, draw a card." all still parse. Both feature
   configurations build.
 - Iteration: 50
+
+## D-032 · "that player" is an anaphoric player reference, not a counted one
+- Why: `` `Player` `` (351 cards) and a large slice of every group downstream of
+  it are one noun phrase the parser had no derivation for at all:
+  `grep -c "that player" mtg_cardbase/data/cards.jsonl` is **1432 printings**,
+  and `grep -o "damage to that [a-z]*"` makes "that player" the single most
+  common damage receiver after the counted ones (161, ahead of "that creature"
+  at 95). `That player draws a card.` died on the `Player` token itself, with
+  the expectation set asking only for `CreatureActive`/`CreaturePassive`, i.e.
+  nothing in the grammar even predicted a player there.
+  The cause is that every existing player rule in `rules/player.rs` either
+  consumes a whole word of its own ("you", "defending player") or is
+  `<quantifier> player` / `<quantifier> opponent`. "that" is neither: it lexes
+  as `EnglishDemonstrative::That`, which no quantifier rule consumes — and it
+  should not, because "that player" names no count. It points back at a player
+  the surrounding text already picked out, exactly as "it" and "that creature"
+  point back at an object (`object::PreviouslyMentionned`, already built by
+  `rules/object/creature/previously_mentionned.rs`) and as "their" does
+  (`player::Them`, D-020).
+  So `PlayerReference<Q>` gains a `PreviouslyMentionned(object::PreviouslyMentionned)`
+  variant, reusing the existing anaphor node rather than minting a player-side
+  copy of it — `Them`'s doc comment already calls itself "the player-side
+  counterpart of `object::PreviouslyMentionned`", so the two are the same idea
+  and the distinction between them is the word, not the referent. Appended last,
+  after `Them`, so no existing player reference id moves; no `NodeKind` is
+  needed, since `PreviouslyMentionned` has one and `PlayerReference` has one.
+  One thing had to come with it: `idris_derive::Idris` on `PlayerReference`
+  recurses into tuple-variant payloads, so the payload type must implement
+  `Idris`. `PreviouslyMentionned` did not, because until now it only ever sat in
+  enums that do not derive `Idris` (`Creature`, `Permanent`, `DamageReceiver`).
+  It gets the same hand-written trivial impl `Them` already carries
+  (`COUNT = 1`, `id() == 0`). That is purely additive: an impl cannot move an id,
+  and no enum that derives `Idris` held the type before.
+  Two rules in `rules/player.rs`, the module named after the node they build:
+  `That` + `PlayerSpecifier::Player` to `PlayerActive` for the acted-upon
+  wordings ("that player draws a card", "that player sacrifices a creature") and
+  the same to `PlayerPassive` for the described ones ("whenever ~ deals combat
+  damage to that player", "that player's graveyard"), which is the two-voice
+  shape every other reference family in this file already has. The rule is
+  written against the two raw tokens, not against a quantifier, so it adds a
+  derivation only where there was none and shadows nothing: "target player" and
+  "each player" keep their `SpecifiedPlayer` path untouched. "that opponent"
+  (1 printing) is deliberately not covered.
+  The known cost is the one D-008 already booked: a player that reduces to both
+  voices now has two derivations of the same `DamageReceiver`, since
+  `DamageReceiver` has a variant per voice. That is pre-existing and still waits
+  on P-004; both derivations spell the same tree.
+- Evidence: "That player draws a card." and
+  "This creature deals 1 damage to that player." both parse end to end and did
+  not before, the first coming out as `draw / player reference / previously
+  mentionned`. "Exile target card from that player's graveyard." now consumes
+  the whole zone and dies on the zoneless exile deed downstream instead of on
+  `Player`. No regression on the counted forms: "Target player draws a card."
+  still parses with its `specified player / target quantifier` path. Both
+  feature configurations build.
+- Iteration: 51

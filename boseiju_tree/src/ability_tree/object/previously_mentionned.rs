@@ -44,6 +44,18 @@ impl boseiju_span::Spanned for PreviouslyMentionned {
     }
 }
 
+/* Needed so that this anaphor can sit in a tuple variant of an enum that derives
+ * `Idris`, the way [`crate::ability_tree::player::Them`] already does. */
+impl idris::Idris for PreviouslyMentionned {
+    const COUNT: usize = 1;
+    fn id(&self) -> usize {
+        0
+    }
+    fn name_from_id(_: usize) -> &'static str {
+        std::any::type_name::<Self>()
+    }
+}
+
 impl Default for PreviouslyMentionned {
     fn default() -> Self {
         Self {
