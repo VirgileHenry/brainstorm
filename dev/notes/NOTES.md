@@ -1170,3 +1170,122 @@ its own entry is above.
 ## Iteration 35 · REJECTED: build failed, see dev/state/build_error.txt
 Iteration 35's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 36
+- Fixed: two root causes, one commit each.
+  1. **D-019, the `Reveal` deed** — error group `` `Reveal` `` (426 cards).
+     `reveal` lexed as `KeywordAction { keyword_action: Reveal }` in both
+     tenses and had no rule at all. Built the whole chain, modelled on
+     `search`: a new tree node `deed::reveal::Reveal<Q> { player, revealed }`
+     with type aliases, `Deed::Reveal`, `PlayerAction::Reveal`,
+     `DeedNodeKind::Reveal`, `ParserNode::DeedRevealActive`/`Passive`, four
+     deed rules in `rules/deed/reveal.rs` (implicit-"you" base form, explicit
+     active third-person, passive third-person, passive base form), plus the
+     lifting rules in `active_deeds.rs`, `passive_deeds.rs` and
+     `player_action.rs`. What is revealed is its own three-way node
+     `RevealedObject { ActiveCard | PassiveCard | Zone }` with
+     `NodeKind::RevealedObject`, because the corpus writes the revealed thing
+     as a definite card ("the top three cards of your library"), an indefinite
+     card ("a creature card") or a whole zone ("their hand"), independently of
+     who reveals. This is iteration 35's design shipped verbatim: 35 wrote
+     D-019 and was then rejected for a build failure in an unrelated,
+     half-finished `player::Them`, which reverted the whole deed with it.
+  2. **D-020, "their <zone>"** — the next blocker, and the one that gates the
+     largest share of the reveal group. New leaf node `player::Them` (an
+     anaphor, the player-side counterpart of `object::PreviouslyMentionned`),
+     `PlayerReference::Them` and `NodeKind::Them` both appended last, plus
+     three rules: "their <ownable zone>" in `rules/zone.rs` next to the "your"
+     one, and the two top-cards rules in
+     `rules/object/card/top_cards_of_library.rs` that replace the stale
+     commented-out `/* Fixme: need context to properly parse this */` block
+     there — `Them` *is* that missing context.
+  Verified with the debug binary, each probe run alone: all three revealed-
+  object forms and both player forms parse end to end and unambiguously
+  ("Reveal the top three cards of your library.", "Reveal a creature card.",
+  "Reveal your hand.", "Reveal it.", "Target opponent reveals a card.",
+  "Whenever an opponent reveals a card, draw a card."), "Reveal three cards."
+  (the input both card variants derive) parses without `AmbiguousCandidates`,
+  and after D-020 "Target opponent reveals their hand.",
+  "Target player reveals the top card of their library." and
+  "Target opponent reveals the top three cards of their library." parse end to
+  end too. Both feature configurations build.
+- Tried, didn't work: nothing was abandoned this session. The one thing
+  deliberately **not** done is the "basic land card" spec gap flagged by
+  iteration 35 (see "Next iteration should"): it is a third root cause and the
+  budget was better spent making `their` land, since it is what the reveal
+  group actually dies on.
+- Learned about the codebase:
+  - **D-018 was never landed.** Its tree half (`ManaToAddOfAnyColor`,
+    `ManaToAddOfAnyOneColor`, their `ManaToAdd` variants and node kinds) is in
+    `boseiju_tree`, but `rules/deed/add_mana.rs` contains **zero** mentions of
+    either, so "add one mana of any color" still dies on
+    `Unexpected token at position …: "NumberLiteral"` and **Birds of Paradise
+    does not parse**, contrary to that entry's Evidence paragraph. D-018 was
+    written in iteration 32, which was rejected; iteration 34 landed only
+    D-017. The entry's design is still correct and the tree side is still
+    there, so this is a *cheap* win: it is a port of the dead
+    `rules/imperative/add_mana_rules.rs` into `rules/deed/add_mana.rs`, nothing
+    more. This is the second time a D-entry's past tense has been wrong —
+    `grep` the rule module before trusting one.
+  - `rules/object/card/top_cards_of_library.rs` is the only place found so far
+    that carries a *commented-out* rule rather than a dead module, and it is
+    written against the pre-rename API (`EnglishPreprosition`,
+    `ParserNode::Card`, `PlayerReference::PerviouslyMentionnedPlayer`). Those
+    blocks are design notes, not code: read them for the intent, then write the
+    rule fresh against today's node names.
+  - `idris_derive` treats **named-field** enum variants as one flat id and
+    **single-field tuple** variants as recursive (offset + inner id). So
+    `ParserNode::PlayerActive { player }` is a single terminal whatever player
+    reference it holds, while `PlayerReference` itself fans out over its
+    variants. That is why appending a variant to a tuple-variant enum keeps
+    every earlier id stable, and why a new leaf under `PlayerReference` needs
+    its own `impl idris::Idris` with `COUNT = 1` (copy `player/you.rs`).
+  - `cargo fmt --check` is dirty well beyond `mtg_data` now (hunks in
+    `rules/continuous_effect_kind/modify_rules_effects.rs`,
+    `rules/number/x_numbers.rs`, `object/attached_object.rs` and others nobody
+    touched this session). Iteration 34's claim that only one `^Diff in` line
+    remained no longer holds. Formatting is not a gate criterion — check only
+    that your own new files are absent from the list.
+- Next iteration should: **land D-018, the "add <n> mana of any (one) color"
+  rules** — it is the cheapest unlanded win in the repo and it is already
+  fully designed. The entry is written, the two tree nodes
+  (`deed::add_mana::ManaToAddOfAnyColor { amount }` and
+  `ManaToAddOfAnyOneColor { amount }`), their `ManaToAdd::AnyColor` /
+  `AnyOneColor` variants and their node kinds **all already exist** in
+  `boseiju_tree/src/ability_tree/deed/add_mana.rs`; what is missing is purely
+  the parser side. `grep -c ManaToAddOfAnyColor
+  boseiju_parser/src/ability_tree/rules/deed/add_mana.rs` returns 0. Port the
+  two rules from the dead `rules/imperative/add_mana_rules.rs` into
+  `rules/deed/add_mana.rs` (which owns `ManaToAdd` today), renaming
+  `EnglishPreprosition` to `EnglishPreposition` and the
+  `boseiju_tree::ability_tree::imperative::*` paths to the `deed::add_mana::*`
+  ones. The shape is "<number> mana of any color" and "<number> mana of any one
+  color", the second being the first with an extra `Number` between "any" and
+  "color"; both are consumed by the `Add` rules already in that module. Check
+  it with `cargo run --bin debug -- "Birds of Paradise" "Flying\n{T}: Add one
+  mana of any color."`, which currently dies at
+  `Unexpected token at position 16: "NumberLiteral"` — that card is a whole
+  card for two rules, and the group is 625 + 91 printings. Expect it to land
+  in well under half a session.
+  **After that**, two targets, in this order:
+  1. the `` `Search` `` group's remaining gate, the **"a basic land card" card
+     spec** iteration 35 flagged and this one skipped. "search your library for
+     a basic land card, reveal it, …" dies at
+     `Unexpected token at position 26: "Basic"` — `SpecifiedCard` has no rule
+     for a `Basic` supertype modifier, so it never reaches the reveal rule that
+     now exists. That is an `object_mods`/`specified_object` gap, small and
+     local, and it unblocks a large share of 662 cards.
+  2. `` `Become` `` (490 cards, the nominal top group), which is still two
+     grammars in one name and should be split into the event half ("whenever
+     ~ becomes tapped / blocked / the target of a spell") and the deed half
+     ("this artifact becomes a 4/4 Juggernaut artifact creature until end of
+     turn"). Take the event half first: it needs no type-changing grammar.
+  One warning for whoever takes a comma-joined imperative list: the canonical
+  search sentence "search your library for a card, **reveal it**, then
+  shuffle." still fails, now at `Unexpected token at position 32: "Reveal"`
+  with `ImperativeList requiring "Then"` as the only expectation. Both clauses
+  reduce on their own — the gap is that `ImperativeList` joins imperatives only
+  with "then", never with a bare comma. That is the `` `Comma` `` group (325
+  cards) and it is a one-rule fix in `rules/imperative_list.rs`, probably worth
+  more than its position in the list suggests, because it gates the tail of
+  every multi-clause sentence in the corpus.
