@@ -3176,3 +3176,32 @@ The user seeds this with the decisions already made.
   one or more {e}", the passive form) now parse whole. Corpus: 7640 -> 7658 cards, 25194 -> 25306
   abilities, frontier 1450497 -> 1454975.
 - Iteration: 74
+
+## D-066 · "enchant <player>" is a second enchant keyword ability, over a player
+- Why: the half of the aura subject D-062 could not take. 47 printings write "Enchant player" and
+  4 "Enchant opponent", and `EnchantKeywordAbility::enchantable_object` is an
+  `object::ActivePermanent` — a player is not a permanent, so no widening of `SpecifiedPermanent`
+  reaches it. Verified before the fix: "enchant player" died on the `Player` token with the whole
+  `SpecifiedPermanent` family in the expectation list and nothing for a player noun.
+- What, all additive: `EnchantPlayerKeywordAbility { enchantable_player: ActivePlayerReference }`,
+  an `ExpandedKeywordAbility::EnchantPlayer` variant and a `KeywordAbilityNodeKind::EnchantPlayer`
+  (both appended last so no exported id moves), and two rules in `rules/keyword_ability/enchant.rs`
+  sharing one `enchanted_player` body.
+- Keyed on the bare player noun ("player", "opponent") rather than on a whole player reference,
+  which is the one place this differs from D-062's "take the specified form" shape: there is no
+  countless player node. `PlayerActive` is always `SpecifiedPlayer`, which *holds* its quantifier,
+  so unlike the permanent side (`SpecifiedPermanent` = noun + specifiers, `PermanentReference` =
+  quantifier + that) a player noun has nothing to reduce to on its own. The implicit "target" CR
+  702.5b gives every aura subject is therefore built in the rule, empty at the end of the keyword,
+  the same way the permanent rule above it builds it. "opponent" carries the same
+  `PlayerSpecifier::Opponent` the `<quantifier> opponent` rules in `rules/player.rs` attach.
+- A countless player noun node would collapse the two rules into one and would also give "deals N
+  damage to target creature or player" (P-002) the countless player branch it is still missing. It
+  is a bigger change than this group justifies on its own; noted here so the next reader sees the
+  two wants are the same want.
+- Evidence: "enchant player" and "enchant opponent" parse end to end and neither did before; "Eye
+  of Singularity" parses whole; "enchant creature", "enchant land you control" and "enchant
+  artifact creature" still parse. Corpus for this fix alone: 25306 -> 25352 abilities, frontier
+  1454975 -> 1456118, cards unchanged at 7658 (the "enchant player" cards all carry a second
+  ability that still fails -- Cruel Reality dies on "enchanted player's upkeep").
+- Iteration: 74

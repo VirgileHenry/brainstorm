@@ -15,6 +15,7 @@ mod dash;
 mod disguise;
 mod echo;
 mod enchant;
+mod enchant_player;
 mod equip;
 mod fabricate;
 mod flashback;
@@ -55,6 +56,7 @@ pub use dash::DashKeywordAbility;
 pub use disguise::DisguiseKeywordAbility;
 pub use echo::EchoKeywordAbility;
 pub use enchant::EnchantKeywordAbility;
+pub use enchant_player::EnchantPlayerKeywordAbility;
 pub use equip::EquipKeywordAbility;
 pub use fabricate::FabricateKeywordAbility;
 pub use flashback::FlashbackKeywordAbility;
@@ -133,6 +135,7 @@ pub enum ExpandedKeywordAbility {
     Numeric(NumericKeywordAbility),
     Cost(CostKeywordAbility),
     Protection(ProtectionKeywordAbility),
+    EnchantPlayer(EnchantPlayerKeywordAbility),
 }
 
 impl Default for ExpandedKeywordAbility {

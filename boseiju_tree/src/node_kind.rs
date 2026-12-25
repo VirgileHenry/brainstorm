@@ -412,6 +412,7 @@ pub enum KeywordAbilityNodeKind {
     Numeric,
     Cost,
     Protection,
+    EnchantPlayer,
 }
 
 #[derive(idris_derive::Idris)]
