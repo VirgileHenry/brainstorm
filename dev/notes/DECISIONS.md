@@ -743,3 +743,63 @@ The user seeds this with the decisions already made.
   static ability -> continuous effect -> cost modification effect over a
   self-referencing spell.
 - Iteration: 30
+
+## D-016 · one `NumericKeywordAbility` node for every "<keyword> <number>" keyword
+- Why: error group `NumberLiteral` (493 cards) has two halves. One is
+  "add one mana of any color", fixed without any tree change (the
+  `ManaToAddOfAnyColor` node already existed and simply had no live rule). The
+  other is the keyword abilities whose whole parameter is a number — "modular
+  2", "dredge 3", "toxic 1", "soulshift 3", "fading 3", "graft 2", "devour 2",
+  "afflict 2", "amplify 2", "poisonous 1", "casualty 2", "absorb 1",
+  "frenzy 2", "tribute 2", "hideaway 5", "saddle 3". None of them had a rule,
+  so each died on the number, exactly as "rampage 1" would have before its own
+  module existed.
+  The tree's established shape for such a keyword is *one node type per
+  keyword*: `RampageKeywordAbility`, `AnnihilatorKeywordAbility`,
+  `VanishingKeywordAbility`, … each a struct holding nothing but
+  `amount: Number` and a span, each with its own `KeywordAbilityNodeKind`
+  variant and its own rule module. Sixteen more of those would be sixteen
+  identical ~75-line node files and sixteen identical ~60-line rule modules —
+  about 2 000 lines of boilerplate that says nothing the keyword's own name
+  does not already say. So instead there is **one** node,
+  `keyword_ability::NumericKeywordAbility { keyword_ability, amount }`, holding
+  the keyword as a `boseiju_lexer::terminal::StandaloneKeywordAbility` next to
+  the number, plus `ExpandedKeywordAbility::Numeric` and
+  `KeywordAbilityNodeKind::Numeric`.
+  That is not a new idea in this tree: `ExpandedKeywordAbility::Standalone`
+  already does exactly this for the *parameterless* keywords — one node holding
+  the lexer's keyword enum, rather than one node per keyword — and the new node
+  is written against the same `TreeNodeDummyTerminal` trick for its keyword
+  child, so a `Node`-trait consumer sees the same thing it already sees under
+  `Standalone`, with the amount as a second child.
+  Three consequences worth naming:
+  - **the existing per-keyword nodes are left exactly as they are.** Folding
+    them into the new node would be subtractive (removing `RampageKeywordAbility`
+    and friends), which is the user's call, not mine. The two shapes therefore
+    coexist, and `rules/keyword_ability/numeric.rs` documents in a comment that
+    the keywords owning a module of their own are deliberately absent from its
+    list.
+  - **the list of numeric keywords lives in the parser, as a `const`.**
+    `mtg_data::KeywordAbility` carries no "takes a number" metadata, and
+    `mtg_data` is read-only (P-002), so the set has to be written down
+    somewhere. It is vocabulary, like `StandaloneKeywordAbility::all()` two
+    rules above it, not card knowledge: no card name appears, and the rule
+    generalises over every card carrying each keyword.
+  - **one rule per keyword, not one rule for all of them.** The Earley table
+    keys a terminal on `Idris::id()`, and `intermediate::KeywordAbility`'s id is
+    its `mtg_data::KeywordAbility`'s id, so "modular" and "dredge" are two
+    different terminals and need two rules. They share a single `reduction`,
+    which reads the keyword back out of the token it just consumed and maps it
+    through the existing `standalone::keyword_to_abilities`, so the
+    `mtg_data` → `terminal` keyword mapping is not duplicated.
+  Both new variants are appended **last** in their enum, so no existing
+  exported id moves.
+- Evidence: before the change "modular 2" →
+  `Unexpected token at position 8: "NumberLiteral"`, expecting only
+  `MultipleKeywordAbilities requiring "Comma"` and
+  `AbilityTree requiring "NewLine", "Dot"`. After it, "Modular 1",
+  "Dredge 3", "Soulshift 3" and "Flying, toxic 2" all parse end to end — and
+  for the reminder-text-only cards among them that is the whole card. The
+  keywords that already had a numeric rule are untouched and unambiguous:
+  "Rampage 1" and "Crew 2" still parse to their own nodes.
+- Iteration: 31

@@ -758,3 +758,109 @@ its own entry is above.
 ## Iteration 29 · REJECTED: build failed, see dev/state/build_error.txt
 Iteration 29's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 31
+- Fixed: the two halves of error group `NumberLiteral` (493 cards, the largest),
+  as two commits.
+  1. **"add <number> mana of any color" had no live rule.** The tree node
+     `deed::add_mana::ManaToAddOfAnyColor { amount }` and its
+     `NodeKind::ManaToAddOfAnyColor` already existed; the only rule that ever
+     built them sat in the dead `rules/imperative/add_mana_rules.rs`, written
+     against the pre-rename `boseiju_tree::ability_tree::imperative::*` types
+     and the misspelled `EnglishPreprosition` token, so it could not even
+     compile. Ported it to `rules/deed/add_mana.rs`, which owns `ManaToAdd`
+     today. No tree change at all. Verified: "{T}: Add one mana of any color."
+     and "{T}: Add two mana of any color." now parse end to end (that is four
+     of the group's five listed examples), and "{T}: Add {G}.",
+     "{T}: Add {C}." and "{T}: Add {R} or {G}." still do.
+  2. **the "<keyword> <number>" keyword abilities had no rule.** Sixteen of
+     them (modular, dredge, toxic, soulshift, fading, graft, devour, afflict,
+     amplify, poisonous, casualty, absorb, frenzy, tribute, hideaway, saddle)
+     died on the number exactly as "rampage 1" would have before `rampage.rs`
+     existed. One new tree node `keyword_ability::NumericKeywordAbility
+     { keyword_ability, amount }` + `ExpandedKeywordAbility::Numeric` +
+     `KeywordAbilityNodeKind::Numeric` (both appended last), and one rule per
+     keyword in `rules/keyword_ability/numeric.rs` sharing one reduction. See
+     **D-016** for why one shared node rather than sixteen clones of
+     `RampageKeywordAbility`, and why the list of keywords is a `const` in the
+     parser. Verified: "Modular 1", "Dredge 3", "Soulshift 3" and
+     "Flying, toxic 2" parse end to end — for the reminder-text-only cards
+     among them that is the whole card — while "Rampage 1" and "Crew 2", which
+     already had their own modules and are excluded from the list, still parse
+     to their own nodes and are still unambiguous.
+  Both feature configurations build; `cargo fmt --check` is clean on every file
+  I touched (the 28 diffs it reports are pre-existing, 13 of them in the
+  read-only `mtg_data`).
+- Tried, didn't work: nothing was written and reverted. One thing was
+  deliberately *not* done: folding `RampageKeywordAbility`,
+  `VanishingKeywordAbility` and the seven other amount-only per-keyword nodes
+  into the new `NumericKeywordAbility`. That is subtractive (it removes node
+  types other rules name), so it needs the user. It is not filed as a proposal
+  because nothing is blocked by it — the two shapes coexist fine — but it is
+  the obvious tidy-up if the user ever wants one.
+- Learned about the codebase:
+  - **The handover I was given was two iterations stale.** Iterations 29 and 30
+    worked on the `Spell` group; iteration 30 ran out of turns before writing
+    its NOTES entry, so the newest entry in NOTES.md was iteration 14's, whose
+    "next iteration should" (the `Or` / "enters or attacks" disjunction) had
+    *already been solved* in the meantime — `whenever this creature enters or
+    attacks, draw a card.` parses today, through
+    `PassiveFormDeed -> OneAmong<PassiveFormDeed>`. Check the fresh error list
+    against the handover before trusting it: `Or` was down to 309 cards and no
+    longer the top group. The last few `## D-nnn` entries in DECISIONS.md are a
+    better record of what the previous iterations actually did than NOTES.md,
+    because they are written as the change is made rather than at the end.
+  - **Dead rule modules are a *resource*, not just a hazard.** `rules.rs` and
+    `rules/imperative.rs` have whole trees commented out, and the guide warns
+    they are dead code from an older design — but several of them contain the
+    rule you are about to write, already reasoned out, needing only a rename of
+    the tree path and of `EnglishPreprosition`. Before writing a rule from
+    scratch, grep the commented-out modules for the wording: fix #1 above was a
+    10-minute port of `imperative/add_mana_rules.rs:185`.
+  - A terminal's identity in the Earley table is `Idris::id()`, and
+    `intermediate::KeywordAbility::id()` delegates to its
+    `mtg_data::KeywordAbility`, so **every keyword is a distinct terminal**.
+    That is why `keyword_ability.rs` emits one rule per keyword from
+    `StandaloneKeywordAbility::all()` instead of one rule for all of them, and
+    why `numeric.rs` has to do the same. The flip side is the ambiguity risk:
+    a second rule over `<some keyword> <number>` for a keyword that already has
+    one would give those cards two complete parses and turn them from passing
+    into `AmbiguousCandidates`. Always diff a new keyword list against the
+    `mod` list of `rules/keyword_ability.rs`.
+- Next iteration should: do for **mana costs what this iteration did for
+  numbers** — error group
+  `` `boseiju_lexer::token::terminal::mtg_data_as_token::mana_symbol::ManaSymbol` ``
+  (441 cards), whose five listed examples are *all* this one shape:
+  "Madness {1}{B}", "Prowl {5}{U}", "Mutate {5}{U}", "Multikicker {W/U}",
+  "Level up {U}". Verified this session with the debug binary:
+  `madness {1}{b}` → `Unexpected token at position 8: "…::ManaSymbol"`,
+  expecting only `AbilityTree requiring "NewLine", "Dot"` and
+  `MultipleKeywordAbilities requiring "Comma"` — i.e. the keyword reduced on
+  its own and the cost has nowhere to attach, the same failure "modular 2" had
+  before this session.
+  Everything needed already exists: `ParserNode::ManaCost` is built from one to
+  five `ManaSymbol` tokens by `rules/mana.rs`, so the rule is
+  `[<keyword token>, ManaCost] -> KeywordAbility`, and the node can be a single
+  `CostKeywordAbility { keyword_ability, cost }` next to
+  `NumericKeywordAbility`, under a `## D-017` that just points at D-016 for the
+  reasoning. Copy `rules/keyword_ability/numeric.rs` almost verbatim: the
+  reduction differs only in reading a `ManaCost` instead of a `Number`.
+  The keyword list is the work. Candidates whose whole parameter is a bare mana
+  cost: aura swap, buyback, embalm, emerge, entwine, eternalize, evoke,
+  foretell, fortify, level up, madness, miracle, multikicker, mutate, overload,
+  prowl, recover, replicate, scavenge, spectacle, squad, transfigure,
+  transmute, unearth. **Diff that list against the `mod` list of
+  `rules/keyword_ability.rs` before writing it** — bestow, blitz, cleave,
+  cycling, dash, disguise, echo, equip, flashback, freerunning, kicker,
+  megamorph, morph, ninjutsu, outlast, prototype, reconfigure, surge, ward and
+  warp already have cost-taking modules, and a second rule over the same two
+  symbols would turn those cards from passing into `AmbiguousCandidates`,
+  i.e. a gate rejection for a drop in parsed cards. Check each candidate's
+  actual oracle wording too: the keywords written with an em dash
+  ("escape—{cost}, exile three cards", "awaken 3—{cost}",
+  "impending 4—{cost}") are a *different* shape and will not match this rule —
+  leave them for a later iteration rather than widening the list to cover them.
+
+## Iteration 31 · REJECTED: reviewer: Error: Reached max turns (30)
+Iteration 31's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
