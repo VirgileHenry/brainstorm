@@ -11,6 +11,9 @@ PROTECTED=(
   dev/shell.nix
   dev/README.md
   boseiju_bin           # the oracle binaries: an agent must not grade itself
+  boseiju_derive        # #[derive(Node)] and rule!: these generate the shape of
+                        # every node and every new rule, so they are the parser's
+                        # grammar once removed. Same standing as idris_derive.
   boseiju_span          # spans touch every #[cfg(spanned_tree)] block in the repo
   boseiju_wasm
   boseiju_webdemo

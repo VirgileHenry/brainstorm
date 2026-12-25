@@ -26,7 +26,9 @@ dev/
 ```
 
 Agents may change only `boseiju_parser/`, `boseiju_lexer/`, `boseiju_tree/` and
-`dev/notes/`. Anything else (every `Cargo.toml` included) makes the gate reject
+`dev/notes/`. `boseiju_derive/` is read-only alongside `idris_derive/`: it
+generates the `Node` impls and the parser rules, so it is the grammar once
+removed. Anything else (every `Cargo.toml` included) makes the gate reject
 the iteration.
 
 ## What the oracle measures

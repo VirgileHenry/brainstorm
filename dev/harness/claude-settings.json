@@ -37,6 +37,7 @@
       "Edit(dev/shell.nix)",
       "Edit(dev/README.md)",
       "Edit(boseiju_bin/**)",
+      "Edit(boseiju_derive/**)",
       "Edit(boseiju_span/**)",
       "Edit(boseiju_wasm/**)",
       "Edit(boseiju_webdemo/**)",
