@@ -95,6 +95,47 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 },
                 creation_loc: super::ParserRuleDeclarationLocation::here(),
             },
+            /* The anaphoric possessive "their" owns a zone the same way "your" does:
+             * "target opponent reveals their hand", "that player shuffles their library" */
+            super::ParserRule {
+                expanded: super::RuleLhs::new(&[
+                    ParserNode::LexerToken(Token::EnglishPossessive(intermediate::EnglishPossessive::Their {
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    }))
+                    .id(),
+                    ParserNode::LexerToken(Token::OwnableZone(zone)).id(),
+                ]),
+                merged: ParserNode::ZoneReference {
+                    zone: Default::default(),
+                }
+                .id(),
+                reduction: |nodes: &[ParserNode]| match &nodes {
+                    &[
+                        ParserNode::LexerToken(Token::EnglishPossessive(intermediate::EnglishPossessive::Their {
+                            #[cfg(feature = "spanned_tree")]
+                                span: owner_span,
+                        })),
+                        ParserNode::LexerToken(Token::OwnableZone(zone)),
+                    ] => Ok(ParserNode::ZoneReference {
+                        zone: boseiju_tree::ability_tree::zone::ZoneReference::OwnedZone(
+                            boseiju_tree::ability_tree::zone::OwnedZone {
+                                zone: zone.clone(),
+                                owner: boseiju_tree::ability_tree::player::PlayerReference::Them(
+                                    boseiju_tree::ability_tree::player::Them {
+                                        #[cfg(feature = "spanned_tree")]
+                                        span: *owner_span,
+                                    },
+                                ),
+                                #[cfg(feature = "spanned_tree")]
+                                span: owner_span.merge(&zone.span()),
+                            },
+                        ),
+                    }),
+                    _ => Err("Provided tokens do not match rule definition"),
+                },
+                creation_loc: super::ParserRuleDeclarationLocation::here(),
+            },
             /* Otherwise, any player specifier is valid: "enchanted creature's controller graveyard" is valid */
             super::ParserRule {
                 expanded: super::RuleLhs::new(&[

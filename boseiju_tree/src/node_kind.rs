@@ -274,6 +274,7 @@ pub enum NodeKind {
     ForEachAction,
     NumberOfActivePermanents,
     RevealedObject,
+    Them,
 }
 
 #[derive(idris_derive::Idris)]

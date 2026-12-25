@@ -2,6 +2,7 @@ mod defending_player;
 mod object_controller;
 mod object_owner;
 mod specified_player;
+mod them;
 mod you;
 
 pub mod player_specifier;
@@ -10,6 +11,7 @@ pub use defending_player::DefendingPlayer;
 pub use object_controller::ObjectController;
 pub use object_owner::ObjectOwner;
 pub use specified_player::SpecifiedPlayer;
+pub use them::Them;
 pub use you::You;
 
 use crate::MAX_CHILDREN_PER_NODE;
@@ -28,6 +30,8 @@ where
     ObjectOwner(ObjectOwner),
     SpecifiedPlayer(SpecifiedPlayer<Q>),
     You(You),
+    /* appended last so that no existing player reference id moves */
+    Them(Them),
 }
 
 impl<Q> Node for PlayerReference<Q>
@@ -46,6 +50,7 @@ where
             Self::ObjectOwner(child) => children.push(child as &dyn Node),
             Self::SpecifiedPlayer(child) => children.push(child as &dyn Node),
             Self::You(child) => children.push(child as &dyn Node),
+            Self::Them(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -60,6 +65,7 @@ where
             Self::ObjectOwner(child) => child.display(out)?,
             Self::SpecifiedPlayer(child) => child.display(out)?,
             Self::You(child) => child.display(out)?,
+            Self::Them(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -82,6 +88,7 @@ where
             Self::ObjectOwner(child) => child.span(),
             Self::SpecifiedPlayer(child) => child.span(),
             Self::You(child) => child.span(),
+            Self::Them(child) => child.span(),
         }
     }
 }

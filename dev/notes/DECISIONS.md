@@ -994,3 +994,55 @@ The user seeds this with the decisions already made.
   failure in an unrelated, half-finished `player::Them` node and took this
   change with it; iteration 36 re-implemented the entry as written and
   re-verified every probe in "Evidence" above.
+
+## D-020 · "their" is one anaphoric player node, not a specifier
+- Why: with D-019 in, the single most common reveal wording — "target opponent
+  reveals **their** hand" (153 printings), "reveals the top card of **their**
+  library" — still died on `EnglishPossessive(Their)`. `rules/zone.rs` owns an
+  owner rule for "your <zone>" (the `AmbiguousToken::Your` + `OwnableZone`
+  pair) and one for "<active player>'s <zone>", and nothing for "their
+  <zone>", so every zone written with the anaphoric possessive was
+  unreachable. The same hole sat in
+  `rules/object/card/top_cards_of_library.rs`, which carried a
+  **commented-out** "the top cards of their library" rule marked
+  `/* Fixme: need context to properly parse this */`, written against the
+  pre-rename API (`EnglishPreprosition`, `ParserNode::Card`) and against a
+  `PlayerReference::PerviouslyMentionnedPlayer` variant that does not exist.
+  That Fixme names the design question: what player is "their"?
+  - it is not a specifier. "Their" describes nothing — it is an anaphor,
+    resolved against whichever player the surrounding ability named before it
+    ("target opponent reveals their hand" is the opponent's hand, "that player
+    puts it on top of their library" is that player's). Putting it under
+    `SpecifiedPlayer` would need a `PlayerSpecifier` that matches every player
+    and distinguishes nothing, and would then let "their" stand alone as a
+    subject, which it never does.
+  - it is not `You` either, obviously, and collapsing it there would make
+    "target opponent reveals their hand" read as the controller's hand — a
+    silent wrong answer, the failure mode the guide warns about.
+  - so: a new node `player::Them`, a leaf exactly like `player::You` (no
+    children, its own `idris::Idris` impl with `COUNT = 1`), a new
+    `PlayerReference::Them` variant appended **last** so no existing player
+    reference id moves, and `NodeKind::Them` appended last. It is the
+    player-side counterpart of `object::PreviouslyMentionned`, and a sibling of
+    `You` rather than of `SpecifiedPlayer`, because "their" fills exactly the
+    slot "your" fills and carries its count the same way.
+  The rules are deliberately in `zone.rs` and not in the reveal module: "their
+  <zone>" is zone grammar, and writing it there fixes it for every deed that
+  takes a zone at once, not just reveal. The three live rules are the "their
+  <ownable zone>" owner rule (one per ownable zone, in the same `.map` as the
+  "your" one) and the two ported top-cards rules, "the top card of their
+  library" and "the top <number> cards of their library", which replace the
+  stale commented-out block rather than sitting next to it.
+  No card gains a second parse: `Their` is a distinct terminal from `Your` and
+  from the `PlayerActive`-led possessive, so an input matching one of the three
+  owner rules cannot match another.
+- Evidence: "Target opponent reveals their hand." now parses end to end, to
+  `revealed: owned zone: zone: hand, owner: player reference: them`, and so do
+  "Target player reveals the top card of their library." and "Target opponent
+  reveals the top three cards of their library." The rule generalises past
+  reveal as intended: "Target opponent searches their graveyard for a card."
+  parses too, through the search deed that already existed. No regression and
+  no `AmbiguousCandidates` on the "your" forms — "Reveal the top card of your
+  library.", "Search your library for a creature card." and "{T}: Add {G}."
+  all still parse. Both feature configurations build.
+- Iteration: 36
