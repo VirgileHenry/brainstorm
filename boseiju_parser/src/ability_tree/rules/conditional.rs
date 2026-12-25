@@ -1,5 +1,6 @@
 mod creature_has_state;
 mod creature_match_specifier;
+mod event_happens;
 mod event_occured;
 mod permanent_has_state;
 mod player_control_permanent;
@@ -37,6 +38,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
         creature_has_state::rules().collect::<Vec<_>>(),
         creature_match_specifier::rules().collect::<Vec<_>>(),
+        event_happens::rules().collect::<Vec<_>>(),
         event_occured::rules().collect::<Vec<_>>(),
         permanent_has_state::rules().collect::<Vec<_>>(),
         player_control_permanent::rules().collect::<Vec<_>>(),

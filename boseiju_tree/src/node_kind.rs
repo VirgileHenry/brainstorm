@@ -63,6 +63,7 @@ pub enum NodeKind {
     ConditionalUnless,
     ConditionCreatureHasState,
     ConditionCreatureMatchSpecifier,
+    ConditionEventHappens,
     ConditionEventOccured,
     ConditionPermanentHasState,
     ConditionStackObjectHasState,

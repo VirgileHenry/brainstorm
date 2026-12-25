@@ -1,4 +1,5 @@
 mod creature_has_state;
+mod event_happens;
 mod event_occured;
 mod object_is_of_kind;
 mod permanent_has_state;
@@ -7,6 +8,7 @@ mod stack_object_has_state;
 mod this_is_your_turn;
 
 pub use creature_has_state::ConditionCreatureHasState;
+pub use event_happens::ConditionEventHappens;
 pub use event_occured::ConditionEventOccured;
 pub use object_is_of_kind::ConditionCreatureMatchSpecifier;
 pub use permanent_has_state::ConditionPermanentHasState;
@@ -183,6 +185,7 @@ impl Default for ConditionalUnless {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Condition {
     CreatureHasState(ConditionCreatureHasState),
+    EventHappens(ConditionEventHappens),
     EventOccured(ConditionEventOccured),
     ObjectMatchSpecifiers(ConditionCreatureMatchSpecifier),
     PermanentHasState(ConditionPermanentHasState),
@@ -200,6 +203,7 @@ impl Node for Condition {
         let mut children = arrayvec::ArrayVec::new_const();
         match self {
             Self::CreatureHasState(child) => children.push(child as &dyn Node),
+            Self::EventHappens(child) => children.push(child as &dyn Node),
             Self::EventOccured(child) => children.push(child as &dyn Node),
             Self::ObjectMatchSpecifiers(child) => children.push(child as &dyn Node),
             Self::PermanentHasState(child) => children.push(child as &dyn Node),
@@ -216,6 +220,7 @@ impl Node for Condition {
         out.push_final_branch()?;
         match self {
             Self::CreatureHasState(child) => child.display(out)?,
+            Self::EventHappens(child) => child.display(out)?,
             Self::EventOccured(child) => child.display(out)?,
             Self::ObjectMatchSpecifiers(child) => child.display(out)?,
             Self::PermanentHasState(child) => child.display(out)?,
@@ -237,6 +242,7 @@ impl boseiju_span::Spanned for Condition {
     fn span(&self) -> boseiju_span::Span {
         match self {
             Self::CreatureHasState(child) => child.span(),
+            Self::EventHappens(child) => child.span(),
             Self::EventOccured(child) => child.span(),
             Self::ObjectMatchSpecifiers(child) => child.span(),
             Self::PermanentHasState(child) => child.span(),

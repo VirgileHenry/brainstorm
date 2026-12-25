@@ -1934,3 +1934,46 @@ The user seeds this with the decisions already made.
   ("paying its mana cost"), never `Controller`. Both feature configurations
   build.
 - Iteration: 54
+
+## D-037 · a bare present-tense event is its own condition, `ConditionEventHappens`
+- Why: `Condition::EventOccured` was the only event-shaped condition in the tree
+  and its rule, `rules/conditional/event_occured.rs`, is
+  `<event> <backward duration>` — the duration is **not** optional. So a
+  present-tense event had no derivation as a condition at all, in either the
+  leading or the trailing order: `Sacrifice this creature unless an opponent
+  sacrifices a land.` built the whole event, then died on the final `Dot` with
+  `trying to create "Condition", requiring "ThisTurn"` in the expectation set,
+  while the same sentence with `this turn` appended parsed. One word was the
+  whole gap, and it blocks the `` `Unless` `` group (403 cards) plus every
+  trailing conditional D-035 opened.
+  Three decisions inside the fix:
+  - **A new `Condition` variant, not an `Option` on the existing one.** Making
+    `ConditionEventOccured.timeframe` an `Option` is a subtractive change to an
+    existing node's children and would need a proposal — but it is also the
+    wrong model. "If a creature died this turn" asks whether something
+    *already happened*; "unless an opponent sacrifices a land" asks whether a
+    player *does it now*, as the effect resolves, and a resolver has to treat
+    those two readings differently. Two readings, two nodes. Additive on all
+    three counts: a new node type `ConditionEventHappens`, a new `NodeKind`
+    variant of the same name, and a new `Condition::EventHappens` variant.
+  - **No new `ParserNode` variant.** `ParserNode::Condition { condition }`
+    already wraps the whole `Condition` enum, so the rule reduces to the same
+    node id the sibling rule does, and every rule that already consumes a
+    `Condition` — the leading and trailing `ConditionalImperative` orders, the
+    intervening-if of a triggered ability — picks it up at once, for free.
+  - **The two event rules cannot derive the same span**, so the one-element
+    rule introduces no ambiguity: this one stops at the event, the
+    `EventOccured` one always eats one more token. Verified both ways, with and
+    without `this turn`, and the duration form still builds `EventOccured`.
+- Evidence: `Sacrifice this creature unless an opponent sacrifices a land.`
+  parses end to end and did not before, as `unless / condition / event happens /
+  sacrifice / an opponent / a land`. `Sacrifice this creature unless you discard
+  a card.` likewise. No regression: `If an opponent sacrifices a land this turn,
+  draw a card.` still parses and still builds `event occured` with its
+  `time frame`, `If you control a creature, draw a card.` still builds
+  `player controls permanent` rather than an event, and
+  `Whenever a creature dies, draw a card.` /
+  `Whenever a creature dies, if you control a creature, draw a card.` /
+  `Draw a card if you control a creature.` all still parse. Both feature
+  configurations build.
+- Iteration: 55
