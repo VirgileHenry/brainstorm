@@ -2532,3 +2532,53 @@ The user seeds this with the decisions already made.
   `surveil` and the other keyword actions with no deed rule) hold their cards
   back. Both feature configurations build.
 - Iteration: 65
+
+## D-049 · a predefined token is a token kind of its own
+- Why: `Token` (501 abilities) was one construction almost end to end:
+  "create a treasure token.", "create a food token.", "create a clue token.",
+  "create a gold token.", "create a lander token.", "create a mutagen token.",
+  "create two treasure tokens." Every one of them lexed fine and then died on
+  the word `token` itself, after the subtype had already lexed as an
+  `ArtifactSubtype` -- a rules gap, not a vocabulary one.
+  CR 111.10 says what these are: a *predefined* token has its name, its types
+  and its abilities defined by the rules, not by the effect that creates it. So
+  the text spells out no power and toughness, no colour and no ability, and
+  there is nothing to rebuild a `TokenLayout` from -- the subtype **is** the
+  whole description. Minting a layout with `abilities: AbilityTree::empty()`
+  would have been a quiet lie about a token that has a real ability, and
+  spelling those abilities out in the parser would have put the rules text of
+  ten tokens in the grammar. Naming the kind is both smaller and truer.
+- What: `CreatedTokenKind::PredefinedToken(PredefinedToken)` in
+  `boseiju_tree/src/ability_tree/deed/create_token.rs`, where `PredefinedToken`
+  is a derived struct over the lexer's `ArtifactSubtype` (already a `Node`),
+  plus one `NodeKind` variant appended last. The rule is
+  `rules/token/created_token_kind.rs`, generated over every
+  `mtg_data::ArtifactType`: "<artifact subtype> <token supertype>" is a
+  predefined token.
+  The three deed rules in `rules/deed/create_token.rs` now consume the new
+  `ParserNode::CreatedTokenKind` where they consumed `ParserNode::
+  TokenDefinition`, and a one-element rule wraps the spelled-out form
+  (`<p/t> <colors> <creature token type line>`) into `CreatedTokenKind::
+  NewToken`. That is a parser-internal node, not a tree node, so it is not a
+  subtractive tree change; the gain is that both kinds of token reach the same
+  deed through the same slot instead of needing the deed rules duplicated.
+  The subtype list is `ArtifactType::all()` rather than a hand-written list of
+  the predefined tokens. A hand-written list would be `mtg_data` copied into the
+  grammar and would go stale with every set that prints a new one (lander and
+  mutagen are both recent); the rule only fires where the text literally reads
+  "<subtype> token", and "equipment token" or "vehicle token" written in full
+  carries a `CardType::Artifact` between the two words, so there is no clash
+  with the spelled-out form.
+  `rules/token/known_tokens.rs` is superseded by this and stays unregistered: it
+  was a dead stub covering treasure alone, and it never compiled -- it calls an
+  `ability::common::treasure_token_ability` that does not exist. A comment in
+  `rules/token.rs` says so, since the file cannot be deleted from this harness.
+- Evidence: `Create a Treasure token.`, `Create two Treasure tokens.`,
+  `Create a Food token.`, `Create a Clue token.`, `Create a Lander token.` and
+  `Create a Powerstone token.` all parse end to end and none did before; the
+  spelled-out form `Create three 1/1 white Soldier creature tokens.` still
+  parses, which is the regression that mattered.
+  Over the corpus: **6471 -> 6590 cards (+119), 22994 -> 23220 abilities
+  (+226), frontier 1331797 -> 1337577 (+5780)**. Both feature configurations
+  build; rule registration ok.
+- Iteration: 66
