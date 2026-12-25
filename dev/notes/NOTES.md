@@ -2063,3 +2063,137 @@ its own entry is above.
   "Have target player draw a card." and "You may have target player draw a card."
   still die on the `Have` token itself. Budget a whole iteration and add the
   inner clause for draw first to confirm the shape.
+
+## Iteration 55 · notes entry missing
+Iteration 55 landed two commits — `867545e` "a bare, present-tense event is a
+condition" and `b27db7e` "\"<player> pay(s) <mana cost>\" as a passive pay mana
+deed" — and wrote **D-037** and **D-038**, but never appended its entry here.
+Read those two DECISIONS entries for what it did and what it proved; they carry
+the evidence and the reasoning. One consequence it recorded and this entry
+repeats because it is still true: `unless its controller pays {2}` is still
+blocked, because "its controller" reduces only to `PlayerActive` and a passive
+deed needs a `PlayerPassive` subject. That is P-003, not a pay gap.
+
+## Iteration 56
+- Fixed: the causative **"have `<X>` `<verb>`"** (D-039), the handover's
+  "still untouched" target and the top error group, `` `Have` `` at 500 cards.
+  Two root causes, two commits, **no tree change in either** — both were
+  agreement bugs over nodes and rules that already existed.
+  1. **"may have" is the base form.** `rules/statement/may_ability.rs` already
+     carries five `<player> may have <imperative list>` rules — the plain one
+     plus the "If you do", "If they do", "If you don't" and "If they don't"
+     continuations — and all five matched
+     `Tense::ThirdPersonSingularPresent` on the `Have` token. But "have" only
+     ever lexes as `BaseForm`; `has` is the third-person form, and
+     `grep -c "may has "` over the corpus is **0**. So all five rules were dead:
+     even `You may have draw a card.` died on the `Have` token itself. One word,
+     ten sites, five rules alive.
+  2. **The bare-infinitive inner clause.** With the wrapper alive, the inner
+     clause still had to reduce to an `ImperativeList`, and no *active* deed
+     rule accepted the bare infinitive: `Target player draws a card.` parsed and
+     `Target player draw a card.` did not. Added the base-form sibling of the
+     `<active player reference> <verb>` rule for draw, discard and mill, and
+     generated `deal_damages.rs` over both agreements instead of duplicating its
+     three wordings. See D-039 for why the causative needs no node of its own:
+     the active deed already carries its subject, so "have target player draw a
+     card" *is* `DrawActive { player: target player, amount: 1 }`.
+- Tried, didn't work:
+  - Nothing was abandoned, but **the handover's plan was more work than the
+    problem needed**, and checking before building is what saved the iteration.
+    It called for "a whole iteration" on an inner clause per deed family plus a
+    new "have" wrapper. The wrapper existed; of the five deed families the
+    causative actually uses, two (`gain life`, `lose life`) needed nothing at
+    all because their verb lexes as an untensed `AmbiguousToken`, and one
+    (`get +1/+1`, 14 printings) was never a deed. **Before writing a base-form
+    sibling, dump the tokens and look for a tense on the verb.**
+  - The `cargo fmt` trap is still real and still bit twice, unchanged from
+    iterations 53 and 54: `cargo fmt -p boseiju_parser` reformats the same six
+    pre-existing-drift files (`node.rs`, `deed/blocks.rs`,
+    `deed/shared_subject.rs`, `number/x_numbers.rs`,
+    `object_specifiers/spell_specifiers.rs`,
+    `continuous_effect_kind/modify_rules_effects.rs`). `git checkout --` them
+    and rebuild after.
+  - `sed -i` is **not** allow-listed, only `sed -n`. Use the edit tool for
+    mechanical replacements. Note that the edit tool matches a plain substring,
+    so an `old_string` written at one indentation also matches the same text
+    indented deeper — convenient here (it caught the `expanded` and `reduction`
+    sites in one pass) but it will silently hit more than you meant if you are
+    not expecting it.
+- Learned about the codebase:
+  - **"The tree is ahead of the grammar" has a sibling: the grammar is ahead of
+    itself.** Iteration 54 found node types built by no rule. This iteration
+    found *rules* that are fully written, registered, and compiled, and that
+    never fire because one field of one token pattern names a tense the lexer
+    never produces. That failure is invisible to every check in the harness —
+    it builds, it is live in `default_rules()`, it grep-hits. The only way to
+    catch it is to feed the exact wording to the debug binary and watch the
+    token dump. **When an error group names a token that the parser clearly
+    already mentions, check the tense of every pattern that mentions it before
+    concluding the rule is absent.** Worth sweeping for: `grep -rn "tense:
+    boseiju_lexer::Tense::" rules/ ` against the tenses the lexer actually emits
+    for that word.
+  - **`Tense` is part of a token's id**, via a hand-written `Idris` impl on
+    `Tensed<T>` (`token.id() * Tense::COUNT + tense.id()`). So two rules that
+    differ only in tense are two genuinely different rules, and a rule can never
+    accept "either agreement" through `expanded` alone — you generate one rule
+    per tense. In a `reduction`, though, binding `tense: _` is correct and is
+    the established idiom: `expanded` has already gated which tense arrives,
+    exactly as `deal_damages.rs` has always bound `damage_kind` freely.
+  - **Some game verbs carry no tense at all.** `lose` and `gain` lex as
+    `AmbiguousToken::Lose` / `::Gain`, not as a `Tensed` anything, so "loses"
+    and "lose" are one token and every agreement question disappears for them.
+    Don't assume the `Tensed` wrapper from one verb family applies to the next.
+- Next iteration should: **make "equal to `<expression>`" a `Number`.**
+  It is the single next blocker on the causative family this iteration just
+  opened, and it is far larger than that family: **1949 printings** contain
+  "equal to", led by `equal to the number of …` (662), `equal to its power`
+  (392), `equal to its mana value` (116), `equal to that creature's power` (61),
+  `equal to its toughness` (57). Every one of the real `` `Have` `` cards now
+  dies there and nowhere else: `You may have it deal damage equal to its power
+  to target creature.` fails at `Equal`, and `You may have target player lose
+  life equal to the number of cards in their hand.` fails one token earlier, at
+  `Life`, because the "lose life" rule demands a `Number` *before* the word
+  "life" and there is none to find. So the amount slot is the gap, in both
+  orders the game writes it.
+  The state of play, all verified this iteration:
+  - `boseiju_tree`'s `Number` enum (`number.rs:31`) has exactly five variants —
+    `AnyNumber`, `Flat`, `OrMore`, `UpTo`, `X` — and **none of them is derived
+    from the game state**. Adding `Number::GameState(GameStateNumber)` is a new
+    variant on an existing node enum, which is additive and yours under a
+    `D-nnn`. Do not change the five that are there.
+  - `GameStateNumber` already exists as a node
+    (`number/game_state_number.rs`) with two variants, `NumberOfPermanents` and
+    `NumberOfActivePermanents`, and is already consumed by `x_definition.rs`
+    and `imperative/for_each_rules.rs` — so "X is the number of …" and "for
+    each …" already know this node. It is the `Number` bridge that is missing.
+  - **`rules/number/game_state_numbers.rs` exists and is commented out of
+    `rules/number.rs`** — both the `mod` line and the `rules()` list, lines 3
+    and 11. Read it before enabling it: its one rule is bare
+    `<permanent passive>` → `GameStateNumber`, with no "the number of" words
+    consumed at all, which would make every permanent reference also a number.
+    That is almost certainly why it was disabled. **Write the rule with the
+    words in it** — `"equal to" "the number of" <permanent passive>`, and the
+    `"the number of"` prefix on its own for the "where X is the number of"
+    position — rather than switching that `mod` line back on.
+  - **The token split, dumped and verified**, because a rule written against the
+    wrong one compiles and never fires — this iteration's whole lesson. For
+    `Draw cards equal to the number of creatures you control.` the lexer gives
+    `EnglishComparison(Equal)`, `EnglishPreposition(To)`,
+    `Number(ThatNumber)` — **"the number" is one fused token**, not three —
+    then `EnglishPreposition(Of)`, then the permanent. So the sequence to write
+    is `Equal To ThatNumber Of <permanent passive>`, and note that
+    `Number::ThatNumber` already being a `Number` token is the thing to look at
+    first: it may be that "the number of X" should reduce through it rather
+    than through a fresh non-terminal.
+    That card also dies earlier, at `Card` (position 5): the bare plural
+    "draw cards" with no count has no rule either, which is a second,
+    independent gap in the same sentence. Probe with a singular-count card like
+    `Target player loses life equal to the number of creatures you control.`
+    so you are testing one gap at a time.
+  Start with `equal to the number of <permanent passive>`, the 662-printing
+  plurality, and confirm with `Create a 1/1 white Soldier creature token for
+  each creature you control.`-style cards that the `for each` path still builds
+  the same `GameStateNumber` afterwards. `equal to its power` is the second
+  wedge and needs a different inner node — a characteristic of a previously
+  mentioned object — so leave it for the iteration after unless the first one
+  goes fast.

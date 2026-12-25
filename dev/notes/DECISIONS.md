@@ -2020,3 +2020,59 @@ The user seeds this with the decisions already made.
   still parse and now show `player: none` under their `pay mana`. Both feature
   configurations build.
 - Iteration: 55
+
+## D-039 · the causative "have <X> <verb>" collapses onto the deed it names
+- Why: `` `Have` `` is the largest error group (500 cards), and ~220 printings of
+  it are the causative — "you may have target player draw a card", "you may
+  have it deal 2 damage to target player", "you may have this creature deal 3
+  damage to any target". Nothing in the tree records a causative, and iterations
+  50 and 51 had read that as two missing pieces: an inner clause, then a "have"
+  wrapper over it. The wrapper turned out to already exist, and the causative
+  turned out to need no node of its own.
+  - **No new node.** "have <X> <verb>" and "<X> <verb>s" are the same deed: the
+    active form of every deed already carries its own subject
+    (`DrawActive { player, amount }`, `DealDamages { source, damages }`), so
+    the player or permanent being made to act has a slot waiting for it and
+    nothing is lost by dropping the word "have". MTG writes the causative only
+    where the finite clause would be awkward — under "may", or with a permanent
+    as the actor — and rule 701 defines no "have" action. This also follows the
+    precedent already in the file: the five `may_ability.rs` rules are written
+    as `<player> may have <imperative list>`, i.e. the author had already
+    decided "may have" is "may" over the same imperative list.
+  - **The agreement is the whole grammar gap.** `Tense` is part of a token's
+    `Idris` id, so a rule written against `ThirdPersonSingularPresent` does not
+    accept the bare infinitive. `deed/draw.rs` already demonstrated the
+    intended shape — it carries *both* `<passive player> draws <n>` and
+    `<passive player> draw <n>` as two rules over one node — so the fix is that
+    same pair for the *active* subject, which is the one a causative takes.
+  - **Generate over the tense where the module already generates.**
+    `deed/deal_damages.rs` is a `flat_map` over `DamageKind::all()`, so its
+    three wordings became a `flat_map` over `[ThirdPersonSingularPresent,
+    BaseForm]` as well rather than six near-identical rules. The reductions
+    then bind the tense with `tense: _`, exactly as they already bind
+    `damage_kind` freely: `expanded` is what gates which tense reaches them.
+  - **`gain life` and `lose life` needed nothing.** Their verb lexes as
+    `AmbiguousToken::Lose` / `::Gain`, which carries no tense at all, so
+    "have target player lose 2 life" was already accepted the moment the "may
+    have" rules came alive. Check the token dump for an untensed verb before
+    writing a base-form sibling.
+  - Consequence worth recording: the base-form active rules over-generate.
+    "Target player draw a card." is now a sentence the parser accepts, and no
+    card is written that way. That is the same trade `deed/draw.rs` already
+    made for the passive subject, and the two rules can never derive the same
+    span, so it costs nothing but tolerance.
+- Evidence: `You may have target player draw a card.`,
+  `You may have target player discard a card.`,
+  `You may have target player mill two cards.`,
+  `You may have target player lose 2 life.`,
+  `You may have this creature deal 3 damage to any target.` and
+  `You may have it deal 2 damage to target player.` all parse end to end and
+  none did before, each as a `may ability` whose action is the plain deed with
+  the caused player or permanent in its subject slot. The "If you do"
+  continuation works too: `When this creature enters, you may have target
+  player mill two cards. If you do, draw a card.` No regression on the finite
+  forms: `Target player draws a card.`, `Target player discards a card.`,
+  `Target player mills two cards.`, `This creature deals 3 damage to any
+  target.`, `Whenever this creature deals combat damage to a player, draw a
+  card.` and `{T}: Add {G}.` all still parse. Both feature configurations build.
+- Iteration: 56
