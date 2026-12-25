@@ -32,10 +32,26 @@ fix everything.
    you leave behind.
 
 ## Budget
-Your session ends after 80 assistant turns. Once you have used about 70% of your
-turns or context, start nothing new: finish the fix in progress, or revert it
-with `git checkout -- .` if it can't be finished cleanly. Then commit and write
-your notes. A clean stop with one fix beats a half-done second one.
+Your session is killed after 140 assistant turns. Killed, not asked to stop:
+there is no final turn, so anything uncommitted is lost and your NOTES entry is
+never written. The harness then records a stub for you and hands the next
+session the same target you were given, which is how several iterations in a row
+have ended up repeating each other's work.
+
+You do not have to track the count yourself. The harness tells you twice:
+
+- at ~70%, a notice that says start nothing new
+- at ~85%, a notice that arrives attached to a tool result and reads like an
+  error but is not one. It means stop writing code *now*.
+
+Act on the first one. Finish the fix in progress, or revert it with
+`git checkout -- .` if it can't be finished cleanly, then commit and write your
+notes. A clean stop with one fix beats a half-done second one — measured over
+the first 64 iterations, sessions that stopped cleanly were accepted 81% of the
+time and sessions cut off at the ceiling 40% of the time.
+
+The same applies to context: if you are running low, the notes matter more than
+the next rule.
 
 ## Progress is not only "a card now parses"
 Most cards need several rules before they parse at all: fix the first blocker

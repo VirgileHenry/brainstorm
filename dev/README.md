@@ -202,3 +202,19 @@ code. Every other check still applies to the result.
 Each iteration is two API calls: the worker session and the reviewer. Set a
 spend limit for the workspace in the Claude Console before the first overnight
 run. The other limits are in `config.sh`.
+
+`WORKER_TURNS` is the one worth watching. It was 80 and 43 of the first 64
+iterations died at it; it is 140 now, which costs more per iteration and wastes
+much less:
+
+```
+worker stopped cleanly   21 iterations   81% accepted   1493 cards gained
+worker hit the ceiling   43 iterations   40% accepted   1211 cards gained
+```
+
+`hooks/turn_budget.sh` warns the session at 70% and again at 85% of that budget,
+so it stops on its own terms rather than being cut off. It counts tool calls,
+not turns — a PostToolUse hook is the only per-step event there is — so the
+count runs slightly ahead of the real turn number and the warnings land early.
+That is deliberate: stopping a little early costs one fix, being cut off costs
+the fix *and* the handover.

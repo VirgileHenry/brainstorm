@@ -42,7 +42,33 @@ BRANCH_PREFIX=dev
 MAX_ITERS=${MAX_ITERS:-200}        # iterations per run of loop.sh
 STALL_LIMIT=${STALL_LIMIT:-8}      # stop after this many iterations with no gain in
                                    # either cards parsed or parser frontier
-WORKER_TURNS=${WORKER_TURNS:-80}   # keep in sync with the Budget section of PROMPT_WORKER.md
-REVIEWER_TURNS=${REVIEWER_TURNS:-30}
-SESSION_TIMEOUT=${SESSION_TIMEOUT:-45m}
-REVIEW_TIMEOUT=${REVIEW_TIMEOUT:-15m}
+
+# Assistant turns per worker session. Keep in sync with the Budget section of
+# PROMPT_WORKER.md, which quotes it.
+#
+# This was 80, and 80 was too few: 43 of the first 64 iterations were killed at
+# the ceiling. The split in what that costs is stark --
+#
+#   worker stopped cleanly   21 iterations   81% accepted   1493 cards
+#   worker hit the ceiling   43 iterations   40% accepted   1211 cards
+#
+# -- because a session cut off mid-change leaves the tree half-edited, which the
+# reviewer rightly rejects, and writes no handover, so the next session repeats
+# its work. The turns go to mechanical fan-out: iteration 63 spent 38 of its 80
+# on Edit calls spreading one new node variant across five enums, and died
+# before the rules. The derive and the rule! macro are the real fix for that;
+# this is the floor under it.
+#
+# Exported so hooks/turn_budget.sh, which sources this file from inside the
+# session, reads the same number the loop passed to --max-turns.
+export WORKER_TURNS=${WORKER_TURNS:-140}
+
+# Turns for the reviewer. 30 was not enough for a 600-line diff: 6 of the first
+# 30 rejections were the reviewer running out of turns on correct code, which
+# cost two whole iterations of re-landing (61 re-landed 60, 63 re-landed 62 and
+# then ran out of turns itself). gate.sh no longer treats exhaustion as a
+# rejection either, but the budget was genuinely short.
+REVIEWER_TURNS=${REVIEWER_TURNS:-60}
+
+SESSION_TIMEOUT=${SESSION_TIMEOUT:-60m}
+REVIEW_TIMEOUT=${REVIEW_TIMEOUT:-20m}

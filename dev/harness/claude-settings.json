@@ -57,6 +57,13 @@
         ]
       }
     ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          { "type": "command", "command": "dev/harness/hooks/turn_budget.sh" }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
