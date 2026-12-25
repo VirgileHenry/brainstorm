@@ -3244,3 +3244,117 @@ below it: much of what the previous handovers assumed is no longer true.**
     AGENT.md warns about: "exile target white permanent.", "enchanted creature
     has ~.", "you control enchanted creature." are three unrelated missing
     deeds, not one rule.
+
+## Iteration 70
+- Fixed, two root causes, two commits:
+  1. **removing counters from a permanent is a deed and an atomic cost**
+     (D-058). This was the handover's target and it paid: **+84 cards, +173
+     abilities** on its own. A `RemoveCounters<Q>` deed mirroring
+     `deed::put_counters::PutCounters` (an object, and a list of
+     amount-and-kind pairs), four rules — stated-kind and unstated-kind wording,
+     each in its active and its passive reading — and the usual nine-line
+     checklist of registrations. Two things it is *not* a copy of `put_counters`
+     on: the counter kind may be left unstated ("remove a counter from target
+     permanent", "remove up to five counters from target permanent", 58
+     printings), so `RemovableCounterKind` has an `AnyCounter` variant next to
+     `NewCounter` — the bare noun lexes to `AmbiguousToken::Counter`, the token
+     the "counter a spell" verb also uses, and the two are told apart by the
+     shape of the rule alone. And both readings of the same wording are offered,
+     as D-057 did for discard, because half the group is activation costs
+     ("{T}, remove a +1/+1 counter from ~: draw a card.") where only the passive
+     deed reduces to an `AtomicCost`. Here the quantifier family hangs on the
+     **object**, not on a player, so the pair is `PermanentActive` /
+     `PermanentPassive`.
+  2. **"protection from <color>" is a keyword ability with an argument**
+     (D-059), not in the handover — it was the `From` group, 383 abilities, and
+     it paid **+69 cards, +110 abilities** for one rule. "protection" is in
+     `terminal::StandaloneKeywordAbility`, so it reduced as an argumentless
+     keyword and the parse then sat on the preposition. A
+     `ProtectionKeywordAbility` holding a `ProtectionQuality`, plus one rule:
+     keyword + `From` + `ParserNode::ColorSpecifier`, which already covers the
+     five colours and colorless.
+  Corpus, against the baseline this session started from:
+  **7045 -> 7198 cards (+153), 23955 -> 24238 abilities (+283), frontier
+  1373816 -> 1392385 (+18569).** Both feature configurations build; rule
+  registration ok.
+- Tried, didn't work: nothing was reverted.
+- Learned about the codebase:
+  - **`boseiju_tree/src/ability_tree/imperative/` is not compiled at all.**
+    `imperative.rs` declares no `mod` for any of the 21 files in that directory.
+    Iteration 69's handover called `remove_counters_imperative.rs`
+    "compiled-but-unreached" and that is wrong — it does not exist in the build,
+    which is why `pub use`-ing `RemovableCounterKind` from it failed to resolve.
+    So the dead-code warning in AGENT.md covers *both* sides: 28 rule modules
+    under `boseiju_parser/.../rules/` and the whole imperative subtree of
+    `boseiju_tree`. Their `NodeKind` variants *are* in `node_kind.rs` and are
+    free to reuse — `RemovableCounterKind` and `RemovableCounterOnPermanent`
+    were minted for exactly this node and now carry it.
+  - **`cargo fmt` is not safe to run on this tree.** It reformats 13 files
+    nobody touched, including a 666-line churn of
+    `boseiju_parser/src/ability_tree/node.rs`, which buries a 60-line fix in a
+    900-line diff. Write new code in the house style by hand and do not run it;
+    if you do, `git checkout --` every file you did not mean to change (and
+    re-apply your own edit to `node.rs`, which will have been swallowed).
+  - A new keyword ability with an argument is a six-step checklist, the
+    `enchant` family being the model: node file under
+    `boseiju_tree/.../ability/keyword_ability/`, `mod` + `pub use` + an
+    `ExpandedKeywordAbility` variant in `keyword_ability.rs`, a
+    `KeywordAbilityNodeKind` variant, a hand-written `impl idris::Idris` with
+    `COUNT = 1`, a rule module, and `mod` + an entry in
+    `rules/keyword_ability.rs`'s list. The keyword's own `ability:` field is
+    `WrittenAbility::Spell` with no effects behind a `/* Fixme */` in every
+    existing one — what a keyword expands to is uniformly unbuilt, so matching
+    that is correct, not a shortcut.
+- Next iteration should: **finish `protection from <quality>` — the other
+  readings CR 702.16b allows.** The group is still ~270 abilities after the
+  colour rule and the node is now in place, so each one is a rule plus a
+  `ProtectionQuality` variant, nothing more:
+  - **card types** ("protection from artifacts" 15, "from creatures" 11, "from
+    instants" 4, "from enchantments" 4, "from spells" 2, "from planeswalkers"
+    2). The plural noun lexes to `Token::CardType`; check first whether it
+    already reduces to a `PermanentPassive`/object node that can be the child,
+    and if so use that rather than a bare `CardType` — "protection from
+    artifacts" and "protection from artifact creatures" want the same child.
+  - **creature types** ("from vampires" 4, "from demons" 3, "from zombies" 2,
+    "from goblins" 2, "from dragons" 2, "from elves", "from kavu", …).
+    `ParserNode::CreatureSubtype` exists and its id does not depend on the
+    subtype, so one rule covers every type — see D-056's amass rule for the
+    pattern.
+  - **"protection from everything"** (8) and **"from multicolored"** (7),
+    **"monocolored"** (2), **"colorless"** (2) — one variant each, no child.
+  - **"protection from the <...>"** is the biggest single bucket at 62 and needs
+    looking at before you cost it: it is "from the color of your choice" /
+    "from the chosen color", which wants a chosen-color reference, not a
+    `ColorSpecifier`.
+  Then, in rough order of cheapness:
+  - **"remove all counters from ..."** (~20 printings: "Aether Snap", "Vampire
+    Hexmage", "Thief of Blood"). The deed is built and the rule is a copy of the
+    two in `rules/deed/remove_counters.rs`; what blocks it is the amount. "all"
+    lexes to `CountSpecifier(All)`, not to a `Number`, and `Number` has no "all"
+    variant — so it needs either an `AllNumber` variant on `Number` (additive,
+    and it would serve every other "all" amount too) or a rule keyed on the
+    `All` count specifier that builds a `Number` directly. Check which existing
+    rules consume `CountSpecifier(All)` before choosing, and heed D-053: key on
+    the `All` specifier, not on the whole quantifier.
+  - **"<player> removes a counter from <permanent>"** — the explicit-subject
+    form, which is what is left of the `Remove` group ("unless you remove a
+    counter from a permanent you control", "whenever you remove a time counter
+    from this card"). `RemoveCounters` has no player child at all, by design
+    copied from `put_counters`; adding one is additive on a node this iteration
+    created, so it is yours to do, but the surrounding "unless"/"whenever"
+    clauses are a separate gap and those abilities will not complete on it
+    alone. Measure before committing to it.
+  - **"all graveyards"** (~82 printings, still the last thing between
+    `Mortivore` and a full parse) — unchanged from iteration 69's handover, and
+    its recipe there still stands: a rule `CountSpecifier(All)` + `OwnableZone`
+    -> `ZoneReference::OwnedZone` with the owner a `SpecifiedPlayer` whose count
+    is `ActiveQuantifier::All` and whose span is `empty_at_start()`. Note this
+    is the same `CountSpecifier(All)` question as "remove all counters", so the
+    two are worth looking at together.
+  - The colour-setting halves of `Be` (576) and `Become` (356) — "~ is
+    colorless.", "all creatures are black.", "{u}: target creature becomes blue
+    until end of turn." Iteration 67 measured the `Be` half at 7 abilities
+    alone, so it is only worth it bundled with `Become`.
+  `Dot` is still the largest group (680 abilities) and still the grab bag
+  AGENT.md warns about: "exile target white permanent.", "enchanted creature has
+  ~.", "you control enchanted creature." are three unrelated missing deeds.
