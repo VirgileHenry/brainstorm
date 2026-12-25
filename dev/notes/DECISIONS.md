@@ -2969,3 +2969,34 @@ The user seeds this with the decisions already made.
   `Flying, protection from blue` all parse end to end and none did before; `Flying` still
   parses. Corpus over the whole iteration: 7045 -> 7198 cards, 23955 -> 24238 abilities.
 - Iteration: 70
+
+## D-060 · a rule family of one repeated element shares one reduction
+- Why: `deed/add_mana.rs` spelled "add <mana symbol>" at one symbol and at two, and stopped
+  there, so "add {b}{b}{b}." (Dark Ritual), "{t}: add {c}{c}{c}." and "add {w}{u}{b}{r}{g}."
+  had no rule at all — `mana.rs` has carried the same ladder up to five for `ManaCost` all
+  along, and nothing but the length of the copy-paste decided where each stopped. The same
+  shape blocked the choice lists: "{t}: add {r}, {g}, or {w}." is every tri-land and every
+  obelisk, and only the comma-less "add A, B or C" at exactly three was written down.
+- What: both families are now generated. `symbol_run_rules()` emits one rule per arity from one
+  to `MAX_CHILDREN_PER_NODE`, and `oxford_comma_or_list_rules()` one per possibility count from
+  three up, each over the Oxford-comma shape "add M, M, …, or M".
+- The design point: **the generated rules of one family share a single `reduction`, which reads
+  the consumed nodes back by kind rather than mirroring one `expanded` exactly.** AGENT.md's
+  rule is that the reduction arm mirrors `expanded`, and that is right when a rule has a shape;
+  here the whole family *is* one shape with a repetition count, so twelve literal arms would be
+  twelve copies of the same body differing only in how many bindings they name — which is
+  precisely the thing that made the file stop at two. The safety property AGENT.md actually
+  cares about is preserved: the shared reduction still returns `Err` on anything that is not
+  the shape, so it cannot silently accept a sequence `expanded` did not describe.
+- The arity ceilings are read off the data structures rather than guessed: the symbol run stops
+  at `boseiju_tree::MAX_CHILDREN_PER_NODE`, the capacity of `ManaToAddSymbols::symbols`, and the
+  or-list at `min((RuleLhs::MAX_TOKENS - 1) / 2, MAX_CHILDREN_PER_NODE - 1)` — `RuleLhs` holds
+  16 elements and a list of n possibilities fills 2n + 1 of them, so seven binds, two more than
+  the five colours any printing lists. A run longer than the ceiling has no rule, rather than a
+  rule whose reduction would have to fail and take the whole card with it.
+- Evidence: `add {b}{b}{b}.`, `add {w}{u}{b}{r}{g}.`, `add {r}{r}{r}{r}{r}.`,
+  `{t}: add {c}{c}{c}.`, `{t}: add {r}, {g}, or {w}.`, `{t}: add {r}, {g}, {w}, or {u}.`,
+  `{1}, {t}: add {u}, {b}, or {r}.` and `{t}, pay 1 life: add {g}, {u}, or {r}.` all parse end
+  to end and none did before; `{t}: add {g}.`, `{t}: add one mana of any color.` and the
+  comma-less `add {r}, {g} or {w}.` still parse.
+- Iteration: 71
