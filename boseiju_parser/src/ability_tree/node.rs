@@ -3,6 +3,7 @@ use boseiju_lexer::terminal::CreatureSubtype;
 use boseiju_lexer::terminal::ForwardDuration;
 use boseiju_tree::AbilityTree;
 use boseiju_tree::ability_tree::ability::ability_word::ExpandedAbilityWord;
+use boseiju_tree::ability_tree::ability::saga_chapter::SagaChapters;
 use boseiju_tree::ability_tree::ability::spell::SpellAbility;
 use boseiju_tree::ability_tree::ability::statik::cost_modification_effect::CostModification;
 use boseiju_tree::ability_tree::ability::statik::cost_modification_effect::CostModificationEffect;
@@ -187,6 +188,7 @@ pub enum ParserNode {
     SpecifiedPermanent { permanent: SpecifiedPermanent },
     SpecifiedPlaneswalker { planeswalker: SpecifiedPlaneswalker },
     SpecifiedSpell { spell: SpecifiedSpell },
+    SagaChapters { chapters: SagaChapters },
     SpellAbility { ability: SpellAbility },
     SpellActive { spell: ActiveSpell },
     SpellPassive { spell: PassiveSpell },

@@ -38,6 +38,7 @@ mod power_toughness;
 mod power_toughness_modifiers;
 mod quantifier;
 mod replacement_effect;
+mod saga_chapters;
 mod specified_object;
 mod spell_ability;
 mod statement;
@@ -82,6 +83,7 @@ pub fn default_rules() -> impl Iterator<Item = ParserRule> {
         Box::new(power_toughness_modifiers::rules()),
         Box::new(quantifier::rules()),
         Box::new(replacement_effect::rules()),
+        Box::new(saga_chapters::rules()),
         Box::new(specified_object::rules()),
         Box::new(spell_ability::rules()),
         Box::new(statement::rules()),

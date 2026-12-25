@@ -291,6 +291,8 @@ pub enum NodeKind {
     LoyaltyCost,
     AddLoyalty,
     RemoveLoyalty,
+    SagaChapterAbility,
+    SagaChapters,
 }
 
 #[derive(idris_derive::Idris)]

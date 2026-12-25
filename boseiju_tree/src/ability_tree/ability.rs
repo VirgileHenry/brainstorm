@@ -1,6 +1,7 @@
 pub mod ability_word;
 pub mod activated;
 pub mod keyword_ability;
+pub mod saga_chapter;
 pub mod spell;
 pub mod statik;
 pub mod triggered;
@@ -23,6 +24,8 @@ use crate::Node;
 pub enum Ability {
     AbilityWord(AbilityWordAbility),
     KeywordAbility(KeywordAbility),
+    /// A Saga's chapter ability: "I, II — Create a Treasure token."
+    SagaChapter(saga_chapter::SagaChapterAbility),
     Written(WrittenAbility),
 }
 
@@ -32,6 +35,7 @@ impl Ability {
         match self {
             Self::AbilityWord(ability) => ability.display(out),
             Self::KeywordAbility(ability) => ability.display(out),
+            Self::SagaChapter(ability) => ability.display(out),
             Self::Written(ability) => ability.display(out),
         }
     }

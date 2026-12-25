@@ -1,4 +1,5 @@
 use super::ParserNode;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use idris::Idris;
@@ -43,6 +44,28 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: super::ParserRuleDeclarationLocation::here(),
+        },
+        /* Ability as a saga chapter: "<chapters> — <written ability>" */
+        rule! {
+            [
+                ParserNode::SagaChapters { chapters },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::LongDash {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+                ParserNode::WrittenAbility { ability },
+            ] => ParserNode::Ability { ability } => {
+                Ok(ParserNode::Ability {
+                    ability: boseiju_tree::ability_tree::ability::Ability::SagaChapter(
+                        boseiju_tree::ability_tree::ability::saga_chapter::SagaChapterAbility {
+                            chapters: chapters.clone(),
+                            ability: ability.clone(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: chapters.span().merge(&ability.span()),
+                        },
+                    ),
+                })
+            }
         },
         /* Ability as an Ability word with the em dash keyword ability */
         super::ParserRule {
