@@ -12,7 +12,7 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
 
 ---
 
-## P-002 · open · new keyword vocabulary is unreachable: `mtg_data` is read-only
+## P-002 · RESOLVED · new keyword vocabulary is unreachable: `mtg_data` is read-only
 
 - Problem: the top two *missing token* groups cannot be fixed from the three
   writable crates. `boseiju_lexer`'s keyword tokens are thin wrappers:
@@ -39,8 +39,24 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   and these groups should be struck from the error list rather than retried
   every iteration.
 - Raised by: iteration 3.
+- **Answer: `mtg_data` is neither frozen nor hand-edited — it is generated.**
+  `mtg_data/src/` comes from the plain-text vocabularies in `mtg_data/data/`,
+  which come from Scryfall's `/catalog/*` endpoints via `data_fetcher.py`, with
+  corrections in `data/overrides.json`. A new keyword arrives by refreshing it,
+  which is a user-side job done with every new set, not an agent-side edit —
+  which is why the crate is read-only to you and why hand-adding a variant would
+  be reverted on the next refresh.
+  Both keywords in this proposal are present now: `mtg_data::KeywordAction::Recruit`
+  and `mtg_data::KeywordAbility::Storied`, and the lexer picked both up through
+  `from_str` with no change at all, exactly as predicted. Neither word appears in
+  the missing-token list any more.
+  **What to do when a keyword has no `mtg_data` variant:** note it in
+  `PROPOSALS.md` in one line and move on. It is a data refresh, not grammar. And
+  check first that it really is a keyword — `enduring` (6 cards) is not: "you
+  have an enduring story" is the game concept the `Storied` keyword *grants*, so
+  it wants a token arm in `boseiju_lexer`, which is yours.
 
-## P-003 · open · `ControlSpecifier.controller` is active-only, so "an opponent controls" cannot parse
+## P-003 · RESOLVED · `ControlSpecifier.controller` is active-only, so "an opponent controls" cannot parse
 
 - Problem: `ControlSpecifier { controller: ActivePlayerReference, controlled }`
   hardcodes the *active* quantifier family (`All`, `Target`). The controller in
@@ -75,8 +91,26 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   additive, but it spells one meaning two ways and leaves every consumer to
   unify them.
 - Raised by: iteration 11.
+- **Answer: both families are real, so the controller holds the choice. Done, as
+  D-046.** Counted over the corpus: "an opponent controls" 960 printings and "a
+  player controls" 14, both passive; "target player controls" 71 and "target
+  opponent controls" 46, both active. Iteration 11 was right that flipping the
+  field to passive is not a fix — it would have cost 117 printings — and right
+  that both occur.
+  What it got wrong is that the choice has to be a *parameter*. Making
+  `ControlSpecifier` generic would thread `Q` through all seven per-type
+  specifier enums, `Specifiers<T>` and every `SpecifiedX` above them, for a
+  distinction that exists at exactly one node. A new
+  `ControllerReference { Active(ActivePlayerReference), Passive(PassivePlayerReference) }`
+  holds it there instead: `ControlSpecifier.controller` changes type, nothing
+  above it changes at all, and the two variants are not one meaning spelled twice
+  — targeting the controller is a real rules difference, since it can be
+  responded to and hexproof applies.
+  The cheap alternative this proposal offered (a second `Control` variant on each
+  of the seven enums) is what *would* have spelled one meaning twice, seven times
+  over.
 
-## P-004 · open · the player branch of `DamageReceiverKind` is unreachable (two quantifiers for one noun)
+## P-004 · RESOLVED (declined) · the player branch of `DamageReceiverKind` is unreachable (two quantifiers for one noun)
 
 - Problem: `DamageReceiver::Reference(DamageReceiverReference { quantifier,
   kind })` puts an `ActiveQuantifier` in front of a `DamageReceiverKind`, and
@@ -144,3 +178,17 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   moves out of the kind as proposed above. The iteration-12 workaround does not
   reach it: `DamageReceiver::Player` sits *above* the kind, so it cannot be an
   alternative inside a one-among over kinds.
+
+- **Answer: the workaround stands. Declined.** The question is what is left
+  unparsed, and it is two printings. "deals N damage to target creature or
+  player" occurs on 2 cards in the whole corpus — it is the pre-modern wording,
+  replaced by "any target", which is 884 printings and parses. Verified after
+  D-008: `~ deals 3 damage to target player.` and `~ deals 2 damage to any
+  target.` both parse end to end; `{T}: This creature deals 1 damage to target
+  creature or player.` still dies on `Player`, and that is the whole residue.
+  `DamageReceiverKind::Player` is not dead either —
+  `rules/object_kind/damage_receiver_kind.rs` still builds it — so there is no
+  dead branch to clean up.
+  Restructuring an existing node's children to buy two pre-modern printings is
+  not worth the churn to every consumer and every rule above it. If a future set
+  revives the wording, reopen this with the new count.

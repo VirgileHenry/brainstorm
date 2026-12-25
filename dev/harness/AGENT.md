@@ -402,6 +402,11 @@ state as a rule.
   registered in that module's parent `rules()` list.
 - Node ids always come from `ParserNode::Variant { .. }.id()`, never from a
   literal number.
+- A keyword with no `mtg_data` variant is a data refresh, not grammar: note it
+  in `PROPOSALS.md` in one line and move on (D-045). `mtg_data` is generated
+  from Scryfall with every new set, so a hand-added variant would be reverted.
+  Check first that it is really a keyword — "an enduring story" is a game
+  concept the `Storied` keyword grants, and that one *is* yours.
 - Read `dev/notes/DECISIONS.md` before changing a design, and log every new
   design decision there. Additive tree changes are allowed and belong in
   DECISIONS.md; subtractive ones go to PROPOSALS.md. See "Changing the tree".

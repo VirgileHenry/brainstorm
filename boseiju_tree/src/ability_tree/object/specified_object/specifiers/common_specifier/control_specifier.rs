@@ -2,10 +2,16 @@ use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
 
 /// A specifier for who controls a permanents.
+///
+/// The controller is a [`ControllerReference`] and not an
+/// `ActivePlayerReference`: "an opponent controls" is 960 printings and its
+/// quantifier is passive, while "target player controls" is 117 and active. See
+/// that type for why the choice lives there rather than as a parameter on this
+/// struct.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ControlSpecifier {
-    pub controller: crate::ability_tree::player::ActivePlayerReference,
+    pub controller: super::ControllerReference,
     pub controlled: bool,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,

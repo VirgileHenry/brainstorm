@@ -37,8 +37,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         /* "<player> controls" is a control specifier */
         ParserRule {
             expanded: RuleLhs::new(&[
-                ParserNode::PlayerActive {
-                    player: Default::default(),
+                ParserNode::ControllerReference {
+                    controller: Default::default(),
                 }
                 .id(),
                 ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
@@ -56,7 +56,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[
-                    ParserNode::PlayerActive { player },
+                    ParserNode::ControllerReference { controller },
                     ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
                         token:
                             intermediate::EnglishVerb::Control {
@@ -67,10 +67,10 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     })),
                 ] => Ok(ParserNode::ControlSpecifier {
                     specifier: boseiju_tree::ability_tree::object::specified_object::ControlSpecifier {
-                        controller: player.clone(),
+                        controller: controller.clone(),
                         controlled: true,
                         #[cfg(feature = "spanned_tree")]
-                        span: player.span().merge(end_span),
+                        span: controller.span().merge(end_span),
                     },
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
@@ -80,8 +80,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         /* "<player> controls" is a control specifier, in the third person singular */
         ParserRule {
             expanded: RuleLhs::new(&[
-                ParserNode::PlayerActive {
-                    player: Default::default(),
+                ParserNode::ControllerReference {
+                    controller: Default::default(),
                 }
                 .id(),
                 ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
@@ -99,7 +99,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[
-                    ParserNode::PlayerActive { player },
+                    ParserNode::ControllerReference { controller },
                     ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
                         token:
                             intermediate::EnglishVerb::Control {
@@ -110,10 +110,10 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     })),
                 ] => Ok(ParserNode::ControlSpecifier {
                     specifier: boseiju_tree::ability_tree::object::specified_object::ControlSpecifier {
-                        controller: player.clone(),
+                        controller: controller.clone(),
                         controlled: true,
                         #[cfg(feature = "spanned_tree")]
-                        span: player.span().merge(end_span),
+                        span: controller.span().merge(end_span),
                     },
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
@@ -123,8 +123,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         /* "<player> doesn't control" is a control specifier, in the third person singular */
         ParserRule {
             expanded: RuleLhs::new(&[
-                ParserNode::PlayerActive {
-                    player: Default::default(),
+                ParserNode::ControllerReference {
+                    controller: Default::default(),
                 }
                 .id(),
                 ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
@@ -150,7 +150,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[
-                    ParserNode::PlayerActive { player },
+                    ParserNode::ControllerReference { controller },
                     ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
                         token: intermediate::EnglishVerb::DoNot { .. },
                         tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
@@ -165,10 +165,10 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     })),
                 ] => Ok(ParserNode::ControlSpecifier {
                     specifier: boseiju_tree::ability_tree::object::specified_object::ControlSpecifier {
-                        controller: player.clone(),
+                        controller: controller.clone(),
                         controlled: false,
                         #[cfg(feature = "spanned_tree")]
-                        span: player.span().merge(end_span),
+                        span: controller.span().merge(end_span),
                     },
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
@@ -178,8 +178,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         /* "<player> don't control" is a control specifier */
         ParserRule {
             expanded: RuleLhs::new(&[
-                ParserNode::PlayerActive {
-                    player: Default::default(),
+                ParserNode::ControllerReference {
+                    controller: Default::default(),
                 }
                 .id(),
                 ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
@@ -205,7 +205,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[
-                    ParserNode::PlayerActive { player },
+                    ParserNode::ControllerReference { controller },
                     ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
                         token: intermediate::EnglishVerb::DoNot { .. },
                         tense: boseiju_lexer::Tense::BaseForm,
@@ -220,10 +220,10 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     })),
                 ] => Ok(ParserNode::ControlSpecifier {
                     specifier: boseiju_tree::ability_tree::object::specified_object::ControlSpecifier {
-                        controller: player.clone(),
+                        controller: controller.clone(),
                         controlled: false,
                         #[cfg(feature = "spanned_tree")]
-                        span: player.span().merge(end_span),
+                        span: controller.span().merge(end_span),
                     },
                 }),
                 _ => Err("Provided tokens do not match rule definition"),

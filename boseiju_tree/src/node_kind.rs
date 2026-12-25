@@ -286,6 +286,8 @@ pub enum NodeKind {
     CounteredSpell,
     NumberForEach,
     NumberOfCounters,
+    /* appended last so that no existing node kind id moves */
+    ControllerReference,
 }
 
 #[derive(idris_derive::Idris)]

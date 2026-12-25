@@ -2384,3 +2384,60 @@ The user seeds this with the decisions already made.
   `Enchanted creature gets -2/-0.` or `{T}: Add {G}.`. Both feature
   configurations build.
 - Iteration: 62
+
+## D-045 · `mtg_data` is generated from Scryfall, not a frozen vocabulary
+- Why: P-002 asked whether a keyword with no `mtg_data` variant is unreachable
+  for good. It is not, and it is not hand-edited either. `mtg_data/src/` is
+  generated from the plain-text vocabularies in `mtg_data/data/`, which come
+  from Scryfall's `/catalog/*` endpoints via `data_fetcher.py`, with corrections
+  in `data/overrides.json`. New vocabulary arrives by refreshing that with every
+  new set, which is user-side work — which is also why the crate is read-only to
+  agents: a hand-added variant would be reverted on the next refresh.
+- Evidence: both keywords P-002 named are present now,
+  `mtg_data::KeywordAction::Recruit` and `mtg_data::KeywordAbility::Storied`,
+  and the lexer needed no change at all — `Keyword*::from_str` picked them up,
+  exactly as the proposal predicted. Neither appears in the missing-token list
+  any more.
+  The corollary matters too: not every unknown word is a keyword. `enduring`
+  (6 cards) is the "enduring story" that the `Storied` keyword *grants*, which
+  is a game concept wanting a token arm in `boseiju_lexer` — agent-side work,
+  not a data refresh.
+- Iteration: harness review following iteration 64 (answers P-002)
+
+## D-046 · a controller is a player in either quantifier family
+- Why: `ControlSpecifier { controller: ActivePlayerReference, controlled }`
+  hardcoded the active quantifier family, so at the controller slot the parser
+  predicted only `QuantifierActive` and `Destroy target creature an opponent
+  controls.` died on `Opponent` — the grammar wanting "target" where the card
+  wrote "an". Both families are genuinely in the corpus: "an opponent controls"
+  960 printings and "a player controls" 14 (passive), against "target player
+  controls" 71 and "target opponent controls" 46 (active), so neither flipping
+  the field to passive nor leaving it active is right.
+  P-003 proposed parameterising `ControlSpecifier<Q>`. Rejected: that threads
+  `Q` through all seven per-type specifier enums, `Specifiers<T>` and every
+  `SpecifiedX` above them, for a distinction that exists at exactly one node.
+  Instead `ControllerReference { Active(ActivePlayerReference),
+  Passive(PassivePlayerReference) }` holds the choice where the choice is, and
+  `ControlSpecifier.controller` changes type while nothing above it changes.
+  The two variants are not one meaning spelled twice. Targeting the controller
+  is a rules difference — it can be responded to, and hexproof applies — so the
+  tree should keep them apart.
+  Built it with `#[derive(boseiju_derive::Node)]`, and the two lead-in rules
+  (`<player active>` and `<player passive>` → `ControllerReference`) live in
+  `rules/object_specifiers/controller_reference.rs`, named after the node they
+  produce. Nothing else consumes a `ControllerReference`, so lifting a player
+  reference there gives player references no new meaning anywhere else.
+- Evidence: `Destroy target creature an opponent controls.`,
+  `Return target creature an opponent controls to its owner's hand.` and
+  `Destroy target creature a player controls.` all parse end to end and none
+  did before. No regression on `Destroy target creature you control.`,
+  `Destroy target artifact you control.`, `Creatures you control get +1/+1.` or
+  `{T}: Add {G}.`. Both feature configurations build.
+  Over the corpus: **6365 -> 6463 cards (+98), 22535 -> 22680 abilities (+145),
+  frontier 1301039 -> 1311154**. The gain is smaller than the 960 printings the
+  wording appears on, which is the normal shape of this work — most of those
+  cards have another blocker behind this one, and the frontier moved by 10115
+  characters to show it.
+  `NodeKind::ControllerReference` is appended last so no existing node kind id
+  moves.
+- Iteration: harness review following iteration 64 (answers P-003)

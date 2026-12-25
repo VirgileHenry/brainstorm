@@ -66,6 +66,7 @@ pub enum ParserNode {
     ContinuousEffect { effect: ContinuousEffect },
     ContinuousEffectKind { kind: ContinuousEffectKind },
     ControlSpecifier { specifier: ControlSpecifier },
+    ControllerReference { controller: ControllerReference },
     Cost { cost: Cost },
     CostModification { cost_modification: CostModification },
     CostModificationEffect { cost_modification: CostModificationEffect },
