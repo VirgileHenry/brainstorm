@@ -367,6 +367,8 @@ pub enum KeywordAbilityNodeKind {
     Vanishing,
     Ward,
     Warp,
+    /* Appended last so that no already-exported node kind id moves. */
+    Numeric,
 }
 
 #[derive(idris_derive::Idris)]

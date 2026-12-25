@@ -802,7 +802,15 @@ The user seeds this with the decisions already made.
   for the reminder-text-only cards among them that is the whole card. The
   keywords that already had a numeric rule are untouched and unambiguous:
   "Rampage 1" and "Crew 2" still parse to their own nodes.
-- Iteration: 31
+- Iteration: 31, re-applied in 33 (iteration 31 was rejected for an unrelated
+  reason and its code reverted; this entry is now in the tree as
+  `boseiju_tree/.../keyword_ability/numeric.rs` plus
+  `boseiju_parser/.../rules/keyword_ability/numeric.rs`). Verified in 33: all
+  sixteen keywords of the list parse with their amount, and
+  "Rampage 1 / Crew 2 / Annihilator 2 / Vanishing 3 / Afterlife 1 /
+  Bloodthirst 2 / Bushido 1 / Renown 1 / Ripple 4" still parses
+  unambiguously. ("Reinforce 2" does not parse, before or after — it wants a
+  cost too, so it never reached the numeric rule.)
 
 ## D-017 · one `CostKeywordAbility` node for every "<keyword> <cost>" keyword
 - Why: error group

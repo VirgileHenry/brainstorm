@@ -22,6 +22,7 @@ mod kicker;
 mod megamorph;
 mod morph;
 mod ninjutsu;
+mod numeric;
 mod outlast;
 mod prototype;
 mod rampage;
@@ -59,6 +60,7 @@ pub use kicker::KickerKeywordAbility;
 pub use megamorph::MegamorphKeywordAbility;
 pub use morph::MorphKeywordAbility;
 pub use ninjutsu::NinjutsuKeywordAbility;
+pub use numeric::NumericKeywordAbility;
 pub use outlast::OutlastKeywordAbility;
 pub use prototype::PrototypeKeywordAbility;
 pub use rampage::RampageKeywordAbility;
@@ -120,6 +122,8 @@ pub enum ExpandedKeywordAbility {
     Vanishing(VanishingKeywordAbility),
     Ward(WardKeywordAbility),
     Warp(WarpKeywordAbility),
+    /* Appended last so that no already-exported variant id moves. */
+    Numeric(NumericKeywordAbility),
 }
 
 impl crate::Node for ExpandedKeywordAbility {
@@ -167,6 +171,7 @@ impl crate::Node for ExpandedKeywordAbility {
             Self::Vanishing(child) => children.push(child as &dyn Node),
             Self::Ward(child) => children.push(child as &dyn Node),
             Self::Warp(child) => children.push(child as &dyn Node),
+            Self::Numeric(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -213,6 +218,7 @@ impl crate::Node for ExpandedKeywordAbility {
             Self::Vanishing(child) => child.display(out)?,
             Self::Ward(child) => child.display(out)?,
             Self::Warp(child) => child.display(out)?,
+            Self::Numeric(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -264,6 +270,7 @@ impl boseiju_span::Spanned for ExpandedKeywordAbility {
             Self::Vanishing(child) => child.span(),
             Self::Ward(child) => child.span(),
             Self::Warp(child) => child.span(),
+            Self::Numeric(child) => child.span(),
         }
     }
 }

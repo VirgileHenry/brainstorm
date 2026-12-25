@@ -23,6 +23,7 @@ mod megamorph;
 mod morph;
 mod multiple_keyword_abilities;
 mod ninjutsu;
+mod numeric;
 mod outlast;
 mod prototype;
 mod rampage;
@@ -95,6 +96,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         morph::rules().collect::<Vec<_>>(),
         multiple_keyword_abilities::rules().collect::<Vec<_>>(),
         ninjutsu::rules().collect::<Vec<_>>(),
+        numeric::rules().collect::<Vec<_>>(),
         prototype::rules().collect::<Vec<_>>(),
         outlast::rules().collect::<Vec<_>>(),
         rampage::rules().collect::<Vec<_>>(),
