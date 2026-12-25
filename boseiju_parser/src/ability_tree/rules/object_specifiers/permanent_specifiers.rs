@@ -51,6 +51,20 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<another specifier>" is a permanent specifier, as in "other permanents you control".
+         *
+         * The artifact, creature, enchantment and land specifier families all lift the
+         * specifier this way; the permanent family was the one that did not, which is what
+         * "other permanents you control have hexproof." died on. */
+        rule! {
+            [
+                ParserNode::AnotherSpecifier { specifier },
+            ] => ParserNode::PermanentSpecifier { specifier } => {
+                Ok(ParserNode::PermanentSpecifier {
+                    specifier: object::specified_object::PermanentSpecifier::Another(specifier.clone()),
+                })
+            }
+        },
         /* "on the battlefield" is a permanent specifier, as in "for each permanent on the
          * battlefield".
          *
