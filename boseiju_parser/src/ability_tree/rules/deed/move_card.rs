@@ -11,6 +11,101 @@ use idris::Idris;
 use boseiju_span::Spanned;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
+    /* "put <card> onto the battlefield" and "put <card> into your hand" are the same deed with
+     * the destination zone deciding the preposition, so the two rules below are written once and
+     * generated for both. "to" is left out: it is the preposition "return" takes, and the two
+     * rules at the top of `rules()` already carry it. */
+    let put_prepositions = [
+        intermediate::EnglishPreposition::Onto {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::EnglishPreposition::Into {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+    ];
+    let put_rules = put_prepositions
+        .into_iter()
+        .flat_map(|preposition| {
+            [
+                /* "put <active card> <preposition> <zone>" is an active move card deed: "put it
+                 * onto the battlefield.", "put it into your hand."
+                 *
+                 * The source zone is left unsaid -- "it" may be in a library, a hand or a
+                 * graveyard depending on the sentence before it -- so `from` is `Anywhere`, the
+                 * zone reference that already means "the text did not say", located empty at the
+                 * verb the way an elided node is. */
+                rule! {
+                    [
+                        ParserNode::LexerToken(Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            token: intermediate::ActionKeyword::Put {
+                                #[cfg(feature = "spanned_tree")]
+                                span: put_span,
+                            },
+                            tense: boseiju_lexer::Tense::BaseForm,
+                        })),
+                        ParserNode::CardActive { card },
+                        /* The id depends on which preposition this rule was generated for, and
+                         * the pattern below only binds it -- hence the explicit id expression. */
+                        ParserNode::LexerToken(Token::EnglishPreposition(_preposition))
+                            = ParserNode::LexerToken(Token::EnglishPreposition(preposition)),
+                        ParserNode::ZoneReference { zone: to_zone },
+                    ] => ParserNode::DeedMoveCardActive { deed } => {
+                        Ok(ParserNode::DeedMoveCardActive {
+                            deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                                card: card.clone(),
+                                from: boseiju_tree::ability_tree::zone::ZoneReference::Anywhere(
+                                    boseiju_tree::ability_tree::zone::Anywhere {
+                                        #[cfg(feature = "spanned_tree")]
+                                        span: put_span.empty_at_end(),
+                                    },
+                                ),
+                                to: to_zone.clone(),
+                                controller: None,
+                                #[cfg(feature = "spanned_tree")]
+                                span: put_span.merge(&to_zone.span()),
+                            },
+                        })
+                    }
+                },
+                /* "put <active card> from <zone> <preposition> <zone>" names the source zone as
+                 * well: "put target creature card from your graveyard onto the battlefield." */
+                rule! {
+                    [
+                        ParserNode::LexerToken(Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            token: intermediate::ActionKeyword::Put {
+                                #[cfg(feature = "spanned_tree")]
+                                span: put_span,
+                            },
+                            tense: boseiju_lexer::Tense::BaseForm,
+                        })),
+                        ParserNode::CardActive { card },
+                        ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::From {
+                            #[cfg(feature = "spanned_tree")]
+                            span: _from_span,
+                        })),
+                        ParserNode::ZoneReference { zone: from_zone },
+                        ParserNode::LexerToken(Token::EnglishPreposition(_preposition))
+                            = ParserNode::LexerToken(Token::EnglishPreposition(preposition)),
+                        ParserNode::ZoneReference { zone: to_zone },
+                    ] => ParserNode::DeedMoveCardActive { deed } => {
+                        Ok(ParserNode::DeedMoveCardActive {
+                            deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                                card: card.clone(),
+                                from: from_zone.clone(),
+                                to: to_zone.clone(),
+                                controller: None,
+                                #[cfg(feature = "spanned_tree")]
+                                span: put_span.merge(&to_zone.span()),
+                            },
+                        })
+                    }
+                },
+            ]
+        })
+        .collect::<Vec<_>>();
+
     [
         /* "return <active permanent> to <zone>" is an active move card deed */
         ParserRule {
@@ -172,81 +267,6 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
-        /* "put <active card> onto <zone>" is an active move card deed: "put it onto the
-         * battlefield.", "put that card onto the battlefield."
-         *
-         * "onto" is how a card written as a card, rather than as a permanent, is moved to the
-         * battlefield, and the source zone is left unsaid -- "it" may be in a library, a hand or
-         * a graveyard depending on the sentence before it -- so `from` is `Anywhere`, the zone
-         * reference for "the text did not say", located empty at the verb. */
-        rule! {
-            [
-                ParserNode::LexerToken(Token::ActionKeyword(intermediate::TensedActionKeyword {
-                    token: intermediate::ActionKeyword::Put {
-                        #[cfg(feature = "spanned_tree")]
-                        span: put_span,
-                    },
-                    tense: boseiju_lexer::Tense::BaseForm,
-                })),
-                ParserNode::CardActive { card },
-                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Onto {
-                    #[cfg(feature = "spanned_tree")]
-                    span: _onto_span,
-                })),
-                ParserNode::ZoneReference { zone: to_zone },
-            ] => ParserNode::DeedMoveCardActive { deed } => {
-                Ok(ParserNode::DeedMoveCardActive {
-                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
-                        card: card.clone(),
-                        from: boseiju_tree::ability_tree::zone::ZoneReference::Anywhere(
-                            boseiju_tree::ability_tree::zone::Anywhere {
-                                #[cfg(feature = "spanned_tree")]
-                                span: put_span.empty_at_end(),
-                            },
-                        ),
-                        to: to_zone.clone(),
-                        controller: None,
-                        #[cfg(feature = "spanned_tree")]
-                        span: put_span.merge(&to_zone.span()),
-                    },
-                })
-            }
-        },
-        /* "put <active card> from <zone> onto <zone>" names the source zone as well:
-         * "put target creature card from your graveyard onto the battlefield." */
-        rule! {
-            [
-                ParserNode::LexerToken(Token::ActionKeyword(intermediate::TensedActionKeyword {
-                    token: intermediate::ActionKeyword::Put {
-                        #[cfg(feature = "spanned_tree")]
-                        span: put_span,
-                    },
-                    tense: boseiju_lexer::Tense::BaseForm,
-                })),
-                ParserNode::CardActive { card },
-                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::From {
-                    #[cfg(feature = "spanned_tree")]
-                    span: _from_span,
-                })),
-                ParserNode::ZoneReference { zone: from_zone },
-                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Onto {
-                    #[cfg(feature = "spanned_tree")]
-                    span: _onto_span,
-                })),
-                ParserNode::ZoneReference { zone: to_zone },
-            ] => ParserNode::DeedMoveCardActive { deed } => {
-                Ok(ParserNode::DeedMoveCardActive {
-                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
-                        card: card.clone(),
-                        from: from_zone.clone(),
-                        to: to_zone.clone(),
-                        controller: None,
-                        #[cfg(feature = "spanned_tree")]
-                        span: put_span.merge(&to_zone.span()),
-                    },
-                })
-            }
-        },
         /* "<active move card deed> under <player>'s control" says who controls the object once
          * it has moved: "return it to the battlefield under its owner's control.", "return that
          * card to the battlefield under that player's control."
@@ -324,4 +344,5 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
+    .chain(put_rules)
 }

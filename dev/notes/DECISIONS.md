@@ -3628,3 +3628,19 @@ still has to be named.
   onto the battlefield" abilities mostly sit behind is "search your library for a basic land card,
   ... , then shuffle.", which still fails at `Basic`.
 - Iteration: 79
+
+## D-078 · "into" is the same move as "onto", so the two rules are generated over both
+- Why: "into your hand" is written 1426 times ("put it into your hand" 693), and it is D-077's deed
+  with a different destination -- the preposition follows the zone, not the action. So rather than
+  a third and fourth copy of the rule, D-077's two rules are now generated over
+  `[Onto, Into]`, the way `rules/zone.rs` generates over zones.
+- "to" stays out of that list: it is the preposition "return" takes, and the two rules at the top
+  of the module already carry it. Adding it here would give "return it to the battlefield" a second
+  derivation for no new wording.
+- Evidence: "put it into your hand." and "put target card from your graveyard into your hand."
+  parse end to end and neither did before; D-077's four wordings and "put a +1/+1 counter on target
+  creature." are unchanged. Corpus for this fix alone: no card or ability completed (7979 / 25969
+  unchanged) but frontier 1492371 -> 1493815, i.e. ~1400 abilities now get further into the
+  sentence. What they hit next is the clause after it -- "then shuffle." (1179 occurrences) and
+  "reveal it" -- not the move.
+- Iteration: 79
