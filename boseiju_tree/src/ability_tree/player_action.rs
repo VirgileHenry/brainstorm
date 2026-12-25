@@ -18,6 +18,7 @@ pub enum PlayerAction {
     Discard(crate::ability_tree::deed::discard::DiscardActive),
     Draw(crate::ability_tree::deed::draw::DrawActive),
     GainLife(crate::ability_tree::deed::gain_life::GainLifeActive),
+    GetCounters(crate::ability_tree::deed::get_counters::GetCountersActive),
     GenerateContinuousEffect(generate_continuous_effect::GenerateContinuousEffect),
     Modal(modal::ModalAction),
     MoveCard(crate::ability_tree::deed::move_card::MoveCardActive),

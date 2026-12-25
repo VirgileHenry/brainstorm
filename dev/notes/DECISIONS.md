@@ -3124,3 +3124,55 @@ The user seeds this with the decisions already made.
 - Not a reduction returning `Err` instead, which was the other option: an `Err` fails the *whole
   card*, including abilities that parse, so it would have cost cards that a correct merge keeps.
 - Iteration: 73
+
+## D-065 · counters a player gets are their own deed, `GetCounters`
+- Why: the `Get` group's counter family ("you get {E}{E}.", "each opponent gets a poison
+  counter.", "that player gets two poison counters.", "you get two rad counters.") had no deed at
+  all. Energy, experience, poison and rad counters are not on an object [CR 122.1a], they are on a
+  player, so `put_counters::PutCounters` cannot hold them: its `object` is an
+  `object::Permanent<Q>` and widening it would be a structural change to a node 500 rules already
+  key on. The lexer needed nothing — `{e}` is already a `Counter` token, "poison counter" /
+  "poison counters" is one token, and "a"/"two"/"one or more" already reduce to `Number`. Every
+  card in the family died exactly on the `Get` token with a clean stream behind it.
+- What, all additive: `deed::get_counters::GetCounters<Q> { player: PlayerReference<Q>, amount:
+  Number, counter: put_counters::CounterKind }`, a `DeedNodeKind::GetCounters` (appended last, so
+  no existing deed kind id moves), a `Deed::GetCounters` variant with its three hand-written arms,
+  a `PlayerAction::GetCounters` variant, `ParserNode::DeedGetCounters{Active,Passive}`, and
+  `rules/deed/get_counters.rs` registered in `rules/deed.rs` with the three lifts (active deed,
+  passive deed, player action).
+- The counter kind is `put_counters::CounterKind` rather than a new enum: it is the same
+  vocabulary, only the thing it sits on differs, and "that many counters" will want the same
+  anaphoric variant on both deeds when it arrives.
+- Two rule families. "<player> get(s) <number> <counter>" is generated per counter kind and per
+  tense times the active/passive split (1008 rules), the shape `put_counters` already uses,
+  because the id a rule is keyed on is the id of the *value* in the token. "<player> get(s)
+  <counter><counter>…" covers the energy runs, which carry their amount in their own length with
+  no number word: one rule per length 1..=4 (the longest the corpus writes), so a run of n symbols
+  has exactly one derivation, and the amount is a `Number::Flat` of the run length as D-060 did
+  for mana runs. The run family is keyed on the energy counter alone for a *lexical* reason, not a
+  card-specific one: `{e}` is the only counter the lexer accepts as a mana-style symbol
+  (`terminal/counter.rs`), and only a symbol can be written twice in a row with no word between.
+- **`PlayerAction` is the barrier a new active deed has to be lifted through, and missing it looks
+  exactly like a rule that was never registered.** Prediction in this parser is top-down and keyed
+  on a rule's *merged* id (`rule_map.rs`), so a deed nobody expects is never predicted and the
+  verb reads as an unexpected token — 1024 registered rules, rule registration green, and "you get
+  a poison counter." still failing on `Get` with no `DeedGetCountersActive` anywhere in the
+  expectation list. The `DeedActiveForm` lift in `active_deeds.rs` is not enough on its own: an
+  imperative sentence reaches a deed through `PlayerAction`, which `player_action.rs` documents as
+  "a sublist of the deeds in the active form, acting as a barrier to prevent any deed from being a
+  player action". Adding the `PlayerAction::GetCounters` variant and its one-element rule is what
+  made the whole family parse.
+- The deed node's `Node` impl is hand-written, which `#[derive(Node)]` cannot do here: the derive
+  emits `crate::NodeKind::#kind` from a single ident, and every deed's id is
+  `NodeKind::DeedKind(DeedNodeKind::X)`. That is why all 33 deeds are hand-written, and
+  `boseiju_derive` is read-only. Accepting a path (or a deed-kind option) in `#[node(kind = ...)]`
+  would take the whole deed family through the derive.
+- Evidence: "you get {e}.", "you get {e}{e}.", "you get {e}{e}{e}.", "you get a poison counter.",
+  "each opponent gets a poison counter.", "each player gets a poison counter.", "that player gets
+  two poison counters.", "you get two rad counters.", "its controller gets a poison counter." and
+  "you get an experience counter." all parse end to end and none did before; of the real cards
+  Tune the Narrative, Prologue to Phyresis, Phyrexian Vatmother, Pistus Strike, Infectious
+  Inquiry, Ichor Rats, Glimmer of Genius, Marsh Viper and Territorial Gorger ("whenever you get
+  one or more {e}", the passive form) now parse whole. Corpus: 7640 -> 7658 cards, 25194 -> 25306
+  abilities, frontier 1450497 -> 1454975.
+- Iteration: 74

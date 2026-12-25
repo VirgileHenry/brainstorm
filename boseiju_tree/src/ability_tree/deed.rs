@@ -15,6 +15,7 @@ pub mod discover;
 pub mod draw;
 pub mod etb;
 pub mod gain_life;
+pub mod get_counters;
 pub mod investigate;
 pub mod look_at;
 pub mod lose_life;
@@ -59,6 +60,7 @@ where
     Draw(draw::Draw<F::Quantifier>),
     Etb(etb::EntersTheBattlefield),
     GainLife(gain_life::GainLife<F::Quantifier>),
+    GetCounters(get_counters::GetCounters<F::Quantifier>),
     MoveCard(move_card::MoveCard<F::Quantifier>),
     PayLife(pay_life::PayLife),
     PayMana(pay_mana::PayMana),
@@ -108,6 +110,7 @@ where
             Self::Draw(child) => children.push(child as &dyn Node),
             Self::Etb(child) => children.push(child as &dyn Node),
             Self::GainLife(child) => children.push(child as &dyn Node),
+            Self::GetCounters(child) => children.push(child as &dyn Node),
             Self::MoveCard(child) => children.push(child as &dyn Node),
             Self::PayLife(child) => children.push(child as &dyn Node),
             Self::PayMana(child) => children.push(child as &dyn Node),
@@ -151,6 +154,7 @@ where
             Self::Draw(child) => child.display(out)?,
             Self::Etb(child) => child.display(out)?,
             Self::GainLife(child) => child.display(out)?,
+            Self::GetCounters(child) => child.display(out)?,
             Self::MoveCard(child) => child.display(out)?,
             Self::PayLife(child) => child.display(out)?,
             Self::PayMana(child) => child.display(out)?,
@@ -202,6 +206,7 @@ where
             Self::Draw(child) => child.span(),
             Self::Etb(child) => child.span(),
             Self::GainLife(child) => child.span(),
+            Self::GetCounters(child) => child.span(),
             Self::MoveCard(child) => child.span(),
             Self::PayLife(child) => child.span(),
             Self::PayMana(child) => child.span(),

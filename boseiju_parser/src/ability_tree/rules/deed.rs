@@ -16,6 +16,7 @@ mod discover;
 mod draw;
 mod etb;
 mod gain_life;
+mod get_counters;
 mod investigate;
 mod look_at;
 mod lose_life;
@@ -55,6 +56,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         draw::rules().collect::<Vec<_>>(),
         etb::rules().collect::<Vec<_>>(),
         gain_life::rules().collect::<Vec<_>>(),
+        get_counters::rules().collect::<Vec<_>>(),
         investigate::rules().collect::<Vec<_>>(),
         look_at::rules().collect::<Vec<_>>(),
         lose_life::rules().collect::<Vec<_>>(),

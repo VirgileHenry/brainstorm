@@ -117,6 +117,8 @@ pub enum ParserNode {
     DeedEtb { deed: deed::etb::EntersTheBattlefield },
     DeedGainLifeActive { deed: deed::gain_life::GainLifeActive },
     DeedGainLifePassive { deed: deed::gain_life::GainLifePassive },
+    DeedGetCountersActive { deed: deed::get_counters::GetCountersActive },
+    DeedGetCountersPassive { deed: deed::get_counters::GetCountersPassive },
     DeedLookAtActive { deed: deed::look_at::LookAtActive },
     DeedLookAtPassive { deed: deed::look_at::LookAtPassive },
     DeedLoseLifeActive { deed: deed::lose_life::LoseLifeActive },
