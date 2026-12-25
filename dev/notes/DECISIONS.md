@@ -1385,3 +1385,58 @@ The user seeds this with the decisions already made.
   card.\n• Draw two cards." fails, before this change on the dot and after it on
   the newline that follows the dot. Same gap, one token later.
 - Iteration: 45
+
+## D-026 · an and joined ability list grants as one gain ability modification
+- Why: "creatures you control have deathtouch and lifelink", "this creature has
+  hexproof and indestructible" and "creatures you control get +1/+1 and have
+  flying and vigilance" all name several abilities in one clause. The rules in
+  `rules/object_mods/` took exactly one `Ability` each, so the conjunction died on
+  its "and" (error group `` `And` ``, 485 cards). The question a fix has to answer
+  is whether two abilities granted by one clause are one modification or two.
+  They are **one**: `ObjectGainAbility.ability` is an `AbilityTree`, which already
+  holds a list, and a card that grants two abilities at once grants them as a
+  single effect, so the whole list goes into one
+  `ObjectMod::GainAbility` rather than one modification per ability. That keeps the
+  modification list meaning "the distinct things this effect does to the object" —
+  a power and toughness change plus an ability grant stay two modifications, as
+  `creature_get_p_t_and_has_ab.rs` already built them. The shared builder is
+  `rules/object_mods::gained_ability_tree`.
+  Nothing in the tree changed: no node, variant, child or child order. This is the
+  same shape `continuous_effect_kind/object_gains_abilities_rules/object_have_ab.rs`
+  already used for its own two and three ability rules, so the two parallel
+  grammars agree on it.
+  Arity is written out rather than left recursive, like the comma rules in
+  `rules/keyword_ability/multiple_keyword_abilities.rs`: one rule for "A and B" and
+  one for "A, B, and C". A left recursive list would make "A and B" derivable both
+  as a two element list and as a one element list extended once, and this parser
+  reports a second derivation as `AmbiguousCandidates`, that is as a failure.
+  The same reasoning covers the verb slot. "have"/"has"/"gains" and the
+  "get ... and have" / "gets ... and has" agreement pairs are generated from one
+  table each (`ability_gaining_verbs`, `agreeing_verb_pairs`) instead of being
+  copied per tense, and the mixed agreements are deliberately absent: no card says
+  "gets +1/+1 and have vigilance".
+- Evidence: "This creature has hexproof and indestructible.",
+  "Creatures you control have deathtouch and lifelink.",
+  "Creatures you control have flying, vigilance, and haste.",
+  "Target creature gains flying and haste until end of turn.",
+  "Creatures you control get +1/+1 and have vigilance.",
+  "Creatures you control get +1/+0 and gain trample until end of turn." and
+  "Creatures you control get +1/+1 and have flying and vigilance." all parse and
+  did not before. Two whole cards from the error list now parse end to end:
+  "First strike\nOther Knight creatures you control get +1/+1 and have
+  indestructible." and "As long as you control a Human, this creature has hexproof
+  and indestructible.". No regression and no new ambiguity on the single ability
+  wordings: "Creatures you control have deathtouch.",
+  "Equipped creature gets +1/+1 and has reach.",
+  "Target creature gains flying until end of turn.",
+  "Target creature gets +2/+2 and gains trample until end of turn.",
+  "Equipped creature gets +2/+1.\nEquip {2}" and
+  "Whenever this creature attacks, creatures you control get +1/+1 and gain trample
+  until end of turn." all still parse, each as a single derivation. Both feature
+  configurations build.
+  Not covered, and deliberately: a three ability list *after* a power and toughness
+  change ("get +1/+1 and have flying, vigilance, and haste") still fails, on the
+  comma — 95 printings have two abilities there, almost none have three. Bare
+  "A and B and C" without commas is 4 printings in the whole corpus and was left
+  out for the same reason.
+- Iteration: 47

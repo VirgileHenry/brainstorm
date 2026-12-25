@@ -1390,3 +1390,90 @@ its own entry is above.
   and nobody has taken: "search your library for a basic land card, reveal it,
   …" still dies at `Basic`, because `SpecifiedCard` has no rule for a supertype
   modifier.
+
+## Iteration 47
+- Fixed: the **and joined ability list** in `rules/object_mods/` (error group
+  `` `And` ``, 485 cards, the second largest and the one whose examples are
+  overwhelmingly ability conjunctions). Three root causes, three commits:
+  1. `creature_has_ab.rs` had one rule per verb and each took exactly one
+     `Ability`, so "this creature has hexproof **and** indestructible" and
+     "creatures you control have deathtouch **and** lifelink" died on the "and".
+     Added "<object> <verb> <ability> and <ability>" and the Oxford
+     "<object> <verb> <ability>, <ability>, and <ability>", generated over the
+     three ability giving verbs ("have", "has", "gains") from one table.
+  2. `creature_get_p_t_and_has_ab.rs` only had the **singular** agreement, "gets
+     +n/+n and has <ability>", so the plural "creatures you control **get** +1/+1
+     and **have** vigilance" died on the first "and" (273 printings). Rewrote the
+     module to generate one rule per agreeing verb pair — "get … and have",
+     "get … and gain", "gets … and has", "gets … and gains" — which both adds the
+     plural and removes the per tense copies.
+  3. The same module's ability slot was single valued, so "get +1/+1 and have
+     flying **and** vigilance" died too (95 printings). Added the two ability
+     arity there as well.
+  See D-026 for the design question all three share (an and joined list grants as
+  **one** `GainAbility` modification holding an `AbilityTree` of N abilities, not N
+  modifications) and for the full probe list. Two whole cards from the error list
+  now parse end to end. No tree change: `ObjectGainAbility.ability` was already an
+  `AbilityTree`.
+- Tried, didn't work: nothing was abandoned. One trap worth naming: **`cargo fmt`
+  with no `-p` fails** — it walks into the read-only crates and dies on
+  `mtg_data/src/artifact_type.rs` — and worse, before dying it reformats half a
+  dozen *unrelated* files under `boseiju_parser/` and `boseiju_tree/` that were
+  already unformatted in the repo, which lands as unrelated churn in your diff.
+  Use `cargo fmt -p boseiju_parser -p boseiju_lexer -p boseiju_tree` and then
+  `git checkout --` the files you did not touch before committing.
+- Learned about the codebase:
+  - **The handover was stale again, in a new way.** Its main target, joining
+    statements across a sentence boundary, *is* landed (commit b57770f, D-025), and
+    so are D-022 (the passive tap deed) and D-023 (the `Counter` deed) — they
+    arrived as the two `wip(iter 4x): leftovers committed by the harness` commits,
+    which is why `DECISIONS.md` describes them in the past tense and the previous
+    session could not find them. `git log --stat` on the wip commits is the fastest
+    way to see what a session left behind. `` `Become` `` and `` `Counter` `` are
+    both out of the top twenty now.
+  - **There are two parallel grammars for "an object gains an ability"**, and they
+    are easy to confuse. `rules/object_mods/` builds `ObjectModsEffect` from a
+    `CreatureActive` and is the live path for "creatures you control have
+    deathtouch"; `rules/continuous_effect_kind/object_gains_abilities_rules/`
+    builds `ContinuousEffect` from a `Permanent` and already had its own two and
+    three ability rules. They do not collide today only because the second one
+    requires `Tense::ThirdPersonSingularPresent` everywhere. If you touch either,
+    probe both the plural and the singular wording.
+  - `Tensed` carries the tense into the node id, so "have" (`BaseForm`) and "has"
+    (`ThirdPersonSingularPresent`) are genuinely different rule ids and a rule
+    written for one does nothing for the other. That single fact is behind a large
+    share of the remaining `` `And` `` and `` `Have` `` groups: the rules exist, in
+    one tense only.
+  - A reduction may match its verb slot as `ParserNode::LexerToken(_)` when
+    `expanded` already pins which token can arrive there. That is what makes it
+    possible to generate one rule per tense from a table instead of copying a
+    120 line rule per tense, and it avoids the `#[cfg]`-on-a-parameter contortions
+    you would otherwise need to thread a span through a shared builder.
+- Next iteration should: take **`` `Have` ``** (488 cards, now the top group), but
+  split it first — it is three unrelated grammars under one token, and only the
+  first is big and cheap:
+  1. **"<player> have <property>"**, the player side of `have`. "You have no
+     maximum hand size." fails at `Have` on token 4; so do "you have an enduring
+     story", "you have two or more opponents", "you have no cards in hand". Nothing
+     anywhere consumes `EnglishVerb::Have` after a *player* — every rule in the
+     repo takes an object. This needs a new node (a player property / player
+     condition), so it is a `## D-nnn` entry and a new `rules/player/` module, and
+     it is the shape that recurs in conditionals all over the corpus.
+  2. **"has <n> <counter kind> counters on it"** inside a condition ("if this
+     creature has fewer than three +1/+1 counters on it"). That is a comparison on
+     a counter count, not an ability grant; check `rules/conditional/` for what
+     already exists before adding a node.
+  3. The causative **"you may have <object> <verb>"** ("you may have target
+     creature get +X/+X until end of turn"), which is a may-ability wrapping an
+     object modification. `rules/statement/may_ability.rs` already matches
+     `EnglishVerb::Have` in five places, so look there first — it may only need the
+     object modification arm.
+  Do **not** start by grepping for `Have` in `rules/`: it has 30+ hits and they are
+  all the object grammar, which is now in good shape. Probe the sentence first.
+  **After that**, the cheapest large win left looks like `` `Mill` `` (276 cards):
+  "mill two cards", "target player mills X cards", "each player mills ten cards".
+  `Mill` is already a `KeywordAction` token and there is no `rules/deed/mill.rs` at
+  all, so it is the same job iteration 44 did for `LookAt` — a new `Deed::Mill`
+  node built as the twin of `deed/draw.rs`, with the implicit-"you" form and the
+  explicit-player form. Budget a whole iteration for it; D-024 is the model to
+  copy, including its span discipline.
