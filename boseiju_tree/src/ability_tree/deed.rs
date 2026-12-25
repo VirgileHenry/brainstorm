@@ -2,6 +2,7 @@ pub mod form;
 
 pub mod add_mana;
 pub mod attack;
+pub mod becomes_blocked;
 pub mod blocks;
 pub mod cast;
 pub mod counter;
@@ -69,6 +70,7 @@ where
     Counter(counter::Counter<F::Quantifier>),
     Mill(mill::Mill<F::Quantifier>),
     Blocks(blocks::Blocks<F::Quantifier>),
+    BecomesBlocked(becomes_blocked::BecomesBlocked<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -108,6 +110,7 @@ where
             Self::Counter(child) => children.push(child as &dyn Node),
             Self::Mill(child) => children.push(child as &dyn Node),
             Self::Blocks(child) => children.push(child as &dyn Node),
+            Self::BecomesBlocked(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -143,6 +146,7 @@ where
             Self::Counter(child) => child.display(out)?,
             Self::Mill(child) => child.display(out)?,
             Self::Blocks(child) => child.display(out)?,
+            Self::BecomesBlocked(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -186,6 +190,7 @@ where
             Self::Counter(child) => child.span(),
             Self::Mill(child) => child.span(),
             Self::Blocks(child) => child.span(),
+            Self::BecomesBlocked(child) => child.span(),
         }
     }
 }

@@ -1609,3 +1609,65 @@ The user seeds this with the decisions already made.
   still dies on `Become`, which is a `Become`-grammar question and not a blocking
   one.
 - Iteration: 49
+
+## D-031 · `BecomesBlocked`, the passive voice of blocking, as a node of its own
+- Why: `` `Become` `` (286 cards) and the tail of `` `Blocks` `` are the same
+  wording: "whenever ~ becomes blocked", "whenever ~ becomes blocked by a
+  creature", "whenever ~ blocks or becomes blocked (by …)". D-030 built the
+  active voice (`deed::blocks::Blocks { creature, blocked_creature }`, where
+  `creature` is the *blocker*) and deliberately left the passive one.
+  Iteration 49's handover expected the passive voice to be two more rules
+  building `Blocks`, with the "by <creature>" object filling `creature` and the
+  subject filling `blocked_creature`. That cannot be done, and the corpus says
+  why: `grep -o "becomes blocked[^,.]*"` gives **168 printings of the bare
+  "becomes blocked"** against 61 that go on to name a blocker with "by". In the
+  bare form the blocker is unsaid, so it cannot be the node's required child —
+  and in `Blocks` it is exactly that (`blocked_creature` is the `Option`, so
+  `creature` is mandatory). Making `Blocks::creature` optional would change the
+  meaning of an existing child, which is subtractive and needs the user.
+  So the passive voice is its own node, `deed::becomes_blocked::BecomesBlocked<Q>
+  { creature, blocking_creature }`, the exact mirror of `Blocks`: `creature` is
+  the creature that becomes blocked — the one the text names first, always
+  present — and `blocking_creature: Option<PassiveCreature>` is the blocker,
+  present only when the text writes "by <creature>". Each voice makes a
+  different participant mandatory, which is the whole reason the two nodes are
+  two. Both read backwards from each other on purpose, and both say so in a doc
+  comment, because `Blocks { creature }` and `BecomesBlocked { creature }` name
+  opposite roles.
+  Appended, so no existing id moves: `Deed::BecomesBlocked` and
+  `DeedNodeKind::BecomesBlocked` last in their enums, `DeedBecomesBlocked{Active,
+  Passive}` in `ParserNode` next to `DeedBlocks*`.
+  Three rule sites, all off the `Become` token, because "blocked" is tenseless
+  (D-030): `rules/deed/becomes_blocked.rs` has the subject-bearing forms, with
+  and without "by <passive creature>", each in both quantifier forms and each in
+  both the tenses the corpus writes ("becomes" on a trigger, "become" under a
+  modal), exactly as `deed/tap.rs` does for "becomes tapped"; `deed/active_deeds.rs`
+  and `deed/passive_deeds.rs` lift them; and `deed/shared_subject.rs` gets the
+  subjectless "becomes blocked (by <creature>)" for the second alternative of
+  "whenever ~ blocks or becomes blocked", which is 85 printings on its own. Note
+  that there the shared subject plays a *different role* in each alternative —
+  blocker in "blocks", blocked in "becomes blocked" — which is what the wording
+  means, and is handled by each alternative putting the anaphoric
+  `PreviouslyMentionned` in its own node's own slot.
+  The active form has no wording in the corpus, as for `Blocks`: it is declared
+  because a deed generic over the quantifier needs both instantiations and every
+  other deed family declares both, and probing shows it introduces no ambiguity,
+  since "this creature" reduces to both forms but only the passive one feeds a
+  trigger.
+- Evidence: "Whenever this creature becomes blocked, draw a card.",
+  "Whenever this creature becomes blocked by a creature, draw a card.",
+  "Whenever enchanted creature becomes blocked, draw a card.",
+  "Whenever ~ becomes blocked, ~ gets +1/+1 until end of turn.",
+  "Whenever this creature blocks or becomes blocked, draw a card." and
+  "Whenever this creature blocks or becomes blocked by one or more blue
+  creatures, draw a card." all parse and did not before, the last two as a single
+  derivation with the shared subject spelled "previously mentionned" in the
+  second alternative. No regression on the active voice or on the other
+  consumers of the same tokens: "Whenever this creature blocks, draw a card.",
+  "Whenever this creature blocks a creature, draw a card.",
+  "Whenever a creature blocks a black or red creature, draw a card.",
+  "When this creature attacks or blocks, draw a card.",
+  "Whenever ~ attacks or blocks, draw a card.", "This creature can't be blocked."
+  and "Whenever ~ becomes tapped, draw a card." all still parse. Both feature
+  configurations build.
+- Iteration: 50

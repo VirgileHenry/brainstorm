@@ -38,6 +38,123 @@ fn one_among_deeds(left: &deed::PassiveFormDeed, right: &deed::PassiveFormDeed) 
     }))
 }
 
+/// The "become" verb in the tense the rule is declared for, which is what tells the
+/// tenseless "blocked" apart from the active "blocks".
+fn become_token_id(tense: boseiju_lexer::Tense) -> usize {
+    ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+        token: intermediate::EnglishVerb::Become {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        tense,
+    }))
+    .id()
+}
+
+/// The "blocks" verb, which the lexer gives no tense.
+fn blocks_token_id() -> usize {
+    ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::Blocks {
+        #[cfg(feature = "spanned_tree")]
+        span: Default::default(),
+    }))
+    .id()
+}
+
+/// "become(s) blocked" with no subject of its own, the second alternative of
+/// "whenever ~ blocks or becomes blocked".
+#[track_caller]
+fn becomes_blocked_shared_subject_rule(tense: boseiju_lexer::Tense) -> ParserRule {
+    ParserRule {
+        expanded: RuleLhs::new(&[become_token_id(tense), blocks_token_id()]),
+        merged: ParserNode::DeedPassiveFormSharedSubject {
+            deed: Default::default(),
+        }
+        .id(),
+        reduction: |nodes: &[ParserNode]| match &nodes {
+            &[
+                ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                    token:
+                        intermediate::EnglishVerb::Become {
+                            #[cfg(feature = "spanned_tree")]
+                                span: become_span,
+                        },
+                    ..
+                })),
+                ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::Blocks {
+                    #[cfg(feature = "spanned_tree")]
+                        span: blocks_span,
+                })),
+            ] => Ok(ParserNode::DeedPassiveFormSharedSubject {
+                deed: deed::Deed::BecomesBlocked(deed::becomes_blocked::BecomesBlocked {
+                    creature: object::Creature::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: become_span.empty_at_start(),
+                    }),
+                    blocking_creature: None,
+                    #[cfg(feature = "spanned_tree")]
+                    span: become_span.merge(blocks_span),
+                }),
+            }),
+            _ => Err("Provided tokens do not match rule definition"),
+        },
+        creation_loc: ParserRuleDeclarationLocation::here(),
+    }
+}
+
+/// "become(s) blocked by <passive creature>" with no subject of its own, the second
+/// alternative of "whenever ~ blocks or becomes blocked by a creature".
+#[track_caller]
+fn becomes_blocked_by_shared_subject_rule(tense: boseiju_lexer::Tense) -> ParserRule {
+    ParserRule {
+        expanded: RuleLhs::new(&[
+            become_token_id(tense),
+            blocks_token_id(),
+            ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::By {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            }))
+            .id(),
+            ParserNode::CreaturePassive {
+                creature: Default::default(),
+            }
+            .id(),
+        ]),
+        merged: ParserNode::DeedPassiveFormSharedSubject {
+            deed: Default::default(),
+        }
+        .id(),
+        reduction: |nodes: &[ParserNode]| match &nodes {
+            &[
+                ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                    token:
+                        intermediate::EnglishVerb::Become {
+                            #[cfg(feature = "spanned_tree")]
+                                span: become_span,
+                        },
+                    ..
+                })),
+                ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::Blocks { .. })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::By { .. })),
+                ParserNode::CreaturePassive {
+                    creature: blocking_creature,
+                },
+            ] => Ok(ParserNode::DeedPassiveFormSharedSubject {
+                deed: deed::Deed::BecomesBlocked(deed::becomes_blocked::BecomesBlocked {
+                    creature: object::Creature::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: become_span.empty_at_start(),
+                    }),
+                    blocking_creature: Some(blocking_creature.clone()),
+                    #[cfg(feature = "spanned_tree")]
+                    span: become_span.merge(&blocking_creature.span()),
+                }),
+            }),
+            _ => Err("Provided tokens do not match rule definition"),
+        },
+        creation_loc: ParserRuleDeclarationLocation::here(),
+    }
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
         /* "enters" alone is an etb deed of the subject shared with the deed it is
@@ -143,6 +260,17 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "becomes blocked" alone is a becomes blocked deed of the subject shared with the
+         * deed it is enumerated with, as in "whenever ~ blocks or becomes blocked". The
+         * shared subject plays a different role in each alternative — the blocker in
+         * "blocks", the creature blocked in "becomes blocked" — which is exactly what the
+         * wording means, and it is why each alternative puts it in its own node's own slot. */
+        becomes_blocked_shared_subject_rule(boseiju_lexer::Tense::ThirdPersonSingularPresent),
+        becomes_blocked_shared_subject_rule(boseiju_lexer::Tense::BaseForm),
+        /* "becomes blocked by <passive creature>" alone, the same with the blocker named,
+         * as in "whenever ~ blocks or becomes blocked by a creature" */
+        becomes_blocked_by_shared_subject_rule(boseiju_lexer::Tense::ThirdPersonSingularPresent),
+        becomes_blocked_by_shared_subject_rule(boseiju_lexer::Tense::BaseForm),
         /* "is turned face up" alone is a turn face up deed of the subject shared with
          * the deed it is enumerated with, as in "whenever ~ enters or is turned face up" */
         ParserRule {
