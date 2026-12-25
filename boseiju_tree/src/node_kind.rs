@@ -296,6 +296,7 @@ pub enum NodeKind {
     PredefinedToken,
     PowerToughnessModifiersSetPower,
     PowerToughnessModifiersSetToughness,
+    NumberOfCards,
 }
 
 #[derive(idris_derive::Idris)]

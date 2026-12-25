@@ -2688,3 +2688,34 @@ The user seeds this with the decisions already made.
   reads a `PermanentActive` today -- "cards in your hand", "creature cards in
   all graveyards" and "Forests on the battlefield" are not one.
 - Iteration: 67
+
+## D-052 · "the number of <specified card>" is its own game state number, holding a bare specified card
+- Why: iteration 67 parked ~250 abilities one clause short of done, all on the
+  same node: "the number of" reduces only through
+  `"the number" "of" <permanent active>`, and the four biggest things that
+  follow it are not permanents but *cards in a zone* — "cards in your hand" 69
+  card texts, "creature cards in your graveyard" 41, "instant and sorcery cards
+  in your graveyard" 16, "cards in their hand" 15. A card is not a permanent
+  [CR 110.1], so the permanent rule cannot be widened to cover them.
+- What: a `NumberOfCards` struct node beside the existing
+  `NumberOfPermanents` / `NumberOfActivePermanents`, one `GameStateNumber`
+  variant and one `NodeKind` variant appended last so no existing id moves,
+  plus one rule in `rules/number/game_state_numbers.rs`.
+  It holds a bare
+  `object::specified_object::SpecifiedCard` rather than a quantified card
+  reference, which is the one place it departs from its permanent siblings, and
+  that is deliberate on two counts. Semantically "the number of" *is* the
+  quantification, so the noun phrase it counts is always a bare plural with no
+  quantifier of its own. Mechanically, keying the rule on a quantified card
+  reference would also match everything the permanent rule already matches,
+  because `<permanent active>` lifts to `CardActive` in `rules/object/card.rs`
+  — every permanent count would get a second derivation and the coin flip
+  between them would sometimes report a permanent count as a card count.
+  There is no implicit-"all" `<specified card>` → `CardActive` rule to mirror
+  `rules/object/permanent.rs`'s, and this fix deliberately does not add one for
+  the same reason.
+- Evidence: `Maro` ("~'s power and toughness are each equal to the number of
+  cards in your hand") parses end to end and did not before; `Soul Warden` and
+  the permanent counts still parse. `Mortivore` moves on to the next blocker,
+  "all graveyards", which is not a `ZoneReference` yet.
+- Iteration: 68

@@ -68,6 +68,56 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "the number of <specified card>" counts the cards matching that reference, as in "the
+         * number of cards in your hand" or "the number of creature cards in all graveyards".
+         *
+         * A card is not a permanent [CR 110.1], so this cannot go through the permanent rule
+         * above, and it is written against the bare `SpecifiedCard` rather than against a
+         * quantified card reference on purpose. "the number of" *is* the quantification, so the
+         * noun phrase it counts is always a bare plural with no quantifier of its own -- and
+         * keying the rule on a quantified reference would also match everything the permanent
+         * rule already matches, since a permanent reference lifts to a card one, giving two
+         * derivations of every permanent count. */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::LexerToken(Token::Number(intermediate::Number::ThatNumber {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::SpecifiedCard {
+                    card: Default::default(),
+                }
+                .id(),
+            ]),
+            merged: ParserNode::GameStateNumber {
+                number: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::Number(intermediate::Number::ThatNumber {
+                        #[cfg(feature = "spanned_tree")]
+                            span: start_span,
+                    })),
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of { .. })),
+                    ParserNode::SpecifiedCard { card },
+                ] => Ok(ParserNode::GameStateNumber {
+                    number: number::GameStateNumber::NumberOfCards(number::game_state_number::NumberOfCards {
+                        card: card.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: card.span().merge(start_span),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* A count read off the game state is a number like any other. */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::GameStateNumber {

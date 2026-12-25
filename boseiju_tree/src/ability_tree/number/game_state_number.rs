@@ -1,10 +1,12 @@
 mod number_of_active_permanents;
+mod number_of_cards;
 mod number_of_counters;
 mod number_of_permanents;
 mod object_characteristic_kind;
 mod object_characteristic_value;
 
 pub use number_of_active_permanents::NumberOfActivePermanents;
+pub use number_of_cards::NumberOfCards;
 pub use number_of_counters::NumberOfCounters;
 pub use number_of_permanents::NumberOfPermanents;
 pub use object_characteristic_kind::ObjectCharacteristicKind;
@@ -18,6 +20,10 @@ pub use object_characteristic_value::ObjectCharacteristicValue;
 pub enum GameStateNumber {
     NumberOfPermanents(NumberOfPermanents),
     NumberOfActivePermanents(NumberOfActivePermanents),
+    /* "the number of cards in your hand" counts cards in a zone the same way the two above count
+     * permanents on the battlefield; a card is not a permanent [CR 110.1], so it needs its own
+     * reference rather than reusing one of theirs. */
+    NumberOfCards(NumberOfCards),
     /* The counters on one object are counted off the board exactly as matching permanents are. */
     NumberOfCounters(NumberOfCounters),
     /* "its power" is read off the board at resolution exactly as "the number of creatures you
