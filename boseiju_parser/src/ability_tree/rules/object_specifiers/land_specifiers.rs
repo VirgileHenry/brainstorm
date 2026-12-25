@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::object;
@@ -33,23 +34,56 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         })
         .collect::<Vec<_>>();
 
-    let common_specifiers = vec![/* "<control specifier>" is a land specifier */ ParserRule {
-        expanded: RuleLhs::new(&[ParserNode::ControlSpecifier {
-            specifier: Default::default(),
-        }
-        .id()]),
-        merged: ParserNode::LandSpecifier {
-            specifier: Default::default(),
-        }
-        .id(),
-        reduction: |nodes: &[ParserNode]| match &nodes {
-            &[ParserNode::ControlSpecifier { specifier }] => Ok(ParserNode::LandSpecifier {
-                specifier: object::specified_object::LandSpecifier::Control(specifier.clone()),
-            }),
-            _ => Err("Provided tokens do not match rule definition"),
+    let common_specifiers = vec![
+        /* "<control specifier>" is a land specifier */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::ControlSpecifier {
+                specifier: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::LandSpecifier {
+                specifier: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::ControlSpecifier { specifier }] => Ok(ParserNode::LandSpecifier {
+                    specifier: object::specified_object::LandSpecifier::Control(specifier.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
         },
-        creation_loc: ParserRuleDeclarationLocation::here(),
-    }];
+        /* "on the battlefield" is a land specifier, as in "for each Forest on the battlefield".
+         *
+         * Keyed on these two tokens for the reason `creature_specifiers` spells out: the
+         * battlefield is the only zone a land can be in [CR 110.1], so the generic
+         * `<preposition> <zone>` specifier must not lift here. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::On {
+                    #[cfg(feature = "spanned_tree")]
+                    span: on_span,
+                })),
+                ParserNode::LexerToken(Token::GlobalZone(intermediate::GlobalZone::TheBattlefield {
+                    #[cfg(feature = "spanned_tree")]
+                    span: battlefield_span,
+                })),
+            ] => ParserNode::LandSpecifier { specifier } => {
+                Ok(ParserNode::LandSpecifier {
+                    specifier: object::specified_object::LandSpecifier::Zone(object::specified_object::ZoneSpecifier {
+                        zone: boseiju_tree::ability_tree::zone::ZoneReference::TheBattlefield(
+                            boseiju_tree::ability_tree::zone::TheBattlefield {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *battlefield_span,
+                            },
+                        ),
+                        #[cfg(feature = "spanned_tree")]
+                        span: on_span.merge(battlefield_span),
+                    }),
+                })
+            }
+        },
+    ];
 
     let merging_specifiers = vec![
         /* "<land specifier>" on its own can make a land specifiers node */

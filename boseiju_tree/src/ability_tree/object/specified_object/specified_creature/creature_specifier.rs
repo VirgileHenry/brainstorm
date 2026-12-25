@@ -9,6 +9,7 @@ use crate::ability_tree::object::specified_object::ColorSpecifier;
 use crate::ability_tree::object::specified_object::ControlSpecifier;
 use crate::ability_tree::object::specified_object::OwnerSpecifier;
 use crate::ability_tree::object::specified_object::Specifier;
+use crate::ability_tree::object::specified_object::ZoneSpecifier;
 
 /// Specifiers for creatures.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -22,6 +23,9 @@ pub enum CreatureSpecifier {
     Owner(OwnerSpecifier),
     Subtype(CreatureSubtypeSpecifier),
     WithCharacteristic(CreatureCharacteristicSpecifier),
+    /* "on the battlefield" is the only zone a creature can be spelled as being in [CR 110.1], so
+     * only the rule built from those words reaches this variant. */
+    Zone(ZoneSpecifier),
 }
 
 impl Specifier for CreatureSpecifier {}

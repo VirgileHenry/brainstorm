@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::object;
@@ -176,6 +177,39 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "on the battlefield" is a creature specifier, as in "for each Elf on the battlefield".
+         *
+         * It is keyed on these two tokens rather than lifting the `<preposition> <zone>`
+         * specifier that `common_specifiers` already builds: the battlefield is the only zone a
+         * *creature* can be in [CR 110.1] — a creature card in a graveyard is a card, not a
+         * creature — so lifting that specifier wholesale would make "a creature in your
+         * graveyard" grammatical, and every spurious derivation it bought could win the
+         * ambiguity coin flip against the right one. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::On {
+                    #[cfg(feature = "spanned_tree")]
+                    span: on_span,
+                })),
+                ParserNode::LexerToken(Token::GlobalZone(intermediate::GlobalZone::TheBattlefield {
+                    #[cfg(feature = "spanned_tree")]
+                    span: battlefield_span,
+                })),
+            ] => ParserNode::CreatureSpecifier { specifier } => {
+                Ok(ParserNode::CreatureSpecifier {
+                    specifier: object::specified_object::CreatureSpecifier::Zone(object::specified_object::ZoneSpecifier {
+                        zone: boseiju_tree::ability_tree::zone::ZoneReference::TheBattlefield(
+                            boseiju_tree::ability_tree::zone::TheBattlefield {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *battlefield_span,
+                            },
+                        ),
+                        #[cfg(feature = "spanned_tree")]
+                        span: on_span.merge(battlefield_span),
+                    }),
+                })
+            }
         },
     ];
 

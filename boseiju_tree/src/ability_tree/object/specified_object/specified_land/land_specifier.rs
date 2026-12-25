@@ -5,6 +5,7 @@ use crate::ability_tree::object::specified_object::ColorSpecifier;
 use crate::ability_tree::object::specified_object::ControlSpecifier;
 use crate::ability_tree::object::specified_object::OwnerSpecifier;
 use crate::ability_tree::object::specified_object::Specifier;
+use crate::ability_tree::object::specified_object::ZoneSpecifier;
 
 /// Specifiers for lands.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -17,6 +18,9 @@ pub enum LandSpecifier {
     Control(ControlSpecifier),
     Owner(OwnerSpecifier),
     Subtype(LandSubtypeSpecifier),
+    /* "on the battlefield" is the only zone a land can be spelled as being in [CR 110.1], so only
+     * the rule built from those words reaches this variant. */
+    Zone(ZoneSpecifier),
 }
 
 impl Specifier for LandSpecifier {}

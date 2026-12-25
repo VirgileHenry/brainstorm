@@ -2719,3 +2719,42 @@ The user seeds this with the decisions already made.
   the permanent counts still parse. `Mortivore` moves on to the next blocker,
   "all graveyards", which is not a `ZoneReference` yet.
 - Iteration: 68
+
+## D-053 · "on the battlefield" is a zone specifier on the permanent families, built from those two tokens only
+- Why: 78 counting phrases in the corpus end "on the battlefield" ("the number
+  of Forests on the battlefield", "for each Elf on the battlefield"), and they
+  died on the `on`: `ZoneSpecifier` exists and `CardSpecifier::Zone` already
+  lifts it, but no permanent family had a zone specifier at all, so the parser
+  wanted one more subtype / colour / control specifier and there was none.
+  Sampling the `On` group, what carries the phrase is creature subtypes first
+  (Elf, Zombie, Goblin, Sliver, Squirrel, Bird, Wizard, Cleric), then "creature"
+  itself, then lands (Forest, Swamp, Locus), then a handful of artifacts and
+  enchantments / Auras.
+- What: a `Zone(ZoneSpecifier)` variant on `CreatureSpecifier`,
+  `LandSpecifier`, `ArtifactSpecifier`, `EnchantmentSpecifier` and
+  `PermanentSpecifier`, plus one rule each in `rules/object_specifiers/`.
+  Each rule is keyed on the two tokens `"on"` + `GlobalZone::TheBattlefield`
+  rather than lifting the generic `<preposition> <zone>` specifier that
+  `common_specifiers.rs` builds for "from" and "in". That is the whole point:
+  the battlefield is the only zone a *permanent* can be in [CR 110.1] — an
+  object anywhere else is a card, not a creature or a land — so lifting the
+  generic specifier would make "a creature in your graveyard" grammatical, and
+  a looser grammar buys spurious derivations that can win the ambiguity coin
+  flip against the right one. The reduction cannot filter the zone instead: a
+  `ZoneReference` is a parser node whose id does not depend on its payload, so
+  a rule over it would have to return `Err` for every non-battlefield zone, and
+  a reduction that returns `Err` fails the whole card.
+  The permanent one is the only one of the five not yet reachable: `rules/
+  specified_object/specified_permanent.rs` has a single rule,
+  `<permanent kind>` → `SpecifiedPermanent` with `specifiers: None`, and
+  nothing in the grammar consumes `ParserNode::PermanentSpecifiers` at all — so
+  the pre-existing `Control` and `Color` lifts in
+  `rules/object_specifiers/permanent_specifiers.rs` are dead for the same
+  reason, and "permanents you control" does not parse either. It is kept for
+  symmetry and goes live with the missing `<permanent kind> <permanent
+  specifiers>` rule; see NOTES for why that rule was not added here.
+- Evidence: "you gain 1 life for each Forest on the battlefield" (`Fruition`),
+  "… for each Elf on the battlefield", "… for each artifact on the
+  battlefield", "… for each Aura on the battlefield" and "… for each creature
+  on the battlefield" all parse end to end and none did before.
+- Iteration: 68
