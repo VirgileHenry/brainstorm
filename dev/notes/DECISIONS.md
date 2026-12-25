@@ -3205,3 +3205,45 @@ The user seeds this with the decisions already made.
   1454975 -> 1456118, cards unchanged at 7658 (the "enchant player" cards all carry a second
   ability that still fails -- Cruel Reality dies on "enchanted player's upkeep").
 - Iteration: 74
+
+## D-067 · a player gaining an ability is its own continuous effect, `PlayerGainsAbilitiesEffect`
+- Why: "you have shroud.", "you have hexproof." and "you have protection from <quality>" had no
+  node to land in. `rules/object_mods/creature_has_ab.rs` already parses "<permanent> has/have/
+  gains <ability>" for every permanent subject, but it builds an `ObjectModsEffect`, whose
+  `object` field is an `object::ActivePermanent` — a player is not a permanent, so no widening of
+  the permanent side reaches it. Verified before the fix: "you have shroud." died on the `Have`
+  token with only deed-active and statement rules in the expectation list and nothing wanting a
+  verb after a player. This is the third time the same wall has been hit (D-062 on the aura
+  subject, D-066 on "enchant player"), and the answer is the same one: a sibling node, not a
+  widened field, because widening an existing node's field is structural and every rule above it
+  reads it.
+- What, all additive: `ability_tree::player_mods::PlayerGainsAbilitiesEffect { player:
+  ActivePlayerReference, abilities: AbilityTree }`, a `NodeKind::PlayerGainsAbilitiesEffect`
+  appended last, a `ContinuousEffectKind::PlayerGainsAbilities` variant appended last, a
+  `ParserNode::PlayerGainsAbilitiesEffect`, `rules/player_mods.rs` (three rules, one per verb)
+  registered in `rules.rs`, and the one-element lift to `ContinuousEffectKind` in
+  `rules/continuous_effect_kind.rs`.
+- The node holds only the gained abilities, not a list of `ObjectMod`s. An `ObjectMod` is power
+  and toughness or a gained ability, and a player has no power and toughness, so reusing it would
+  have let the tree say "you get +1/+1" — it is a `HeapArrayVec` of modifications precisely
+  because an object can take several kinds of them, and a player can take one.
+- The lift goes to `ContinuousEffectKind`, not through `PlayerAction`: unlike the new *deed* of
+  D-065 (see the note there), a continuous effect is not reached by an imperative sentence, so
+  `ContinuousEffectKind` is the only thing that has to expect the new node. Checked by grepping
+  for who consumes `ObjectModsEffect` before writing the rule, which is one grep and the lesson
+  iteration 74 paid four turns for.
+- **First node in the tree built with `#[derive(Node)]` on a struct.** AGENT.md flags that path as
+  supported but untested; it is tested now. The generated `display` prints `player gains abilities
+  effect:` with a labelled branch per field, which is exactly the shape the hand-written siblings
+  write, and `span` is skipped by name. The one thing worth knowing: a field label defaults to the
+  field name as words, so `abilities` needed `#[node(label = "gained abilities")]` to read as a
+  sentence. 254 structs are still hand-written and this one is evidence they could be migrated.
+- Keyed on `ParserNode::PlayerActive`, which already covers "you", "each opponent", "that player"
+  and "<quantifier> player", so "each opponent has shroud." parses from the same three rules with
+  no extra wording. The three verbs are generated from one `ability_gaining_verbs()` the way the
+  permanent side does, because the verb's token family *and* its tense are part of the rule's id.
+- Evidence: "you have shroud.", "you have hexproof.", "you have protection from black.", "each
+  opponent has shroud." and "target player gains shroud until end of turn." all parse end to end
+  and none did before; "creatures you control have shroud." still parses. Corpus: 7658 -> 7664
+  cards, 25352 -> 25366 abilities, frontier 1456118 -> 1456580.
+- Iteration: 75

@@ -30,6 +30,7 @@ use boseiju_tree::ability_tree::object_mods::ObjectModsEffect;
 use boseiju_tree::ability_tree::player::ActivePlayerReference;
 use boseiju_tree::ability_tree::player::PassivePlayerReference;
 use boseiju_tree::ability_tree::player_action::PlayerAction;
+use boseiju_tree::ability_tree::player_mods::PlayerGainsAbilitiesEffect;
 use boseiju_tree::ability_tree::power_toughness::PowerToughness;
 use boseiju_tree::ability_tree::power_toughness::PowerToughnessModifiers;
 use boseiju_tree::ability_tree::quantifier::ActiveQuantifier;
@@ -195,6 +196,7 @@ pub enum ParserNode {
     PlayerAction { action: PlayerAction },
     PlayerActionInModal { mode: SpellAbility },
     PlayerActive { player: ActivePlayerReference },
+    PlayerGainsAbilitiesEffect { effect: PlayerGainsAbilitiesEffect },
     PlayerPassive { player: PassivePlayerReference },
     PowerToughness { power_toughness: PowerToughness },
     PowerToughnessModifiers { modifiers: PowerToughnessModifiers },

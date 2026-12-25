@@ -300,6 +300,7 @@ pub enum NodeKind {
     PowerToughnessModifiersSetToughness,
     NumberOfCards,
     ProtectionQuality,
+    PlayerGainsAbilitiesEffect,
 }
 
 #[derive(idris_derive::Idris)]

@@ -14,6 +14,7 @@ pub mod object;
 pub mod object_mods;
 pub mod player;
 pub mod player_action;
+pub mod player_mods;
 pub mod power_toughness;
 pub mod quantifier;
 pub mod replacement_effect;

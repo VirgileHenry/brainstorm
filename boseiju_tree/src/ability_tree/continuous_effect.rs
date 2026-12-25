@@ -86,6 +86,8 @@ pub enum ContinuousEffectKind {
     ModifyRule(modify_rules::ModifyRuleEffect),
     ObjectModEffect(crate::ability_tree::object_mods::ObjectModsEffect),
     ReplacementEffect(crate::ability_tree::replacement_effect::ReplacementEffect),
+    /* Appended last so that no already-exported node kind id moves. */
+    PlayerGainsAbilities(crate::ability_tree::player_mods::PlayerGainsAbilitiesEffect),
 }
 
 impl Default for ContinuousEffectKind {
