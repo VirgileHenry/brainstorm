@@ -576,3 +576,48 @@ The user seeds this with the decisions already made.
   "search <zone> **for** <card>" wording, because that card reference is
   passively quantified and the new rule only takes an active one.
 - Iteration: 23
+
+## D-012, update: re-implemented in iteration 24, unchanged in design
+- No new D-number: iteration 21 already made and logged this decision, its code
+  was reverted with the iteration (the gate reported a build failure), and the
+  entry survived. Everything D-012 argues still holds and was re-checked this
+  session against the current tree:
+  - "counter" still lexes as `AmbiguousToken::Counter`, never as
+    `KeywordAction::Counter`, so the legacy
+    `imperative::counter::CounterKeywordAction` — reachable only through
+    `rules/keyword_action/`, which is still commented out of `rules.rs` — is
+    still unreachable and still matches a token the lexer never produces.
+  - the spell object family is still live and complete for this rule:
+    `GameTerm::Spell -> SpellKind -> SpecifiedSpell -> SpellActive` all have
+    rules, and `SpellKind` already covers "<specified permanent> spell" and
+    "<spell kind> or <spell kind>".
+  So the node is `deed::counter::Counter<Q> { spell: Spell<Q> }`, with a
+  `Deed::Counter` variant, a `PlayerAction::Counter` variant and a
+  `DeedNodeKind::Counter`, each appended **last** in its enum so that no
+  existing exported id moves. `PlayerAction::Counter` goes after
+  `ForEach`, which iteration 23 had appended in the meantime.
+  Two deliberate narrowings of D-012 as written, both to avoid dead code:
+  - **no `ParserNode::DeedCounterPassive`.** D-012 already decided that the
+    passive "whenever a spell is countered" belongs to the
+    `object_gains_state` family, because `CardState::Countered` exists in the
+    lexer; a parser node with no rule producing it and no rule consuming it is
+    dead weight, so only the active one exists. The `CounterPassive` type alias
+    is kept, for symmetry with every other deed node.
+  - the single rule takes a **`SpellActive`**, not a passive spell: countering
+    is always an imperative over a targeted or "all" spell, and the passive
+    quantifier only shows up in the event wording that this deed deliberately
+    does not cover.
+- Evidence: error group `Counter` (330 cards), e.g. "Counter target spell.",
+  "Counter target spell unless its controller pays {1}. Scry 1.",
+  "Counter target spell that's the second spell cast this turn.",
+  "Choose one —\n• Counter target spell with mana value 2 or less." Before the
+  change the group died on the *first* token of the card: "counter target
+  spell." → `Unexpected token at position 0: "Counter"`. After it,
+  "Counter target spell." (Counterspell, the whole card) and
+  "Counter target creature spell." parse end to end, and
+  "Put a +1/+1 counter on target creature.", "Target player loses 4 life.",
+  "Destroy target creature.", "{T}: Add {G}." and
+  "Whenever ~ enters or attacks, draw a card." still do — the noun reading of
+  "counter" is untouched, because the rule only fires when an *active spell
+  reference* follows the word.
+- Iteration: 24
