@@ -2811,3 +2811,53 @@ The user seeds this with the decisions already made.
   token.` still parses. Over the corpus this fix alone is +38 cards and +59
   abilities.
 - Iteration: 68
+
+## D-056 · amass, discover and recruit are three more deeds in the scry / investigate family
+- Why: all three were whole error groups failing at the keyword itself with no rule at all —
+  `Amass` 76 cards, `Discover` 40, `Recruit` 18 — and all three already lex to
+  `Token::KeywordAction(Tensed { keyword_action, .. })`, so the gap was grammar and nothing
+  else. D-050 and D-055 had already settled the shape twice over; this is the third and fourth
+  and fifth application of it, and the handover of iteration 68 named it as the cheapest work
+  on the board for exactly that reason.
+  There *is* an older `AmassKeywordAction` in
+  `boseiju_tree/src/ability_tree/imperative/keyword_action/amass.rs` with a rule in
+  `boseiju_parser/src/ability_tree/rules/keyword_action/amass.rs`, but `mod keyword_action;`
+  is commented out in `rules.rs`, so that whole path is uncompiled dead code (AGENT.md's
+  "28 files not in their parent's mod list"). It also has no player child and builds a
+  `SpellAbility` with no effects via an `ability()` stub marked `Fixme: unimplemented`, so it
+  was never a candidate to revive — it is not the deed, it is a placeholder for one.
+- What: three new nodes in `boseiju_tree/src/ability_tree/deed/`, three `Deed` variants with
+  their three match arms each, three `DeedNodeKind` variants and three `PlayerAction` variants,
+  all appended last so no existing id moves. In the parser, three rule modules under
+  `rules/deed/` carrying the five-wording family (implicit "you", third person active, bare
+  infinitive active, third person passive, bare infinitive passive) and the four registrations
+  D-050 enumerates.
+  - `Recruit<Q>` is `Investigate<Q>` with the keyword swapped: "draw a card, then discard a
+    card, and create a 1/1 white Human Soldier creature token if the discarded card was a
+    nonland card" names no quantity, so a player is the only child.
+  - `Discover<Q>` is `Scry<Q>` with the keyword swapped: CR 701.52 takes one number, the mana
+    value cut-off, and the library is always the discovering player's own.
+  - `Amass<Q>` is `Scry<Q>` **plus a creature type**: `player`, `army_type`, `amount`. CR 701.44
+    makes the type what the created Army token gets and what an existing Army keeps, and every
+    printing in the corpus spells it out — "amass Orcs 2" (13), "amass Zombies 2" (10), "amass
+    Goblins 1" (7), "amass Orcs X" (10) — with no amountless or typeless wording anywhere. So
+    the type is a child, not a specifier on something else, and the rule is the three-element
+    sequence keyword + `ParserNode::CreatureSubtype` + `ParserNode::Number`.
+    `ParserNode::CreatureSubtype` already exists and is already produced, by the
+    `mtg_data::CreatureType::all()` fan-out in `rules/token/token_type_line.rs`; its id does not
+    depend on the subtype, so one rule covers every army type.
+- Also fixed, in the lexer and in one line each: "amasses" and "recruits" had no arm at all, and
+  "discovers" was mapped to `Tense::SimplePast` — a copy of the "discovered" arm below it rather
+  than the third person singular present it is. Nothing matched `SimplePast` + `Discover` before
+  (there were no discover rules), so correcting it cannot regress a card, and without the three
+  arms the third-person half of each new family would be unreachable. The corpus writes
+  "each player amasses Rats X" and "its controller amasses Goblins X" (2 cards), "that player
+  discovers" (1) and "that player recruits" (1).
+- Evidence: `Amass Zombies 3.`, `When this creature dies, amass Zombies 2.`, `Whenever you
+  attack, amass Goblins 2.`, `Discover 4.`, `At the beginning of your end step, discover 5.`,
+  `When this creature enters, recruit.`, `Target player recruits.` and `Create a Treasure
+  token.\nAmass Orcs 2.` all parse end to end and none did before; `Scry 2.` and
+  `{4}, {T}: Investigate.` still parse. The `Amass` group is down from 76 cards to 4, and all
+  4 are false attributions — ability-word lines such as "lord of chaos — …" that have nothing
+  to do with the keyword.
+- Iteration: 69

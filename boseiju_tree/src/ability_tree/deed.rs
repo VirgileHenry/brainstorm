@@ -1,6 +1,7 @@
 pub mod form;
 
 pub mod add_mana;
+pub mod amass;
 pub mod attack;
 pub mod becomes_blocked;
 pub mod blocks;
@@ -10,6 +11,7 @@ pub mod create_token;
 pub mod deal_damages;
 pub mod destroy;
 pub mod discard;
+pub mod discover;
 pub mod draw;
 pub mod etb;
 pub mod gain_life;
@@ -21,6 +23,7 @@ pub mod move_card;
 pub mod pay_life;
 pub mod pay_mana;
 pub mod put_counters;
+pub mod recruit;
 pub mod reveal;
 pub mod sacrifice;
 pub mod scry;
@@ -77,6 +80,9 @@ where
     Scry(scry::Scry<F::Quantifier>),
     Surveil(surveil::Surveil<F::Quantifier>),
     Investigate(investigate::Investigate<F::Quantifier>),
+    Amass(amass::Amass<F::Quantifier>),
+    Discover(discover::Discover<F::Quantifier>),
+    Recruit(recruit::Recruit<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -120,6 +126,9 @@ where
             Self::Scry(child) => children.push(child as &dyn Node),
             Self::Surveil(child) => children.push(child as &dyn Node),
             Self::Investigate(child) => children.push(child as &dyn Node),
+            Self::Amass(child) => children.push(child as &dyn Node),
+            Self::Discover(child) => children.push(child as &dyn Node),
+            Self::Recruit(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -159,6 +168,9 @@ where
             Self::Scry(child) => child.display(out)?,
             Self::Surveil(child) => child.display(out)?,
             Self::Investigate(child) => child.display(out)?,
+            Self::Amass(child) => child.display(out)?,
+            Self::Discover(child) => child.display(out)?,
+            Self::Recruit(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -206,6 +218,9 @@ where
             Self::Scry(child) => child.span(),
             Self::Surveil(child) => child.span(),
             Self::Investigate(child) => child.span(),
+            Self::Amass(child) => child.span(),
+            Self::Discover(child) => child.span(),
+            Self::Recruit(child) => child.span(),
         }
     }
 }

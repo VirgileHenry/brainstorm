@@ -2,6 +2,7 @@ mod active_deeds;
 mod passive_deeds;
 
 mod add_mana;
+mod amass;
 mod attack;
 mod becomes_blocked;
 mod blocks;
@@ -11,6 +12,7 @@ mod create_token;
 mod deal_damages;
 mod destroy;
 mod discard;
+mod discover;
 mod draw;
 mod etb;
 mod gain_life;
@@ -21,6 +23,7 @@ mod mill;
 mod move_card;
 mod pay_mana;
 mod put_counters;
+mod recruit;
 mod reveal;
 mod sacrifice;
 mod scry;
@@ -37,6 +40,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         passive_deeds::rules().collect::<Vec<_>>(),
         /* deeds constructions */
         add_mana::rules().collect::<Vec<_>>(),
+        amass::rules().collect::<Vec<_>>(),
         attack::rules().collect::<Vec<_>>(),
         becomes_blocked::rules().collect::<Vec<_>>(),
         blocks::rules().collect::<Vec<_>>(),
@@ -46,6 +50,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         deal_damages::rules().collect::<Vec<_>>(),
         destroy::rules().collect::<Vec<_>>(),
         discard::rules().collect::<Vec<_>>(),
+        discover::rules().collect::<Vec<_>>(),
         draw::rules().collect::<Vec<_>>(),
         etb::rules().collect::<Vec<_>>(),
         gain_life::rules().collect::<Vec<_>>(),
@@ -56,6 +61,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         move_card::rules().collect::<Vec<_>>(),
         pay_mana::rules().collect::<Vec<_>>(),
         put_counters::rules().collect::<Vec<_>>(),
+        recruit::rules().collect::<Vec<_>>(),
         reveal::rules().collect::<Vec<_>>(),
         sacrifice::rules().collect::<Vec<_>>(),
         scry::rules().collect::<Vec<_>>(),

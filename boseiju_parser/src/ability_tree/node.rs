@@ -136,6 +136,12 @@ pub enum ParserNode {
     DeedInvestigatePassive {
         deed: deed::investigate::InvestigatePassive,
     },
+    DeedAmassActive { deed: deed::amass::AmassActive },
+    DeedAmassPassive { deed: deed::amass::AmassPassive },
+    DeedDiscoverActive { deed: deed::discover::DiscoverActive },
+    DeedDiscoverPassive { deed: deed::discover::DiscoverPassive },
+    DeedRecruitActive { deed: deed::recruit::RecruitActive },
+    DeedRecruitPassive { deed: deed::recruit::RecruitPassive },
     DeedScryActive { deed: deed::scry::ScryActive },
     DeedScryPassive { deed: deed::scry::ScryPassive },
     DeedSearchActive { deed: deed::search::SearchActive },

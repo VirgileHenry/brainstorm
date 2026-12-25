@@ -121,7 +121,19 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for TensedKeywordAction {
                     #[cfg(feature = "spanned_tree")]
                     span: span.into(),
                 })),
-                "discovers" => Ok(Tensed::simple_past(KeywordAction {
+                "amasses" => Ok(Tensed::third_person_singular_present(KeywordAction {
+                    keyword_action: mtg_data::KeywordAction::Amass,
+                    #[cfg(feature = "spanned_tree")]
+                    span: span.into(),
+                })),
+                "recruits" => Ok(Tensed::third_person_singular_present(KeywordAction {
+                    keyword_action: mtg_data::KeywordAction::Recruit,
+                    #[cfg(feature = "spanned_tree")]
+                    span: span.into(),
+                })),
+                /* "discovers" is the third person singular present, not the simple past: the
+                 * simple past is "discovered", two arms down. */
+                "discovers" => Ok(Tensed::third_person_singular_present(KeywordAction {
                     keyword_action: mtg_data::KeywordAction::Discover,
                     #[cfg(feature = "spanned_tree")]
                     span: span.into(),

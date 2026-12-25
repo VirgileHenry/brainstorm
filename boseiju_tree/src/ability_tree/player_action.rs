@@ -35,6 +35,9 @@ pub enum PlayerAction {
     Scry(crate::ability_tree::deed::scry::ScryActive),
     Surveil(crate::ability_tree::deed::surveil::SurveilActive),
     Investigate(crate::ability_tree::deed::investigate::InvestigateActive),
+    Amass(crate::ability_tree::deed::amass::AmassActive),
+    Discover(crate::ability_tree::deed::discover::DiscoverActive),
+    Recruit(crate::ability_tree::deed::recruit::RecruitActive),
 }
 
 impl Default for PlayerAction {

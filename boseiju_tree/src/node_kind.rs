@@ -327,6 +327,9 @@ pub enum DeedNodeKind {
     Scry,
     Surveil,
     Investigate,
+    Amass,
+    Discover,
+    Recruit,
 }
 
 #[derive(idris_derive::Idris)]
