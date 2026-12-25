@@ -750,3 +750,7 @@ its own entry is above.
 ## Iteration 27 · REJECTED: reviewer: VERDICT: REJECT
 Iteration 27's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 28 · REJECTED: reviewer: VERDICT: REJECT
+Iteration 28's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
