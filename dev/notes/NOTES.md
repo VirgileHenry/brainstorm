@@ -3899,3 +3899,105 @@ below it: much of what the previous handovers assumed is no longer true.**
     creature blocks") that the can't-rules borrowed, and a restriction is not an event. On its own
     that only unlocks ~8 durationless abilities, which is why it is second: it is worth doing
     *after* "this turn", when the two together reach the ~90.
+
+## Iteration 76
+- Fixed: three root causes, one commit each. I took the handover's target first, finished it in
+  two turns, and spent the room it bought on the family it unblocks.
+  1. **"this turn" is the duration "until end of turn", and a duration is a node, not a token
+     (D-069).** The handover was right about the symptom and wrong about where the fix lives.
+     "this turn" lexes as `Token::BackwardDuration(ThisTurn)` — the same token "if an opponent
+     lost life this turn" uses — and nothing turned it into a duration. But the *wider* half was
+     next door: the two rules in `rules/player_action/generate_continuous_effect.rs` that attach a
+     duration to a continuous effect matched the raw token `Token::ForwardDuration(UntilEndOfTurn)`
+     and hardcoded `UntilEndOfTurn` on the result, so only that one spelling could ever close an
+     effect. One new one-element rule in `rules/time.rs` plus making those two rules consume
+     `ParserNode::ForwardDuration`. "until the end of your next turn" came free. **+20 cards,
+     +27 abilities.**
+  2. **Forbidding a state on a stack object is a rule modification (D-070).** "this spell can't be
+     countered." is **86 abilities**, sixteen times the next wording in the `Cant` group and one
+     of the largest single wordings in the corpus. New `StackObjectCantBeStateEffect
+     { stack_obj: PassiveSpell, state: StackObjectState }` under `ModifyRuleEffect`, reusing the
+     *same* `StackObjectState` the condition "if that spell was countered" tests for. Found along
+     the way that **`SpellSpecifier::Control` was unreachable** — the variant existed, no rule
+     built it, so "spells you control" did not reduce to a spell while "spells you cast" did. One
+     rule, copied from the permanent side. **+31 cards, +97 abilities.**
+  3. **A forbidden deed is its own rule modification, `DeedCantHappenEffect` (D-071).** The
+     handover's second item, and the duration fix made it the biggest thing in the group: of the
+     183 abilities still failing on `can't` after D-069, **118 said "can't block" / "can't be
+     blocked"** with "target creature" as the subject. New node holding a whole
+     `Box<ActiveFormDeed>`. **+85 cards, +115 abilities** — the largest single fix of the three.
+- Tried, didn't work: nothing was reverted. Two cheap-looking follow-ons were measured and
+  dropped: `ForwardDuration::Forever` ("for the rest of the game") blocks **3** abilities, and
+  "can't be copied" blocks **3** and needs a `CardState`/`StackObjectState` vocabulary addition
+  for one printing each.
+- Learned about the codebase:
+  - **`Deed<F>` is generic over the quantifier form and that is the shortcut nobody has used.**
+    The whole `deed::` family exists in an `Active` and a `Passive` form (`BlocksActive` /
+    `BlocksPassive`, `BecomesBlockedActive` / …), so an active-subject restriction needed **no new
+    participant node at all** — "target creature can't be blocked" is
+    `Deed::BecomesBlocked(BecomesBlockedActive)`, built from types that were already there. The
+    `action::Creature*Action` family that the old "can't" rules use is a near-duplicate of the
+    passive deeds. **Before writing a new node for an active-subject anything, check whether the
+    deed family already has the shape parameterised.**
+  - **A lexer terminal with a `ParserNode` of its own is a generalisation waiting to be made.**
+    `ParserNode::ForwardDuration` existed and two of the three rules that wanted a duration matched
+    the raw *token* instead, pinning one spelling. The pattern to look for: a rule whose `expanded`
+    names `ParserNode::LexerToken(Token::X(X::OneSpecificVariant { .. }))` where a node over `X`
+    already exists. That is a one-line widening worth +20 cards.
+  - **Grep for who *builds* a tree variant, not who consumes it.** `SpellSpecifier::Control` was
+    the third unreachable branch found this way (after P-003 and the ten unused
+    `Token::PlayerProperties` of D-068). It is a two-second check and it has paid three times.
+  - The derive's `label` **appends the colon itself** — `label = "foo:"` prints "foo::". D-067's
+    note said the generated display matches the hand-written siblings; it does, but the label must
+    be written without the colon.
+- Corpus, against the baseline this session started from: **7670 -> 7806 cards (+136), 25393 ->
+  25632 abilities (+239), frontier 1457932 -> 1470523 (+12591)**. Both feature configurations
+  build; rule registration ok; `cargo fmt --check` clean on every file I touched (the repo has
+  pre-existing fmt drift in ~20 files, including `node.rs` — don't run a bare `cargo fmt`, it will
+  bury your diff).
+- Next iteration should: **"this land" / "this artifact" / "this saga" as a self-reference.** I
+  scouted this in one command and it looks like the cheapest wide unlock left.
+  - The finding: `cargo run --release --bin debug_many -- "A" "This creature deals 1 damage to
+    you." "B" "This land deals 1 damage to you." "C" "This artifact deals 1 damage to any target."
+    "D" "This saga deals 4 damage to any target." "E" "This enchantment deals 2 damage to you."
+    "F" "This permanent deals 2 damage to you."` → **A and E are `ok`, B, C, D and F all fail at
+    `@10`-ish on `Deal`.** Creature and enchantment self-references reach the damage rule; land,
+    artifact, saga and the bare "permanent" do not.
+  - Size: the `Deal` group is **445 abilities** and *every one of its six shortest examples* is
+    one of these four nouns — "this saga deals 4 damage to any target.", "{t}: add {w}. this land
+    deals 1 damage to you.", "{t}: this artifact deals 1 damage to any target.", "{t}: add
+    {c}{c}. this land deals 2 damage to you.". It is not only the `Deal` group either: any ability
+    whose subject is "this land" or "this artifact" dies the same way, whatever the verb.
+  - Where to start, and the trap: **the self-referencing rules already exist** —
+    `rules/object/land.rs:200` and `rules/object/artifact.rs:206` both build
+    `object::Land::SelfReferencing` / `object::Artifact::SelfReferencing`. So this is *not* a
+    missing self-reference; it is a missing **lift**. "this enchantment" works and "this land"
+    does not, so compare what `rules/object/enchantment.rs` does with its self-referencing node
+    against what `land.rs` does with its own — most likely `EnchantmentActive` reduces to
+    `PermanentActive` and `LandActive`'s self-referencing form does not, or does not at the right
+    arity. `cargo run --bin debug -- "X" "This land deals 1 damage to you."` prints the
+    expectation list, which names exactly which node the parser wanted there; read that before
+    writing anything. This is iteration 74's lesson again — find who *expects* the node.
+  - "this saga" may be a second, smaller problem: check first whether `Saga` is even a
+    `PermanentKind` the lexer gives (it is a subtype, and the group's examples are all chapter
+    abilities, so it may want `rules/saga_chapters.rs` instead).
+  - After that, the `Cant` group is **spent as a single target**: what is left of it is ~40
+    player-subject restrictions ("you can't cast more than one spell each turn.", "you can't lose
+    the game.", "you can't play lands.", "each opponent can't draw more than one card each turn.")
+    and they are all singletons with different complements. They do all fit `DeedCantHappenEffect`
+    — a player deed is an `ActiveFormDeed` too — so they are cheap *individually*, one rule each in
+    `rules/continuous_effect_kind/modify_rules_effects/deed_cant_happen.rs`, but there is no single
+    rule that takes more than three of them.
+
+## Iteration 76 · REJECTED: protected file changed
+Iteration 76's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
+
+What the reviewer said:
+
+  > - Two additive changes (D-067 `PlayerGainsAbilitiesEffect`, D-068 `MaximumHandSizeEffect`), both logged in DECISIONS.md with rationale, CR citations, and corpus numbers; nothing subtractive or structural — enum variants and `NodeKind` entries are all appended last, no child reordering, no renames.
+  > - Both rule modules are registered in both places: `mod player_mods;` + `player_mods::rules()` in `rules.rs:37,83`, and `mod maximum_hand_size;` + `.chain(maximum_hand_size::rules())` in `modify_rules_effects.rs:1,289`. Both produced nodes are consumed (`PlayerGainsAbilitiesEffect` via the new lift in `continuous_effect_kind.rs`; the hand-size rules reduce straight to the already-predicted `ContinuousEffectKind`), so no dead node.
+  > - No card names, no card-specific text. Subjects key on `ParserNode::PlayerActive` and the value on a plain `Number`, so "each opponent has shroud." and every spelled number come free rather than only the examples; verbs are generated over the same three-verb table the permanent side uses.
+  > - Err-safety checked: in every `rule!` the reduction pattern is equal to or broader than the id-side value (`LexerToken(_)` / `EnglishVerb(_)` against a concrete keyed token), so the generated `_ => Err(...)` fallback cannot fire and fail a whole card.
+  > - Span discipline is right: every span field and merge is inside `#[cfg(feature = "spanned_tree")]`, `merge` arities match `Span::merge(&self, &Self)`, and the unused `_size_span`/`_be_span` bindings are underscored rather than silenced.
+  > - Caveat on my verification: `cargo build` and `dev/harness/check.sh` were refused in this session, so I could not re-run the corpus myself — the build/no-drop checks are the harness's, and the per-fix card/ability deltas in D-067/D-068 are the author's claims, not ones I reproduced. Everything else above is from reading the diff and the surrounding code.

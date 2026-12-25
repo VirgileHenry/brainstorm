@@ -3282,3 +3282,118 @@ The user seeds this with the decisions already made.
   maximum hand size is eight." all parse end to end and none did before. Corpus for this fix
   alone: 7664 -> 7670 cards, 25366 -> 25393 abilities, frontier 1456580 -> 1457932.
 - Iteration: 75
+
+## D-069 · "this turn" is the duration "until end of turn", and a duration is a node, not a token
+- Why: "{1}{u}: this creature can't be blocked **this turn**." failed at `@0` on `ThisTurn` while
+  the same ability with "until end of turn" parsed end to end. Two separate causes sat behind the
+  `ThisTurn` group (187 abilities / 92 cards):
+  1. "this turn" lexes as `Token::BackwardDuration(BackwardDuration::ThisTurn)` — the same token
+     the *backward* reading uses in "if an opponent lost life this turn" — and no rule anywhere
+     turned it into a duration.
+  2. The two rules that attach a duration to a continuous effect, in
+     `rules/player_action/generate_continuous_effect.rs`, matched the raw lexer token
+     `Token::ForwardDuration(ForwardDuration::UntilEndOfTurn)` and hardcoded `UntilEndOfTurn` on
+     the result, so *only* that one spelling of a duration could ever close an effect. "until the
+     end of your next turn" lexes fine and died at `@0` for exactly that reason.
+- What, no tree change at all:
+  - `rules/time.rs` gains a third one-element rule: `Token::BackwardDuration(ThisTurn)` reduces to
+    `ParserNode::ForwardDuration { duration: ForwardDuration::UntilEndOfTurn }`, carrying the span
+    of the words "this turn".
+  - the two rules in `rules/player_action/generate_continuous_effect.rs` now consume
+    `ParserNode::ForwardDuration` instead of the raw token, and copy the duration they were given
+    instead of asserting it.
+- Why "this turn" becomes `UntilEndOfTurn` rather than a new `ForwardDuration` variant: as the
+  duration of an effect the two wordings mean the same thing (CR 611.2 — the effect lasts for the
+  rest of the turn), and the lexer is greedy-longest, so a second terminal spelled "this turn"
+  would have made the *word* ambiguous rather than the reading. The token keeps its backward
+  identity; it is the parser that reads it forwards, and only in the position where a duration is
+  what the grammar expects. The backward reading ("if you gained life this turn") is untouched —
+  nothing consumes `ParserNode::ForwardDuration` there, so the new rule adds a derivation that
+  nothing above it can use.
+- The second half is the wider half: making the duration a node rather than a token means every
+  `ForwardDuration` the grammar already builds now closes an effect. "until the end of your next
+  turn" came free, and so will "for the rest of the game" and "for as long as it remains exiled"
+  as soon as `rules/time.rs` learns their tokens.
+- Evidence: "{1}{u}: this creature can't be blocked this turn.", "this creature can't be blocked
+  this turn.", "this turn, creatures you control get +1/+1." and "creatures you control get +1/+1
+  until the end of your next turn." all parse end to end and none did before; "until end of turn,
+  creatures you control get +1/+1.", "creatures you control get +1/+1 until end of turn." and
+  "target creature gains flying until end of turn." still parse. Corpus: 7670 -> 7690 cards,
+  25393 -> 25420 abilities, frontier 1457932 -> 1460971.
+- Iteration: 76
+
+## D-070 · forbidding a state on a stack object is a rule modification, `StackObjectCantBeStateEffect`
+- Why: "this spell can't be countered." is **86 abilities**, by a factor of sixteen the largest
+  single wording in the `Cant` group (433 abilities) and one of the largest anywhere in the
+  corpus. It had no node. It is not an object modification: nothing about the spell changes, the
+  game is simply not allowed to counter it — the same shape as `CreatureCantDoAction`, which is
+  why `ModifyRuleEffect` is the family and the variant is one line on a derived enum.
+- What, all additive: `continuous_effect::modify_rules::stack_object_cant_be_state` with
+  `StackObjectCantBeStateEffect { stack_obj: PassiveSpell, state: StackObjectState }`, one
+  appended `NodeKind` variant, a `ModifyRuleEffect::StackObjectCantBeState` variant, and
+  `rules/continuous_effect_kind/modify_rules_effects/stack_object_cant_be_state.rs` chained from
+  its parent's `rules()`.
+- The forbidden state is the **same `StackObjectState`** the condition "if that spell was
+  countered" already tests for (`conditional/stack_object_has_state.rs` builds it), rather than a
+  bespoke "can't be countered" node. One state node, two readings — the condition asks whether it
+  happened, the rule modification forbids it from happening — and the family extends to "can't be
+  copied" (3 abilities) the moment `CardState`/`StackObjectState` learn "copied", with no second
+  effect node.
+- No new `ParserNode`, for D-068's reason: the rule reduces straight to
+  `ParserNode::ContinuousEffectKind`, which is already predicted everywhere a rule modification
+  can appear.
+- Keyed on `ParserNode::SpellPassive`, which is what "this spell" (self-referencing), "that spell"
+  (previously mentioned) and "<specified spell>" all reduce to, so "spells you cast can't be
+  countered." and "creature spells you control can't be countered." come from the same rule.
+- Along the way: **`SpellSpecifier::Control` was unreachable.** The tree has had the variant all
+  along and no rule built it, so "spells you control" did not reduce to a spell at all while
+  "spells you cast" did — a spell on the stack has a controller as well as a caster and the two
+  are different specifiers. One rule in `rules/object_specifiers/spell_specifiers.rs`, copied from
+  the permanent side, and it is reachable. That is the third unreachable tree branch found by
+  grepping for who *builds* a variant rather than who consumes it (see P-003, D-068).
+- Evidence: "this spell can't be countered.", "spells you cast can't be countered.", "spells you
+  control can't be countered." and "creature spells you control can't be countered." all parse end
+  to end and none did before; "counter target spell." still parses. Corpus for this fix alone:
+  7690 -> 7721 cards, 25420 -> 25517 abilities, frontier 1460971 -> 1466637.
+- Iteration: 76
+
+## D-071 · a forbidden deed is its own rule modification, `DeedCantHappenEffect`
+- Why: `rules/continuous_effect_kind/modify_rules_effects.rs` keys every "can't" rule on
+  `ParserNode::CreaturePassive`, so "this creature can't block." parsed and "target creature can't
+  be blocked this turn." did not. A targeted creature is an *active* one. Measured on the `Cant`
+  group after D-069: of the 183 abilities still failing on the `can't` token, **118 say "can't
+  block" or "can't be blocked"**, and the subject is "target creature" or a variant of it in
+  almost every one.
+- Why not widen `CreatureCantDoAction`: it holds a `CreatureAction`, whose participants are all
+  passive, and the quantifier families do not correspond -- "all" has no active form and "target"
+  no passive one -- so lifting `CreatureActive` into `CreaturePassive` would make every active
+  creature in the grammar ambiguous with a passive one. Sibling node, the D-062/066/067 answer.
+- What, all additive: `continuous_effect::modify_rules::deed_cant_happen` with
+  `DeedCantHappenEffect { deed: Box<ActiveFormDeed> }`, one appended `NodeKind` variant, a
+  `ModifyRuleEffect::DeedCantHappen` variant, and
+  `rules/continuous_effect_kind/modify_rules_effects/deed_cant_happen.rs` (two rules) chained from
+  its parent's `rules()`.
+- **It holds a whole `ActiveFormDeed`, not a restricted action.** `Deed<F>` is already generic
+  over the quantifier form and already has `Blocks<Q>` and `BecomesBlocked<Q>`, so the active
+  subject needed no new participant node at all: "target creature can't block" is
+  `Deed::Blocks(BlocksActive)` and "target creature can't be blocked" is
+  `Deed::BecomesBlocked(BecomesBlockedActive)` -- the passive voice names the attacker and leaves
+  the blocker unsaid, which is exactly what `BecomesBlocked` was written for. Every other "can't"
+  in the corpus ("can't attack", "can't draw more than one card", "can't cast noncreature spells")
+  is a deed the vocabulary already knows, so each is one rule in this module and no new effect
+  node. The deed is boxed because `Deed` is large and the enum would otherwise carry it inline.
+- The old passive-subject rules are untouched, so "this creature can't block." keeps its
+  `CreatureCantDoAction` tree. The two trees say the same thing about different quantifiers; that
+  is the price of the sibling and it is the price every one of D-062, D-066, D-067 paid.
+- Left out deliberately: "can't attack <player>", because `CreatureAttack<Q>` has no attacked
+  player (that participant only exists on the event side, in `CreatureAttacksAction`), and the
+  corpus wordings that want it ("creatures can't attack you unless their controller pays {2}")
+  need the "unless" clause before the subject matters. Also left out: "can't block <creature>"
+  and "can't be blocked except by <creature>", which are one more rule each on the same node.
+- Evidence: "target creature can't block this turn.", "target creature can't be blocked this
+  turn.", "{3}, {t}: target creature can't be blocked this turn.", "up to two target creatures
+  can't block this turn." and "target creature you control can't be blocked this turn." all parse
+  end to end and none did before; "this creature can't block." and "this creature can't be
+  blocked." still parse. Corpus for this fix alone: 7721 -> 7806 cards, 25517 -> 25632 abilities,
+  frontier 1466637 -> 1470523.
+- Iteration: 76
