@@ -1,4 +1,5 @@
 use super::ParserNode;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_lexer::terminal;
@@ -252,8 +253,82 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 },
                 creation_loc: super::ParserRuleDeclarationLocation::here(),
             },
+            /* "the beginning of the <step>" is a recurrent instant with no stated owner:
+             * "at the beginning of the end step, sacrifice this creature."
+             *
+             * Whose step it is is left out because it does not matter -- the step comes round
+             * once a turn whoever's turn it is -- so this is the same instant "the beginning of
+             * each <step>" above builds, and it takes the same any-player owner. The owner span
+             * is empty at the article, where the player would have been written. */
+            rule! {
+                [
+                    ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span,
+                    })),
+                    ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Beginning {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _beginning_span,
+                    })),
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _of_span,
+                    })),
+                    ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _the_span,
+                    })),
+                    /* The id depends on which step this rule was generated for, and the
+                     * pattern below only binds it -- hence the explicit id expression. */
+                    ParserNode::LexerToken(Token::Step(step)) = ParserNode::LexerToken(Token::Step(step)),
+                ] => ParserNode::RecurrentInstant { instant } => {
+                    Ok(ParserNode::RecurrentInstant {
+                        instant: boseiju_tree::ability_tree::time::RecurrentInstant {
+                            step_or_phase: boseiju_tree::ability_tree::time::StepOrPhase::Step(step.clone()),
+                            owner: any_player(
+                                #[cfg(feature = "spanned_tree")]
+                                start_span.empty_at_start(),
+                            ),
+                            #[cfg(feature = "spanned_tree")]
+                            span: start_span.merge(&step.span()),
+                        },
+                    })
+                }
+            },
+            /* The sibling of the rule above, "the beginning of the *next* <step>", is
+             * deliberately absent: it would build an `IncomingInstant`, and nothing in the
+             * compiled grammar consumes one. The only rule that does lives in
+             * `rules/imperative/generate_delayed_triggered_ab_rules.rs`, which is one of the
+             * modules its parent's `mod` list leaves out, and it cannot simply be switched on --
+             * it builds a `boseiju_tree::ability_tree::imperative::ImperativeKind` that does not
+             * exist, `ImperativeKind` being a `NodeKind` with no node behind it. So the 500-odd
+             * "at the beginning of the next end step" abilities need that node first, and a rule
+             * here would be unreachable until then. See NOTES.md, iteration 78. */
         ]
     });
 
     [steps_to_owned_instants].into_iter().flatten()
+}
+
+/// "any player", the owner an instant takes when the text does not name one.
+///
+/// "the beginning of each upkeep" already reads this way, and the two rules that spell the step
+/// with a definite article mean the same thing: the step comes round whoever's turn it is. The
+/// span is the caller's, so that an elided owner is located where it would have been written.
+fn any_player(
+    #[cfg(feature = "spanned_tree")] span: boseiju_span::Span,
+) -> boseiju_tree::ability_tree::player::PassivePlayerReference {
+    boseiju_tree::ability_tree::player::PlayerReference::SpecifiedPlayer(
+        boseiju_tree::ability_tree::player::SpecifiedPlayer {
+            count: boseiju_tree::ability_tree::quantifier::PassiveQuantifier::Any(
+                boseiju_tree::ability_tree::quantifier::Any {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                },
+            ),
+            specifiers: None,
+            #[cfg(feature = "spanned_tree")]
+            span,
+        },
+    )
 }

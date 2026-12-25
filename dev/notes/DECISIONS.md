@@ -3486,3 +3486,29 @@ still has to be named.
   all parse end to end and none did before. Corpus for this fix alone: 7904 -> 7923 cards,
   25873 -> 25899 abilities, frontier 1482549 -> 1485713.
 - Iteration: 78
+
+## D-074 · a step spelled with a definite article has no owner, so it takes "any player"
+- Why: "at the beginning of the end step, sacrifice this creature." is the shape ~12 cards use and
+  it was in the `The` group, failing at `@20` on the article. "your <step>" and "each <step>"
+  both parsed; only "the <step>" did not, and `rules/instant.rs` is where the other two live.
+- The decision is what owner to give it. A `RecurrentInstant` carries a `PassivePlayerReference`
+  and the text names no player, so the choice is between inventing "you" and reading the article
+  as the distributive it is. It is the latter: the end step comes round once a turn whoever's turn
+  it is, which is exactly what "the beginning of each <step>" already means, so the two rules build
+  the same owner -- `SpecifiedPlayer` with an `Any` quantifier, now shared through one `any_player`
+  helper. Its span is `empty_at_start()` on the article, the discipline for an elided node.
+- What this does **not** fix, and it is the bigger half of the family: "at the beginning of the
+  **next** end step" (517 occurrences, the commonest delayed-trigger wording in the corpus).
+  That one builds an `IncomingInstant`, and **nothing in the compiled grammar consumes one** --
+  the only consumer is `rules/imperative/generate_delayed_triggered_ab_rules.rs`, one of the 28
+  modules missing from its parent's `mod` list, and it cannot be switched on as it stands: it
+  builds `boseiju_tree::ability_tree::imperative::ImperativeKind`, and `ImperativeKind` is a
+  `NodeKind` variant with no node type behind it. So the rule was written, found to be
+  unreachable, and removed again, leaving a comment in `instant.rs` saying why. The node comes
+  first; the two rules after it are one line each.
+- Evidence: "at the beginning of the end step, sacrifice this creature." and "at the beginning of
+  the upkeep, sacrifice this creature." parse end to end and neither did before; "at the beginning
+  of your upkeep", "at the beginning of each end step" and "at the beginning of your next upkeep"
+  are unchanged. Corpus for this fix alone: 7923 -> 7945 cards, 25899 -> 25926 abilities,
+  frontier 1485713 -> 1487413.
+- Iteration: 78
