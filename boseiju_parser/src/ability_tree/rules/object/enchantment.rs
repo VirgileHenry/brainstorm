@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_lexer::terminal;
@@ -272,6 +273,30 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "this <specified enchantment>" is the active twin of the rule above, and the route by
+         * which an enchantment subtype names itself: "this saga deals 4 damage to any target".
+         *
+         * The bare "this enchantment" has had both voices since it is keyed on the card type
+         * token two rules up; a Saga, an Aura or a Case only reaches an enchantment through
+         * `SpecifiedEnchantment`, which had the passive voice alone. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::SpecifiedEnchantment { enchantment },
+            ] => ParserNode::EnchantmentActive { enchantment } => {
+                #[cfg(not(feature = "spanned_tree"))]
+                let _ = enchantment;
+                Ok(ParserNode::EnchantmentActive {
+                    enchantment: object::Enchantment::SelfReferencing(object::SelfReferencing {
+                        #[cfg(feature = "spanned_tree")]
+                        span: enchantment.span().merge(start_span),
+                    }),
+                })
+            }
         },
         /* "it" makes a previously mentionned enchantment */
         ParserRule {

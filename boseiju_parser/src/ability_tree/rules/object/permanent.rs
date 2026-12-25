@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::object;
@@ -199,6 +200,49 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "this <specified permanent>" is a self referencing permanent, in both voices.
+         *
+         * The bare noun had neither: every other permanent kind can name itself with "this"
+         * ("this creature", "this land", "this enchantment"), but "this permanent" -- what a card
+         * whose type line has more than one permanent type calls itself -- had no rule at all, so
+         * "sacrifice this permanent." and "{0}: this permanent becomes an enchantment." both died
+         * on the noun. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::SpecifiedPermanent { permanent },
+            ] => ParserNode::PermanentPassive { permanent } => {
+                #[cfg(not(feature = "spanned_tree"))]
+                let _ = permanent;
+                Ok(ParserNode::PermanentPassive {
+                    permanent: object::Permanent::SelfReferencing(object::SelfReferencing {
+                        #[cfg(feature = "spanned_tree")]
+                        span: permanent.span().merge(start_span),
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::SpecifiedPermanent { permanent },
+            ] => ParserNode::PermanentActive { permanent } => {
+                #[cfg(not(feature = "spanned_tree"))]
+                let _ = permanent;
+                Ok(ParserNode::PermanentActive {
+                    permanent: object::Permanent::SelfReferencing(object::SelfReferencing {
+                        #[cfg(feature = "spanned_tree")]
+                        span: permanent.span().merge(start_span),
+                    }),
+                })
+            }
         },
         /* "enchanted <specified permanent>" is an attached permanent creature reference */
         ParserRule {

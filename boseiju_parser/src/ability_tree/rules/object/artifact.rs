@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_lexer::terminal;
@@ -211,6 +212,27 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "this <specified artifact>" is the active twin of the rule above: an artifact that names
+         * itself as the subject of a clause, as in "{t}: this artifact deals 1 damage to any
+         * target". See the same rule in `object/land.rs` for why both voices are needed. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::SpecifiedArtifact { artifact },
+            ] => ParserNode::ArtifactActive { artifact } => {
+                #[cfg(not(feature = "spanned_tree"))]
+                let _ = artifact;
+                Ok(ParserNode::ArtifactActive {
+                    artifact: object::Artifact::SelfReferencing(object::SelfReferencing {
+                        #[cfg(feature = "spanned_tree")]
+                        span: artifact.span().merge(start_span),
+                    }),
+                })
+            }
         },
         /* "it" makes a previously mentionned artifact */
         ParserRule {

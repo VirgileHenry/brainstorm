@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_lexer::terminal;
@@ -205,6 +206,31 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "this <specified land>" is the active twin of the rule above: a land that names itself
+         * as the subject of a clause, as in "{t}: this land deals 1 damage to you".
+         *
+         * Every permanent kind needs both voices of its self reference -- the creature and the
+         * enchantment have had both all along -- because the active form is what lifts to an
+         * active permanent and from there to an active card, which is the subject the deed rules
+         * are written against. Without it "this land" could only ever be described, never act. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::SpecifiedLand { land },
+            ] => ParserNode::LandActive { land } => {
+                #[cfg(not(feature = "spanned_tree"))]
+                let _ = land;
+                Ok(ParserNode::LandActive {
+                    land: object::Land::SelfReferencing(object::SelfReferencing {
+                        #[cfg(feature = "spanned_tree")]
+                        span: land.span().merge(start_span),
+                    }),
+                })
+            }
         },
         /* "fortified land" is an attached object land reference */
         ParserRule {
