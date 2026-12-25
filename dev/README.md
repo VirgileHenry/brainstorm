@@ -109,6 +109,9 @@ whenever `cards.jsonl` is newer.
 - `dev/state/history.jsonl`: parsed count and verdict per iteration
 - `git log --stat`
 - new entries in `notes/NOTES.md`, open items in `notes/PROPOSALS.md`
+- `grep -c 'wrote this entry, not the session' dev/notes/NOTES.md`: how many
+  iterations were cut off at the turn ceiling. A run of them means the work is
+  costing more turns than `WORKER_TURNS` allows, not that the agents are lost
 - `dev/state/coverage/`: the snapshots are kept, so `diff` two of them to see
   which categories moved
 - a run of rejections with the same `gate_reason` means the harness is fighting
@@ -142,6 +145,39 @@ one another card actually refers to — is not enforced here. Checking it would
 mean re-running `preprocess` over the corpus (post-`preprocess` entries contain
 `~` and have commas stripped, so a raw corpus grep gives false rejections). It is
 stated in `AGENT.md` and checked by the reviewer instead.
+
+## The handover chain
+
+Every session is handed the previous one's "Next iteration should" paragraph as
+its starting target. `loop.sh` extracts it with an `awk` that takes the **last**
+such block in `NOTES.md`, so the chain only advances when a session writes an
+entry.
+
+`require_notes.sh` makes sure it does — but it is a `Stop` hook, and a session
+killed at the `WORKER_TURNS` ceiling never reaches `Stop`. It writes nothing,
+the last block does not move, and the next session opens on a target that has
+already been worked. In the first 64 iterations that happened 38 times, and the
+runs were long:
+
+```
+iteration 14's handover -> handed to 17 consecutive sessions (15-31)
+iteration 36's handover -> handed to  8 sessions (37-44)
+iteration 62's handover -> handed to  2 sessions (63, 64)
+```
+
+Several of those sessions independently rediscovered the same fix, and the 62-64
+run is what the turn-budget and reviewer changes below were written for.
+
+So the loop now writes a stub entry itself whenever a session ended on
+`error_max_turns` without writing one: the commits it managed to make, the last
+thing it said before it was cut off, and the target it had been given, repeated
+with a warning that it is unverified. The commit is
+`harness: handover stub for iteration <n>, which ran out of turns`.
+
+A stub is a record, not a handover — the session is gone and cannot tell you
+what it learned. Treat a run of them as the signal it is: if several iterations
+in a row end this way, the work in front of the agents costs more turns than
+they are given, and the fix is in `config.sh`, not in the prompt.
 
 ## What survives a rejection
 

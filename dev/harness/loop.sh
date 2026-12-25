@@ -235,6 +235,73 @@ for (( i = start; i < start + MAX_ITERS; i++ )); do
     exit 130
   fi
 
+  # --- The handover always advances, even when the session could not ---------
+  #
+  # require_notes.sh is a Stop hook, and a session that runs out of turns never
+  # reaches Stop: it is killed mid-work, the hook never fires, and it writes no
+  # NOTES entry at all. That was not an edge case. Of the first 64 iterations,
+  # 43 ended on `error_max_turns` and 38 left no entry -- and every one of those
+  # 38 is a max-turns iteration, so the two sets are the same set.
+  #
+  # It matters because `plan` above is the *last* "Next iteration should" block
+  # in NOTES.md. A silent session does not move it, so the next session is
+  # handed the same target again, and the one after that, until some session
+  # finally stops cleanly. Iteration 14's handover went to 17 consecutive
+  # sessions (15 through 31); iteration 36's to 8; iteration 62's to 63 and 64,
+  # which is the run that prompted this. Each of them opened on a target that
+  # had already been worked, and several rediscovered the same fix.
+  #
+  # So write the entry here when the session did not. It is a record, not a
+  # handover -- the session is gone and cannot tell us what it learned -- but it
+  # carries the previous target forward with a warning attached, which is enough
+  # for the chain to keep moving and for you to see in the morning which
+  # iterations were cut off.
+  session_subtype=$(jq -rs 'map(select(.type == "result")) | last | .subtype // empty' \
+    "$S/logs/$i.jsonl" 2>/dev/null || true)
+
+  if [[ $session_subtype == error_max_turns ]] && ! grep -qxF "## Iteration $i" "$NOTES"; then
+    {
+      echo
+      echo "## Iteration $i"
+      echo "- **Ran out of turns. The harness wrote this entry, not the session.**"
+      echo "  It was killed at the $WORKER_TURNS-turn ceiling before it could write its own,"
+      echo "  so nothing below is its judgement: there is no \"tried, didn't work\" and"
+      echo "  no \"learned\" for this iteration, and whatever it was mid-way through is"
+      echo "  not described anywhere."
+      echo "- Commits it managed to make:"
+      if [[ -n $(git log --oneline "$base..HEAD") ]]; then
+        git log --oneline "$base..HEAD" | sed 's/^/  - /'
+      else
+        echo "  - none"
+      fi
+      echo "- The last thing it said before it was cut off:"
+      jq -r 'select(.type == "assistant") | .message.content[]? | select(.type == "text") | .text' \
+        "$S/logs/$i.jsonl" 2>/dev/null | tail -n 3 | cut -c1-300 | sed 's/^/  > /'
+      echo "- Next iteration should: **re-verify the target below before trusting it.**"
+      echo "  Iteration $i ran out of turns without reporting, so what follows is the"
+      echo "  target it was *given*, repeated verbatim. It may be half-done, already"
+      echo "  landed, or no longer the biggest group. Check it against the error lists"
+      echo "  in your prompt and against the tree itself before you start -- and"
+      echo "  remember that a DECISIONS.md entry is not evidence the node exists."
+      if [[ -n $plan ]]; then
+        echo
+        echo "  The target it was given:"
+        echo
+        sed -e 's/^- Next iteration should: */  /' -e 's/^/  /' <<<"$plan"
+      else
+        echo
+        echo "  It was given no target: it opened on the top group of the error lists."
+      fi
+    } >> "$NOTES"
+    git add "$NOTES"
+    git commit -qm "harness: handover stub for iteration $i, which ran out of turns
+
+The session was killed at the turn ceiling before the Stop hook could require
+its NOTES entry, so the harness recorded what it could and repeated the target
+it was given. Without this the next session is handed the same handover again."
+    echo "iteration $i: ran out of turns and wrote no notes; recorded a stub handover"
+  fi
+
   # A session that forgot `git commit` used to be rejected for "uncommitted
   # changes left" and hard-reset away. That is how iterations 1, 2 and 3 each
   # lost a working, debug-verified fix to a bookkeeping slip. Commit the
