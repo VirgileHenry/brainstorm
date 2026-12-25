@@ -3397,3 +3397,48 @@ The user seeds this with the decisions already made.
   blocked." still parse. Corpus for this fix alone: 7721 -> 7806 cards, 25517 -> 25632 abilities,
   frontier 1466637 -> 1470523.
 - Iteration: 76
+
+## D-072 · a permanent naming itself with "this" has both voices
+- Why: the `Deal` group's six shortest examples were all one of "this saga deals 4 damage to any
+  target.", "{t}: this artifact deals 1 damage to any target." and "{t}: add {c}{c}. this land
+  deals 2 damage to you." -- the self-reference, not the damage. "this creature deals 1 damage to
+  you." and "this enchantment deals 2 damage to you." parsed; land, artifact, every enchantment
+  subtype and the bare "permanent" did not, whatever the verb.
+- What was actually missing, and it is not the self-reference: `rules/object/land.rs` and
+  `rules/object/artifact.rs` have built `object::Land::SelfReferencing` /
+  `object::Artifact::SelfReferencing` all along -- but only as a **`LandPassive` / `ArtifactPassive`**.
+  `rules/object/creature/self_referencing.rs` and `rules/object/enchantment.rs` each have *two*
+  rules over the same tokens, one per voice, and the two that work are exactly the two that do.
+  The deed rules take `ParserNode::CardActive` as their subject, and the only path to it is
+  `XActive` -> `PermanentActive` -> `CardActive`: all three lifts already exist, so a
+  self-reference with no active voice can be described but can never act.
+- So the rule is: **every permanent kind's self reference exists in both voices.** Four rules, no
+  tree change, each in the module named after the node it produces -- the active twin of the
+  existing passive rule in `land.rs`, `artifact.rs` and `enchantment.rs` (that last over
+  `SpecifiedEnchantment`, which is how a Saga, an Aura or a Case names itself), plus *both* voices
+  in `permanent.rs`, where the bare noun had neither and "sacrifice this permanent." died on it.
+- Why over `Specified<X>` rather than the card type token: that is what the existing passive rules
+  are keyed on, and it is what carries the subtypes. "this enchantment" already had both voices
+  from the `CardType::Enchantment` rule two rules up; "this saga" needed the specified route.
+- The reverse asymmetry is deliberate and stays: `rules/object/card.rs` gives "this card" the
+  active voice over the **bare noun** only, because a kind that carries a noun of its own reaches
+  an active card through its own family and that derivation keeps the kind-ness a self-referencing
+  card throws away. These four rules are what makes that comment true.
+- Evidence: "this land deals 1 damage to you.", "{t}: add {c}{c}. this land deals 2 damage to
+  you.", "{t}: this artifact deals 1 damage to any target.", "this saga deals 4 damage to any
+  target.", "this permanent deals 2 damage to you.", "sacrifice this permanent.", "destroy this
+  permanent." and "exile this permanent." all parse end to end and none did before; "this creature
+  deals 1 damage to you.", "this enchantment deals 2 damage to you." and "this creature can't
+  block." still parse. Corpus for this fix alone: 7806 -> 7904 cards, 25632 -> 25873 abilities,
+  frontier 1470523 -> 1482549.
+- Iteration: 77
+
+## Note on D-069, D-070 and D-071 · re-implemented in iteration 77
+Iteration 76 was reverted by the gate for a protected-file change, which took its code but not its
+notes: D-069, D-070 and D-071 were left documented and unimplemented. Iteration 77 re-implemented
+all three from those entries. Everything the three entries say still holds, and the corpus deltas
+they quote were reproduced exactly (7670 -> 7806 cards, 25393 -> 25632 abilities, frontier
+1457932 -> 1470523). One detail the entries do not record, found while rewriting them: the two
+rules D-069 rewires in `player_action/generate_continuous_effect.rs` bind the comma's span and
+never use it, so the binding is `_comma_span` -- `rule!` rejects `..`, so a field you do not want
+still has to be named.

@@ -4001,3 +4001,82 @@ What the reviewer said:
   > - Err-safety checked: in every `rule!` the reduction pattern is equal to or broader than the id-side value (`LexerToken(_)` / `EnglishVerb(_)` against a concrete keyed token), so the generated `_ => Err(...)` fallback cannot fire and fail a whole card.
   > - Span discipline is right: every span field and merge is inside `#[cfg(feature = "spanned_tree")]`, `merge` arities match `Span::merge(&self, &Self)`, and the unused `_size_span`/`_be_span` bindings are underscored rather than silenced.
   > - Caveat on my verification: `cargo build` and `dev/harness/check.sh` were refused in this session, so I could not re-run the corpus myself — the build/no-drop checks are the harness's, and the per-fix card/ability deltas in D-067/D-068 are the author's claims, not ones I reproduced. Everything else above is from reading the diff and the surrounding code.
+
+## Iteration 77
+- Fixed: four root causes, four commits. The first three are **re-implementations of iteration
+  76's reverted work**; the fourth is the handover's actual target.
+  1. **D-069 re-done.** "this turn" read forwards is the duration "until end of turn": one
+     one-element rule in `rules/time.rs` over `Token::BackwardDuration(ThisTurn)`, plus the two
+     rules in `rules/player_action/generate_continuous_effect.rs` now consuming
+     `ParserNode::ForwardDuration` instead of the single `ForwardDuration::UntilEndOfTurn` token
+     they were pinned to. "until the end of your next turn" comes free.
+  2. **D-070 re-done.** `StackObjectCantBeStateEffect` for "this spell can't be countered.", the
+     largest single wording in the `Cant` group, reusing the `StackObjectState` the condition "if
+     that spell was countered" tests for. Plus the unreachable `SpellSpecifier::Control`, one lift
+     copied from the land side, which is what makes "spells you control can't be countered." work.
+  3. **D-071 re-done.** `DeedCantHappenEffect { deed: Box<ActiveFormDeed> }` for the active-subject
+     half of the `Cant` group -- "target creature can't block / can't be blocked", 118 abilities.
+     No new participant node: `Deed<F>` is already generic over the quantifier form.
+  4. **D-072, the handover's target: a permanent naming itself with "this" has both voices.** Not
+     a missing self-reference and not a missing lift -- a missing *voice*. `land.rs` and
+     `artifact.rs` have built `Land::SelfReferencing` all along, but only as `LandPassive`;
+     `creature/self_referencing.rs` and `enchantment.rs` each have two rules over the same tokens,
+     one per voice, and the two nouns that worked are exactly the two with both. Four rules: the
+     active twin in `land.rs`, `artifact.rs` and `enchantment.rs` (that last over
+     `SpecifiedEnchantment`, which is how "this saga" names itself), plus *both* voices in
+     `permanent.rs`, where the bare noun had neither. No tree change.
+- Tried, didn't work: nothing was reverted. I did not re-derive the three restored fixes from the
+  corpus -- DECISIONS.md D-069/070/071 describe them precisely enough to rewrite from, and
+  `check.sh` reproduced their quoted deltas to the card, which is the check that they were
+  restored faithfully rather than approximately.
+- Learned about the codebase:
+  - **A reverted iteration leaves its DECISIONS entries behind, and they are a buildable spec.**
+    Re-implementing D-069/070/071 from prose took about a third of this session and returned
+    +136 cards. Before taking a fresh target, check whether the last rejection took code whose
+    *design* survived -- `grep` for the node the entry names; if nothing builds it, it is gone.
+  - **When a construction works for one noun and not its sibling, diff the rule *count*, not the
+    rule.** `land.rs` and `enchantment.rs` both contain a visibly correct self-referencing rule.
+    The difference is that enchantment has it twice, once per voice, forty lines apart. A grep for
+    `SelfReferencing` shows five hits and hides the asymmetry completely; `grep -n "merged:
+    ParserNode::"` next to it is what shows it.
+  - **The expectation list names the node, and its absence is the signal.** `cargo run --bin debug`
+    on "this land deals 1 damage to you." prints `LandActive, requiring "QuantifierActive", "That",
+    "It" or 2 others` against `CreatureActive, requiring "QuantifierActive", "That", "This" or 5
+    others`. `This` is in one list and not the other. That one line is the whole diagnosis, and it
+    took one command.
+  - `rule!` rejects `..`, so a pattern field you do not want still has to be named: `_comma_span`,
+    `_be_span`. And a node field bound only for its span (`ParserNode::SpecifiedLand { land }`) is
+    unused in the feature-off build, which wants `#[cfg(not(feature = "spanned_tree"))] let _ =
+    land;` in the reduction body. Four of this session's new rules need that line.
+  - `dev/harness/rule_registration.sh` cannot be run directly -- the path guard refuses any command
+    naming a `dev/harness/` file other than `check.sh`, which runs it for you as its third step.
+- Corpus, against the baseline this session started from: **7670 -> 7904 cards (+234), 25393 ->
+  25873 abilities (+480), frontier 1457932 -> 1482549 (+24617)**. Of that, +136/+239 is the
+  restored iteration-76 work and **+98 cards / +241 abilities** is D-072. Both feature
+  configurations build; rule registration ok.
+- Next iteration should: **"<active creature> can't attack" and the rest of `DeedCantHappenEffect`,
+  then `Become`.**
+  - `rules/continuous_effect_kind/modify_rules_effects/deed_cant_happen.rs` now exists with two
+    rules, `Blocks` and `BecomesBlocked`, and it is the cheapest file in the tree to extend: every
+    further "can't" is one `rule!` over a deed the vocabulary already has, no tree change, no new
+    node. The ones D-071 deliberately left out, in order: **"can't attack"** (`Deed::Attack` with
+    an active quantifier -- the old passive rule at `modify_rules_effects.rs:62` is the model, and
+    note `CreatureAttack<Q>` has no attacked player, so "can't attack you" needs the player
+    participant and is a separate job); **"can't block <creature>"** and **"can't be blocked except
+    by <creature>"**, one rule each on `Blocks::blocked_creature` / `BecomesBlocked::
+    blocking_creature`, both of which are already `Option`s waiting to be filled. Run
+    `cargo run --release --bin debug_many -- --group Cant 25` first and count the wordings: after
+    D-069/070/071 the group was 433 abilities and three quarters of it was block-shaped, so what
+    is left now is worth measuring before picking.
+  - **Then `Become` (378 abilities), which this session brushed against and left.** "{0}: this
+    permanent becomes an enchantment." parses its subject now and dies at `@20` on `Become`; so do
+    "{t}: target land becomes a swamp until end of turn.", "{t}: target land becomes a forest until
+    end of turn.", "{u}: target creature becomes blue until end of turn." and "{3}, {t}: target
+    creature becomes prepared." Four of the group's six shortest examples are
+    `<active permanent> becomes <X> <duration>` where X is a card type, a land subtype, a colour or
+    a creature state -- and the duration half of that now works (D-069), so the rule needed is the
+    becomes-clause alone. Check first whether `object_mods/` already has a node for "becomes a
+    swamp" (a land gaining a subtype is a type-changing effect, CR 205.1b/305.7) before adding one:
+    the `characteristic_defining.rs` family is next door and may already carry it.
+  - Do **not** re-take "this land / this artifact": it is done, and so is "this saga" and "this
+    permanent". The `Deal` group's shortest examples will be different next session.
