@@ -293,6 +293,7 @@ pub enum NodeKind {
     RemoveLoyalty,
     SagaChapterAbility,
     SagaChapters,
+    PredefinedToken,
 }
 
 #[derive(idris_derive::Idris)]

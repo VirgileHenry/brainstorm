@@ -31,8 +31,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     number: Default::default(),
                 }
                 .id(),
-                ParserNode::TokenDefinition {
-                    token: Default::default(),
+                ParserNode::CreatedTokenKind {
+                    kind: Default::default(),
                 }
                 .id(),
             ]),
@@ -52,19 +52,19 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         tense: boseiju_lexer::Tense::BaseForm,
                     })),
                     ParserNode::Number { number },
-                    ParserNode::TokenDefinition { token },
+                    ParserNode::CreatedTokenKind { kind },
                 ] => Ok(ParserNode::DeedCreateTokenActive {
                     deed: boseiju_tree::ability_tree::deed::create_token::CreateToken {
                         player: player.clone(),
                         tokens: std::iter::once(boseiju_tree::ability_tree::deed::create_token::TokenCreation {
                             amount: number.clone(),
-                            token: boseiju_tree::ability_tree::deed::create_token::CreatedTokenKind::NewToken(token.clone()),
+                            token: kind.clone(),
                             #[cfg(feature = "spanned_tree")]
-                            span: number.span().merge(&token.span()),
+                            span: number.span().merge(&kind.span()),
                         })
                         .collect(),
                         #[cfg(feature = "spanned_tree")]
-                        span: player.span().merge(&token.span()),
+                        span: player.span().merge(&kind.span()),
                     },
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
@@ -91,8 +91,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     number: Default::default(),
                 }
                 .id(),
-                ParserNode::TokenDefinition {
-                    token: Default::default(),
+                ParserNode::CreatedTokenKind {
+                    kind: Default::default(),
                 }
                 .id(),
             ]),
@@ -112,19 +112,19 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         tense: boseiju_lexer::Tense::BaseForm,
                     })),
                     ParserNode::Number { number },
-                    ParserNode::TokenDefinition { token },
+                    ParserNode::CreatedTokenKind { kind },
                 ] => Ok(ParserNode::DeedCreateTokenPassive {
                     deed: boseiju_tree::ability_tree::deed::create_token::CreateToken {
                         player: player.clone(),
                         tokens: std::iter::once(boseiju_tree::ability_tree::deed::create_token::TokenCreation {
                             amount: number.clone(),
-                            token: boseiju_tree::ability_tree::deed::create_token::CreatedTokenKind::NewToken(token.clone()),
+                            token: kind.clone(),
                             #[cfg(feature = "spanned_tree")]
-                            span: number.span().merge(&token.span()),
+                            span: number.span().merge(&kind.span()),
                         })
                         .collect(),
                         #[cfg(feature = "spanned_tree")]
-                        span: player.span().merge(&token.span()),
+                        span: player.span().merge(&kind.span()),
                     },
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
@@ -147,8 +147,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     number: Default::default(),
                 }
                 .id(),
-                ParserNode::TokenDefinition {
-                    token: Default::default(),
+                ParserNode::CreatedTokenKind {
+                    kind: Default::default(),
                 }
                 .id(),
             ]),
@@ -168,7 +168,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         tense: boseiju_lexer::Tense::BaseForm,
                     })),
                     ParserNode::Number { number },
-                    ParserNode::TokenDefinition { token },
+                    ParserNode::CreatedTokenKind { kind },
                 ] => Ok(ParserNode::DeedCreateTokenActive {
                     deed: boseiju_tree::ability_tree::deed::create_token::CreateToken {
                         player: boseiju_tree::ability_tree::player::PlayerReference::You(
@@ -179,13 +179,13 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         ),
                         tokens: std::iter::once(boseiju_tree::ability_tree::deed::create_token::TokenCreation {
                             amount: number.clone(),
-                            token: boseiju_tree::ability_tree::deed::create_token::CreatedTokenKind::NewToken(token.clone()),
+                            token: kind.clone(),
                             #[cfg(feature = "spanned_tree")]
-                            span: number.span().merge(&token.span()),
+                            span: number.span().merge(&kind.span()),
                         })
                         .collect(),
                         #[cfg(feature = "spanned_tree")]
-                        span: token.span().merge(create_span),
+                        span: kind.span().merge(create_span),
                     },
                 }),
                 _ => Err("Provided tokens do not match rule definition"),

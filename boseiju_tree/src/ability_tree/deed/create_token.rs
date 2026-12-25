@@ -152,10 +152,30 @@ impl boseiju_span::Spanned for TokenCreation {
 #[node(tag = "token kind", label = "token kind:", kind = ReplacedTokenKind)]
 pub enum CreatedTokenKind {
     NewToken(crate::card::layout::TokenLayout),
+    PredefinedToken(PredefinedToken),
 }
 
 impl Default for CreatedTokenKind {
     fn default() -> Self {
         Self::NewToken(Default::default())
     }
+}
+
+/// A predefined token, named by its subtype alone: "create a Treasure token",
+/// "create three Food tokens", "create a Clue token".
+///
+/// From the comprehensive rules [CR 111.10]: a predefined token has its name,
+/// types and abilities defined by the rules, not by the effect that creates it.
+/// So the text spells out neither a power and toughness nor a colour nor an
+/// ability, and there is no layout to rebuild from it: the subtype *is* the
+/// whole description.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "token kind", label = "predefined token")]
+pub struct PredefinedToken {
+    #[node(label = "subtype")]
+    pub subtype: boseiju_lexer::terminal::ArtifactSubtype,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
 }
