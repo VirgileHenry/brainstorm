@@ -10,6 +10,8 @@
       "Bash(cargo fmt:*)",
       "Bash(cargo tree:*)",
       "Bash(cargo run --bin debug:*)",
+      "Bash(cargo run --release --bin debug:*)",
+      "Bash(cargo run --release --bin debug_many:*)",
       "Bash(git status:*)",
       "Bash(git diff:*)",
       "Bash(git log:*)",

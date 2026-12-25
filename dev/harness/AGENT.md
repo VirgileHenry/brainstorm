@@ -144,9 +144,22 @@ configurations compile.
 ## How to investigate
 
 ```sh
-# One card through preprocess + lex + parse, printing the preprocessed text,
-# the tokens and the tree:
+# One card in full: the preprocessed text, the tokens and the tree.
 cargo run --bin debug -- "Llanowar Elves" "{T}: Add {G}."
+
+# Many cards, one line of verdict each. Use this to check a rule, not a loop of
+# the command above -- pairs are "<name>" "<text>", as many as you like:
+cargo run --release --bin debug_many -- \
+  "Glare of Heresy" "Exile target white permanent." \
+  "Celestial Purge" "Exile target black or red permanent."
+
+# The shortest real cards failing on a group, straight from the corpus. This is
+# the first thing to run on a group from the node list below:
+cargo run --release --bin debug_many -- --group Dot 15
+
+# More than a handful, or text with tabs/quotes you would rather not escape
+# twice: one "<name><TAB><oracle text>" per line, "\n" for a line break.
+cargo run --release --bin debug_many -- --file /tmp/cards.tsv --failing
 
 # Does it compile (feature-on, because of boseiju_wasm):
 cargo build
@@ -157,16 +170,32 @@ cargo build -p boseiju_parser -p boseiju_lexer -p boseiju_tree
 
 `cargo run --bin debug` with no arguments falls back to a built-in example.
 
+`debug_many` reports each card as `ok`, `lex @<char> "<words>"`,
+`parse @<char> <TokenName>`, `rule <message>` or `table`. The
+`parse @<char> <TokenName>` form is the same attribution the node list below
+groups by, so a card listed under a group there reads the same way here.
+
+**Use `--group` before you read the examples in the node list.** The list prints
+the first five cards it happened to see in a group, and for a big group those are
+usually four-ability cards that need ten rules between them. `--group` gives you
+the *shortest* cards failing on the same token, which are the ones a single rule
+can fix, and it is how you tell what a group actually is: `Dot` at 468 cards is
+not about periods, it is "exile target white permanent." and "{2}: untap target
+artifact creature." — deeds with no rule, where the parse ran to the end of the
+ability and had nothing to close it with.
+
+Run `debug_many` with `--release`. `--group` and `--file` over a long list are
+corpus-scale work and the debug profile makes them minutes instead of seconds.
+
 Your shell is allow-listed: `cargo build`, `cargo check`, `cargo fmt`,
-`cargo run --bin debug`, `git` (status/diff/log/show/add/commit/checkout), and
-the usual read-only tools (`ls`, `cat`, `head`, `tail`, `wc`, `sed -n`, `grep`,
+`cargo run --bin debug`, `cargo run --release --bin debug_many`, `git`
+(status/diff/log/show/add/commit/checkout), and the usual read-only tools (`ls`, `cat`, `head`, `tail`, `wc`, `sed -n`, `grep`,
 `rg`, `find`). Anything else is refused — that is the harness, not a mistake, so
 do not retry it a different way. If you genuinely need a command that is not
 there, note it in `dev/notes/PROPOSALS.md` and work around it.
 
-Do not run the full corpus yourself: it is a ~20s pass over 30k cards for each
-binary, and the harness runs it for you after you stop. The two lists at the end
-of this prompt are that run's output.
+The two lists at the end of this prompt are the output of a corpus run made
+before your session started. The harness makes another after you stop.
 
 ## The two kinds of fix
 

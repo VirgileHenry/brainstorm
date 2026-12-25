@@ -25,6 +25,10 @@ name = "card_coverage"
 path = "bin/card_coverage.rs"
 
 [[bin]]
+name = "debug_many"
+path = "bin/debug_many.rs"
+
+[[bin]]
 name = "export_for_urza"
 path = "bin/export_for_urza.rs"
 
