@@ -2491,3 +2491,44 @@ The user seeds this with the decisions already made.
   one too, so unblocking the loyalty line leaves most of them failing on the
   next thing. Both feature configurations build.
 - Iteration: 65
+
+## D-048 · a saga chapter line is an ability of its own
+- Why: `SagaChapterNumber` (467 abilities) was the biggest single *construction*
+  left in the node list once the loyalty groups cleared, and every ability in it
+  fails at character 0 on the same shape: chapter numbers, a long dash, an
+  effect. The chapter number lexed already; nothing consumed it.
+  CR 714.2b makes a chapter ability a triggered ability that fires when lore
+  counters reach that chapter, so it is not a `WrittenAbility` variant: it is
+  one of the ways a line of a card *is written*, exactly like the ability word
+  form ("landfall — ..."), which `Ability` already models as its own variant
+  over a `WrittenAbility` child. `Ability::SagaChapter` sits beside it and the
+  rule mirrors `rules/ability.rs`'s ability-word rule token for token.
+  The effect is a `WrittenAbility` rather than a `SpellAbility` because the
+  corpus writes static chapters too: "iv — historic spells you cast this turn
+  cost {2} less to cast."
+- What: `SagaChapterAbility { chapters: SagaChapters, ability: WrittenAbility }`
+  in `boseiju_tree/src/ability_tree/ability/saga_chapter.rs`, with
+  `SagaChapters` a list of the lexer's `SagaChapterNumber` tokens (which is
+  already a `Node` carrying its chapter as `AbTreeNodeData::Numeric`). Two
+  `NodeKind` variants appended last.
+  `SagaChapters` is **hand-written, deliberately**: a repeated child is the one
+  node shape `#[derive(Node)]` cannot express, because a `HeapArrayVec` is not
+  itself a `Node` and the derive makes one child per field. It is
+  `ImperativeList` again, for the same reason, so that is what it copies --
+  including the `try_push` guard in the joining rule, so a list longer than
+  `MAX_CHILDREN_PER_NODE` is a rule that does not apply rather than a panic.
+  `SagaChapterAbility` on top of it is derived.
+  Several chapters on one line are joined with bare commas ("i, ii, iii — mill
+  three cards."), which is a left recursive rule on `SagaChapters`, not a
+  separate shape per arity.
+- Evidence: `I — Destroy target creature.` / `II — Mill three cards.` /
+  `III — Draw a card.` parses as a whole card, and `I, II — Draw a card.` and
+  `I, II, III, IV — Draw a card.` parse with the chapters flat under one
+  ability. None did before.
+  Over the corpus: **22892 -> 22994 abilities (+102), frontier 1324357 ->
+  1331797 (+7440)**, no card gained and none lost. That is the expected shape:
+  a saga carries three or four chapters and a card needs all of them, so the
+  chapters whose effect does not parse yet (`scry`, `investigate`, `recruit`,
+  `surveil` and the other keyword actions with no deed rule) hold their cards
+  back. Both feature configurations build.
+- Iteration: 65
