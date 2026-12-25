@@ -3,6 +3,7 @@ mod passive_deeds;
 
 mod add_mana;
 mod attack;
+mod blocks;
 mod cast;
 mod counter;
 mod create_token;
@@ -32,6 +33,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         /* deeds constructions */
         add_mana::rules().collect::<Vec<_>>(),
         attack::rules().collect::<Vec<_>>(),
+        blocks::rules().collect::<Vec<_>>(),
         cast::rules().collect::<Vec<_>>(),
         counter::rules().collect::<Vec<_>>(),
         create_token::rules().collect::<Vec<_>>(),

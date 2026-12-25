@@ -42,6 +42,24 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<blocks passive>" is a passive deed */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedBlocksPassive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::DeedPassiveForm {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedBlocksPassive { deed }] => Ok(ParserNode::DeedPassiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::Blocks(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<passive cast deed>" is an passive deed */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedCastPassive {

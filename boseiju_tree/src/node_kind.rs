@@ -304,6 +304,7 @@ pub enum DeedNodeKind {
     LookAt,
     Counter,
     Mill,
+    Blocks,
 }
 
 #[derive(idris_derive::Idris)]

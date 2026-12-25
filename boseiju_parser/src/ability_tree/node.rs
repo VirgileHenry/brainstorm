@@ -85,6 +85,8 @@ pub enum ParserNode {
     DeedAddManaPassive { deed: deed::add_mana::AddManaPassive },
     DeedAttackActive { deed: deed::attack::AttackActive },
     DeedAttackPassive { deed: deed::attack::AttackPassive },
+    DeedBlocksActive { deed: deed::blocks::BlocksActive },
+    DeedBlocksPassive { deed: deed::blocks::BlocksPassive },
     DeedCastActive { deed: deed::cast::CastActive },
     DeedCastPassive { deed: deed::cast::CastPassive },
     DeedCounterActive { deed: deed::counter::CounterActive },

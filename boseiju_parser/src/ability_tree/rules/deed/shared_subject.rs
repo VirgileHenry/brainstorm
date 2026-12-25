@@ -108,6 +108,41 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "blocks" alone is a blocks deed of the subject shared with the deed it is
+         * enumerated with, as in "when this creature attacks or blocks" */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::Blocks {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::DeedPassiveFormSharedSubject {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::Blocks {
+                        #[cfg(feature = "spanned_tree")]
+                            span: blocks_span,
+                    })),
+                ] => Ok(ParserNode::DeedPassiveFormSharedSubject {
+                    deed: deed::Deed::Blocks(deed::blocks::Blocks {
+                        creature: object::Creature::PreviouslyMentionned(object::PreviouslyMentionned {
+                            #[cfg(feature = "spanned_tree")]
+                            span: blocks_span.empty_at_start(),
+                        }),
+                        blocked_creature: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: *blocks_span,
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "is turned face up" alone is a turn face up deed of the subject shared with
          * the deed it is enumerated with, as in "whenever ~ enters or is turned face up" */
         ParserRule {

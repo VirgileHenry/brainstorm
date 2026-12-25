@@ -1559,3 +1559,53 @@ The user seeds this with the decisions already made.
   "Exile ~.", "~ has first strike.", "Whenever ~ attacks, draw a card." and
   "Draw two cards." all still parse. Both feature configurations build.
 - Iteration: 49
+
+## D-030 · the `Blocks` deed, built as the mirror of `Attack`
+- Why: `` `Blocks` `` was 279 cards and every one of them died on its first
+  `CardActions::Blocks` token in a trigger: "whenever this creature blocks",
+  "whenever a creature blocks a black or red creature", "when this creature attacks
+  or blocks". The token has always lexed; what was missing is a deed.
+  The trap on the way in is that `rules/event/creature_performs_action/creature_blocks_action.rs`
+  already contains a "<passive creature> blocks" rule, and it even fills a
+  `blocked_creature` field. It is **dead code**: `rules/event.rs` declares no
+  `mod creature_performs_action;`, and the `event::Event` it builds
+  (`Event::CreaturePerformsAction`) is a variant of an enum that no longer exists —
+  `Event` is now a struct with a single `deed` child. So the whole `rules/event/`
+  subtree is the same trap as `rules/keyword_action/**` and
+  `rules/continuous_effect_kind/object_gains_abilities_rules/`: the only live route
+  from a verb to a trigger is `<deed> → DeedPassiveForm → Event`.
+  Built on the `Attack` model, which is blocking's near twin:
+  - new tree node `deed::blocks::Blocks<Q> { creature, blocked_creature }`, with
+    its `Deed::Blocks` and `DeedNodeKind::Blocks` entries appended last;
+  - four rules in `rules/deed/blocks.rs`, the intransitive "<creature> blocks" and
+    the transitive "<creature> blocks <passive creature>", each in both forms, plus
+    the two lifting rules in `deed/active_deeds.rs` and `deed/passive_deeds.rs`;
+  - a bare "blocks" rule in `deed/shared_subject.rs`, so that the second verb of
+    "when this creature attacks or blocks" gets the anaphoric subject the same way
+    the bare "attacks" of "whenever ~ enters or attacks" already does.
+  Two shape decisions. `Blocks` is a plain struct, not an enum like `Attack`: only
+  a creature ever blocks, so there is no player branch to mirror, and the thing
+  `Attack` splits on does not exist here. And `blocked_creature` is a
+  `PassiveCreature` regardless of the form of the blocker, because the attacker
+  that is blocked is only ever described, never acted upon — the same reason
+  `PlayerAttack::attack_with` is passive in both forms.
+  The active form has no wording in the corpus that reaches it — "blocks" is never
+  an imperative — but it is declared anyway, because a deed generic over the
+  quantifier needs both instantiations and every other deed family declares both.
+  It costs nothing: probed, it introduces no ambiguity, since "this creature"
+  reduces to both forms but only the passive one can feed a trigger.
+- Evidence: "Whenever this creature blocks, draw a card.",
+  "Whenever this creature blocks a creature, draw a card.",
+  "When this creature attacks or blocks, draw a card.",
+  "Whenever ~ attacks or blocks, draw a card." and
+  "Whenever a creature blocks a black or red creature, draw a card." all parse and
+  did not before, each as a single derivation. No regression on the wordings that
+  already consumed the same token through other grammars: "This creature can't
+  block.", "~ can't block." and "This creature can't be blocked." all still parse,
+  as do "Whenever this creature attacks, draw a card.",
+  "Whenever ~ enters or attacks, draw a card." and "Draw two cards.".
+  Both feature configurations build.
+  Not covered, and deliberately: the passive voice "becomes blocked (by <object>)"
+  still dies on `Become`, which is a `Become`-grammar question and not a blocking
+  one.
+- Iteration: 49

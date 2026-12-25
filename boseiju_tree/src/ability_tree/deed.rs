@@ -2,6 +2,7 @@ pub mod form;
 
 pub mod add_mana;
 pub mod attack;
+pub mod blocks;
 pub mod cast;
 pub mod counter;
 pub mod create_token;
@@ -67,6 +68,7 @@ where
     LookAt(look_at::LookAt<F::Quantifier>),
     Counter(counter::Counter<F::Quantifier>),
     Mill(mill::Mill<F::Quantifier>),
+    Blocks(blocks::Blocks<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -105,6 +107,7 @@ where
             Self::LookAt(child) => children.push(child as &dyn Node),
             Self::Counter(child) => children.push(child as &dyn Node),
             Self::Mill(child) => children.push(child as &dyn Node),
+            Self::Blocks(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -139,6 +142,7 @@ where
             Self::LookAt(child) => child.display(out)?,
             Self::Counter(child) => child.display(out)?,
             Self::Mill(child) => child.display(out)?,
+            Self::Blocks(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -181,6 +185,7 @@ where
             Self::LookAt(child) => child.span(),
             Self::Counter(child) => child.span(),
             Self::Mill(child) => child.span(),
+            Self::Blocks(child) => child.span(),
         }
     }
 }
