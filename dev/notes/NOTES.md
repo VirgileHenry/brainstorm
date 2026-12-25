@@ -1657,3 +1657,88 @@ its own entry is above.
   rules in `deed/draw.rs` already accept the subject form and only the "have"
   wrapper is missing — if so it is one rule per deed family at worst and a single
   rule over `DeedActiveForm` at best.
+
+## Iteration 50
+- Fixed: one root cause, one commit. **Blocking had no passive voice**
+  (`` `Become` ``, 286 cards, and the tail of `` `Blocks` ``). D-030 built the
+  active "<creature> blocks (<creature>)" last iteration and left "becomes
+  blocked" on the table; every "whenever ~ becomes blocked", "whenever ~ becomes
+  blocked by a creature" and "whenever ~ blocks or becomes blocked (by …)" died
+  on the `Become` token. Added `deed::becomes_blocked::BecomesBlocked<Q> {
+  creature, blocking_creature }` as the mirror of `Blocks`, with
+  `rules/deed/becomes_blocked.rs` (subject-bearing, with and without "by
+  <passive creature>", both quantifier forms, both tenses), the two lifting
+  rules, and two subjectless rules in `deed/shared_subject.rs` for the second
+  alternative of "blocks or becomes blocked" (85 printings on its own). Six
+  wordings that failed now parse; the two real cards from the `Become` list now
+  consume the whole trigger and die inside the *effect* instead. See **D-031**.
+- Tried, didn't work:
+  - The handover's plan — "it is a third and fourth rule in `rules/deed/blocks.rs`
+    and not a variant of the two", keeping `Blocks`'s field meanings and letting
+    "by <creature>" fill `creature` — **cannot be written**. `Blocks` makes
+    `blocked_creature` the `Option` and therefore `creature` mandatory, and the
+    corpus writes the bare "becomes blocked" 168 times against 61 with a "by"
+    (`grep -o "becomes blocked[^,.]*" | sort | uniq -c`), so the blocker is
+    exactly the participant that is usually absent. Each voice makes a *different*
+    participant mandatory, so they are two nodes, not one. Making
+    `Blocks::creature` optional would be subtractive.
+  - `recruit.` (10 cards) and `storied` (9 cards), the top two missing tokens,
+    are **not fixable in the editable crates**: grepping the read-only vocabulary
+    crate for "Storied" or "Recruit" returns nothing, and the lexer's
+    `KeywordAction` / `KeywordAbility` families are typed by it. They are new-set
+    keywords the vocabulary crate has not caught up with. Do not spend an
+    iteration on them, and do not smuggle them into another token family to make
+    the count move.
+- Learned about the codebase:
+  - **Do not run `cargo fmt`.** The checked-in code is *not* what this repo's
+    rustfmt config produces: a bare `cargo fmt` rewrote `ability_tree/node.rs`
+    from one-line enum variants to one-field-per-line (594 lines of churn) and
+    touched eight unrelated files in `boseiju_tree`/`boseiju_parser`, turning a
+    44-line diff into a 679-line one. It also fails outright, because it tries to
+    write to the read-only vocabulary crate. Match the surrounding style by hand.
+    If you ran it anyway, `git diff --name-only` then `git checkout --` the files
+    you did not mean to touch — and note that `git checkout` aborts *entirely* on
+    a bad pathspec, so take the paths from `--name-only`, not from the elided
+    ones in `--stat`.
+  - **The harness's path guard reads the whole command string, not just its
+    targets.** A `cat >> dev/notes/NOTES.md` heredoc was refused because the
+    *prose inside it* named a read-only crate's path. Write notes with the Edit
+    tool, or keep protected paths out of the text you pipe through the shell.
+  - The `Dot` group's errors are mostly *not* about the dot. "This creature deals
+    1 damage to that creature." reports `Unexpected token: "Dot"` at the final
+    period: the real gap is upstream, the statement simply never reduced. So a
+    `Dot` error means "the sentence before it did not finish", and each one has
+    its own cause; the group is not one fix.
+- Next iteration should: take **"deals <n> damage to that creature"** — 95
+  printings of that exact phrase, and it is the gap that both `Become` example
+  cards now sit on after this iteration ("Whenever this creature blocks or
+  becomes blocked by a creature, this creature deals 1 damage to that creature."
+  reports `Dot` at the final period; so does the bare "This creature deals 1
+  damage to that creature."). Probed and narrowed: "Destroy that creature."
+  parses, so `Creature::That` reduces to a perfectly good `CreatureActive`;
+  "This creature deals 1 damage to target creature." parses, so the damage
+  grammar is fine. What is missing is only the *receiver*:
+  `DamageReceiverReference` is `{ quantifier, kind }` with
+  `DamageReceiverKind::Creature` holding a `SpecifiedCreature`, and the anaphoric
+  "that creature" has neither a quantifier nor a specified creature, so it has no
+  derivation. This is the same wall as **P-003** (still open, read it first), and
+  the same additive workaround applies that **D-008** already took for the player
+  branch: a `DamageReceiver::Creature(...)` variant alongside the existing
+  `Reference` one. **The trap**: unlike the player branch, "target creature"
+  *already* reaches a receiver through the kind path, so a rule over a whole
+  `CreatureActive` would give it a second derivation of the same node over the
+  same span — silently, since only the top-level `AbilityTree` completion is
+  ambiguity-checked (iteration 49's learning, and the reason for D-029). So write
+  the rule over the anaphoric form only, the way `rules/object/card.rs` was
+  narrowed in D-029, and check which derivation you get rather than only whether
+  it parses.
+  **After that**, the causative **"you may have <object> <verb>"** is still
+  untouched (322 printings; `` `Have` ``, 467 cards). Probed this iteration: both
+  "Have target player draw a card." and "You may have target player draw a card."
+  die *on the `Have` token itself*, and `rules/deed/draw.rs` has no rule for
+  "<player active> <base-form verb>" either — the base-form rules there all
+  assume the implicit "you" and the explicit-subject rules are all third person.
+  So the handover's hope was wrong: it is **two** gaps, not one — the
+  bare-infinitive inner clause per deed family, then the "have" wrapper over it.
+  Budget a whole iteration, and start by adding the inner clause for one family
+  (draw) to confirm the shape before repeating it.
