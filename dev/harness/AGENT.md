@@ -24,8 +24,20 @@ mtg_cardbase::Card          scryfall JSON, one card per line of
       │ boseiju_parser::parse_ability_tree(&[Token]) -> Result<AbilityTree, ParserError>
       │   Earley parser over the rule set
       ▼
-  boseiju_tree::AbilityTree
+  boseiju_tree::AbilityTree    one or more Ability nodes
 ```
+
+`parse_ability_tree` takes a card's **whole** text, all its abilities at once,
+and returns `Ok` only if every one of them parses. That is worth holding onto:
+a card is not the unit of work. 29866 cards with Oracle text carry 53491
+newline-separated abilities between them, 42% of those abilities parse today
+against 18% of whole cards, and a card with nine working abilities and one gap
+fails exactly like a card with ten gaps.
+
+Everything the harness shows you is therefore counted **per ability** — the node
+list below, `debug_many`, and the `abilities parsed` line in `check.sh`. The
+card count is still the goal and still the gate's ratchet, but it is not the
+number that tells you whether your rule worked.
 
 ### Crates you may edit
 

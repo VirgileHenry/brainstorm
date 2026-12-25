@@ -17,6 +17,14 @@ mtg_data = { workspace = true }
 rayon = "1.10"
 serde_json = { workspace = true }
 
+[lib]
+name = "boseiju_bin"
+path = "src/lib.rs"
+
+[[bin]]
+name = "ability_count"
+path = "bin/ability_count.rs"
+
 [[bin]]
 name = "card_count"
 path = "bin/card_count.rs"

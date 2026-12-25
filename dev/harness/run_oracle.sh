@@ -17,8 +17,17 @@
 #   asking the agent to ignore what the harness just told it.
 #
 # - dev/state/missing_nodes.txt: the top 20 nodes that no rule could parse,
-#   ordered by how many cards each one blocks. These are cards that lexed fine
-#   and then had no rule to merge the tokens.
+#   ordered by how many *abilities* each one blocks, with the shortest examples
+#   of each. These are abilities that lexed fine and then had no rule to merge
+#   the tokens.
+#
+#   Per ability, not per card. parse_ability_tree takes a card's whole text at
+#   once, so a card was attributed to whichever token its hardest ability died
+#   on -- which is how the top twenty came to be Be, Dot, Comma, Card, And, Of:
+#   punctuation and copulas, 675 groups with flat counts, nothing to act on.
+#   Counted per ability the same corpus reports Colons (585: planeswalker
+#   loyalty abilities, "discard a card: add {B}") and SagaChapterNumber (467:
+#   "ii — scry 2"), neither of which was visible before.
 #
 # - dev/state/coverage/coverage_<timestamp>.txt: the markdown coverage table.
 #   Not cleaned up between iterations, so the progression stays visible.

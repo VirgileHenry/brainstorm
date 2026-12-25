@@ -33,66 +33,48 @@
 //! `parse @<char> <TokenName>` is the same attribution `most_required_nodes`
 //! groups by, so a card listed under a group there reads the same here.
 
+use boseiju_bin::Outcome;
 use rayon::prelude::*;
 
 const DEFAULT_GROUP_CARDS: usize = 20;
 
-/// How far one card got, in the terms the error lists use.
-enum Outcome {
-    Parsed,
-    /// The lexer matched nothing at this character, for this run of words.
-    NoToken { at: usize, words: String },
-    /// No rule covers the token at this character. `token` is the group name.
-    NoRule { at: usize, token: &'static str },
-    /// A rule matched and its reduction returned Err, which fails the whole card.
-    ReductionFailed { message: &'static str },
-    /// Ambiguous completions, or a table the parser could not read.
-    BadTable,
+/// Every ability of one card, each with its own verdict.
+///
+/// Per ability because the error lists are counted per ability, and a session
+/// comparing the two needs them to agree. It is also the more useful answer:
+/// `parse_ability_tree` takes a card's whole text at once, so a card with four
+/// abilities reports one failure and says nothing about the other three, and
+/// "this card still fails" is not the same information as "this card's third
+/// ability still fails".
+struct CardReport {
+    name: String,
+    /// The whole card, as the gate and `card_count` judge it.
+    whole: Outcome,
+    /// One per ability, in order: its preprocessed text and its verdict.
+    abilities: Vec<(String, Outcome)>,
 }
 
-impl Outcome {
-    fn of(card_name: &str, oracle_text: &str) -> (Self, String) {
-        let preprocessed = boseiju_lexer::preprocess(card_name, oracle_text);
+impl CardReport {
+    fn of(name: &str, oracle_text: &str) -> Self {
+        let preprocessed = boseiju_lexer::preprocess(name, oracle_text);
+        let abilities = boseiju_bin::abilities(&preprocessed)
+            .into_iter()
+            .map(|ability| {
+                let outcome = Outcome::of_preprocessed(&ability.text);
+                (ability.text, outcome)
+            })
+            .collect();
 
-        let tokens = match boseiju_lexer::lex(&preprocessed) {
-            Ok(tokens) => tokens,
-            Err(boseiju_lexer::LexerError::NoTokenMatch { start, tokens, .. }) => {
-                return (Self::NoToken { at: start, words: tokens }, preprocessed);
-            }
-        };
-
-        let outcome = match boseiju_parser::parse_ability_tree(&tokens) {
-            Ok(_) => Self::Parsed,
-            Err(boseiju_parser::ParserError::UnexpectedToken { found, .. }) => Self::NoRule {
-                at: found.position,
-                token: found.name,
-            },
-            Err(boseiju_parser::ParserError::FailedToApplyRule { merge_error, .. }) => {
-                Self::ReductionFailed { message: merge_error }
-            }
-            Err(boseiju_parser::ParserError::InvalidEarleyTable) => Self::BadTable,
-            Err(boseiju_parser::ParserError::AmbiguousCandidates) => Self::BadTable,
-        };
-
-        (outcome, preprocessed)
-    }
-
-    fn parsed(&self) -> bool {
-        matches!(self, Self::Parsed)
-    }
-
-    /// The fixed-width left column, so a column of these reads as a column.
-    fn render(&self) -> String {
-        match self {
-            Self::Parsed => "ok                        ".to_string(),
-            Self::NoToken { at, words } => {
-                let words: String = words.chars().take(24).collect();
-                format!("lex   @{at:<4} {:<18}", format!("{words:?}"))
-            }
-            Self::NoRule { at, token } => format!("parse @{at:<4} {token:<18}"),
-            Self::ReductionFailed { message } => format!("rule  {message:<24}"),
-            Self::BadTable => "table                     ".to_string(),
+        CardReport {
+            name: name.to_string(),
+            whole: Outcome::of_preprocessed(&preprocessed),
+            abilities,
         }
+    }
+
+    /// How many of this card's abilities parse.
+    fn parsed_abilities(&self) -> usize {
+        self.abilities.iter().filter(|(_, outcome)| outcome.parsed()).count()
     }
 }
 
@@ -149,37 +131,40 @@ fn main() {
      * in parallel and print in order afterwards: interleaved output from a
      * parallel loop is unreadable, and the input order is meaningful -- it is
      * the order the caller listed the wordings it cares about. */
-    let results: Vec<_> = cards
+    let reports: Vec<CardReport> = cards
         .par_iter()
-        .map(|(name, text)| {
-            let (outcome, preprocessed) = Outcome::of(name, text);
-            (name, text, outcome, preprocessed)
-        })
+        .map(|(name, text)| CardReport::of(name, text))
         .collect();
 
-    let parsed = results.iter().filter(|(_, _, outcome, _)| outcome.parsed()).count();
+    let cards_parsed = reports.iter().filter(|report| report.whole.parsed()).count();
+    let abilities_parsed: usize = reports.iter().map(CardReport::parsed_abilities).sum();
+    let abilities_total: usize = reports.iter().map(|report| report.abilities.len()).sum();
 
-    for (name, text, outcome, preprocessed) in &results {
-        if failing_only && outcome.parsed() {
+    for report in &reports {
+        if failing_only && report.whole.parsed() {
             continue;
         }
-        println!("{} {name}", outcome.render());
-        if show_text {
-            /* The preprocessed form, not the raw text: the positions above are
-             * characters into *this* string, and "~" for the card's own name is
-             * where half the confusing dumps come from. */
-            println!("{:>27}{preprocessed:?}", "");
-            if preprocessed != *text {
-                println!("{:>27}(raw: {text:?})", "");
+        println!("{} {}", report.whole.render(), report.name);
+
+        /* A single-ability card says the same thing twice if we print both, and
+         * most cards given on the command line are single-ability. */
+        let per_ability = report.abilities.len() > 1;
+        if per_ability || show_text {
+            for (text, outcome) in &report.abilities {
+                if per_ability {
+                    println!("  {} {text:?}", outcome.render());
+                } else {
+                    println!("{:>29}{text:?}", "");
+                }
             }
         }
     }
 
     println!();
-    println!("{parsed}/{} parsed", results.len());
+    println!("{cards_parsed}/{} cards, {abilities_parsed}/{abilities_total} abilities parsed", reports.len());
 }
 
-/// The `wanted` shortest corpus cards whose parse dies on `token`.
+/// The `wanted` shortest corpus cards with an ability that dies on `token`.
 ///
 /// Shortest first on purpose. `most_required_nodes` prints the first five cards
 /// it happened to see, which for a big group means five cards with four
@@ -193,13 +178,16 @@ fn group_cards(token: &str, wanted: usize) -> Vec<(String, String)> {
         .par_iter()
         .filter_map(|card| {
             let oracle_text = card.oracle_text.as_ref()?;
-            let (outcome, preprocessed) = Outcome::of(card.name.as_str(), oracle_text);
-            match outcome {
-                Outcome::NoRule { token: found, .. } if found.eq_ignore_ascii_case(token) => {
-                    Some((preprocessed.chars().count(), card.name.clone(), oracle_text.clone()))
+            /* Matched per ability, the way the node list counts it, so a card
+             * listed under a group there is found by the same name here. */
+            let preprocessed = boseiju_lexer::preprocess(card.name.as_str(), oracle_text);
+            let hit = boseiju_bin::abilities(&preprocessed).into_iter().any(|ability| {
+                match Outcome::of_preprocessed(&ability.text).group() {
+                    Some(group) => boseiju_bin::short_group_name(group).eq_ignore_ascii_case(token),
+                    None => false,
                 }
-                _ => None,
-            }
+            });
+            hit.then(|| (preprocessed.chars().count(), card.name.clone(), oracle_text.clone()))
         })
         .collect();
 

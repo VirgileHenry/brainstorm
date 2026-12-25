@@ -154,10 +154,18 @@ echo "$count" > "$S/baseline_count.txt"
 # parse_frontier sums how far into its text the parser got on every card that
 # still fails, so fixing the first of three blockers shows up immediately.
 frontier=$(./target/release/parse_frontier)
+
+# The third signal, and the one to read. card_count is all-or-nothing over a
+# unit that is usually several abilities, so it moves like the square of what
+# the work actually changes: 42% of abilities parse against 18% of cards. See
+# the head of boseiju_bin/bin/ability_count.rs.
+abilities=$(./target/release/ability_count)
+
 # Written down beside the count because check.sh, which runs inside the session,
-# compares against both and cannot measure a baseline of its own.
+# compares against these and cannot measure a baseline of its own.
 echo "$frontier" > "$S/baseline_frontier.txt"
-echo "baseline: $count cards fully parsed, frontier $frontier"
+echo "$abilities" > "$S/baseline_abilities.txt"
+echo "baseline: $count cards, $abilities abilities, frontier $frontier"
 
 stall=0
 start=$(( $( [[ -f $S/history.jsonl ]] && wc -l < "$S/history.jsonl" || echo 0) + 1 ))
@@ -168,6 +176,7 @@ for (( i = start; i < start + MAX_ITERS; i++ )); do
   base=$(git rev-parse HEAD)
   before=$count
   frontier_before=$frontier
+  abilities_before=$abilities
 
   # require_notes.sh blocks the session from stopping until NOTES.md is newer
   # than this file.
@@ -428,14 +437,22 @@ grades the code instead of discarding it."
   echo "$after" > "$S/baseline_count.txt"
   count=$after
   frontier=$(./target/release/parse_frontier)
+  abilities=$(./target/release/ability_count)
   echo "$frontier" > "$S/baseline_frontier.txt"
+  echo "$abilities" > "$S/baseline_abilities.txt"
 
-  echo "{\"iter\":$i,\"before\":$before,\"after\":$after,\"frontier_before\":$frontier_before,\"frontier\":$frontier,\"verdict\":\"$verdict\",\"review\":\"$review\",\"time\":\"$(date -Is)\"}" >> "$S/history.jsonl"
-  echo "iteration $i: $verdict, $before -> $after cards, frontier $frontier_before -> $frontier"
+  echo "{\"iter\":$i,\"before\":$before,\"after\":$after,\"abilities_before\":$abilities_before,\"abilities\":$abilities,\"frontier_before\":$frontier_before,\"frontier\":$frontier,\"verdict\":\"$verdict\",\"review\":\"$review\",\"time\":\"$(date -Is)\"}" >> "$S/history.jsonl"
+  echo "iteration $i: $verdict, $before -> $after cards, $abilities_before -> $abilities abilities, frontier $frontier_before -> $frontier"
 
-  # Either signal counts as progress. A card usually needs several rules before
-  # it parses at all, so an iteration that moved the frontier and not the count
-  # did real work and must not spend one of STALL_LIMIT's lives.
-  if (( after > before || frontier > frontier_before )); then stall=0; else stall=$((stall + 1)); fi
+  # Any of the three counts as progress. A card usually needs several rules
+  # before it parses at all, so an iteration that finished an ability, or merely
+  # got further into one, did real work and must not spend one of STALL_LIMIT's
+  # lives. Only card_count can reject an iteration; the other two can only keep
+  # the run alive.
+  if (( after > before || abilities > abilities_before || frontier > frontier_before )); then
+    stall=0
+  else
+    stall=$((stall + 1))
+  fi
   if (( stall >= STALL_LIMIT )); then echo "No gain in cards or frontier for $STALL_LIMIT iterations, stopping."; break; fi
 done

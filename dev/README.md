@@ -13,7 +13,7 @@ dev/
 │   ├── PROMPT_WORKER.md       the worker's task
 │   ├── PROMPT_REVIEWER.md     the reviewer's task
 │   ├── run_oracle.sh          full corpus run -> the two error lists + a coverage snapshot
-│   ├── check.sh               the agent's own corpus run: build + count + frontier
+│   ├── check.sh               the agent's own corpus run: build + the three counts
 │   ├── gate.sh                accept or reject an iteration
 │   ├── loop.sh                the loop
 │   ├── sandbox.sh             bubblewrap jail for the agent
@@ -43,22 +43,51 @@ to run the corpus at all, so it had no way to know whether its rule was reached
 or whether it had broken something, and found out by being reverted. It writes
 nothing — `dev/state` is read-only in the sandbox — and the binaries it calls
 live in `boseiju_bin`, so a session can read the score without being able to
-touch the scorer. The gate's ratchet is
-`card_count`, a single integer: the number of fully parsed cards, which may
-never drop. It does not have to rise — a zero-gain iteration is accepted.
+touch the scorer.
 
-That matters, because a card almost never goes from failing to parsing in one
-iteration. Its text has several blockers; fixing the first leaves it failing on
-the second, and `card_count` does not move until the last one falls. So the loop
-also tracks `parse_frontier`: for every card, how far into its text the pipeline
-got, summed over the corpus. Fixing the first of three blockers moves that
-immediately.
+### The three numbers
 
-The two are not interchangeable. `card_count` is the goal and the ratchet.
-`parse_frontier` is a heuristic, and it reads positions out of error values that
-live in agent-editable code, so it is only wired to the stall counter: an
-iteration counts as progress if *either* number improved, and `parse_frontier`
-can never accept something `card_count` rejects.
+The gate's ratchet is `card_count`, a single integer: the number of fully parsed
+cards, which may never drop. It does not have to rise — a zero-gain iteration is
+accepted.
+
+It has to be the ratchet, and it is a bad thing to watch. A card's Oracle text is
+usually several abilities and `parse_ability_tree` takes all of them at once, so
+the count is all-or-nothing over a unit that is rarely atomic: 29866 cards with
+Oracle text carry 53491 abilities between them, only 40% of cards are a single
+ability, and a card with nine working abilities and one gap scores exactly like a
+card with ten gaps. The effect compounds — with a mean of 1.87 abilities per
+card, 18% of cards parsing is roughly 42% of abilities parsing raised to the
+1.87. The number everyone was watching moved like the *square* of the number the
+work was changing, so most iterations read as stalls.
+
+So the loop tracks two more:
+
+- **`ability_count`** — how many of the corpus's abilities parse on their own.
+  Eight times the resolution of the card count and the one to read. Fixing one
+  construction moves it the same day.
+- **`parse_frontier`** — for every card, how far into its text the pipeline got,
+  summed. Moves even when no ability finished, which is what happens when the
+  construction you fixed sits in front of another gap in the same ability.
+
+The three are not interchangeable. `card_count` is the goal and the ratchet; the
+other two are heuristics, and they are only wired to the stall counter — an
+iteration counts as progress if *any* of the three improved, and neither of the
+last two can accept something `card_count` rejects. `parse_frontier` reads
+positions out of error values that live in agent-editable code, and
+`ability_count` rests on splitting text into abilities by line, which is an
+approximation: a modal spell's modes are folded back into their lead-in, but a
+Saga's chapters and a leveler's level blocks are counted separately. That is
+fine for a progress signal, which only has to be monotonic and fine-grained, and
+it is exactly why neither one is allowed to decide a verdict.
+
+This also fixed the error lists. A card used to be attributed to whichever token
+its *hardest* ability died on, which is how the top of `missing_nodes.txt` came
+to be `Be`, `Dot`, `Comma`, `Card`, `And`, `Of` — 675 groups with flat counts and
+nothing a session could act on. Counted per ability, the same corpus reports
+`Colons` (585 abilities: planeswalker loyalty abilities and "discard a card:
+add {B}") and `SagaChapterNumber` (467: "ii — scry 2"), neither of which was
+visible at all before.
 
 ## Setup
 
@@ -113,8 +142,8 @@ whenever `cards.jsonl` is newer.
 
 ## Morning check
 
-- `dev/state/history.jsonl`: parsed count, verdict and review state per
-  iteration. `"review":"inconclusive"` means the gate accepted it without a
+- `dev/state/history.jsonl`: card count, ability count, frontier, verdict and
+  review state per iteration. `"review":"inconclusive"` means the gate accepted it without a
   review because the reviewer never answered — read that diff yourself:
   `jq -r 'select(.review=="inconclusive") | .iter' dev/state/history.jsonl`
 - `git log --stat`

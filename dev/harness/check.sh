@@ -2,8 +2,8 @@
 # Did it work? Builds both feature configurations, runs the corpus, and compares
 # against the baseline the iteration started from.
 #
-#   dev/harness/check.sh                 build + card count + frontier   (~1 min)
-#   dev/harness/check.sh --nodes         ... and the top blockers        (~1.5 min)
+#   dev/harness/check.sh                 build + the three counts        (~2 min)
+#   dev/harness/check.sh --nodes         ... and the top blockers        (~2.5 min)
 #   dev/harness/check.sh --nodes 40      ... showing 40 of them
 #
 # This is for the agent, and it is new. A session used to have no way to find
@@ -79,10 +79,12 @@ echo "ok"
 echo
 
 base_count=$(cat "$S/baseline_count.txt" 2>/dev/null || echo "")
+base_abilities=$(cat "$S/baseline_abilities.txt" 2>/dev/null || echo "")
 base_frontier=$(cat "$S/baseline_frontier.txt" 2>/dev/null || echo "")
 
 echo -n "corpus ... "
 count=$(./target/release/card_count 2>/dev/null)
+abilities=$(./target/release/ability_count 2>/dev/null)
 frontier=$(./target/release/parse_frontier 2>/dev/null)
 echo "done"
 echo
@@ -101,6 +103,7 @@ delta() {
 }
 
 delta "cards parsed" "$base_count" "$count"
+delta "abilities parsed" "$base_abilities" "$abilities"
 delta "parse frontier" "$base_frontier" "$frontier"
 echo
 
@@ -115,15 +118,20 @@ if [[ -n $base_count ]] && (( count < base_count )); then
   echo "  Find it: dev/harness/check.sh --nodes, and look for a group that grew."
 elif [[ -n $base_count ]] && (( count > base_count )); then
   echo "  Cards gained. That is the goal and the ratchet."
+elif [[ -n $base_abilities ]] && (( abilities > base_abilities )); then
+  echo "  No new cards, but abilities that did not parse now do. That is what progress"
+  echo "  normally looks like here -- a card needs every one of its abilities before it"
+  echo "  counts, and most cards have two or more -- and the harness counts it as"
+  echo "  progress. Say in your notes which blocker is next."
 elif [[ -n $base_frontier ]] && (( frontier > base_frontier )); then
-  echo "  No new cards, but the parser gets further than it did. That is what progress"
-  echo "  normally looks like here -- most cards need several rules before they parse at"
-  echo "  all -- and the harness counts it as progress. Say in your notes which blocker"
-  echo "  is next."
+  echo "  No new abilities finished, but the parser gets further into them than it did."
+  echo "  That is still progress and the harness counts it as such. It usually means the"
+  echo "  construction you fixed sits in front of another gap in the same ability; say in"
+  echo "  your notes what that next gap is."
 elif [[ -n $base_count ]]; then
-  echo "  Neither number moved. Either the rule is not reached (check it is registered in"
-  echo "  its parent's rules() list -- a module that is not in the parent's 'mod' list is"
-  echo "  dead code too), or it covers a wording the corpus does not use."
+  echo "  Nothing moved. Either the rule is not reached (check it is registered in its"
+  echo "  parent's rules() list -- a module that is not in the parent's 'mod' list is dead"
+  echo "  code too), or it covers a wording the corpus does not use."
 fi
 
 if (( show_nodes )); then

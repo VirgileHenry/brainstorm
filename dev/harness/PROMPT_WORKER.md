@@ -64,13 +64,17 @@ The same applies to context: if you are running low, the notes matter more than
 the next rule.
 
 ## Progress is not only "a card now parses"
-Most cards need several rules before they parse at all: fix the first blocker
-and the card still fails, on the next one. That is the normal shape of this
-work, not a failure. An iteration that moves a whole error group one step
-forward and gains no fully-parsed cards is a good iteration, and the harness
-measures it as one — it tracks how far the parser gets, not only how many cards
-finish. So pick the fix that unblocks the most cards, not the one most likely to
+A card parses only when every one of its abilities does, and most cards have two
+or more — so fixing a real blocker usually leaves the card failing, on the next
+one. That is the normal shape of this work, not a failure, and the harness
+measures it: besides the card count it tracks how many *abilities* parse (eight
+times the resolution) and how far into them the parser gets. An iteration that
+moves a whole error group one step forward and gains no fully-parsed cards is a
+good iteration.
+
+So pick the fix that unblocks the most abilities, not the one most likely to
 complete a card this session, and say in your notes which blocker is next.
+`check.sh` prints all three numbers; quote them.
 
 ## If the right fix needs a design change
 Additive tree changes are yours to make: a new node type, a new `NodeKind` or
