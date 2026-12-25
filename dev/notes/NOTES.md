@@ -1828,3 +1828,7 @@ its own entry is above.
   "Have target player draw a card." and "You may have target player draw a card."
   still die on the `Have` token itself. Budget a whole iteration and add the
   inner clause for draw first to confirm the shape.
+
+## Iteration 52 · REJECTED: reviewer: VERDICT: REJECT
+Iteration 52's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
