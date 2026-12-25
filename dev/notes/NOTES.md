@@ -1477,3 +1477,89 @@ its own entry is above.
   node built as the twin of `deed/draw.rs`, with the implicit-"you" form and the
   explicit-player form. Budget a whole iteration for it; D-024 is the model to
   copy, including its span discipline.
+
+## Iteration 48
+- Fixed: two root causes, one commit each.
+  1. **The `Mill` deed, built as the twin of `Draw`** (`05bbd62`, D-027).
+     `rules/deed/mill.rs` did not exist, so "mill <n> cards" had no rule anywhere
+     and every card containing it died on its first mill token (error group
+     `` `Mill` ``, 276 cards). `Mill` already lexes as a `KeywordAction` in both
+     tenses the corpus uses, so this was a missing-rule group, not a vocabulary
+     gap. Milling has `Draw`'s exact shape — a player and a number of cards, with
+     the library and the graveyard both implicit — so the new tree node
+     `deed::mill::Mill<Q> { player, amount }` is a copy of `deed::draw::Draw<Q>`,
+     and the four rules mirror `rules/deed/draw.rs` one for one. "Mill three
+     cards.", "Target player mills ten cards.", "Each opponent mills a card.",
+     "Target player mills X cards and you gain X life." and "Whenever you mill a
+     card, draw a card." all parse now; the last three are whole cards from the
+     error list, end to end.
+  2. **"~" now reduces to a self referencing creature in the *active* form too**
+     (`b3e546f`, D-028). This one is worth remembering because it is invisible
+     from the error list: "~ has first strike." and "~ gets +1/+1." failed **on
+     the verb**, while the identical sentence with "this creature" as the subject
+     parsed. `rules/object/creature/self_referencing.rs` gives "this creature" two
+     rules, one per form, but gave "<card own name>" only the passive one — and
+     every rule in `rules/object_mods/` asks for a `CreatureActive`. So any card
+     that names *itself* as the subject of a static ability had no derivation at
+     all. One rule, a copy of the passive one next to it, fixes the whole family.
+     That is a slice of `` `Have` ``, `` `Get` `` and `` `And` `` at once.
+- Tried, didn't work: nothing was abandoned. Two traps re-confirmed:
+  - **`cargo fmt -p …` still reformats unrelated files.** Even scoped to the three
+    editable crates it rewrote nine files that were already unformatted in the
+    repo, *including* `boseiju_parser/src/ability_tree/node.rs`, where it expands
+    every one-line enum variant into three lines — a ~280 line diff on a file you
+    probably did touch, which is why `git checkout --` on it is the right move and
+    not a mistake. Revert every file you did not mean to change before committing.
+  - A `for` loop in a shell command is refused by the harness ("Contains
+    simple_expansion"), so a regression sweep has to be one `cargo run --bin debug`
+    per wording. Budget turns for that; it is the only way to check for a new
+    ambiguity.
+- Learned about the codebase:
+  - **`rules/continuous_effect_kind/object_gains_abilities_rules/` is dead code.**
+    Iteration 47's notes called it "the second of two parallel grammars for an
+    object gaining an ability" and warned to probe both. It is not live: its parent
+    `rules/continuous_effect_kind.rs` declares only `mod modify_rules_effects;`, so
+    the directory is never in any `mod` list. The giveaway is that every rule in it
+    matches `ParserNode::Permanent { .. }`, **a variant that does not exist** in
+    `node.rs` (there is `PermanentActive` and `PermanentPassive`, no bare
+    `Permanent`) — dead modules do not have to compile, so a grep hit there proves
+    nothing. The only live grammar for "<object> has <ability>" is
+    `rules/object_mods/`. Same trap as iteration 1's `rules/keyword_action/**`.
+  - The active/passive split is the single most common cause of an "impossible"
+    failure, and it bites in **two** directions. Iteration 47 found it on tense
+    (`have` vs `has` are different rule ids); this one found it on form. When a
+    wording fails on a token that an obviously-equivalent wording accepts, diff the
+    two token streams and then check which *form* each subject reduces to — the
+    rule usually exists for exactly one of them.
+  - `~` is deliberately asymmetric in the other direction for permanents:
+    `rules/object/permanent.rs` has the **active** "<card own name>" rule and no
+    passive one, while the creature file had the passive and no active. Neither
+    file is wrong on its own; nobody had compared them.
+- Next iteration should: take **`` `Have` ``** (488 cards) again, but note that
+  iteration 48 removed one of its three sub-grammars (the `~`-subject object
+  grants, D-028) without touching the other two. What is left, probed:
+  1. **"<player> have/has <n> <object> in <zone>"** — "as long as you have no
+     cards in hand" fails at `Have`, token 3. This is *not* the `PlayerProperties`
+     token: "no cards in hand" lexes as `EnglishNegation(No)`, `GameTerm(Card)`,
+     `EnglishPreposition(In)`, `OwnableZone(Hand)`. It is the dual of
+     `ConditionPlayerControlsPermanent` (`rules/conditional/player_control_permanent.rs`
+     is the model to copy, and `Condition` is the enum to add a variant to), and
+     it is a condition, so it plugs into the existing `as long as` / `if` slot
+     that already works for "as long as you control a Human".
+  2. **"<player> have <player property>"** — "You have no maximum hand size."
+     fails at `Have`, token 4. Here the `PlayerProperties` lexer token *is* what
+     arrives (`MaximumHandSize`), and **nothing in `boseiju_parser` mentions
+     `PlayerProperties` at all** — grep returns zero hits outside the lexer, so
+     the whole token family is unconsumed vocabulary waiting for a grammar. Unlike
+     (1) this is a standalone *static ability*, a continuous effect on a player,
+     not a condition, so it needs a new continuous-effect kind and a `## D-nnn`.
+     Do (1) first: it is the smaller node and it feeds the conditional slot that
+     dozens of other groups also wait on.
+  3. The causative "you may have <object> <verb>" is still untouched; see
+     iteration 47's handover for where to look.
+  **After that**, `` `Blocks` `` (279 cards) looks like the next clean deed-shaped
+  group: "whenever this creature blocks", "whenever enchanted creature becomes
+  blocked", "whenever this creature becomes blocked by a creature". `attack.rs`
+  under `rules/deed/` is the exact model — `Attack` is already a deed with a
+  passive form feeding triggers, and `Blocks` is its mirror, with the extra
+  "becomes blocked (by <object>)" passive voice on top.
