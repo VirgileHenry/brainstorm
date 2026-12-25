@@ -2318,3 +2318,120 @@ its own entry is above.
     to the front as well. That is the `counters equal to` family, 69 printings,
     and it is the last of the three deeds D-040 listed (`deal_damages` and
     `draw` are now both done).
+
+## Iteration 60
+- Took the handover's target (`` `For` ``, 470 cards, the top group) and landed
+  its recommended design, then the counter half of the same family.
+- Fixed, two root causes, one commit each:
+  1. **D-042: "for each `<reference>`" is a multiplied `Number`.** The handover
+     asked for `Number::ForEach(ForEachNumber { amount, per })` and option (a)
+     was right, but the *measurement* behind it needed correcting first, and it
+     changes where the remaining work is: the handover's "134 gain N life for
+     each" and "10 damage" are **already covered**. `You gain 2 life for each
+     creature you control.` and `Target creature gets +1/+0 until end of turn
+     for each Mountain you control.` both parse today, because
+     `player_action/for_each.rs` reads the adjunct at the *action* level and
+     those hosts are actions. The genuinely uncovered host is the **static**
+     power / toughness modifier — `<creature> gets +X/+X for each <ref>` as a
+     continuous effect, with nothing above the modifier able to consume the
+     adjunct. So the node went in as designed and the rule went in at the
+     `PowerToughnessModifiers` level, wrapping *both* halves and duplicating the
+     counted reference into each (which states "+2/+2 for each Aura" exactly:
+     power +2 per Aura *and* toughness +2 per Aura).
+     - **Do not add a general "`<number>` for each `<permanent>`" → `Number`
+       rule.** It is the obvious move and it is wrong: in "+1/+1 for each Swamp"
+       the token before "for" is the *toughness* number, so the rule would
+       attach the multiplier to toughness alone and silently read a different
+       card. The host rule has to wrap both halves at once.
+  2. **D-043: counters on an object are a countable game state number.** D-042
+     moved `This creature gets +1/+1 for each oil counter on it.` off `For` and
+     onto the counter, which turned out to be ~460 printings of its own: 262
+     "the number of `<kind>` counters on `<object>`" and 201 "for each `<kind>`
+     counter on `<object>`". Added `GameStateNumber::NumberOfCounters`, the two
+     lead-in rules in `rules/number/game_state_numbers.rs` (one pair per counter
+     kind, generated over `terminal::Counter::all()` as `deed/put_counters.rs`
+     does), and a `"for" <game state number>` rule on each of the two hosts.
+     `Target player loses life equal to the number of +1/+1 counters on it.` now
+     parses too, via D-040's bridge, with no extra work.
+- Tried, didn't work: nothing was abandoned. One thing worth knowing:
+  - **`"each <counter> on <object>"` reduces to a `GameStateNumber` on its own,
+    without the "for", and the hosts then read a bare `"for" <number>`.** That
+    is deliberate and it is the shape to copy for the next counted quantity: one
+    rule builds the count, and every host of an amount gets the new wording at
+    once. The permanent form cannot work that way — there the "each" belongs to
+    the reference and has already been consumed by `PermanentActive` — which is
+    why each host now has two "for each" rules, one per shape, not one.
+- Learned about the codebase:
+  - **An unboxed child whose type can reach back to `Number` is an E0391 layout
+    cycle, not a style choice.** `ForEachNumber.per` started as a plain
+    `GameStateNumber` (copying `ForEachAction.count`, which is plain) and the
+    whole crate failed to compile with six layout-cycle errors, because
+    `GameStateNumber → NumberOfPermanents → Permanent → CountQuantifier →
+    Number` closes the loop. `ForEachAction` gets away with it only because its
+    *other* child is already boxed. Box every child on a node that `Number`
+    reaches, and expect the error at `cargo build -p boseiju_tree`, not at the
+    rule.
+  - **`GameStateNumber`'s variants need no `idris::Idris` impl**, unlike
+    `Number`'s. `Number` derives `idris_derive::Idris` so every payload of it
+    must implement the trait by hand (`COUNT = 1`, `id() = 0`);
+    `GameStateNumber` does not derive it, so `NumberOfCounters` and
+    `ObjectCharacteristicValue` have no impl at all. Match the sibling in the
+    same enum rather than adding one on principle.
+  - **The two "for each" hosts can both swallow the same adjunct without an
+    ambiguity rejection.** `Target creature gets +1/+1 for each Mountain you
+    control.` is now derivable both as `PlayerAction for <ref>` and as
+    `<modifiers> for <ref>`; it still parses. Internal multiple derivations
+    collapse, as D-041 noted, and only two *top-level* completions are rejected.
+  - **`cargo fmt` is still the trap from iterations 53–59** (eleven
+    pre-existing-drift files). Not run this iteration; the new code was written
+    to the surrounding style by hand.
+- Next iteration should: **make "the number of `<cards>` in `<zone>`" and "for
+  each `<card>` in `<zone>`" a game state number.** It is the fourth and last
+  big member of the counting family D-040 opened, ~257 printings: 205 say
+  "the number of … cards in your graveyard/hand/library" and 52 say "for each
+  … card in `<zone>`" (35 of them "for each creature card in your graveyard").
+  It is also what the `For` group's own remaining examples now die on —
+  `Target opponent reveals their hand. You draw a card for each Mountain and red
+  card in it.` and `This creature gets +1/+1 for each card in your graveyard.`
+  (6 printings of that exact wording).
+  - The dump, verified: `This creature gets +1/+1 for each card in your
+    graveyard.` no longer dies at `For` — it now dies at the final `Dot`, with
+    the parser mid-way through `CardSpecifier` / `CardSpecifiers` /
+    `ZoneSpecifier`. That is the tell: "each card in your graveyard" is a
+    **`CardActive`, not a `PermanentActive`**, so neither D-042's host rule nor
+    `player_action/for_each.rs` can take it, and the card reference reduces with
+    nowhere to go.
+  - **The fix is one more `GameStateNumber` variant, exactly parallel to D-043.**
+    Add `GameStateNumber::NumberOfActiveCards` over
+    `ParserNode::CardActive` — copy
+    `number/game_state_number/number_of_counters.rs` for the node shape (it
+    already boxes its object child, which you will need) and the two lead-in
+    rules in `rules/number/game_state_numbers.rs` for the grammar: "the number"
+    "of" `<card active>` for the counting wording, and the bare `<card active>`
+    (whose "each" the card reference consumes itself, as the permanent one does)
+    for the "for each" wording. The second one means the hosts need a third
+    "for each" rule — `"for" <card active>` — beside the two they now have, in
+    `player_action/for_each.rs` and `power_toughness_modifiers.rs`; D-042's
+    `multiplied_modifiers` helper already does the wrapping, so that host costs
+    only the rule.
+  - **Check for a `CardActive` → `PermanentActive` bridge first.** If one
+    exists, the "for each" half is already free and only the "the number of"
+    rule is needed; `grep -n "CardActive" boseiju_parser/src/ability_tree/rules/object.rs`
+    is the place to look. The parse above stalling inside `CardSpecifiers`
+    rather than at `For` suggests there is none, but it was not confirmed.
+  - Smaller wedges in the same group if that goes fast, each verified to be the
+    *next* blocker and not `For` any more: `for each basic land you control`
+    (36 printings) dies on `Basic` — a card-specifier gap, not a counting one;
+    `Uril gets +2/+2 for each Aura attached to it.` dies on "Aura attached to
+    it"; `for each charge counter on this artifact` dies on `Artifact`, i.e.
+    "this artifact" is not yet a `PermanentActive` though "this creature" is.
+  - The handover's own second wedge is still open and still worth 69 printings:
+    `Put a number of +1/+1 counters on target creature equal to the number of
+    creatures you control.` fails at `ANumber` (position 4), needing the
+    `"a number of" <counter> "on" <permanent> "equal" "to" <number>` wording in
+    `deed/put_counters.rs`. D-043 did not touch it — it is the *amount* of a put
+    deed, not a count read off the board.
+
+## Iteration 60 · REJECTED: reviewer: Error: Reached max turns (30)
+Iteration 60's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.

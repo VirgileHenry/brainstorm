@@ -2206,3 +2206,115 @@ The user seeds this with the decisions already made.
   node files, the `GameStateNumber` variant and the two `NodeKind` entries are
   the same, and the rules live in `rules/number/game_state_numbers.rs` beside the
   "the number of …" rules D-040 put there, since both produce `GameStateNumber`).
+
+## D-042 · "for each <reference>" is a multiplied `Number`
+- Why: `For` is the top error group (470 cards) and it is one construction with
+  two hosts. The host the grammar already covers is a whole action:
+  `player_action/for_each.rs` reads "<player action> for each <permanent>" as
+  that action performed once per counted permanent, which is why
+  `You gain 2 life for each creature you control.`,
+  `Draw a card for each creature you control.` and
+  `Target creature gets +1/+0 until end of turn for each Mountain you control.`
+  all parse today. The host it does not cover is an *amount*, and the biggest
+  such amount by far is the static power / toughness modifier:
+  `gets +X/+X for each …` (262 printings) plus `get +X/+X for each …` (34), as
+  in the error group's own examples
+  `Equipped creature gets +1/+1 for each Swamp you control.` and
+  `Uril gets +2/+2 for each Aura attached to it.` There the modifier has already
+  reduced and nothing above it can consume the adjunct, so the parser dies on
+  `For` with "trying to create ObjectModsEffect / Number / ContinuousEffect".
+  - **Additive: `Number::ForEach(ForEachNumber)`**, a new variant on an existing
+    node enum plus one new node type (`ForEachNumber { amount, per }`) and
+    `NodeKind::NumberForEachNumber`. Nothing existing changed, and because
+    D-040 already made every `Number` position accept a game-state count, the
+    multiplier is usable by every other host of an amount — life, damage, mana,
+    counters — with no further bridge, exactly as D-041 inherited D-040's.
+  - **It hangs off `Number`, not off a per-host node.** A wrapper at the
+    `PowerToughnessModifiers` level would fit this iteration's plurality
+    exactly and buy nothing for the other ~170 `For` cards; D-040 and D-041 both
+    chose "one node every consumer of `Number` already accepts" over a per-host
+    node and both paid off immediately.
+  - **Both halves of a power / toughness modifier are wrapped separately, and
+    the counted reference is duplicated into each.** "+2/+2 for each Aura" means
+    power +2 per Aura *and* toughness +2 per Aura, so the duplication states the
+    sentence rather than approximating it. `amount` and `per` are both boxed:
+    `Number -> ForEachNumber -> Number` recurses, and so does
+    `GameStateNumber -> … -> Number`, so the layout needs an indirection on each
+    (an unboxed `per` is an E0391 layout cycle, not a style choice).
+  - **The rule is at the `PowerToughnessModifiers` level, never at `Number`.**
+    A general "<number> for each <permanent>" rule looks tempting but is wrong
+    here: in "+1/+1 for each Swamp" the token before "for" is the *toughness*
+    number, so such a rule would attach the multiplier to toughness alone and
+    silently read a different card. The host rule wraps both halves at once,
+    and lives in `rules/power_toughness_modifiers.rs`, the module named after
+    the node it produces.
+  - **A modifier that *sets* power and toughness is excluded.**
+    `PowerToughnessModifiers::Set` names a final value ("becomes 0/0"), not an
+    amount to multiply, so `multiplied_modifiers` returns the no-match error
+    for it rather than reducing.
+- Evidence: `Equipped creature gets +1/+1 for each Swamp you control.` and
+  `Creatures you control get +1/+1 for each artifact you control.` parse end to
+  end and neither did before. Two more cards from the error group now fail
+  *later*, on unrelated gaps rather than on `For`:
+  `Uril gets +2/+2 for each Aura attached to it.` (now dies on "Aura attached
+  to it") and `This creature gets +1/+1 for each oil counter on it.` (now dies
+  on the counter, which no `GameStateNumber` variant can count yet). No
+  regression on `Creatures you control get +1/+1.`,
+  `Target creature gets +1/+1 until end of turn.`,
+  `Enchanted creature gets -2/-0.`, `Draw a card for each creature you control.`
+  or `You gain 2 life for each creature you control.` Both feature
+  configurations build.
+- Iteration: 60
+
+## D-043 · counters on an object are a countable game state number
+- Why: D-040 made "the number of <permanents>" a number and D-041 made "its
+  power" one, but the third thing the corpus counts was still unreadable: the
+  counters sitting on one object. 262 printings say "the number of <kind>
+  counters on <object>" ("the number of +1/+1 counters on it" alone is 44) and
+  201 say "for each <kind> counter on <object>", so ~460 printings over the two
+  wordings — among them the `For` group's own example
+  `This creature gets +1/+1 for each oil counter on it.`, which D-042 moved off
+  `For` and straight onto the counter.
+  - **Additive: `GameStateNumber::NumberOfCounters(NumberOfCounters)`**, a new
+    variant on an existing node enum plus one new node type (the counter kind
+    and the object it sits on) and `NodeKind::NumberOfCounters`. It is a third
+    `GameStateNumber` for the reason D-041 gave for the second: counting the
+    counters on an object is read off the board at resolution exactly as
+    counting matching permanents is, and being a `GameStateNumber` makes it a
+    `Number` everywhere through the bridge D-040 already built.
+  - **Both wordings build the same node, in the module that produces
+    `GameStateNumber`.** "the number of" fuses into one `Number::ThatNumber`
+    token followed by "of"; "each" is `CountSpecifier::All`. They are the same
+    count with two lead-ins, so they are two rules over one node, beside the
+    "the number of <permanent>" rule D-040 put there.
+  - **"each <counter> on <object>" reduces on its own, without the "for".**
+    Giving the count its own node and letting the hosts read a bare
+    `"for" <game state number>` means every host of an amount gets the counter
+    wording at once, instead of each host respelling "for each <counter> on
+    <object>". Two hosts take it today — `PlayerAction` (in
+    `player_action/for_each.rs`, beside the permanent form) and
+    `PowerToughnessModifiers` (the D-042 rule, beside its permanent form) — and
+    each needs its own rule because the permanent form still has to consume the
+    "each" itself, the quantifier belonging there to the reference.
+  - **One rule pair per counter kind**, generated over
+    [`terminal::Counter::all`], because the lexer's counter token carries its
+    kind in its id; `deed/put_counters.rs` generates the same way.
+  - **No new ambiguity.** Nothing reduces a counter count to a
+    `PermanentActive` or the reverse, so the two "for each" host rules never
+    cover the same span, and where a modifier and the action around it could
+    both swallow the adjunct ("Target creature gets +1/+1 for each Mountain you
+    control.") the card still parses.
+- Evidence: `This creature gets +1/+1 for each oil counter on it.`,
+  `This creature gets +1/+1 for each +1/+1 counter on this creature.`,
+  `Target creature gets +1/+1 for each +1/+1 counter on it.` and
+  `Target player loses life equal to the number of +1/+1 counters on it.` all
+  parse end to end and none did before. No regression on
+  `Put a +1/+1 counter on target creature.`,
+  `Put a +1/+1 counter on each creature you control.`,
+  `At the beginning of your upkeep, put a +1/+1 counter on this creature.`,
+  `This creature enters with two oil counters on it.`,
+  `Target creature gets +1/+0 until end of turn for each Mountain you control.`,
+  `Draw a card for each creature you control.`, `{T}: Add {G}.` or
+  `~ deals damage equal to its power to target creature.` Both feature
+  configurations build.
+- Iteration: 60
