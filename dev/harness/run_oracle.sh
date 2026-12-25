@@ -32,6 +32,9 @@ done
 mkdir -p dev/state/coverage
 
 # Each of these is a full pass over ~30k cards, about 20s wall each.
+echo "Coverage for missing tokens..."
 ./target/release/most_required_tokens 50 > dev/state/missing_tokens.txt
+echo "Coverage for missing nodes..."
 ./target/release/most_required_nodes 20 > dev/state/missing_nodes.txt
+echo "Total card coverage..."
 ./target/release/card_coverage > "dev/state/coverage/coverage_$(date '+%Y-%m-%d_%H-%M-%S').txt"
