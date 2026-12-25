@@ -2,6 +2,7 @@ use super::ParserNode;
 use super::ParserRule;
 use super::ParserRuleDeclarationLocation;
 use super::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use idris::Idris;
 
@@ -48,6 +49,30 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "this turn" read forwards is the duration "until end of turn".
+         *
+         * The token is the *backward* one -- the same "this turn" of "if an opponent lost life this
+         * turn" -- because the lexer is greedy-longest and a second terminal spelled "this turn"
+         * would make the word ambiguous rather than the reading. It is the grammar that reads it
+         * forwards, and only where a duration is what it expects. As the duration of an effect the
+         * two wordings mean the same thing (CR 611.2: the effect lasts for the rest of the turn). */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::BackwardDuration(
+                    boseiju_lexer::terminal::BackwardDuration::ThisTurn {
+                        #[cfg(feature = "spanned_tree")]
+                        span: this_turn_span,
+                    },
+                )),
+            ] => ParserNode::ForwardDuration { duration } => {
+                Ok(ParserNode::ForwardDuration {
+                    duration: boseiju_lexer::terminal::ForwardDuration::UntilEndOfTurn {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *this_turn_span,
+                    },
+                })
+            }
         },
     ]
     .into_iter()
