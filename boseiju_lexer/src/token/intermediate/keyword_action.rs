@@ -142,7 +142,7 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for TensedKeywordAction {
                     span: span.into(),
                 })),
                 "exiles" => Ok(Tensed::third_person_singular_present(KeywordAction {
-                    keyword_action: mtg_data::KeywordAction::Exert,
+                    keyword_action: mtg_data::KeywordAction::Exile,
                     #[cfg(feature = "spanned_tree")]
                     span: span.into(),
                 })),
@@ -227,7 +227,7 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for TensedKeywordAction {
                     span: span.into(),
                 })),
                 "reveals" => Ok(Tensed::third_person_singular_present(KeywordAction {
-                    keyword_action: mtg_data::KeywordAction::Regenerate,
+                    keyword_action: mtg_data::KeywordAction::Reveal,
                     #[cfg(feature = "spanned_tree")]
                     span: span.into(),
                 })),
