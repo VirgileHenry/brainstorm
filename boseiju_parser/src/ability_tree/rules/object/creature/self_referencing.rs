@@ -118,6 +118,36 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<card own name>" is a self referencing creature, in the active form */
+        /* The twin of the rule above, the way "this creature" has one rule per form.
+           The active form is what every modification rule asks for, so without it
+           "~ has flying" and "~ gets +1/+1" had no derivation at all. */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::CardOwnName(intermediate::CardOwnName {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            }))
+            .id()]),
+            merged: ParserNode::CreatureActive {
+                creature: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::CardOwnName(intermediate::CardOwnName {
+                        #[cfg(feature = "spanned_tree")]
+                            span: start_span,
+                    })),
+                ] => Ok(ParserNode::CreatureActive {
+                    creature: object::Creature::SelfReferencing(object::SelfReferencing {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *start_span,
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
     ]
     .into_iter()
 }

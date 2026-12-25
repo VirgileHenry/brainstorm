@@ -1480,3 +1480,35 @@ The user seeds this with the decisions already made.
   a mill one; "each player mills their library" is a zone, not a count, and has no
   printing that reaches a rule yet.
 - Iteration: 48
+
+## D-028 · "~" reduces to a self referencing creature in both forms
+- Why: "~ has first strike.", "~ gets +1/+1." and "~ gets +1/+0 and has haste."
+  all died on the verb, while the same sentences with "this creature" as the
+  subject parsed. The cause is an asymmetry, not a missing grammar:
+  `rules/object/creature/self_referencing.rs` gives "this creature" **two** rules,
+  one per form, but gives "<card own name>" only the **passive** one. Every
+  modification rule in `rules/object_mods/` asks for a `CreatureActive`, so a card
+  that names itself as the subject of a static ability had no derivation at all.
+  The fix is the missing twin: "<card own name>" → `CreatureActive`, a copy of the
+  passive rule next to it. No tree change, no new node, one rule.
+  The question this had to answer is whether two forms of the same word introduce
+  an ambiguity. They do not: `CreatureActive` and `CreaturePassive` are distinct
+  node ids, so a rule slot admits exactly one of them, and a sentence gets a second
+  derivation only if two rules with the *same* merged node accept it. The active
+  and passive deed families lift into `DeedActiveForm` and `DeedPassiveForm`
+  respectively, which are also distinct, and triggers only ever consume the
+  passive one while imperatives only ever consume the active one. Probed, and all
+  single derivations.
+  This is the same shape as the permanent side, where "<card own name>" has an
+  *active* rule in `rules/object/permanent.rs` and no passive one; that gap is not
+  filled here because no wording was found to need it, and filling it blind would
+  be the kind of symmetric-looking change that is only testable against the corpus.
+- Evidence: "~ has first strike.", "~ gets +1/+1." and "~ gets +1/+0 and has
+  haste." all parse and did not before, each as a single derivation. No regression
+  and no new ambiguity on the wordings where "~" was already consumed, in either
+  form or as an object: "Whenever ~ attacks, draw a card.",
+  "When ~ enters, draw a card.", "~ deals 3 damage to any target.",
+  "~ can't block.", "~ enters tapped.", "Sacrifice ~: Draw a card." and
+  "Whenever ~ or another creature you control enters, draw a card." all still
+  parse. Both feature configurations build.
+- Iteration: 48
