@@ -303,6 +303,7 @@ pub enum DeedNodeKind {
     Reveal,
     LookAt,
     Counter,
+    Mill,
 }
 
 #[derive(idris_derive::Idris)]

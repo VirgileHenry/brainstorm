@@ -13,6 +13,7 @@ pub mod etb;
 pub mod gain_life;
 pub mod look_at;
 pub mod lose_life;
+pub mod mill;
 pub mod move_card;
 pub mod pay_life;
 pub mod pay_mana;
@@ -65,6 +66,7 @@ where
     Reveal(reveal::Reveal<F::Quantifier>),
     LookAt(look_at::LookAt<F::Quantifier>),
     Counter(counter::Counter<F::Quantifier>),
+    Mill(mill::Mill<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -102,6 +104,7 @@ where
             Self::Reveal(child) => children.push(child as &dyn Node),
             Self::LookAt(child) => children.push(child as &dyn Node),
             Self::Counter(child) => children.push(child as &dyn Node),
+            Self::Mill(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -135,6 +138,7 @@ where
             Self::Reveal(child) => child.display(out)?,
             Self::LookAt(child) => child.display(out)?,
             Self::Counter(child) => child.display(out)?,
+            Self::Mill(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -176,6 +180,7 @@ where
             Self::Reveal(child) => child.span(),
             Self::LookAt(child) => child.span(),
             Self::Counter(child) => child.span(),
+            Self::Mill(child) => child.span(),
         }
     }
 }

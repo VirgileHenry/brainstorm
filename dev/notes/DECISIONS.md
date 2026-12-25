@@ -1440,3 +1440,43 @@ The user seeds this with the decisions already made.
   "A and B and C" without commas is 4 printings in the whole corpus and was left
   out for the same reason.
 - Iteration: 47
+
+## D-027 · the `Mill` deed, built as the twin of `Draw`
+- Why: "mill <n> cards" had no rule anywhere, so every card containing it died on
+  its first mill token (error group `` `Mill` ``, 276 cards). `Mill` already lexes
+  as `Token::KeywordAction(Tensed { token: KeywordAction { keyword_action:
+  mtg_data::KeywordAction::Mill, .. }, .. })`, in both `BaseForm` ("mill four
+  cards", "whenever you mill a card") and `ThirdPersonSingularPresent` ("target
+  player mills four cards"), so this was a missing-rule group, not a vocabulary
+  gap, and `rules/deed/mill.rs` did not exist at all.
+  The design question is which existing deed milling is shaped like. It is
+  **`Draw`**, exactly: a player and a number of cards, nothing else. The library
+  that is milled and the graveyard the cards land in are always the milling
+  player's own, so neither is a child — the same reason `Draw` does not name the
+  library it draws from. `Reveal`/`LookAt` were the wrong model: they carry an
+  object, because what is revealed varies (a card, a hand, a zone), while what is
+  milled is only ever a count of cards off the top.
+  So `deed::mill::Mill<Q> { player, amount }` is a copy of `deed::draw::Draw<Q>`,
+  with `MillActive`/`MillPassive` aliases, and the four rules in
+  `rules/deed/mill.rs` mirror `rules/deed/draw.rs` one for one: the implicit-"you"
+  form ("mill three cards"), the active explicit-player third person ("target
+  player mills four cards"), and the passive explicit-player form in both the
+  third person ("a player mills a card") and the base form ("whenever you mill a
+  card"). The mixed combinations are deliberately absent, as in `draw.rs`: an
+  active subject never takes the base form, because the imperative has no subject.
+  Additive tree changes only, all appended last so that no existing id moves:
+  `Deed::Mill`, `DeedNodeKind::Mill`, `PlayerAction::Mill`, plus the parser's
+  `ParserNode::DeedMillActive`/`DeedMillPassive` and the three lifting rules in
+  `deed/active_deeds.rs`, `deed/passive_deeds.rs` and `player_action.rs`.
+  No node, variant, child or child order changed.
+- Evidence: "Mill three cards.", "Target player mills ten cards.",
+  "Each opponent mills a card.", "Target player mills X cards and you gain X
+  life." and "Whenever you mill a card, draw a card." all parse and did not
+  before, each as a single derivation; the last three are whole cards from the
+  error list end to end. "Draw two cards." still parses unchanged. Both feature
+  configurations build.
+  Not covered, and deliberately: "mill cards equal to ..." and "mill that many
+  cards" need the non-literal amount grammar, which is a `Number` question and not
+  a mill one; "each player mills their library" is a zone, not a count, and has no
+  printing that reaches a rule yet.
+- Iteration: 48

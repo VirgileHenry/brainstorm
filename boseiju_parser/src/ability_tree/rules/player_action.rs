@@ -298,6 +298,24 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<active mill deed>" is a player action */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedMillActive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PlayerAction {
+                action: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedMillActive { deed }] => Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::Mill(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<active sacrifice deed>" is a player action */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedSacrificeActive {

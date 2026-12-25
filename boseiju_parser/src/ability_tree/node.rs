@@ -113,6 +113,8 @@ pub enum ParserNode {
     DeedLookAtPassive { deed: deed::look_at::LookAtPassive },
     DeedLoseLifeActive { deed: deed::lose_life::LoseLifeActive },
     DeedLoseLifePassive { deed: deed::lose_life::LoseLifePassive },
+    DeedMillActive { deed: deed::mill::MillActive },
+    DeedMillPassive { deed: deed::mill::MillPassive },
     DeedMoveCardActive { deed: deed::move_card::MoveCardActive },
     DeedMoveCardPassive { deed: deed::move_card::MoveCardPassive },
     DeedPutCountersActive { deed: deed::put_counters::PutCountersActive },

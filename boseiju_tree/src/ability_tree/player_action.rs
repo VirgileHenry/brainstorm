@@ -32,6 +32,7 @@ pub enum PlayerAction {
     Reveal(crate::ability_tree::deed::reveal::RevealActive),
     LookAt(crate::ability_tree::deed::look_at::LookAtActive),
     Counter(crate::ability_tree::deed::counter::CounterActive),
+    Mill(crate::ability_tree::deed::mill::MillActive),
 }
 
 impl Node for PlayerAction {
@@ -62,6 +63,7 @@ impl Node for PlayerAction {
             Self::Reveal(child) => children.push(child as &dyn Node),
             Self::LookAt(child) => children.push(child as &dyn Node),
             Self::Counter(child) => children.push(child as &dyn Node),
+            Self::Mill(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -91,6 +93,7 @@ impl Node for PlayerAction {
             Self::Reveal(child) => child.display(out)?,
             Self::LookAt(child) => child.display(out)?,
             Self::Counter(child) => child.display(out)?,
+            Self::Mill(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -125,6 +128,7 @@ impl boseiju_span::Spanned for PlayerAction {
             Self::Reveal(child) => child.span(),
             Self::LookAt(child) => child.span(),
             Self::Counter(child) => child.span(),
+            Self::Mill(child) => child.span(),
         }
     }
 }
