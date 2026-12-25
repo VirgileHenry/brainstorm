@@ -1309,3 +1309,84 @@ its own entry is above.
 ## Iteration 43 · REJECTED: reviewer: VERDICT: REJECT
 Iteration 43's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 44
+- Fixed: the **`LookAt` deed** (error group `` `LookAt` ``, 383 cards), which had
+  no rule and no node at all: `intermediate::PlayerAction::LookAt` lexed and
+  nothing anywhere consumed it, so every card containing "look at" died on its
+  first token. Built as the twin of `deed::reveal::Reveal` — new tree node
+  `deed::look_at::LookAt<Q> { player, looked_at }`, the three-way
+  `LookedAtObject { ActiveCard | PassiveCard | Zone }`, their `Deed::LookAt`,
+  `PlayerAction::LookAt`, `DeedNodeKind::LookAt` and `NodeKind::LookedAtObject`
+  entries (all appended last), six rules in `rules/deed/look_at.rs` and the
+  three lifting rules. See D-024. Verified with the debug binary, one probe per
+  run: "Look at the top card of your library.", "Look at the top four cards of
+  your library.", "Look at target opponent's hand.", "{1}: Look at the top card
+  of your library.", "Target player looks at the top two cards of their
+  library." and "Whenever a player looks at the top card of their library, draw
+  a card." all parse end to end, and "Flying\nWhen this creature enters, look at
+  target opponent's hand." is a whole parsed card. "Reveal the top card of your
+  library." is unchanged, so the shared object grammar did not become ambiguous.
+  Both feature configurations build.
+- Tried, didn't work: nothing was abandoned. The one thing deliberately **not**
+  started is the statement-joining fix below: it is the next blocker for most of
+  this group, but it carries a real ambiguity hazard (see there) and a careless
+  attempt would *lose* cards, which the gate rejects.
+- Learned about the codebase:
+  - **The handover was three iterations stale.** D-018 ("add <n> mana of any
+    color") *is* landed — "Flying\n{T}: Add one mana of any color." parses end to
+    end today — and so is the bare-comma imperative joiner the handover called a
+    one-rule fix: `rules/imperative_list.rs` already has the left-recursive
+    "<imperative list>, <imperative>" and "<imperative list>, then <imperative>"
+    rules. Both landed in iterations the harness then accepted; the handover text
+    was written before them and was copied forward unchanged.
+  - **Iterations 42 and 43 were rejected and their code reverted, but D-022 and
+    D-023 are in `DECISIONS.md` written in the past tense.** Neither is in the
+    repo: `grep "TapPassive" rules/deed/passive_deeds.rs` is empty (D-022's
+    "becomes tapped") and there is no `deed::counter` module or `Deed::Counter`
+    variant (D-023's counterspells). Both designs look sound and are re-landable
+    almost verbatim from their entries — but that is now **three** D-entries whose
+    past tense was wrong. Grep for the node before trusting any entry.
+  - `SpellAbility.effects` is already `HeapArrayVec<Statement, 12>`, so the tree
+    can hold several statements per ability; the parser just never builds more
+    than one. `rules/spell_ability.rs` has a single rule, "<statement>" ->
+    `SpellAbility`, and all multi-clause text is handled one level down, by the
+    dot joiners in `rules/imperative_list.rs`.
+  - There is no `ParserNode` for a may-ability: `rules/statement/may_ability.rs`
+    builds `ParserNode::Statement` directly, and `Statement` is a named-field
+    variant, so every statement kind shares one rule id. That is why the gap
+    below cannot be fixed by a rule that only joins the kinds that cannot
+    collide.
+- Next iteration should: **join statements at the spell-ability level**, so that
+  a sentence can be followed by a sentence of a different kind. "Draw a card. You
+  may draw a card." fails today at `Unexpected token at position 17: "May"`, and
+  so does every look-at card of the dominant shape — 461 printings continue the
+  look-at clause with ". You may reveal a creature card from among them …". The
+  cause is the two facts above: `SpellAbility` comes from exactly one
+  `Statement`, and ". <next clause>" is only joinable inside `ImperativeList`,
+  which a may-ability is not. The tree needs nothing new (`effects` is already a
+  list), so this is purely parser-side.
+  The hazard, and the reason it is worth a whole iteration rather than a quick
+  rule: adding "<spell ability> . <statement>" next to the existing
+  `ImperativeList` dot rules makes "Draw a card. Draw a card." derivable **twice**
+  (one statement of two imperatives, or two statements of one), and this parser
+  reports a second derivation as `AmbiguousCandidates`, i.e. as a *failure*. So
+  the two options are (a) add the spell-ability joiner **and** drop the three dot
+  rules from `rules/imperative_list.rs` in the same commit, which keeps every
+  dot-joined card parsing but restructures its tree (one `SpellAbility` with N
+  statements instead of one statement with N imperatives — no node type changes,
+  so no proposal needed), or (b) leave the dot inside `ImperativeList` and give
+  `ImperativeList` a way to carry a may-ability, which means a new node and loses
+  the "a statement is a sentence" invariant. (a) is the one to take; do it in one
+  commit, and check at least "Draw a card. Draw a card.", "Draw a card. You may
+  draw a card.", "Look at the top two cards of your library. You may reveal a
+  creature card." and one three-sentence card before stopping, because any
+  surviving ambiguity shows up as a card that used to parse and no longer does.
+  **After that**, in this order: re-land **D-022** (the passive tap deed, "whenever
+  ~ becomes tapped", ~240 printings of the 498-card `` `Become` `` group) and
+  **D-023** (the `Counter` deed, 337 cards); both are fully specified in
+  `DECISIONS.md` by iterations whose code was reverted, so they are the cheapest
+  large wins left. Then the "a basic land card" card spec iteration 35 flagged
+  and nobody has taken: "search your library for a basic land card, reveal it,
+  …" still dies at `Basic`, because `SpecifiedCard` has no rule for a supertype
+  modifier.
