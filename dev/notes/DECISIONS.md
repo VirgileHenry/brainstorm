@@ -1178,3 +1178,55 @@ The user seeds this with the decisions already made.
   to your hand." all still parse. `EnglishPreposition(In)` has no other consumer
   in the parser at all. Both feature configurations build.
 - Iteration: 41
+
+## D-022 · "becomes tapped" is the passive form of the tap deed, not a state-change event
+- Why: error group `` `Become` `` (498 cards) is two unrelated grammars under one
+  token name. This entry settles the smaller, cleaner half: the ~240 printings
+  that say "whenever <permanent> becomes tapped / untapped" (36 "whenever this
+  creature becomes tapped", 21 "… becomes untapped", plus the enchanted-land,
+  enchanted-artifact and "this land" variants, and the base-form "if it would
+  become untapped" of the stun-counter replacement effect).
+  There were two candidate models, and the repo already contained a dead
+  implementation of the one I did **not** take:
+  - **a state-change event.** `boseiju_tree::ability_tree::event` still exports
+    `ObjectGainsStateEvent` / `PermanentGainsStateEvent`, and
+    `rules/event/object_gains_state.rs` builds them. That file is dead twice
+    over: `rules/event.rs` declares no `mod` at all, so nothing under
+    `rules/event/` is ever consulted, and the file is written against an
+    `Event` enum that no longer exists (today `Event` is a struct whose single
+    child is a `PassiveFormDeed`). Reviving it would mean reintroducing an
+    `Event` variant — a structural change to an existing node, so a proposal,
+    not a decision — and would split "becomes tapped" away from "tap it" even
+    though the comprehensive rules make them the same event.
+  - **the passive form of the existing tap deed**, which is what I did.
+    `deed::tap::TapPassive` and `deed::untap::UntapPassive` (and their
+    `ParserNode` variants) already existed, reachable from nothing: `tap.rs`
+    built only the active forms and `passive_deeds.rs` had no entry for either.
+    So the whole fix is parser-side and purely additive — two
+    `<node>Passive -> DeedPassiveForm` entries in `passive_deeds.rs`, and four
+    rules in `rules/deed/tap.rs` (two wordings × two tenses, because `Tensed`
+    folds the tense into the token id).
+  The note at the top of `rules/deed/tap.rs` claiming the passive forms live in
+  `rules/event/object_gains_state.rs` is now corrected: it was pointing at the
+  dead module, which is very likely why nobody added them.
+  Why passive-of-tap is also the *right* model and not just the cheap one:
+  "becomes tapped" and "is tapped for mana" are the same game event seen from
+  the permanent's side, and `Event { deed: PassiveFormDeed }` is exactly the
+  node that says "this deed, observed rather than performed". Keeping the state
+  vocabulary for *conditions* ("as long as ~ is tapped", which
+  `rules/conditional/permanent_has_state.rs` already builds from
+  `intermediate::CardState`) and the deed vocabulary for *events* draws the line
+  where the grammar already draws it: `CardState` after a copula is a condition,
+  `CardState` after "become" is an event.
+  Checked: "Whenever this creature becomes tapped, draw a card." and
+  "Whenever equipped creature becomes tapped, it deals 1 damage to each
+  opponent." are now whole parsed cards, and "When this creature becomes
+  untapped, draw a card." reduces to a passive untap deed. No regression:
+  "Untap target creature.", "Tap target creature." and "{T}: Add {G}." still
+  parse. Both feature configurations build.
+  Not covered, and deliberately: the three other `Become` wordings. "becomes
+  blocked" (246 printings) and "becomes the target of a spell or ability" (229)
+  are the rest of the event half and each needs a deed that does not exist yet;
+  "becomes a 4/4 Juggernaut artifact creature until end of turn" (~400) is the
+  deed half and needs a whole type-changing grammar.
+- Iteration: 42

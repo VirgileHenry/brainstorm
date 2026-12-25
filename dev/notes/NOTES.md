@@ -1301,3 +1301,7 @@ its own entry is above.
 ## Iteration 40 · REJECTED: build failed, see dev/state/build_error.txt
 Iteration 40's code was reverted. Its notes, proposals and decisions were kept;
 its own entry is above.
+
+## Iteration 42 · REJECTED: reviewer: VERDICT: REJECT
+Iteration 42's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
