@@ -29,6 +29,13 @@ fn append_imperative(
     })
 }
 
+/* An imperative list joins the clauses *inside* one sentence, with "and", a bare
+ * comma or ", then". It deliberately has no dot joiner: a dot ends a sentence,
+ * and the clause after it may be a statement of any kind ("you may ...",
+ * "if ..., ..."), which an imperative list cannot hold. Sentences are joined one
+ * level up instead, in `rules/spell_ability.rs`. Having a dot joiner in both
+ * places would give every dot joined card two derivations, which this parser
+ * reports as an ambiguity, that is as a failure. */
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     /* All imperatives without an explicit executing player, so the owner of the effect is the executing player */
     let imperative_lists = vec![
@@ -172,150 +179,6 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     ParserNode::Imperative { imperative },
                 ] => Ok(ParserNode::ImperativeList {
                     imperatives: append_imperative(list, imperative)?,
-                }),
-                _ => Err("Provided tokens do not match rule definition"),
-            },
-            creation_loc: ParserRuleDeclarationLocation::here(),
-        },
-        /* "<imperative>. then <imperative>" can make an imperative list */
-        ParserRule {
-            expanded: super::RuleLhs::new(&[
-                ParserNode::Imperative {
-                    imperative: Default::default(),
-                }
-                .id(),
-                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Dot {
-                    #[cfg(feature = "spanned_tree")]
-                    span: Default::default(),
-                }))
-                .id(),
-                ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Then {
-                    #[cfg(feature = "spanned_tree")]
-                    span: Default::default(),
-                }))
-                .id(),
-                ParserNode::Imperative {
-                    imperative: Default::default(),
-                }
-                .id(),
-            ]),
-            merged: ParserNode::ImperativeList {
-                imperatives: Default::default(),
-            }
-            .id(),
-            reduction: |nodes: &[ParserNode]| match &nodes {
-                &[
-                    ParserNode::Imperative { imperative: imp1 },
-                    ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Dot { .. })),
-                    ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Then { .. })),
-                    ParserNode::Imperative { imperative: imp2 },
-                ] => Ok(ParserNode::ImperativeList {
-                    imperatives: boseiju_tree::ability_tree::imperative_list::ImperativeList {
-                        imperatives: {
-                            let mut imperatives = boseiju_tree::HeapArrayVec::new();
-                            imperatives.push(imp1.clone());
-                            imperatives.push(imp2.clone());
-                            imperatives
-                        },
-                        #[cfg(feature = "spanned_tree")]
-                        span: imp1.span().merge(&imp2.span()),
-                    },
-                }),
-                _ => Err("Provided tokens do not match rule definition"),
-            },
-            creation_loc: ParserRuleDeclarationLocation::here(),
-        },
-        /* "<imperative>. <imperative>" can make an imperative list */
-        ParserRule {
-            expanded: super::RuleLhs::new(&[
-                ParserNode::Imperative {
-                    imperative: Default::default(),
-                }
-                .id(),
-                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Dot {
-                    #[cfg(feature = "spanned_tree")]
-                    span: Default::default(),
-                }))
-                .id(),
-                ParserNode::Imperative {
-                    imperative: Default::default(),
-                }
-                .id(),
-            ]),
-            merged: ParserNode::ImperativeList {
-                imperatives: Default::default(),
-            }
-            .id(),
-            reduction: |nodes: &[ParserNode]| match &nodes {
-                &[
-                    ParserNode::Imperative { imperative: imp1 },
-                    ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Dot { .. })),
-                    ParserNode::Imperative { imperative: imp2 },
-                ] => Ok(ParserNode::ImperativeList {
-                    imperatives: boseiju_tree::ability_tree::imperative_list::ImperativeList {
-                        imperatives: {
-                            let mut imperatives = boseiju_tree::HeapArrayVec::new();
-                            imperatives.push(imp1.clone());
-                            imperatives.push(imp2.clone());
-                            imperatives
-                        },
-                        #[cfg(feature = "spanned_tree")]
-                        span: imp1.span().merge(&imp2.span()),
-                    },
-                }),
-                _ => Err("Provided tokens do not match rule definition"),
-            },
-            creation_loc: ParserRuleDeclarationLocation::here(),
-        },
-        /* "<imperative>. <imperative>. <imperative>" can make an imperative list */
-        ParserRule {
-            expanded: super::RuleLhs::new(&[
-                ParserNode::Imperative {
-                    imperative: Default::default(),
-                }
-                .id(),
-                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Dot {
-                    #[cfg(feature = "spanned_tree")]
-                    span: Default::default(),
-                }))
-                .id(),
-                ParserNode::Imperative {
-                    imperative: Default::default(),
-                }
-                .id(),
-                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Dot {
-                    #[cfg(feature = "spanned_tree")]
-                    span: Default::default(),
-                }))
-                .id(),
-                ParserNode::Imperative {
-                    imperative: Default::default(),
-                }
-                .id(),
-            ]),
-            merged: ParserNode::ImperativeList {
-                imperatives: Default::default(),
-            }
-            .id(),
-            reduction: |nodes: &[ParserNode]| match &nodes {
-                &[
-                    ParserNode::Imperative { imperative: imp1 },
-                    ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Dot { .. })),
-                    ParserNode::Imperative { imperative: imp2 },
-                    ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Dot { .. })),
-                    ParserNode::Imperative { imperative: imp3 },
-                ] => Ok(ParserNode::ImperativeList {
-                    imperatives: boseiju_tree::ability_tree::imperative_list::ImperativeList {
-                        imperatives: {
-                            let mut imperatives = boseiju_tree::HeapArrayVec::new();
-                            imperatives.push(imp1.clone());
-                            imperatives.push(imp2.clone());
-                            imperatives.push(imp3.clone());
-                            imperatives
-                        },
-                        #[cfg(feature = "spanned_tree")]
-                        span: imp1.span().merge(&imp3.span()),
-                    },
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
             },

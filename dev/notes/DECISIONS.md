@@ -1326,3 +1326,62 @@ The user seeds this with the decisions already made.
   this deed — and 117 continue with ". Put one of them …", which dies on the
   partitive "of them".
 - Iteration: 44
+
+## D-025 · a sentence boundary joins statements, at the spell ability level
+- Why: `SpellAbility` was built from exactly one `Statement`, and the only place a
+  dot could be crossed was `rules/imperative_list.rs`, which had three dot rules
+  ("<imp>. <imp>", "<imp>. then <imp>", "<imp>. <imp>. <imp>"). An imperative list
+  can only hold imperatives, so a sentence could only be followed by another
+  *imperative* sentence: the moment the next sentence was of a different statement
+  kind — a may ability ("... . you may reveal a creature card from among them"),
+  a conditional ("... . if you control a creature, draw a card") — the parse died
+  on its first token. That is the `May` failure of 461 look-at printings and of
+  every "<effect>. You may <effect>." card in the corpus.
+  The fix is to move the dot one level up: two left recursive rules in
+  `rules/spell_ability.rs`, "<spell ability>. <statement>" and
+  "<spell ability>. then <statement>", with an `append_statement` helper that is
+  the exact analogue of `imperative_list::append_imperative`. `SpellAbility.effects`
+  is already a `HeapArrayVec<Statement, 12>`, so nothing in the tree changed;
+  this is purely a parser side restructure.
+  The three dot rules were **removed from `imperative_list.rs` in the same
+  commit**, and that is not optional. Keeping them would make "Draw a card. Draw a
+  card." derivable twice — one statement of two imperatives, or two statements of
+  one — and this parser reports a second derivation as `AmbiguousCandidates`, i.e.
+  as a failure, so every dot joined card in the corpus would have been *lost*.
+  With the dot joiner living in exactly one place, a sentence boundary has exactly
+  one derivation. The comma joiners stay where they were: a comma joins clauses
+  *inside* one sentence, a dot ends one, and `imperative_list.rs` now carries a
+  comment saying so, so the rules are not put back.
+  Consequence for the tree, and why it needs no proposal: a dot joined card used
+  to come out as one `SpellAbility` holding one `Statement::Imperatives` of N
+  imperatives, and now comes out as one `SpellAbility` holding N statements of one
+  imperative each. No node type, variant, child order or child meaning changed —
+  only which existing list the clauses land in, and the new shape is the one that
+  matches the English: ". " is a sentence break, not a clause break.
+  Joining at the spell ability level also reaches every context that embeds one:
+  `triggered_ability.rs`, `activated_ability.rs`, `player_action/modal.rs`,
+  `replacement_effect/etb_replacement.rs` and the three `imperative/*_rules.rs`
+  modules all take a `SpellAbility`, so "When ~ enters, draw a card. Draw a card."
+  and "{T}: Draw a card. Discard a card." keep working through the new rule
+  instead of the old one.
+- Evidence: "Draw a card. You may draw a card." and
+  "Look at the top two cards of your library. You may reveal a creature card."
+  parse end to end and did not before. No regression and no new ambiguity on what
+  the old rules covered: "Draw a card. Draw a card.",
+  "Draw a card. Draw a card. Draw a card.",
+  "Draw a card. Draw a card. Draw a card. Draw a card. Draw a card.",
+  "Draw a card. Then draw a card.", "You gain 3 life. Draw a card.",
+  "Create a 1/1 white Soldier creature token. Draw a card. You gain 2 life.",
+  "When this creature enters, draw a card. Draw a card.",
+  "{T}: Draw a card. Discard a card." and
+  "Flying\nWhen this creature enters, draw a card. Draw a card." all still parse,
+  each as a single derivation. The statement kinds that swallow a dot themselves
+  did not become ambiguous either: "You may draw a card. If you do, draw a card.",
+  "You may draw a card. If you don't, discard a card." and
+  "Draw a card. If you control a creature, draw two cards instead." all parse.
+  Both feature configurations build.
+  Not covered, and deliberately: a bulleted mode still cannot end in a dot —
+  `player_action/modal.rs` has no `Dot` anywhere, so "Choose one —\n• Draw a
+  card.\n• Draw two cards." fails, before this change on the dot and after it on
+  the newline that follows the dot. Same gap, one token later.
+- Iteration: 45
