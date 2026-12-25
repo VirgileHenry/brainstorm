@@ -108,7 +108,13 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
-        /* "sacrifice <passive permanent>" is a sac deed with an implicit "you" */
+        /* "sacrifice <passive permanent>" is a passive sac deed with an implicit "you".
+         *
+         * The same wording also has the active reading right below. Which one a card
+         * means is decided by what surrounds it: in a cost ("sacrifice a creature:")
+         * only the passive deed reduces to an `AtomicCost`, and in an imperative
+         * ("sacrifice a creature.") only the active deed reduces to a `PlayerAction`.
+         * So both readings are offered here and the context picks one. */
         ParserRule {
             expanded: RuleLhs::new(&[
                 ParserNode::LexerToken(boseiju_lexer::Token::KeywordAction(intermediate::TensedKeywordAction {
@@ -142,6 +148,60 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     })),
                     ParserNode::PermanentPassive { permanent },
                 ] => Ok(ParserNode::DeedSacrificePassive {
+                    deed: boseiju_tree::ability_tree::deed::sacrifice::Sacrifice {
+                        player: boseiju_tree::ability_tree::player::PlayerReference::You(
+                            boseiju_tree::ability_tree::player::You {
+                                #[cfg(feature = "spanned_tree")]
+                                span: sac_span.empty_at_start(),
+                            },
+                        ),
+                        permanent: permanent.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: permanent.span().merge(sac_span),
+                    },
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "sacrifice <passive permanent>" is an active sac deed with an implicit "you".
+         *
+         * This is the imperative reading, the one every other deed gives the bare
+         * verb form: "sacrifice a creature." tells you to do it, exactly as
+         * "draw a card." does, so like `rules/deed/draw.rs` it builds the active deed. */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::LexerToken(boseiju_lexer::Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Sacrifice,
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    },
+                }))
+                .id(),
+                ParserNode::PermanentPassive {
+                    permanent: Default::default(),
+                }
+                .id(),
+            ]),
+            merged: ParserNode::DeedSacrificeActive {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(boseiju_lexer::Token::KeywordAction(intermediate::TensedKeywordAction {
+                        tense: boseiju_lexer::Tense::BaseForm,
+                        token:
+                            intermediate::KeywordAction {
+                                keyword_action: mtg_data::KeywordAction::Sacrifice,
+                                #[cfg(feature = "spanned_tree")]
+                                    span: sac_span,
+                            },
+                    })),
+                    ParserNode::PermanentPassive { permanent },
+                ] => Ok(ParserNode::DeedSacrificeActive {
                     deed: boseiju_tree::ability_tree::deed::sacrifice::Sacrifice {
                         player: boseiju_tree::ability_tree::player::PlayerReference::You(
                             boseiju_tree::ability_tree::player::You {

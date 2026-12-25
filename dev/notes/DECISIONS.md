@@ -621,3 +621,47 @@ The user seeds this with the decisions already made.
   "counter" is untouched, because the rule only fires when an *active spell
   reference* follows the word.
 - Iteration: 24
+
+## D-014 · `PlayerAction` gains the sacrifice deed, and `DeedNodeKind` gains `Sacrifice`
+- Why: the sacrifice deed node, its two quantifier families and all three of its
+  rules already existed — what was missing is that nothing turned a finished
+  *active* sacrifice deed into a `PlayerAction`, so "sacrifice a creature." had
+  no imperative reading and died on the final dot with a complete deed on the
+  stack. `PlayerAction` is documented as "a sublist of the deeds in the active
+  form", so the new variant holds `SacrificeActive`, exactly as `Draw`,
+  `Destroy` and `LoseLife` hold their active deeds, and the rule that builds it
+  is the usual one-element `<active sacrifice deed>` → `PlayerAction` in
+  `rules/player_action.rs`.
+  Two smaller decisions fall out of it:
+  - **the bare "sacrifice <permanent>" wording keeps both readings.** The
+    existing implicit-"you" rule produces `DeedSacrificePassive`, and
+    `rules/cost/atomic_cost.rs` consumes exactly that to build the cost half of
+    "{2}, Sacrifice an artifact: …". `AtomicCost::Sacrifice` holds a
+    `SacrificePassive`, and retyping it would be a structural change to an
+    existing node, which needs the user. So instead of moving the rule I added
+    an active sibling over the same two symbols, and let the Earley context
+    choose: only the passive deed reduces to an `AtomicCost`, only the active
+    one to a `PlayerAction`, and `parse_ability_tree` only reports
+    `AmbiguousCandidates` when two *whole ability trees* complete, which these
+    two readings never do — one needs a following colon, the other a dot.
+    Verified on both wordings and on the two together.
+  - **`DeedNodeKind` gains `Sacrifice`,** appended last so no existing deed node
+    kind id moves. `Sacrifice::node_id` was returning
+    `DeedNodeKind::PayLife` — a copy-paste slip that made every sacrifice deed
+    report itself as a pay-life deed to every `Node`-trait consumer (the
+    webdemo, the urza exports). Its `children()` also omitted the `player`
+    child that its own `display()` prints; `draw.rs` and `lose_life.rs` both
+    push `player` first, so it now does too.
+- Evidence: error group `Sacrifice` (318 cards), e.g. "When this creature
+  enters, sacrifice it unless you discard a creature card.", "Target player
+  sacrifices a creature of their choice.", "Whenever you discard a card, you may
+  sacrifice this creature." Before the change "sacrifice a creature." →
+  `Unexpected token at position 20: "Dot"` with `PlayerAction` nowhere in the
+  expectations — the deed was built and then had nowhere to go. After it,
+  "Sacrifice a creature.", "Sacrifice a creature. Draw a card.",
+  "Target player sacrifices a creature." and the whole card "When this creature
+  enters, sacrifice a creature." all parse end to end, and
+  "{2}, Sacrifice an artifact: Draw a card.",
+  "Sacrifice a creature: Draw a card." and
+  "{T}, Sacrifice this creature: Draw a card." still parse as costs.
+- Iteration: 25

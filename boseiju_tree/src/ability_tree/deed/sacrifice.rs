@@ -22,11 +22,12 @@ where
     Q: crate::ability_tree::quantifier::Quantifier,
 {
     fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::DeedKind(crate::node_kind::DeedNodeKind::PayLife)
+        crate::NodeKind::DeedKind(crate::node_kind::DeedNodeKind::Sacrifice)
     }
 
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
         let mut children = arrayvec::ArrayVec::new_const();
+        children.push(&self.player as &dyn Node);
         children.push(&self.permanent as &dyn Node);
         children
     }
