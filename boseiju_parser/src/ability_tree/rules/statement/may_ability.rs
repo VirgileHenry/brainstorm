@@ -424,7 +424,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         #[cfg(feature = "spanned_tree")]
                         span: Default::default(),
                     },
-                    tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                    /* the causative is always written "may have", never "may has" */
+                    tense: boseiju_lexer::Tense::BaseForm,
                 }))
                 .id(),
                 ParserNode::ImperativeList {
@@ -442,7 +443,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::May { .. })),
                     ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
                         token: intermediate::EnglishVerb::Have { .. },
-                        tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                        tense: boseiju_lexer::Tense::BaseForm,
                     })),
                     ParserNode::ImperativeList { imperatives },
                 ] => Ok(ParserNode::Statement {
@@ -479,7 +480,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         #[cfg(feature = "spanned_tree")]
                         span: Default::default(),
                     },
-                    tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                    /* the causative is always written "may have", never "may has" */
+                    tense: boseiju_lexer::Tense::BaseForm,
                 }))
                 .id(),
                 ParserNode::ImperativeList {
@@ -532,7 +534,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::May { .. })),
                     ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
                         token: intermediate::EnglishVerb::Have { .. },
-                        tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                        tense: boseiju_lexer::Tense::BaseForm,
                     })),
                     ParserNode::ImperativeList { imperatives },
                     ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Dot { .. })),
@@ -582,7 +584,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         #[cfg(feature = "spanned_tree")]
                         span: Default::default(),
                     },
-                    tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                    /* the causative is always written "may have", never "may has" */
+                    tense: boseiju_lexer::Tense::BaseForm,
                 }))
                 .id(),
                 ParserNode::ImperativeList {
@@ -632,7 +635,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::May { .. })),
                     ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
                         token: intermediate::EnglishVerb::Have { .. },
-                        tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                        tense: boseiju_lexer::Tense::BaseForm,
                     })),
                     ParserNode::ImperativeList { imperatives },
                     ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Dot { .. })),
@@ -678,7 +681,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         #[cfg(feature = "spanned_tree")]
                         span: Default::default(),
                     },
-                    tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                    /* the causative is always written "may have", never "may has" */
+                    tense: boseiju_lexer::Tense::BaseForm,
                 }))
                 .id(),
                 ParserNode::ImperativeList {
@@ -731,7 +735,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::May { .. })),
                     ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
                         token: intermediate::EnglishVerb::Have { .. },
-                        tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                        tense: boseiju_lexer::Tense::BaseForm,
                     })),
                     ParserNode::ImperativeList { imperatives },
                     ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Dot { .. })),
@@ -781,7 +785,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         #[cfg(feature = "spanned_tree")]
                         span: Default::default(),
                     },
-                    tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                    /* the causative is always written "may have", never "may has" */
+                    tense: boseiju_lexer::Tense::BaseForm,
                 }))
                 .id(),
                 ParserNode::ImperativeList {
@@ -831,7 +836,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::May { .. })),
                     ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
                         token: intermediate::EnglishVerb::Have { .. },
-                        tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                        tense: boseiju_lexer::Tense::BaseForm,
                     })),
                     ParserNode::ImperativeList { imperatives },
                     ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Dot { .. })),
