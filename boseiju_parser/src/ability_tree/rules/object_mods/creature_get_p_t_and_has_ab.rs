@@ -4,7 +4,10 @@ use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
+use boseiju_tree::ability_tree::ability::Ability;
+use boseiju_tree::ability_tree::object::ActiveCreature;
 use boseiju_tree::ability_tree::object_mods::object_mod;
+use boseiju_tree::ability_tree::power_toughness::PowerToughnessModifiers;
 use idris::Idris;
 
 #[cfg(feature = "spanned_tree")]
@@ -55,71 +58,138 @@ fn agreeing_verb_pairs() -> [(Token, Token); 4] {
     ]
 }
 
-pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
-    /* "<object> gets +n/+n and has <ability>" modifies an object's power and
-     * toughness and gives it an ability, as two modifications of one effect. One rule
-     * per agreeing verb pair, so the rule set has exactly one derivation per wording. */
-    agreeing_verb_pairs()
-        .map(|(get, gain)| ParserRule {
-            expanded: RuleLhs::new(&[
-                ParserNode::CreatureActive {
-                    creature: Default::default(),
-                }
-                .id(),
-                ParserNode::LexerToken(get).id(),
-                ParserNode::PowerToughnessModifiers {
-                    modifiers: Default::default(),
-                }
-                .id(),
-                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
-                    #[cfg(feature = "spanned_tree")]
-                    span: Default::default(),
-                }))
-                .id(),
-                ParserNode::LexerToken(gain).id(),
-                ParserNode::Ability {
-                    ability: Default::default(),
-                }
-                .id(),
-            ]),
-            merged: ParserNode::ObjectModsEffect {
-                effect: Default::default(),
-            }
-            .id(),
-            reduction: |nodes: &[ParserNode]| match &nodes {
-                &[
-                    ParserNode::CreatureActive { creature },
-                    ParserNode::LexerToken(_),
-                    ParserNode::PowerToughnessModifiers { modifiers },
-                    ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And { .. })),
-                    ParserNode::LexerToken(_),
-                    ParserNode::Ability { ability },
-                ] => Ok(ParserNode::ObjectModsEffect {
-                    effect: boseiju_tree::ability_tree::object_mods::ObjectModsEffect {
-                        object: creature.to_permanent(),
-                        modifications: [
-                            object_mod::ObjectMod::CreaturePowerToughness(
-                                object_mod::creature_power_toughness_modifier::CreaturePowerToughnessModifier {
-                                    modifier: modifiers.clone(),
-                                    #[cfg(feature = "spanned_tree")]
-                                    span: modifiers.span(),
-                                },
-                            ),
-                            object_mod::ObjectMod::GainAbility(object_mod::ObjectGainAbility {
-                                ability: boseiju_tree::AbilityTree::from_single_ability(ability.clone()),
-                                #[cfg(feature = "spanned_tree")]
-                                span: ability.span(),
-                            }),
-                        ]
-                        .into_iter()
-                        .collect(),
+/// The node ids of "<object> <get> +n/+n and <gain>", the head every rule here shares.
+fn clause_head(get: Token, gain: Token) -> [usize; 5] {
+    [
+        ParserNode::CreatureActive {
+            creature: Default::default(),
+        }
+        .id(),
+        ParserNode::LexerToken(get).id(),
+        ParserNode::PowerToughnessModifiers {
+            modifiers: Default::default(),
+        }
+        .id(),
+        ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }))
+        .id(),
+        ParserNode::LexerToken(gain).id(),
+    ]
+}
+
+/// Builds the effect behind "<object> gets +n/+n and has <ability list>": the power
+/// and toughness change and the gained abilities, as two modifications of one effect.
+fn get_p_t_and_gain_abilities(
+    creature: &ActiveCreature,
+    modifiers: &PowerToughnessModifiers,
+    abilities: &[&Ability],
+) -> ParserNode {
+    let ability = super::gained_ability_tree(abilities);
+    #[cfg(feature = "spanned_tree")]
+    let abilities_span = ability.span();
+
+    ParserNode::ObjectModsEffect {
+        effect: boseiju_tree::ability_tree::object_mods::ObjectModsEffect {
+            object: creature.to_permanent(),
+            modifications: [
+                object_mod::ObjectMod::CreaturePowerToughness(
+                    object_mod::creature_power_toughness_modifier::CreaturePowerToughnessModifier {
+                        modifier: modifiers.clone(),
                         #[cfg(feature = "spanned_tree")]
-                        span: creature.span().merge(&ability.span()),
+                        span: modifiers.span(),
                     },
+                ),
+                object_mod::ObjectMod::GainAbility(object_mod::ObjectGainAbility {
+                    ability,
+                    #[cfg(feature = "spanned_tree")]
+                    span: abilities_span,
                 }),
-                _ => Err("Provided tokens do not match rule definition"),
-            },
-            creation_loc: ParserRuleDeclarationLocation::here(),
-        })
-        .into_iter()
+            ]
+            .into_iter()
+            .collect(),
+            #[cfg(feature = "spanned_tree")]
+            span: creature.span().merge(&abilities_span),
+        },
+    }
+}
+
+pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
+    /* "<object> gets +n/+n and has <ability>", one rule per agreeing verb pair so that
+     * every wording has exactly one derivation. */
+    let one_ability = agreeing_verb_pairs().map(|(get, gain)| ParserRule {
+        expanded: RuleLhs::new(
+            &clause_head(get, gain)
+                .into_iter()
+                .chain(std::iter::once(
+                    ParserNode::Ability {
+                        ability: Default::default(),
+                    }
+                    .id(),
+                ))
+                .collect::<Vec<_>>(),
+        ),
+        merged: ParserNode::ObjectModsEffect {
+            effect: Default::default(),
+        }
+        .id(),
+        reduction: |nodes: &[ParserNode]| match &nodes {
+            &[
+                ParserNode::CreatureActive { creature },
+                ParserNode::LexerToken(_),
+                ParserNode::PowerToughnessModifiers { modifiers },
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And { .. })),
+                ParserNode::LexerToken(_),
+                ParserNode::Ability { ability },
+            ] => Ok(get_p_t_and_gain_abilities(creature, modifiers, &[ability])),
+            _ => Err("Provided tokens do not match rule definition"),
+        },
+        creation_loc: ParserRuleDeclarationLocation::here(),
+    });
+
+    /* "<object> gets +n/+n and has <ability> and <ability>" gives an object two
+     * abilities alongside the power and toughness change. */
+    let two_abilities = agreeing_verb_pairs().map(|(get, gain)| ParserRule {
+        expanded: RuleLhs::new(
+            &clause_head(get, gain)
+                .into_iter()
+                .chain([
+                    ParserNode::Ability {
+                        ability: Default::default(),
+                    }
+                    .id(),
+                    ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    }))
+                    .id(),
+                    ParserNode::Ability {
+                        ability: Default::default(),
+                    }
+                    .id(),
+                ])
+                .collect::<Vec<_>>(),
+        ),
+        merged: ParserNode::ObjectModsEffect {
+            effect: Default::default(),
+        }
+        .id(),
+        reduction: |nodes: &[ParserNode]| match &nodes {
+            &[
+                ParserNode::CreatureActive { creature },
+                ParserNode::LexerToken(_),
+                ParserNode::PowerToughnessModifiers { modifiers },
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And { .. })),
+                ParserNode::LexerToken(_),
+                ParserNode::Ability { ability: first },
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And { .. })),
+                ParserNode::Ability { ability: second },
+            ] => Ok(get_p_t_and_gain_abilities(creature, modifiers, &[first, second])),
+            _ => Err("Provided tokens do not match rule definition"),
+        },
+        creation_loc: ParserRuleDeclarationLocation::here(),
+    });
+
+    one_ability.into_iter().chain(two_abilities)
 }

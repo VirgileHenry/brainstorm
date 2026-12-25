@@ -47,22 +47,15 @@ fn ability_gaining_verbs() -> [Token; 3] {
 /// way a card granting several abilities at once grants them as one effect. The
 /// span covers the listed abilities, from the first to the last.
 fn gain_abilities(creature: &ActiveCreature, abilities: &[&Ability]) -> ParserNode {
+    let ability = super::gained_ability_tree(abilities);
     #[cfg(feature = "spanned_tree")]
-    let abilities_span = abilities
-        .iter()
-        .map(|ability| ability.span())
-        .reduce(|span, next| span.merge(&next))
-        .unwrap_or_default();
+    let abilities_span = ability.span();
 
     ParserNode::ObjectModsEffect {
         effect: boseiju_tree::ability_tree::object_mods::ObjectModsEffect {
             object: creature.to_permanent(),
             modifications: std::iter::once(object_mod::ObjectMod::GainAbility(object_mod::ObjectGainAbility {
-                ability: boseiju_tree::AbilityTree {
-                    abilities: abilities.iter().map(|ability| (*ability).clone()).collect(),
-                    #[cfg(feature = "spanned_tree")]
-                    span: abilities_span,
-                },
+                ability,
                 #[cfg(feature = "spanned_tree")]
                 span: abilities_span,
             }))
