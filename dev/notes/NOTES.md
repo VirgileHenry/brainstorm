@@ -1942,3 +1942,124 @@ its own entry is above.
   `<passive deed> "or" <shared subject deed>`. The imperative side wants the
   same two pieces: a shared-subject node per deed family, and one joiner rule in
   `rules/imperative_list.rs`.
+
+## Iteration 54
+- Fixed: two root causes, two commits, **no tree change in either** — both were
+  word orders missing over nodes that already existed.
+  1. **The trailing conditional clause** (D-035), the handover's target. An
+     imperative could be *preceded* by a condition but never *followed* by one:
+     `rules/statement/conditional_imperative.rs` had only the two leading orders,
+     so `Draw a card if you control a creature.` died on the `If` token with the
+     expectation set asking for `Dot`, `Comma`, `And` or `For`. Added
+     `<imperative list> "if" <condition>` and — the bigger half —
+     `<imperative list> "unless" <condition>`, both with `cond_not_met_clause:
+     None`. The two orders can never derive the same sentence: the leading form
+     always has a comma between the condition and the imperatives, the trailing
+     form never has one before the "if".
+     The `` `Unless` `` half was free: `EnglishConditional::Unless` already lexes
+     and `Conditional::Unless` / `ConditionalUnless` already exist in
+     `boseiju_tree`, but **grepping the parser for either returned nothing** —
+     that whole tree branch was dead code waiting for a word order. The new rule
+     is the first thing in the repo that ever produced a `ConditionalUnless`.
+  2. **The anaphoric possessives "its owner" and "its controller"** (D-036),
+     which I took as the second fix after probing the leftovers of the first.
+     They are the largest single wording left in the corpus: `its owner` is
+     **1498 printings**, `its controller` **650**. Neither had any derivation at
+     all — `Return target creature to its owner's hand.` died on the owner token
+     and `Counter target spell unless its controller pays {2}.` died on `Its`.
+     `rules/player.rs` already had the non-anaphoric `<permanent>'s controller`
+     and `<card>'s owner`; the anaphors are the same two rules with a
+     `PreviouslyMentionned` object in place of the counted one. "Return target
+     creature to its owner's hand." — one of the most printed effects in the
+     game — now parses end to end.
+- Tried, didn't work:
+  - Nothing was abandoned, but **the handover's own example card was the wrong
+    probe for its own target**, and noticing that early is what saved the
+    iteration. `Counter that spell if its mana value is 2 or less.` does not
+    parse even with the trailing-if rule in, because
+    `its mana value is 2 or less` is not a `Condition` — it fails in the
+    *leading* position too. Probe a trailing-clause rule with a condition you
+    have **first verified reduces on its own** (`If you control a creature,` is
+    the cheapest one), or you cannot tell a missing word order from a missing
+    condition.
+  - The `cargo fmt` trap from iteration 53 is real and bit twice: even
+    `cargo fmt -p boseiju_parser` alone reformats six pre-existing-drift files
+    I never touched (`node.rs`, `deed/blocks.rs`, `deed/shared_subject.rs`,
+    `number/x_numbers.rs`, `object_specifiers/spell_specifiers.rs`,
+    `continuous_effect_kind/modify_rules_effects.rs`). `git checkout --` them
+    before committing, and **rebuild afterwards** — fmt can land after your last
+    build.
+- Learned about the codebase:
+  - **The tree is ahead of the grammar in more places than the notes record.**
+    Two of this iteration's wins and the next one all have the same shape: a
+    node type that exists, compiles, has a `NodeKind`, and is built by **no rule
+    at all**. `ConditionalUnless` was one. `deed::pay_mana::PayMana` and
+    `deed::pay_life::PayLife` are others (see below). Before proposing a tree
+    change, grep the parser for the node you think you need — it may already be
+    there, unreached. `grep -rn "<NodeName>" boseiju_parser/src/` returning only
+    `node.rs` is the signature of exactly this.
+  - **The lexer fuses some possessive phrases and not others, and the token dump
+    is the only way to know.** "its owner" lexes as one token,
+    `terminal::OwnerSpecifier::ObjectOwner`; "its controller" lexes as two,
+    `EnglishPossessive::Its` + `PlayerSpecifier::Controller`. The greedy lexer
+    always prefers the longer token, so a rule written against `Its` + `Owner`
+    compiles and silently never fires. `OwnerSpecifier` was consumed by no rule
+    whatsoever before this iteration (its doc comment asks "is this bullshit?");
+    its `YouOwn` / `YouDontOwn` siblings still are.
+  - **`Condition::EventOccured` is the only event-shaped condition and it
+    requires a `BackwardDuration`.** `rules/conditional/event_occured.rs` builds
+    it solely as `<event> <backward duration>`, and `BackwardDuration::ThisTurn`
+    is the only duration it is instantiated with. So a present-tense event is
+    not a condition: `if an opponent sacrifices a land` has no parse, but
+    `... sacrifices a land this turn` does. Verified both.
+  - `grep -c "<phrase>"` over the card corpus worked fine this iteration for
+    every phrase I tried, including multi-word ones. Iteration 53's path-guard
+    refusals did not reproduce; do not pre-emptively obfuscate the pattern. The
+    guard *does* still reject any shell command whose text spells out the corpus
+    file path inside a heredoc, so append these notes with a path-free wording
+    or with the edit tool.
+- Next iteration should: **make a bare, present-tense event a `Condition`.**
+  It is the single next blocker on the `` `Unless` `` group (403 cards) and on
+  every trailing conditional this iteration just opened, and it is additive, so
+  it is yours to make without the user. Today
+  `Sacrifice this creature unless an opponent sacrifices a land.` reduces the
+  whole deed and then dies **on the final `Dot`**, with
+  `trying to create "Condition", requiring "ThisTurn"` in the expectation set —
+  i.e. the event is built and the only `Condition` that accepts an `Event`
+  demands a `BackwardDuration` after it. Add the same sentence with
+  `this turn` and it parses today: that one-word difference is the whole gap.
+  Do **not** make `ConditionEventOccured.timeframe` an `Option` — that is a
+  subtractive change to an existing node's children and needs a proposal.
+  Add a *new* `Condition` variant instead (a new node type + a `NodeKind`
+  variant + an enum variant, all three additive under D-nnn), holding just the
+  `Event`, for the "a player does this now" reading as opposed to the
+  "this already happened" reading `EventOccured` carries. One rule,
+  `<event>` → that variant, in `rules/conditional/`. It unlocks every passive
+  deed that already exists at once — sacrifice, discard, draw, mill, lose life,
+  reveal — in both the leading and the trailing order, since both now share the
+  same `Condition` non-terminal. Watch for one ambiguity: `<event>` alone and
+  `<event> <duration>` must not both derive the same span, which they cannot,
+  but check with a sentence that has the duration before you commit.
+  **Then take the pay deed**, which is the other blocker on the same wording and
+  is the clearest case of the tree-ahead-of-the-grammar pattern above.
+  `unless its controller pays {2}` is 149 printings and `unless you pay {1}` is
+  229; after this iteration both now consume the whole subject and die on the
+  `Pay` token. `deed::pay_mana::PayMana` and `deed::pay_life::PayLife` already
+  exist as tree nodes *and* as `ParserNode` variants (`node.rs:157-158`), but
+  `rules/deed/` has no `pay_mana.rs` or `pay_life.rs` at all: `PayMana` is built
+  only by `cost/mana_cost.rs`, `cost/atomic_cost.rs` and
+  `keyword_ability/ward.rs`, i.e. only in cost position, where the payer is
+  implicit. That is why it has **no player child**: `PayMana { amount: ManaCost }`
+  is the whole struct. Adding `pub player: Option<ActivePlayerReference>` is a
+  *new child on an existing node*, which is additive and allowed; the three
+  existing construction sites then pass `None`. Do that rather than minting a
+  second pay node, and keep the child optional so the cost-position callers stay
+  honest about having no payer in the text.
+  **Still untouched** and still the largest token group: the causative
+  **"you may have `<object>` `<verb>`"** (322 printings, `` `Have` `` at 482
+  cards). Iterations 50 and 51 established it is two gaps — the bare-infinitive
+  inner clause per deed family ("have target player **draw** a card", against the
+  existing "target player draws a card"), then the "have" wrapper over it. Both
+  "Have target player draw a card." and "You may have target player draw a card."
+  still die on the `Have` token itself. Budget a whole iteration and add the
+  inner clause for draw first to confirm the shape.
