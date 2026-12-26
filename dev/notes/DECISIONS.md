@@ -4672,3 +4672,46 @@ still has to be named.
   none did before; "put a +1/+1 counter on target creature." and "untap target creature with
   flying." still do. Corpus 9804 -> 9854 cards (+50), 28730 -> 28807 abilities (+77).
 - Iteration: 93
+
+## D-110 · a supertype written as a bare noun is an object with the noun elided, and the elided noun is read off the sentence
+- Why: Oracle text writes a supertype as the noun itself — "tokens you control have flying."
+  (Starry-Eyed Skyrider), "whenever a token you control enters", "attacking tokens you control have
+  deathtouch." (Bone-Cairn Butcher), "tokens you control get +1/+1." (Jaheira) — and the grammar
+  only had the attributive reading, `SupertypeSpecifier`, which needs a noun after it to modify.
+  So "nontoken creatures you control have flying." parsed and "tokens you control have flying."
+  did not, for every verb at once: nothing consumed a bare supertype in a noun position, so the
+  word blocked triggers, p/t modifications and ability grants alike. It is the third head of the
+  `Have` group (517 abilities), behind the two that P-005 blocks.
+- The word stands in for a *card type*, not for a whole object: "tokens you control" means "token
+  permanents you control" [CR 205.4a], so the tree is the one the spelled-out wording builds —
+  the elided noun is the family's bare kind (`PermanentKind::Permanent`, `CreatureKind::Creature`)
+  and the supertype joins the specifiers around it as `Supertype(..)`, the variant every specifier
+  enum already has. **No tree change at all**; both kinds and both specifier variants already
+  existed, and `specifiers_creature_specifiers.rs` already does precisely this for a *sub*type
+  ("goblins you control" is an elided "creature" plus `CreatureSpecifier::Subtype`), so this is the
+  same construction one row up the type line.
+- **Two readings, not one, and which one applies is decided by the other specifiers.** Nothing in
+  "tokens you control" narrows the type, so that is a permanent; but only a creature attacks or
+  blocks [CR 506.3] and only a creature has power and toughness [CR 208.1], so "attacking tokens"
+  and "tokens ... get +1/+1" are creatures. The creature reading is not reachable from the
+  permanent one — `CreatureStateSpecifier` lifts into no other family and
+  `rules/object_mods/creature_get_p_t*` is keyed on `CreatureActive` by design — so both families
+  get the rules: `rules/specified_object/specified_permanent.rs` and the new
+  `rules/specified_object/specified_creature/supertype_creature.rs`. A wording that admits both
+  ("tokens you control have flying.") therefore has two derivations; that is ordinary grammar
+  ambiguity, and both reductions are total, so neither can fail a card.
+- Four rules per family, one per specifier placement, mirroring the four the spelled-out noun
+  already has in each module ("<supertype>", "<supertype> <specifiers>", "<specifiers>
+  <supertype>", "<specifiers> <supertype> <specifiers>"). The rules are keyed on
+  `ParserNode::SupertypeSpecifier`, whose id does not depend on which supertype it holds, so all
+  seven supertypes are covered by the eight rules rather than needing one rule each. Only "token"
+  is written this way in the corpus today; the rule is about the word class, as the attributive
+  reading in `supertype_specifiers.rs` is.
+- Evidence: "tokens you control have flying.", "attacking tokens you control have deathtouch.",
+  "tokens you control get +1/+1.", "whenever a token you control enters, draw a card." and
+  "tokens you control have \"{t}: add {g}.\"" all parse end to end and none did before;
+  "nontoken creatures you control have flying.", "goblins you control have haste.", "destroy target
+  legendary creature." and "search your library for a basic land card." still do.
+  Corpus 9854 -> 9871 cards (+17), 28807 -> 28839 abilities (+32), frontier +1671. The permanent
+  reading alone was +14 cards and +26 abilities; the creature reading added the other +3 and +6.
+- Iteration: 94

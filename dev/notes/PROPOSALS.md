@@ -192,3 +192,53 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   Restructuring an existing node's children to buy two pre-modern printings is
   not worth the churn to every consumer and every rule above it. If a future set
   revives the wording, reopen this with the new count.
+
+---
+
+## P-005 · open · `ObjectModsEffect.object` is permanent-only, so a spell or a card in a zone cannot be given an ability
+
+- Problem: every "<X> has/have/gains <ability>" rule lives in
+  `rules/object_mods/creature_has_ab.rs` and is keyed on
+  `ParserNode::PermanentActive`, because
+  `boseiju_tree::ability_tree::object_mods::ObjectModsEffect.object` is an
+  `object::ActivePermanent`. A spell on the stack is not a permanent and a card
+  in a graveyard or a hand is not a permanent either, so the two biggest
+  wordings left in the `Have` group have nowhere to reduce to. The subject
+  itself parses fine on its own — "spells you cast" is an `ActiveSpell` and
+  "each creature card in your graveyard" is an `ActiveCard`; it is only the
+  verb that cannot take them.
+- Evidence: error group `Have`, 517 abilities, whose two heads are both this.
+  - "<spell reference> have <keyword>", **39 printings**: "spells you cast have
+    ripple 4." (Thrumming Stone), "artifact spells you cast have convoke."
+    (Chief Engineer), "sliver spells you cast have cascade." (The First Sliver),
+    "creature spells you cast have demonstrate." (Silverquill Lecturer),
+    "dinosaur spells you cast have prowl {2}{r}." (Hunting Velociraptor),
+    "instant and sorcery spells you control have rebound." (Cast Through Time),
+    "sorcery spells you control have lifelink." (4 printings).
+  - "<card in a zone> has <keyword>", **47 printings**: "each creature card in
+    your graveyard has unearth {2}{b}." (Sedris, the Traitor King), "each land
+    card in your hand has cycling {r}." (Tectonic Reformation), "land cards in
+    your graveyard have dredge 2." (The Necrobloom), "nonland cards in your hand
+    have miracle {0}." (Molecule Man), "each creature card in your hand has
+    cycling {1}{u}." (Rhet-Tomb Mystic), plus flashback (5), escape (4),
+    retrace (4), scavenge (3), encore (3).
+  Each of those dies at the verb: `parse @16 Have` on "spells you cast have
+  ripple 4.", `parse @37 Have` on the Sedris line.
+- Proposed change: widen `ObjectModsEffect.object` from `ActivePermanent` to a
+  union that also covers spells and cards. `ActiveCard` is the obvious one —
+  `CardKind::Permanent` is already a variant and `Permanent<Q>::to_card()`
+  already exists, so the lift from the permanent subject is written and
+  `rules/object/card.rs` would only need the same `to_card()` call
+  `rules/object/permanent.rs` makes for `to_permanent()`. A spell is still
+  outside that, so either `ActiveCard` grows a spell reading or the field takes
+  a three-way "modifiable object" enum (`Permanent | Card | Spell`), which is
+  the shape `DamageReceiver` already uses for a comparable union.
+  Changing the type of an existing child is structural, so it is not a D-entry:
+  `ObjectModsEffect.object` is read by `creature_has_ab.rs`,
+  `creature_get_p_t.rs`, `creature_get_p_t_and_has_ab.rs`,
+  `object_set_colors.rs` and `characteristic_defining.rs`, and the power and
+  toughness ones must stay creature-only whatever happens to the ability ones.
+- Workaround taken meanwhile: none for these two wordings. The same group's
+  third head, "tokens you control have <keyword>", was a grammar gap rather
+  than a design one and is fixed under D-110.
+- Raised by: iteration 94

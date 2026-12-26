@@ -9,6 +9,56 @@ use idris::Idris;
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
 
+/// Builds "<specifiers> <supertype> <specifiers>", the shape where a supertype word stands in for
+/// the noun it would normally modify.
+///
+/// Oracle text writes a supertype as a bare noun — "tokens you control", "attacking tokens you
+/// control" — and means a permanent of that supertype [CR 205.4a], so the tree is the one the
+/// spelled-out "token permanents you control" would build: the elided noun is
+/// `PermanentKind::Permanent`, and the supertype joins the specifiers around it. Both specifier
+/// lists are optional because English places some specifiers before the noun and some after it,
+/// exactly as in the three rules above.
+fn permanent_from_bare_supertype(
+    leading: Option<&object::specified_object::Specifiers<object::specified_object::PermanentSpecifier>>,
+    _supertype: &object::specified_object::SupertypeSpecifier,
+    trailing: Option<&object::specified_object::Specifiers<object::specified_object::PermanentSpecifier>>,
+) -> ParserNode {
+    let mut specifiers = object::specified_object::Specifiers::Single(
+        object::specified_object::PermanentSpecifier::Supertype(_supertype.clone()),
+    );
+    if let Some(leading) = leading {
+        specifiers = leading.merge_specifiers(specifiers);
+    }
+    if let Some(trailing) = trailing {
+        specifiers = specifiers.merge_specifiers(trailing.clone());
+    }
+
+    #[cfg(feature = "spanned_tree")]
+    let span = {
+        let mut span = _supertype.span();
+        if let Some(leading) = leading {
+            span = span.merge(&leading.span());
+        }
+        if let Some(trailing) = trailing {
+            span = span.merge(&trailing.span());
+        }
+        span
+    };
+
+    ParserNode::SpecifiedPermanent {
+        permanent: object::specified_object::SpecifiedPermanent {
+            /* The elided noun sits right after the supertype word that stands in for it. */
+            kind: object::kind::PermanentKind::Permanent {
+                #[cfg(feature = "spanned_tree")]
+                span: _supertype.span().empty_at_end(),
+            },
+            specifiers: Some(specifiers),
+            #[cfg(feature = "spanned_tree")]
+            span,
+        },
+    }
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
         /* "<permanent kind>" is the default specified permanent */
@@ -113,6 +163,52 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         span: leading.span().merge(&trailing.span()),
                     },
                 })
+            }
+        },
+        /* "<supertype>" on its own is a permanent of that supertype, as in "tokens have haste."
+         *
+         * A supertype is written before the card types on a type line and the grammar only read
+         * it that way, through `SupertypeSpecifier`: the word needed a noun after it. Oracle text
+         * also writes it as the noun itself — "tokens you control have flying." (Starry-Eyed
+         * Skyrider), "whenever a token you control enters" — where the type it restricts is left
+         * out and the object is a permanent of any type. These four rules give the word that
+         * reading, in the same four specifier placements the rules above give a spelled-out noun,
+         * so every position a permanent can appear in reaches it at once rather than one verb at
+         * a time. */
+        rule! {
+            [
+                ParserNode::SupertypeSpecifier { specifier },
+            ] => ParserNode::SpecifiedPermanent { permanent } => {
+                Ok(permanent_from_bare_supertype(None, specifier, None))
+            }
+        },
+        /* "<supertype> <permanent specifiers>", as in "tokens you control". */
+        rule! {
+            [
+                ParserNode::SupertypeSpecifier { specifier },
+                ParserNode::PermanentSpecifiers { specifiers },
+            ] => ParserNode::SpecifiedPermanent { permanent } => {
+                Ok(permanent_from_bare_supertype(None, specifier, Some(specifiers)))
+            }
+        },
+        /* "<permanent specifiers> <supertype>", as in "attacking tokens". */
+        rule! {
+            [
+                ParserNode::PermanentSpecifiers { specifiers },
+                ParserNode::SupertypeSpecifier { specifier },
+            ] => ParserNode::SpecifiedPermanent { permanent } => {
+                Ok(permanent_from_bare_supertype(Some(specifiers), specifier, None))
+            }
+        },
+        /* "<permanent specifiers> <supertype> <permanent specifiers>", as in "attacking tokens
+         * you control". */
+        rule! {
+            [
+                ParserNode::PermanentSpecifiers { specifiers: leading },
+                ParserNode::SupertypeSpecifier { specifier },
+                ParserNode::PermanentSpecifiers { specifiers: trailing },
+            ] => ParserNode::SpecifiedPermanent { permanent } => {
+                Ok(permanent_from_bare_supertype(Some(leading), specifier, Some(trailing)))
             }
         },
     ]
