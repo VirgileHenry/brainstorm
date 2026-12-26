@@ -6492,3 +6492,99 @@ What the reviewer said:
   filed the P-entry iteration 96 asked for** — file it or stop repeating it. And iteration 102's
   warning stands: `Comma` (498) and `Dot` (486) are genuinely heterogeneous, do not go family
   hunting in them.
+
+## Iteration 104
+- Chose: the handover's target `Have` (613) for the first fix, then two of the three "measured
+  and ready, still unstarted" items it listed. Three root causes, three commits, plus the P-entry
+  six handovers in a row asked for and nobody filed.
+- Fixed, 1 of 3: **`ConditionPermanentHasCounters` (D-130) -- counters on a permanent are a
+  condition of their own.** The handover said "<object> has <ability>" and the counter condition
+  "does exist"; it does not. `Condition` had eight variants and no way to say "as long as it has
+  a +1/+1 counter on it", and `ConditionPermanentHasState.state` is the tapped/untapped family,
+  which counters are not [CR 122.1] -- the same call D-109 already made one level down when
+  "creature with a +1/+1 counter on it" became a `CounterSpecifier` rather than a characteristic
+  specifier. The new node is the predicative form of that specifier and is spelled the same way:
+  `{ permanent: PassivePermanent, amount: Number, counter }`, generated in
+  `rules/conditional/permanent_has_counters.rs` over every `terminal::Counter`, both tail
+  pronouns and both present tenses of "to have". The count needed **no new rule at all**: "a" is
+  already `FlatNumber { number: 1 }` and "three or more" is already an `OrMoreNumber`.
+  **+23 cards, +52 abilities** on its own.
+- Fixed, 2 of 3: **`MoreThanNumber` (D-131) -- "more than <number>" is a number.** The sequence
+  `EnglishComparison::More`, `EnglishComparison::Than`, `<number>` had no rule, so 91 printings
+  of "can't be blocked by more than one creature" had no count. Not an `OrMoreNumber` with an
+  incremented minimum: the increment is arithmetic the text does not write and cannot be written
+  when the bound is X. One `rule!` in `rules/number/bounded_numbers.rs`, next to "up to", "or
+  less" and "or more". **+16 cards, +22 abilities.**
+- Fixed, 3 of 3, and the biggest by far: **a three-way permanent-kind disjunction is a comma
+  list (D-132).** "destroy target artifact, enchantment, or land." is the existing two-way
+  "<kind> or <kind>" rule over a longer list, and the list is written with commas and closed
+  with a *serial* comma before "or" -- so it needs two rules, "<kind>, <kind>" for the inner
+  separators and "<kind>, or <kind>" for the last. I wrote the first one alone and the examples
+  then failed on `Or` instead of `Comma`, which is how the serial comma showed up; both together
+  and they parse. All three rules now share a `one_among_permanent_kinds` helper copied from
+  `rules/object/creature/one_among.rs`, so "artifact, enchantment, or land" comes out as one
+  flat three-way `OneAmong` instead of a pair nesting a pair. **+59 cards, +76 abilities** --
+  more than the other two together.
+- Also: **filed P-006**, the `Where` group (563 abilities, second largest), which iterations 96
+  through 103 all named as "a design problem and nobody has filed the P-entry". `XNumber` owns
+  its `x_definition`, so the definition has to be built at the X token's position and the text
+  writes it at the end of the sentence; the only way to satisfy the node is one long rule per
+  construction, and there are twenty-odd constructions. **New fact for the proposal: nothing in
+  that group parses at all.** The four rules that cover "gets +X/+X, where ..." live in
+  `object_gains_abilities_rules/object_get_x_x.rs`, whose parent has `// mod object_get_x_x;`
+  commented out -- 514 lines that have never been compiled. Stop repeating the request; it is
+  filed with evidence.
+- Tried, didn't work: nothing was reverted. Two near-misses worth knowing:
+  - My first two probe cards were named "A" and "B", so `preprocess` turned every "a" in their
+    oracle text into `~` and "with a +1/+1 counter on it" looked broken when it was fine.
+    **Never name a probe card a word that occurs in its own text** -- "Probe One" and friends.
+  - "has no +1/+1 counters on it" and bare "has counters on it" are *not* about the condition
+    node: "no" does not reduce to a `Number` anywhere and neither does the absent article, so
+    both fail identically in the specifier position too ("destroy target creature with no +1/+1
+    counters on it." does not parse either). Whoever makes "no" a number gets both for free.
+- Learned about the codebase:
+  - **The `Have` group's own examples are misleading about where the parse died.** "this
+    creature has flying as long as it has a +1/+1 counter on it." fails at **@39**, which is the
+    *second* "has" -- the ability-granting verb the last three iterations built works fine and
+    the gap is the subordinate clause. Check which occurrence of the group's token the `@N`
+    points at before concluding anything about a group named after a common word.
+  - `rule!` handles a value-dependent id with `<pattern> = <expression>` for a lexer token's
+    *tense* too, not just its payload: `Tensed` carries the tense into the id, so a rule over
+    "has" and "have" is two rules, generated the same way `counter_specifiers.rs` generates over
+    counters and pronouns.
+  - The `*Kind` enums each have their own `or` rule in `rules/object_kind/`, and only
+    `creature/one_among.rs` and `permanent.rs` had the flattening helper. `card_kind.rs` and
+    `spell_kind.rs` still push two references unconditionally and still have no comma rule --
+    that is the obvious next place to copy D-132 to, see below.
+  - `check.sh` still reports **30** unregistered rule modules (4602 lines); AGENT.md's 28 is
+    stale.
+- Corpus, against the baseline this session started from: **10898 -> 10996 cards (+98),
+  30384 -> 30534 abilities (+150), frontier 1830291 -> 1842164 (+11873)**. Both feature
+  configurations build; rule registration ok.
+- Next iteration should: **copy D-132 to the other kind enums, then finish the comma list for
+  subtypes.** D-132 only touched `PermanentKind`, and the measurement says that was the big one,
+  but the same two rules are missing everywhere else a disjunction can be written:
+  - `rules/object_kind/card_kind.rs` and `rules/object_kind/spell_kind.rs` each have the
+    two-way "or" rule and no comma rule, and each pushes its two references into a fresh
+    `OneAmong` instead of appending -- so they want the same `one_among_*` helper and the same
+    pair of rules, ~40 lines each. The wording to check first is "counter target instant,
+    sorcery, or creature spell" and "exile target artifact, creature, or enchantment card".
+  - **"equip shaman, warlock, or wizard {1}"** (Robe of the Archmagi) and the rest of the
+    `Comma` group's subtype lists are the same shape one level down -- a three-way *subtype*
+    disjunction reducing to a `SpecifiedPermanent`. D-127's equip rule picks it up for free the
+    moment that lands, and the `Comma` group (498 before this session) is where it lives.
+  - Also now reachable and not done: `Reality Ripple`'s "target artifact, creature, or land
+    **phases out**." parses its subject now and dies on `PhaseOut` -- one deed with no rule.
+  Then, in rough order of measured size: **the "<player> has <game state>" conditions** the last
+  handover described, ~40 abilities in what is left of `Have` -- "you have no cards in hand",
+  "you have 20 or more life", "a player has 3 or less life", "an opponent has three or more
+  poison counters", plus the designations "max speed" and "the city's blessing" which want a
+  token each (check the lexer first). `Transcendence`, `Idle Thoughts` and `Hazoret, Godseeker`
+  are the short ones. And in the `Or` group (261): "whenever you cast **or copy** an instant or
+  sorcery spell" is a *deed disjunction in a trigger*, one rule worth magecraft (12) and void
+  (10) at once, and "equip {2} or {b}" / "cumulative upkeep {w} or {u}" / "reconfigure—pay {2}
+  or {e}{e}{e}" are an **alternative cost**, `Cost or Cost -> Cost`, maybe 15 abilities.
+  **Do not** go family hunting in `Comma` or `Dot` beyond the disjunction lists above -- both
+  were tallied in iterations 102 and 103 and the rest of them is genuinely heterogeneous. And
+  `Where` is now **P-006**: do not take that group until the user answers, and do not file it
+  again.
