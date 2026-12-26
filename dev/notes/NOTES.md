@@ -4482,3 +4482,88 @@ What the reviewer said:
     handovers. It needs a chosen-characteristic node that "choose a <characteristic>" sets and
     "of the chosen <characteristic>" reads, and it is the head of the `Of`, `Card`, `Creature` and
     `The` groups at once. Somebody has to take it.
+
+## Iteration 83
+- Took the handover's target, `card.rs`, and then followed the `Card` group one step further into
+  what turned out to be a much bigger hole than the anaphor was.
+- Fixed, 1: **D-087, the card family gets the demonstrative anaphor the permanents already had.**
+  `object/card.rs` had no "that card" rule at all -- its only demonstrative was "this card", which
+  is the *self* reference -- so "exile that card" and "put those cards into your graveyard" had
+  nothing to reduce the card phrase with. Four rules: "that" and "those", active and passive, all
+  reducing to `Card::PreviouslyMentionned`, written against the bare `GameTerm::Card` noun the way
+  land.rs and artifact.rs write theirs. `object/artifact.rs` and `object/spell.rs` got D-086's
+  two-rule `those_anaphor_rules()` helper verbatim, which **closes D-086**: every object family
+  with a "that <noun>" rule now has the "those <noun>" sibling. +57 cards, +75 abilities.
+- Fixed, 2: **D-088, instant and sorcery are object kinds, with a node of their own.** This is the
+  one worth knowing about. `CardKind` and `SpellKind` reach every *permanent* card type through
+  their `Permanent(SpecifiedPermanent)` variant -- "creature" builds a specified creature, which
+  lifts to a specified permanent, which lifts to the kind -- and the two **non** permanent types
+  have no permanent family to lift through, so "instant" and "sorcery" had **no rule anywhere**.
+  "return target sorcery card from your graveyard to your hand." failed on the noun while the
+  identical sentence with creature/land/artifact/enchantment/planeswalker parsed end to end.
+  Added `object::kind::NonPermanentKind` (a struct holding the raw `terminal::CardType` token,
+  which already implements `Node`), `NodeKind::NonPermanentKind`, and a `NonPermanent` variant on
+  both kind enums; then two generated rules per enum over a shared `non_permanent_card_types()`
+  list, written the way `rules/zone.rs` generates over its zones. "<kind> card", "<kind> spell"
+  and "<kind> or <kind>" are rules that already existed, so "instant or sorcery card" (213
+  occurrences) and "instant or sorcery spell" (445) fell out for free. **+64 cards, +86
+  abilities** from four rules and one new node.
+- Tried, didn't work: nothing was reverted.
+- Learned about the codebase:
+  - **The quickest way to find a hole is to vary one word in a sentence that works.** The whole of
+    D-088 came from running "return target <X> card from your graveyard to your hand." once per
+    card type: creature/land/artifact/enchantment/planeswalker `ok`, instant/sorcery `parse @22
+    Card`. The error position pointed at the noun, which is three tokens past the actual gap, and
+    no amount of reading the group's examples would have said *which* types were missing. A
+    one-command sweep over a closed vocabulary (card types, colors, zones, counters) beats
+    reading failures.
+  - **Do not use a one-word or article-like card name in a `debug_many` probe.** `preprocess`
+    replaces the card's own name with `~`, so `"A" "exile a card."` lexes the "a" as
+    `CardOwnName` and the probe silently measures something else. Use a two-word nonsense name
+    ("Zz Qq") that cannot appear in the text.
+  - **The kind enums are where a new noun goes, not the specified-object modules.** `CardKind`,
+    `SpellKind` and `PermanentKind` are the three-variant hubs (`OneAmong`, a lift from the layer
+    below, the bare noun) that every object family funnels through. A noun with no existing
+    family wants a variant there plus a leaf node, and then every rule written over "<kind> or
+    <kind>", "<kind> card" and "<kind> <specifiers>" applies to it for nothing.
+- Corpus, against the baseline this session started from: **8525 -> 8646 cards (+121), 26764 ->
+  26925 abilities (+161), frontier 1543466 -> 1554794 (+11328)**. Both feature configurations
+  build; rule registration ok. (`cargo fmt --check` reports the same pre-existing divergence in
+  ~30 files that iterations 81 and 82 noted; none of the files this session touched are newly
+  divergent.)
+- Next iteration should: **add the prefix-specifier rules to `specified_object/specified_card.rs`.
+  This is fully diagnosed and is a copy of a file that already exists.** "return target **green**
+  card from your graveyard to your hand." fails at `@20 Card` while "return target green
+  **creature** card from your graveyard to your hand." parses -- because `specified_card.rs` has
+  only the four rules with the specifiers *after* the kind ("<card kind> <card specifiers>",
+  "<card kind> card <card specifiers>", …) and **no rule with specifiers before it**. The creature
+  family has all four combinations, in
+  `specified_creature/specifiers_creature.rs` ("<creature specifiers> <creature kind>") and
+  `specifiers_creature_specifiers.rs` ("<creature specifiers> <creature kind> <creature
+  specifiers>", which merges the two with `s1.merge_specifiers(s2.clone())` --
+  `CardSpecifiers` has the same method, it is on the shared
+  `object::specified_object::specifiers` type at `specifiers.rs:44`). Write the four siblings:
+  `<specifiers> <kind>`, `<specifiers> <kind> <specifiers>`, `<specifiers> <kind> card`,
+  `<specifiers> <kind> card <specifiers>`. `CardSpecifier` already covers color, zone, mana value
+  and keyword ability, so this unblocks "green card", "multicolored card", "a card with mana
+  value 3" and the "nonland cards" family at once, and it is four shortest-cards-in-the-`Card`-
+  group wordings. Verify with `debug_many "Zz Qq" "return target green card from your graveyard
+  to your hand." "Zz Qq" "exile target green card." "Zz Qq" "discard a green card."` -- all three
+  fail today, the first two on `Card` and the third on `Green`.
+  After it, in order of how cheap they look:
+  - **"exile <card>" where the card is not on the battlefield.** "exile that card.", "exile this
+    card." and "exile target card from your hand." all now build the card phrase and then fail
+    **at the dot**: `deed/move_card.rs` has only "exile <active *permanent*>", which hardcodes
+    `from: TheBattlefield`. A card in a hand or a graveyard needs either an explicit "from
+    <zone>" in the rule or a `from` the deed can leave unstated, and `MoveCard::from` is a plain
+    `ZoneReference`, not an `Option` -- so check whether `ZoneReference` has an
+    unspecified/anaphoric variant before promising this, and file a P-entry if making `from`
+    optional is the only way. The wording is everywhere.
+  - **"as an additional cost to cast this spell, <cost>."** -- the `Additional` group, 319
+    abilities, still the most uniform wording in the list: every example shares the same six-word
+    prefix and differs only in the cost. Needs a new tree node for an additional cost, so a
+    D-entry and most of a session, but nothing about it is unclear.
+  - The `Of` group's head, **"<objects> of the chosen type"**, is **still** untouched after five
+    handovers. A chosen-characteristic node that "choose a <characteristic>" sets and "of the
+    chosen <characteristic>" reads; it is the head of the `Of`, `Card`, `Creature` and `The`
+    groups at once. It is the largest single job on the board and it is not getting smaller.
