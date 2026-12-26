@@ -1,4 +1,5 @@
 use crate::ability_tree::rules::ParserNode;
+use crate::ability_tree::rules::ParserRule;
 use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
@@ -12,7 +13,7 @@ use boseiju_span::Spanned;
 ///
 /// Every "<active subject> can't <deed>" wording produces the same shape, only
 /// the deed differs, so the span of the effect is the span of the deed: the
-/// deed is always built from the whole clause, "can't" included.
+/// deed is always built from the whole clause, the auxiliary included.
 fn deed_cant_happen(deed: deed::ActiveFormDeed) -> ParserNode {
     ParserNode::ContinuousEffectKind {
         kind: continuous_effect::ContinuousEffectKind::ModifyRule(
@@ -27,16 +28,59 @@ fn deed_cant_happen(deed: deed::ActiveFormDeed) -> ParserNode {
     }
 }
 
-pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
+/// The auxiliaries that turn a clause into the statement that its deed does not happen.
+///
+/// "can't" and "doesn't" differ in English only in whether the deed was a choice to begin
+/// with: a creature *can't* attack because a restriction forbids the player from declaring
+/// it, while a permanent *doesn't* untap because the untap step's turn-based action skips it
+/// and no one was choosing anything. Neither distinction reaches the tree -- both wordings say
+/// the deed does not happen, which is exactly [`DeedCantHappenEffect`] -- so every rule in
+/// this module is generated once per auxiliary rather than once for "can't" and again for a
+/// parallel "doesn't" family.
+///
+/// [`DeedCantHappenEffect`]: continuous_effect::modify_rules::DeedCantHappenEffect
+fn forbidding_auxiliaries() -> impl Iterator<Item = Token> {
+    [
+        Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::Cant {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }),
+        /* "lands don't untap ..." -- a plural subject takes the base form ... */
+        Token::EnglishVerb(intermediate::TensedEnglishVerb {
+            token: intermediate::EnglishVerb::DoNot {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+            tense: boseiju_lexer::Tense::BaseForm,
+        }),
+        /* ... and "this land doesn't untap ..." the third person singular. `Tensed` folds the
+         * tense into the token id, so the two spellings are two tokens and the module has to
+         * be generated over both. */
+        Token::EnglishVerb(intermediate::TensedEnglishVerb {
+            token: intermediate::EnglishVerb::DoNot {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+            tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+        }),
+    ]
+    .into_iter()
+}
+
+/// Every "<active subject> <auxiliary> <verb phrase>" reading, for one auxiliary.
+///
+/// The auxiliary sits between the subject and the verb, so the clause can never be built as a
+/// deed and then negated: each rule has to read the subject, the auxiliary and the verb phrase
+/// in one go (D-117). That is why the auxiliary is a parameter here instead of a node of its
+/// own, and why its id has to be written as an explicit expression -- the pattern on the left
+/// only binds the token, while which rule this *is* depends on its value.
+fn rules_for_auxiliary(aux: Token) -> impl Iterator<Item = ParserRule> {
     [
         /* "<active creature> can't attack" is a forbidden deed */
         rule! {
             [
                 ParserNode::CreatureActive { creature },
-                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::Cant {
-                    #[cfg(feature = "spanned_tree")]
-                    span: _cant_span,
-                })),
+                ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone()),
                 ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Attack {
                     #[cfg(feature = "spanned_tree")]
                     span: attack_span,
@@ -58,10 +102,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         rule! {
             [
                 ParserNode::CreatureActive { creature },
-                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::Cant {
-                    #[cfg(feature = "spanned_tree")]
-                    span: _cant_span,
-                })),
+                ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone()),
                 ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::Blocks {
                     #[cfg(feature = "spanned_tree")]
                     span: block_span,
@@ -77,6 +118,38 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<active permanent> doesn't untap" is a forbidden deed.
+         *
+         * The subject is a permanent and not a creature: the corpus forbids untapping to
+         * lands ("islands don't untap ..."), to artifacts ("this artifact doesn't untap
+         * ...") and to the enchanted permanent whatever its type ("enchanted artifact
+         * doesn't untap ..."), and `PermanentActive` is what every one of those reduces to.
+         *
+         * It is the same `Untap` deed "untap target land." builds, seen from the untapped
+         * permanent's side -- the deed names the object, never the player whose turn-based
+         * action would have done it. */
+        rule! {
+            [
+                ParserNode::PermanentActive { permanent },
+                ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone()),
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Untap,
+                        #[cfg(feature = "spanned_tree")]
+                        span: untap_span,
+                    },
+                })),
+            ] => ParserNode::DeedCantHappen { deed } => {
+                Ok(ParserNode::DeedCantHappen {
+                    deed: deed::Deed::Untap(deed::untap::UntapActive {
+                        object: permanent.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: permanent.span().merge(untap_span),
+                    }),
+                })
+            }
+        },
         /* "<active creature> can't be blocked" is a forbidden deed.
          *
          * The passive voice names the attacker instead, and leaves the blocker unsaid, so the
@@ -84,10 +157,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         rule! {
             [
                 ParserNode::CreatureActive { creature },
-                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::Cant {
-                    #[cfg(feature = "spanned_tree")]
-                    span: _cant_span,
-                })),
+                ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone()),
                 ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
                     token: intermediate::EnglishVerb::Be {
                         #[cfg(feature = "spanned_tree")]
@@ -119,10 +189,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         rule! {
             [
                 ParserNode::CreatureActive { creature },
-                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::Cant {
-                    #[cfg(feature = "spanned_tree")]
-                    span: _cant_span,
-                })),
+                ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone()),
                 ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
                     token: intermediate::EnglishVerb::Be {
                         #[cfg(feature = "spanned_tree")]
@@ -159,10 +226,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         rule! {
             [
                 ParserNode::PlayerActive { player },
-                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::Cant {
-                    #[cfg(feature = "spanned_tree")]
-                    span: _cant_span,
-                })),
+                ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone()),
                 ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
                     tense: boseiju_lexer::Tense::BaseForm,
                     token: intermediate::KeywordAction {
@@ -191,10 +255,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         rule! {
             [
                 ParserNode::PlayerActive { player },
-                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::Cant {
-                    #[cfg(feature = "spanned_tree")]
-                    span: _cant_span,
-                })),
+                ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone()),
                 ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Gain {
                     #[cfg(feature = "spanned_tree")]
                     span: _gain_span,
@@ -219,6 +280,14 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+    ]
+    .into_iter()
+}
+
+pub fn rules() -> impl Iterator<Item = ParserRule> {
+    let per_auxiliary = forbidding_auxiliaries().flat_map(rules_for_auxiliary);
+
+    let shared = [
         /* "<forbidden deed> or <shared subject deed>" forbids one among those deeds: the
          * subject and the "can't" are written once and every verb shares them, as in
          * "this creature can't attack or block". The rule is binary, so a longer
@@ -244,6 +313,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 Ok(deed_cant_happen(deed.clone()))
             }
         },
-    ]
-    .into_iter()
+    ];
+
+    per_auxiliary.chain(shared)
 }
