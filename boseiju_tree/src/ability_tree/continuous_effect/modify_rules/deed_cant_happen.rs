@@ -24,20 +24,79 @@
 ///
 /// The deed is boxed because `Deed` is large and `ModifyRuleEffect` would
 /// otherwise carry it inline.
+///
+/// `restricted_to` is the slice of the turn the forbidding applies to, and is
+/// `None` whenever the text names none -- "target creature can't block this
+/// turn." forbids blocking for as long as the effect lasts, while "this
+/// artifact doesn't untap during your untap step." forbids one untap and lets
+/// every other one through (D-125). It is an
+/// [`Instant`](crate::ability_tree::time::Instant) because that is what the
+/// grammar already builds out of "<player>'s <step or phase>": the duration of
+/// the step itself is not recorded anywhere, any more than the "beginning of"
+/// in "at the beginning of your upkeep" is.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-#[derive(boseiju_derive::Node)]
-#[node(tag = "modify rule effect", label = "deed can't happen effect")]
 pub struct DeedCantHappenEffect {
     pub deed: Box<crate::ability_tree::deed::ActiveFormDeed>,
+    pub restricted_to: Option<crate::ability_tree::time::Instant>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
+}
+
+impl crate::Node for DeedCantHappenEffect {
+    fn node_id(&self) -> crate::NodeKind {
+        crate::NodeKind::DeedCantHappenEffect
+    }
+
+    fn children(&self) -> arrayvec::ArrayVec<&dyn crate::Node, { crate::MAX_CHILDREN_PER_NODE }> {
+        let mut children = arrayvec::ArrayVec::new_const();
+        children.push(self.deed.as_ref() as &dyn crate::Node);
+        match self.restricted_to.as_ref() {
+            Some(restricted_to) => children.push(restricted_to as &dyn crate::Node),
+            None => {
+                let none_node = crate::dummy_terminal::TreeNodeDummyTerminal::none_node();
+                children.push(none_node as &dyn crate::Node);
+            }
+        }
+        children
+    }
+
+    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+        use std::io::Write;
+        write!(out, "deed can't happen effect")?;
+        out.push_inter_branch()?;
+        self.deed.display(out)?;
+        out.next_final_branch()?;
+        write!(out, "restricted to:")?;
+        match self.restricted_to.as_ref() {
+            Some(restricted_to) => {
+                out.push_final_branch()?;
+                restricted_to.display(out)?;
+                out.pop_branch();
+            }
+            None => write!(out, " none")?,
+        }
+        out.pop_branch();
+        Ok(())
+    }
+
+    fn node_tag(&self) -> &'static str {
+        "modify rule effect"
+    }
+}
+
+#[cfg(feature = "spanned_tree")]
+impl boseiju_span::Spanned for DeedCantHappenEffect {
+    fn span(&self) -> boseiju_span::Span {
+        self.span
+    }
 }
 
 impl Default for DeedCantHappenEffect {
     fn default() -> Self {
         Self {
             deed: Default::default(),
+            restricted_to: None,
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }

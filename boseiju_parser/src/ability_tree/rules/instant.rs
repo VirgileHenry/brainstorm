@@ -331,8 +331,192 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "your <step or phase>" is the instant on its own, with no "the beginning of" in
+         * front of it: "this artifact doesn't untap during your untap step."
+         *
+         * The six rules below are the possessive phrase the five above read *inside* "the
+         * beginning of ...". A clause that names a slice of the turn directly -- the "during
+         * ..." tail of a forbidding -- has the same phrase with nothing around it, so it
+         * reduces to the same node: `RecurrentInstant` records the step and whose it is and
+         * nothing else, so "the beginning of your untap step" and "your untap step" were
+         * never going to be two trees (D-125). */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Your {
+                    #[cfg(feature = "spanned_tree")]
+                    span: your_span,
+                })),
+                ParserNode::StepOrPhase { step_or_phase },
+            ] => ParserNode::RecurrentInstant { instant } => {
+                Ok(ParserNode::RecurrentInstant {
+                    instant: boseiju_tree::ability_tree::time::RecurrentInstant {
+                        step_or_phase: step_or_phase.clone(),
+                        owner: boseiju_tree::ability_tree::player::PlayerReference::You(
+                            boseiju_tree::ability_tree::player::You {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *your_span,
+                            },
+                        ),
+                        #[cfg(feature = "spanned_tree")]
+                        span: your_span.merge(&step_or_phase.span()),
+                    },
+                })
+            }
+        },
+        /* "their <step or phase>" is the same phrase with the plural anaphor as its owner:
+         * "lands don't untap during their untap steps." "Their" is the possessive of the
+         * "them" the player rules already read, so it names the players the surrounding text
+         * has already picked out -- here the controllers of the lands the effect is about. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPossessive(intermediate::EnglishPossessive::Their {
+                    #[cfg(feature = "spanned_tree")]
+                    span: their_span,
+                })),
+                ParserNode::StepOrPhase { step_or_phase },
+            ] => ParserNode::RecurrentInstant { instant } => {
+                Ok(ParserNode::RecurrentInstant {
+                    instant: boseiju_tree::ability_tree::time::RecurrentInstant {
+                        step_or_phase: step_or_phase.clone(),
+                        owner: them(
+                            #[cfg(feature = "spanned_tree")]
+                            *their_span,
+                        ),
+                        #[cfg(feature = "spanned_tree")]
+                        span: their_span.merge(&step_or_phase.span()),
+                    },
+                })
+            }
+        },
+        /* "<player>'s <step or phase>" is the phrase with the owner written out, as in
+         * "enchanted artifact doesn't untap during its controller's untap step." and "lands
+         * don't untap during their controllers' untap steps." -- the possessive player
+         * phrase, whatever its length, is what `PlayerPassive` already covers. */
+        rule! {
+            [
+                ParserNode::PlayerPassive { player },
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::ApostropheS {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _apostrophe_span,
+                })),
+                ParserNode::StepOrPhase { step_or_phase },
+            ] => ParserNode::RecurrentInstant { instant } => {
+                Ok(ParserNode::RecurrentInstant {
+                    instant: boseiju_tree::ability_tree::time::RecurrentInstant {
+                        step_or_phase: step_or_phase.clone(),
+                        owner: player.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&step_or_phase.span()),
+                    },
+                })
+            }
+        },
+        /* "your next <step or phase>" is the one-shot counterpart of "your <step or phase>":
+         * "lands you control don't untap during your next untap step." names the single step
+         * the effect reaches rather than every one of them, which is the whole difference
+         * between an incoming instant and a recurrent one. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Your {
+                    #[cfg(feature = "spanned_tree")]
+                    span: your_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Next {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _next_span,
+                })),
+                ParserNode::StepOrPhase { step_or_phase },
+            ] => ParserNode::IncomingInstant { instant } => {
+                Ok(ParserNode::IncomingInstant {
+                    instant: boseiju_tree::ability_tree::time::IncomingInstant::NextStepOrPhase(
+                        boseiju_tree::ability_tree::time::IncomingNextStepOrPhase {
+                            step_or_phase: step_or_phase.clone(),
+                            owner: boseiju_tree::ability_tree::player::PlayerReference::You(
+                                boseiju_tree::ability_tree::player::You {
+                                    #[cfg(feature = "spanned_tree")]
+                                    span: *your_span,
+                                },
+                            ),
+                            #[cfg(feature = "spanned_tree")]
+                            span: your_span.merge(&step_or_phase.span()),
+                        },
+                    ),
+                })
+            }
+        },
+        /* "their next <step or phase>", as in "lands target player controls don't untap
+         * during their next untap step." -- the anaphoric owner on the one-shot step. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPossessive(intermediate::EnglishPossessive::Their {
+                    #[cfg(feature = "spanned_tree")]
+                    span: their_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Next {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _next_span,
+                })),
+                ParserNode::StepOrPhase { step_or_phase },
+            ] => ParserNode::IncomingInstant { instant } => {
+                Ok(ParserNode::IncomingInstant {
+                    instant: boseiju_tree::ability_tree::time::IncomingInstant::NextStepOrPhase(
+                        boseiju_tree::ability_tree::time::IncomingNextStepOrPhase {
+                            step_or_phase: step_or_phase.clone(),
+                            owner: them(
+                                #[cfg(feature = "spanned_tree")]
+                                *their_span,
+                            ),
+                            #[cfg(feature = "spanned_tree")]
+                            span: their_span.merge(&step_or_phase.span()),
+                        },
+                    ),
+                })
+            }
+        },
+        /* "<player>'s next <step or phase>", as in "it doesn't untap during its controller's
+         * next untap step." and "creatures target player controls don't untap during that
+         * player's next untap step." */
+        rule! {
+            [
+                ParserNode::PlayerPassive { player },
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::ApostropheS {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _apostrophe_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Next {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _next_span,
+                })),
+                ParserNode::StepOrPhase { step_or_phase },
+            ] => ParserNode::IncomingInstant { instant } => {
+                Ok(ParserNode::IncomingInstant {
+                    instant: boseiju_tree::ability_tree::time::IncomingInstant::NextStepOrPhase(
+                        boseiju_tree::ability_tree::time::IncomingNextStepOrPhase {
+                            step_or_phase: step_or_phase.clone(),
+                            owner: player.clone(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: player.span().merge(&step_or_phase.span()),
+                        },
+                    ),
+                })
+            }
+        },
     ]
     .into_iter()
+}
+
+/// "them", the players the surrounding text has already picked out.
+///
+/// The possessive "their" in "during their untap steps" has no noun of its own: whose steps
+/// they are was settled by the subject of the sentence. `rules/player.rs` reads the pronoun
+/// "them" as exactly this reference, so the possessive takes the same one.
+fn them(
+    #[cfg(feature = "spanned_tree")] span: boseiju_span::Span,
+) -> boseiju_tree::ability_tree::player::PassivePlayerReference {
+    boseiju_tree::ability_tree::player::PlayerReference::Them(boseiju_tree::ability_tree::player::Them {
+        #[cfg(feature = "spanned_tree")]
+        span,
+    })
 }
 
 /// "any player", the owner an instant takes when the text does not name one.

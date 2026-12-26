@@ -12,16 +12,20 @@ use boseiju_span::Spanned;
 /// Wraps an active-form deed into the continuous effect that forbids it.
 ///
 /// Every "<active subject> can't <deed>" wording produces the same shape, only
-/// the deed differs, so the span of the effect is the span of the deed: the
-/// deed is always built from the whole clause, the auxiliary included.
-fn deed_cant_happen(deed: deed::ActiveFormDeed) -> ParserNode {
+/// the deed and the slice of the turn it is forbidden in differ.
+fn deed_cant_happen(
+    deed: deed::ActiveFormDeed,
+    restricted_to: Option<boseiju_tree::ability_tree::time::Instant>,
+    #[cfg(feature = "spanned_tree")] span: boseiju_span::Span,
+) -> ParserNode {
     ParserNode::ContinuousEffectKind {
         kind: continuous_effect::ContinuousEffectKind::ModifyRule(
             continuous_effect::modify_rules::ModifyRuleEffect::DeedCantHappen(
                 continuous_effect::modify_rules::DeedCantHappenEffect {
-                    #[cfg(feature = "spanned_tree")]
-                    span: deed.span(),
                     deed: Box::new(deed),
+                    restricted_to,
+                    #[cfg(feature = "spanned_tree")]
+                    span,
                 },
             ),
         ),
@@ -310,7 +314,57 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
          * that is not allowed to let the deed happen, so nothing about the subject changes */
         rule! {
             [ParserNode::DeedCantHappen { deed }] => ParserNode::ContinuousEffectKind { kind } => {
-                Ok(deed_cant_happen(deed.clone()))
+                Ok(deed_cant_happen(
+                    deed.clone(),
+                    None,
+                    #[cfg(feature = "spanned_tree")]
+                    deed.span(),
+                ))
+            }
+        },
+        /* "<subject> doesn't <forbidden deed> during <recurrent instant>" forbids the deed
+         * only in one slice of the turn, as in "this artifact doesn't untap during your untap
+         * step."
+         *
+         * The restriction is written over the *finished* forbidden deed rather than once per
+         * verb phrase, the way `deed/move_card.rs` writes "under <player>'s control" over a
+         * finished move: the clause is a tail on the sentence and says nothing about which
+         * deed it follows, so every "can't" and "doesn't" wording takes it for free. */
+        rule! {
+            [
+                ParserNode::DeedCantHappen { deed },
+                ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::During {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _during_span,
+                })),
+                ParserNode::RecurrentInstant { instant },
+            ] => ParserNode::ContinuousEffectKind { kind } => {
+                Ok(deed_cant_happen(
+                    deed.clone(),
+                    Some(boseiju_tree::ability_tree::time::Instant::Reccurent(instant.clone())),
+                    #[cfg(feature = "spanned_tree")]
+                    deed.span().merge(&instant.span()),
+                ))
+            }
+        },
+        /* "<subject> doesn't <forbidden deed> during <incoming instant>" is the same tail over
+         * the one-shot slice of the turn: "it doesn't untap during its controller's next
+         * untap step." forbids exactly one untap rather than every one of them. */
+        rule! {
+            [
+                ParserNode::DeedCantHappen { deed },
+                ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::During {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _during_span,
+                })),
+                ParserNode::IncomingInstant { instant },
+            ] => ParserNode::ContinuousEffectKind { kind } => {
+                Ok(deed_cant_happen(
+                    deed.clone(),
+                    Some(boseiju_tree::ability_tree::time::Instant::Incoming(instant.clone())),
+                    #[cfg(feature = "spanned_tree")]
+                    deed.span().merge(&instant.span()),
+                ))
             }
         },
     ];

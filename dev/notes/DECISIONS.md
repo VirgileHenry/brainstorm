@@ -5273,3 +5273,61 @@ still has to be named.
   abilities (+3), frontier +704 -- a frontier move, which is the shape of a fix that lands one
   step short of the end of its sentences.
 - Iteration: 100
+
+## D-125 · a forbidden deed can name the slice of the turn it is forbidden in
+
+- Why: "~ doesn't untap during your untap step." is 212 of the 255 abilities in the `DoNot`
+  group, and it has three parts the grammar had none of. Two were plain gaps -- "doesn't" had no
+  rule anywhere, and untap was not among the verbs `deed_cant_happen.rs` could forbid -- but the
+  third is a design question: the "during ..." tail is not decoration. "Doesn't untap during your
+  untap step" forbids *one* untap per turn and lets every other untap through, which is the whole
+  difference between Grim Monolith and a permanent that can never untap at all, so a tree that
+  dropped the clause would be saying something false.
+- The change, additive: `DeedCantHappenEffect` gains a second child,
+  `restricted_to: Option<Instant>`, `None` for every wording that names no slice of the turn
+  ("target creature can't block this turn."). The node drops `derive(Node)` and hand-writes its
+  `Node` impl, because the derive has no reading for an `Option<T>` child -- `Blocks`,
+  `TriggerCondition` and every other node with an optional child is hand-written for the same
+  reason, and they are the shape this one copies (a `none_node()` dummy terminal in `children`,
+  " none" in `display`).
+- Why `Instant` and not a new "time window" node: `RecurrentInstant` already records a step or
+  phase and whose it is and nothing else -- the "beginning of" in "at the beginning of your
+  upkeep" is scaffolding the node never kept -- so "your untap step" was already expressible, and
+  `IncomingInstant::NextStepOrPhase` is already the one-shot "your next untap step". Inventing a
+  second family for the same two facts would have made every later reader unify them again. What
+  it costs is that the tree does not distinguish the *instant* a step begins from the *window* it
+  spans; nothing in the corpus turns on that today, and `Instant` was already carrying both
+  readings before this entry.
+- The phrase itself: six rules in `rules/instant.rs`, which is the module that builds both
+  instant nodes. They are the possessive phrase the five "the beginning of ..." rules already
+  read *inside* themselves, with nothing around it -- "your <step>", "their <step>",
+  "<player>'s <step>" and the three "next" variants. `PlayerPassive` covers every owner the
+  corpus writes ("its controller's", "their controllers'", "that player's"), so the three
+  possessive forms are all of them. Bare "their" gets a `PlayerReference::Them` owner, the same
+  reference `rules/player.rs` gives the pronoun "them": the possessive names no noun because the
+  subject of the sentence already settled whose steps they are.
+- Where the tail is read: over the *finished* `DeedCantHappen`, one rule per instant family,
+  the way `deed/move_card.rs` writes "under <player>'s control" over a finished move. So every
+  "can't" and "doesn't" wording takes the clause for free rather than needing a variant each.
+- The auxiliary: "can't" and "doesn't" differ only in whether the deed was a choice to begin
+  with -- a creature *can't* attack because a restriction forbids declaring it, a permanent
+  *doesn't* untap because the untap step's turn-based action skips it. Neither distinction
+  reaches the tree, so `deed_cant_happen.rs` is now generated once per auxiliary
+  (`Cant`, `DoNot` base form for plural subjects, `DoNot` third person singular) instead of
+  growing a parallel "doesn't" family. The cost is a handful of rules for combinations English
+  never writes ("doesn't be blocked"); they are unreachable rather than wrong, and the gain is
+  that any future "doesn't <verb>" wording works the day its verb does.
+- The verb: "<active permanent> doesn't untap" builds the same `Untap` deed "untap target land."
+  builds, seen from the untapped permanent's side. The subject is a permanent and not a creature
+  because the corpus forbids untapping to lands, artifacts and the enchanted permanent alike, and
+  every one of those already reduces to `PermanentActive`.
+- Evidence: "this artifact doesn't untap during your untap step." (Grim Monolith, Battered Golem,
+  Phyrexian Ironfoot), "islands don't untap during their controllers' untap steps." (Choke, Back
+  to Basics, Root Cage), "enchanted creature doesn't untap during its controller's untap step."
+  (Paralyzing Grasp, Dehydration, Inertia Bubble), "lands you control don't untap during your
+  next untap step." (Bontu's Last Reckoning), "lands target player controls don't untap during
+  their next untap step." (Mana Vapors, Exhaustion) and "creatures target player controls don't
+  untap during that player's next untap step." (Misstep) all parse end to end and none did
+  before. The `DoNot` group is empty afterwards. Corpus 10606 -> 10729 cards (+123), 29965 ->
+  30138 abilities (+173), frontier +12771.
+- Iteration: 101
