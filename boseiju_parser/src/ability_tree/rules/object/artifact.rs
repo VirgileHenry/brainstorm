@@ -263,6 +263,22 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "them" is the plural of "it" and makes the same previously mentionned artifact */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPronoun(intermediate::EnglishPronoun::Them {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::ArtifactActive { artifact } => {
+                Ok(ParserNode::ArtifactActive {
+                    artifact: object::Artifact::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *span,
+                    }),
+                })
+            }
+        },
         /* "that artifact" is a previously mentionned artifact, as in "destroy that
          * artifact". Written against the raw noun rather than against a whole
          * specified artifact, the way the other anaphors are: the counted wordings

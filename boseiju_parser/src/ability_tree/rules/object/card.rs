@@ -4,6 +4,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::object;
@@ -262,6 +263,25 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "them" is the plural of "it" and makes the same previously mentionned card, as in
+         * "search your library for up to two enchantment cards, reveal them". The anaphor
+         * names no antecedent, so it states no count of its own either: the count belongs to
+         * the antecedent, which the preceding deed already carries. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPronoun(intermediate::EnglishPronoun::Them {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::CardActive { card } => {
+                Ok(ParserNode::CardActive {
+                    card: object::Card::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *span,
+                    }),
+                })
+            }
         },
         /* "<permanent active>" is a card active */
         ParserRule {

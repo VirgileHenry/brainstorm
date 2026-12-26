@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_lexer::terminal;
@@ -149,6 +150,38 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "them" is the plural of "it" and reads both ways the same, as in "put a +1/+1
+         * counter on them" and "as long as they're attacking" */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPronoun(intermediate::EnglishPronoun::Them {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::CreatureActive { creature } => {
+                Ok(ParserNode::CreatureActive {
+                    creature: object::Creature::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *span,
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPronoun(intermediate::EnglishPronoun::Them {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::CreaturePassive { creature } => {
+                Ok(ParserNode::CreaturePassive {
+                    creature: object::Creature::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *span,
+                    }),
+                })
+            }
         },
     ]
     .into_iter()

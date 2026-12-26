@@ -389,6 +389,24 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: super::ParserRuleDeclarationLocation::here(),
         },
+        /* "them" also names a player the surrounding text already picked out, as in "target
+         * opponent may have ~ deal 4 damage to them". That is the player the possessive
+         * "their" already reads as in the zone rules, so it builds the same node. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPronoun(intermediate::EnglishPronoun::Them {
+                    #[cfg(feature = "spanned_tree")]
+                    span: them_span,
+                })),
+            ] => ParserNode::PlayerActive { player } => {
+                Ok(ParserNode::PlayerActive {
+                    player: player::PlayerReference::Them(player::Them {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *them_span,
+                    }),
+                })
+            }
+        },
         /* "their controller" is the plural counterpart of "its controller": the controller of
          * objects the surrounding text already picked out, as in "creatures can't attack you
          * unless their controller pays {1}". Only an object has a controller, so "their" here

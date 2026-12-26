@@ -327,6 +327,22 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "them" is the plural of "it" and makes the same previously mentionned enchantment */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPronoun(intermediate::EnglishPronoun::Them {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::EnchantmentActive { enchantment } => {
+                Ok(ParserNode::EnchantmentActive {
+                    enchantment: object::Enchantment::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *span,
+                    }),
+                })
+            }
+        },
     ]
     .into_iter()
 }

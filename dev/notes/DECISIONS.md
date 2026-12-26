@@ -3780,3 +3780,57 @@ still has to be named.
   the battlefield, then shuffle." are unchanged. Corpus for this fix alone: 8345 -> 8414 cards
   (+69), 26521 -> 26613 abilities (+92), frontier +3072.
 - Iteration: 81
+
+## D-083 · The plural possessive marker is a token, not part of the noun
+- Why: "return <objects> to their owners' hands" is written 106 times, "under their owners'
+  control" 26, "during their controllers' untap step" 26, "of their owners' libraries" 9 -- 193
+  occurrences of a possessive the grammar could not see, because `PlayerSpecifier` spelled
+  `"owners'"` and `"controllers'"` as literals of its own. Fused that way the phrase lexes as
+  `Their` `Owner` `Hand`, with no `ApostropheS` between the player and the zone, so the
+  "<player>'s <zone>" zone rule could never match it.
+- These two were the **only** fused plural possessives in the whole lexer: every other plural
+  noun ("opponents", "players", "creatures") relies on `'` lexing separately as
+  `AmbiguousToken::ApostropheS`, which `ambiguous_tokens.rs` has matched all along. So dropping
+  the two literals is a consistency fix, not a vocabulary loss -- "owners'" now lexes as
+  `Owner` + `ApostropheS`, which is byte for byte the shape "owner's" already had.
+- Nothing regressed because nothing parsed: every corpus occurrence of the fused form is
+  preceded by "their" or "its", and neither had a reading.
+- Paired with it, two rules in `rules/player.rs`: `Their` + `Owner` and `Their` + `Controller`
+  are the plural counterparts of the "its owner" / "its controller" rules next to them, building
+  `PlayerReference::ObjectOwner` / `ObjectController` over a `PreviouslyMentionned` object. Only
+  an object has an owner or a controller, so "their" in this position can never be the player
+  anaphor the zone rules read it as, and the two readings do not compete.
+- Evidence: "return it to their owner's hand.", "return two target creatures to their owners'
+  hands.", "return all nonland permanents to their owners' hands." and "return it to the
+  battlefield under their owner's control." all parse end to end and none did before; "return it
+  to its owner's hand." and "return target creature to its owner's hand." are unchanged. Corpus
+  for this fix alone: 8414 -> 8441 cards (+27), 26613 -> 26651 abilities (+38), frontier +1108.
+- Iteration: 82
+
+## D-084 · "them" is the plural of "it" and reduces to the same anaphor
+- Why: `EnglishPronoun::Them` had no rule anywhere in the grammar, so every sentence that picks
+  objects out once and then acts on them again died on the pronoun -- "search your library for up
+  to two basic land cards, put them onto the battlefield tapped, then shuffle.", "create three
+  2/2 white knight creature tokens. exile them at the beginning of the next end step.", "reveal
+  them, put them into your hand", "put a +1/+1 counter on them".
+- `PreviouslyMentionned`, the node "it" already reduces to, is the right node for it: the anaphor
+  **names no antecedent**, so it states no count of its own either. The count belongs to the
+  antecedent -- "up to two basic land cards" -- which the preceding deed already carries in the
+  same tree. A `plural` flag on the anaphor would be the only place the tree states a count
+  twice, and it would state it without saying what it counts.
+- So: one rule per object family that already has an "it" rule -- card, permanent, creature
+  (active and passive), land, artifact, enchantment -- each the "it" rule with `Them` in place of
+  `It`. No tree change at all.
+- "them" also reads as a **player**, as in "target opponent may have ~ deal 4 damage to them".
+  That is the player `PlayerReference::Them` already stands for -- the node the possessive
+  "their" builds in the zone rules -- so the player reading is one more rule in `rules/player.rs`
+  producing it, and `DamageReceiver::Player` carries it into the damage slot. The two readings
+  overlap on the same token and are a genuine ambiguity of the word, not of the grammar.
+- `damage_receiver.rs` deliberately gets no rule of its own: its "it" rule builds
+  `DamageReceiver::PreviouslyMentionned`, an *object* receiver, and the plural object readings
+  already reach that slot through the permanent and creature lifts.
+- Evidence: the five wordings above, plus "return them to their owners' hands.", "destroy them."
+  and "whenever ~ become untapped, put a +1/+1 counter on them." all parse end to end and none
+  did before; "return it to its owner's hand." is unchanged. Corpus for this fix alone: 8441 ->
+  8477 cards (+36), 26651 -> 26698 abilities (+47), frontier +2984.
+- Iteration: 82

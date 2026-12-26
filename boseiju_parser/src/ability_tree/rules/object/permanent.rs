@@ -360,6 +360,24 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "them" is the plural of "it" and makes the same previously mentionned permanent, as
+         * in "create three 2/2 white knight creature tokens. exile them at the beginning of
+         * the next cleanup step." */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPronoun(intermediate::EnglishPronoun::Them {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::PermanentActive { permanent } => {
+                Ok(ParserNode::PermanentActive {
+                    permanent: object::Permanent::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *span,
+                    }),
+                })
+            }
+        },
         /* "that permanent" is a previously mentionned permanent, as in "destroy that
          * permanent". Written against the raw noun rather than against a whole
          * specified permanent, the way the other anaphors are: the counted wordings

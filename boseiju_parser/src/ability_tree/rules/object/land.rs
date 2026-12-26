@@ -319,6 +319,22 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "them" is the plural of "it" and makes the same previously mentionned land */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPronoun(intermediate::EnglishPronoun::Them {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::LandActive { land } => {
+                Ok(ParserNode::LandActive {
+                    land: object::Land::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *span,
+                    }),
+                })
+            }
+        },
         /* "that land" is a previously mentionned land, as in "destroy that land".
          * Written against the raw noun rather than against a whole specified land,
          * the way the other anaphors are: the counted wordings ("target land") go
