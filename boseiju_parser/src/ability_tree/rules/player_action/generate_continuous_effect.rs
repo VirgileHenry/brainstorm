@@ -33,6 +33,34 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<continuous effect>" with no duration written makes a generated continuous effect that
+         * lasts forever.
+         *
+         * An effect an ability generates and whose text names no end to it is permanent -- that is
+         * what Mind Control and Keiga, the Tide Star say -- so the duration is `Forever`, written
+         * back on an empty span at the start of the effect the way `deed/draw.rs` writes back the
+         * elided "you". Without this rule every one of these abilities needs a duration beside the
+         * effect to close it, which is why "{1}: this creature becomes blue." failed where
+         * "{1}: this creature becomes blue until end of turn." did not. */
+        rule! {
+            [
+                ParserNode::ContinuousEffect { effect },
+            ] => ParserNode::PlayerAction { action } => {
+                Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::GenerateContinuousEffect(
+                        boseiju_tree::ability_tree::player_action::generate_continuous_effect::GenerateContinuousEffect {
+                            effect: effect.clone(),
+                            duration: boseiju_lexer::terminal::ForwardDuration::Forever {
+                                #[cfg(feature = "spanned_tree")]
+                                span: effect.span().empty_at_start(),
+                            },
+                            #[cfg(feature = "spanned_tree")]
+                            span: effect.span(),
+                        },
+                    ),
+                })
+            }
+        },
         /* "<continuous effect> <forward duration>" makes a generated continuous effect. */
         rule! {
             [
