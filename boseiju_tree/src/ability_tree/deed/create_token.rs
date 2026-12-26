@@ -153,6 +153,7 @@ impl boseiju_span::Spanned for TokenCreation {
 pub enum CreatedTokenKind {
     NewToken(crate::card::layout::TokenLayout),
     PredefinedToken(PredefinedToken),
+    CopiedPermanent(CopiedPermanentToken),
 }
 
 impl Default for CreatedTokenKind {
@@ -176,6 +177,24 @@ impl Default for CreatedTokenKind {
 pub struct PredefinedToken {
     #[node(label = "subtype")]
     pub subtype: boseiju_lexer::terminal::ArtifactSubtype,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+/// A token described only by the permanent it copies: "create a token that's a copy
+/// of target creature", "create a token that's a copy of this creature".
+///
+/// From the comprehensive rules [CR 707.2]: a copy takes its copiable values from
+/// the object it copies, so the effect spells out no power and toughness, no colour
+/// and no type line of its own -- the reference to the copied permanent *is* the
+/// whole description, exactly as the subtype is for a [`PredefinedToken`].
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "token kind", label = "copy of permanent")]
+pub struct CopiedPermanentToken {
+    #[node(label = "copied permanent")]
+    pub copied: crate::ability_tree::object::ActivePermanent,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }

@@ -1,6 +1,7 @@
 use crate::ability_tree::rules::ParserNode;
 use boseiju_derive::rule;
 use boseiju_lexer::Token;
+use boseiju_lexer::intermediate;
 use boseiju_lexer::terminal;
 
 #[cfg(feature = "spanned_tree")]
@@ -17,6 +18,57 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 Ok(ParserNode::CreatedTokenKind {
                     kind: boseiju_tree::ability_tree::deed::create_token::CreatedTokenKind::NewToken(
                         token.clone(),
+                    ),
+                })
+            }
+        },
+        /* "token that's a copy of <permanent>" describes the token by the permanent it
+         * copies [CR 707.2] rather than by a type line of its own, so the reference is the
+         * whole description: "create a token that's a copy of target creature", "create a
+         * token that's a copy of this creature".
+         *
+         * "that's" is the contraction of "that is", which the lexer splits into the
+         * demonstrative and the ambiguous "'s", and "copy" is the base form of the verb
+         * token even though it reads as a noun here. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::Supertype(terminal::Supertype {
+                    supertype: mtg_data::Supertype::Token,
+                    #[cfg(feature = "spanned_tree")]
+                    span: token_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _that_span,
+                })),
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::ApostropheS {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _is_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::A {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _a_span,
+                })),
+                ParserNode::LexerToken(Token::PlayerAction(intermediate::TensedPlayerAction {
+                    token: intermediate::PlayerAction::Copy {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _copy_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _of_span,
+                })),
+                ParserNode::PermanentActive { permanent },
+            ] => ParserNode::CreatedTokenKind { kind } => {
+                Ok(ParserNode::CreatedTokenKind {
+                    kind: boseiju_tree::ability_tree::deed::create_token::CreatedTokenKind::CopiedPermanent(
+                        boseiju_tree::ability_tree::deed::create_token::CopiedPermanentToken {
+                            copied: permanent.clone(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: token_span.merge(&permanent.span()),
+                        },
                     ),
                 })
             }

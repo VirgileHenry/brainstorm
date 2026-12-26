@@ -348,6 +348,9 @@ pub enum NodeKind {
     /* A player described by its specifiers alone, with no count of its own, so that it can be
      * an alternative under a shared quantifier: "target player or planeswalker". */
     PlayerKind,
+    /* A created token described only by the permanent it copies: "create a token that's a
+     * copy of target creature". */
+    CopiedPermanentToken,
 }
 
 #[derive(idris_derive::Idris)]

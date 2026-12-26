@@ -5172,3 +5172,34 @@ still has to be named.
   the article-less plural *zone*, instead of dying at the first word. Corpus 10431 -> 10566 cards
   (+135), 29695 -> 29903 abilities (+208).
 - Iteration: 99
+
+## D-122 · a copied permanent is a kind of created token, the way a predefined subtype is
+
+- Why: `CreatedTokenKind` had exactly two readings -- `NewToken`, a token the text describes in
+  full ("create a 2/2 red warrior token"), and `PredefinedToken`, a token the *rules* describe and
+  the text names by subtype alone ("create a treasure token"). "create a token that's a copy of
+  target creature" is the third way MTG describes a token and the parser had no node for it at
+  all: the effect spells out no power and toughness, no colour and no type line, because [CR
+  707.2] says a copy takes its copiable values from the object it copies. So the reference to the
+  copied permanent *is* the whole description, exactly as the subtype is for a predefined token --
+  the same shape, one level of indirection further out.
+- The change: a new `CopiedPermanentToken { copied: ActivePermanent }` struct node, a
+  `CreatedTokenKind::CopiedPermanent` variant holding it, and a `NodeKind::CopiedPermanentToken`
+  appended last so no existing id moves. Both are additive; `CreatedTokenKind` is `derive(Node)`,
+  so the variant needed no `children`/`display`/`Spanned` arm.
+- Why the copied object is a *permanent* and not a card or a generic object: every wording in the
+  corpus copies something on the battlefield -- "a copy of target creature", "a copy of this
+  creature", "a copy of target artifact or creature", "a copy of target creature you control".
+  `Permanent<Q>` already carries `OneAmong` for the "artifact or creature" alternatives,
+  `SelfReferencing` for "this creature" and "~", and `PreviouslyMentionned` for "it", so one child
+  of that type covers all of them with no further rule.
+- What it costs: the copied reference is active-voice only. A passive reading ("a token that's a
+  copy of a creature you control" would need one) does not occur in the corpus, and adding it
+  later is the same additive move D-121 made for the object families.
+- Evidence: "create a token that's a copy of target creature." (Spitting Image, Quasiduplicate,
+  Rally the Galadhrim and 100-odd printings), "{3}, {t}: create a token that's a copy of ~."
+  (Myr Propagator) and "create a token that's a copy of target artifact or creature." (Stolen
+  Identity) all parse end to end and none did before. "create a token that's a copy of target
+  artifact, creature, or land." (Relm's Sketching) now reaches the comma, which is the separate
+  three-way `OneAmong` gap. Corpus 10566 -> 10593 cards (+27), 29903 -> 29943 abilities (+40).
+- Iteration: 100
