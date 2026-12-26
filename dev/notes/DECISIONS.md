@@ -5137,3 +5137,38 @@ still has to be named.
   "whenever a creature dies, draw a card." still do. Corpus 10398 -> 10408 cards (+10), 29619 ->
   29642 abilities (+23), and the parse frontier moved 6758 further than D-119 alone.
 - Iteration: 98
+
+---
+
+## D-121 · an article-less plural is a grammar fact of every object family, in both voices
+
+- Why: MTG writes a described set either with a determiner ("each creature", "a wall", "target
+  player") or with a bare plural and no determiner at all ("creatures you control", "walls",
+  "players"). The parser had the bare-plural reading for six object families -- permanent,
+  creature, artifact, enchantment, land, spell -- in the **active** voice only, none at all for
+  cards, and none at all for players. The asymmetry was not recorded anywhere and reads as an
+  accident of order: each family's implicit-"all" rule was written when some rule needed the
+  acted-upon reading, and nothing had yet needed the described one. The same accident is the one
+  D-120 found one level down, in `PassiveQuantifier` itself.
+- The change: each family's `[<SpecifiedX>] => XActive` rule now has a `[<SpecifiedX>] => XPassive`
+  twin, cards get both twins (they had neither), and `rules/player.rs` gets the pair for the bare
+  "players". All eight carry the count the same way the active ones already did: `All` on a span
+  empty at the start of the noun, because no word in the text carries the count. No tree change --
+  `PassiveQuantifier::All` is D-120's variant and every `XReference` is already generic over the
+  quantifier.
+- Why it is general and not per-wording: the bare plural is the *subject* in "players can't gain
+  life." and "cards in graveyards lose all abilities.", the *object* of a preposition in "can't be
+  blocked by walls." and "can't be blocked by creatures with flying.", and the thing a trigger
+  describes in "whenever players finish voting". One rule per family covers all three positions,
+  which is what a determiner-less noun phrase means; spelling it into any one of those rules would
+  have hidden the same fact eight times.
+- What it costs: a bare noun now has two derivations wherever both voices fit, so the grammar is
+  measurably more ambiguous -- "creature" alone is both an `XActive` and an `XPassive`. Every one
+  of the reductions is total, so that is ambiguity and not a regression (AGENT.md's rule: only a
+  reduction that can return `Err` fails a card). Corpus time did not change noticeably.
+- Evidence: "this creature can't be blocked by walls.", "… by creatures with flying.", "… by
+  white creatures.", "… by artifact creatures." and "players can't gain life." all parse end to
+  end and none did before; "cards in graveyards lose all abilities." now reaches "graveyards",
+  the article-less plural *zone*, instead of dying at the first word. Corpus 10431 -> 10566 cards
+  (+135), 29695 -> 29903 abilities (+208).
+- Iteration: 99

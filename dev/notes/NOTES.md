@@ -6009,3 +6009,118 @@ What the reviewer said:
       player action, never on `Number` (read `rules/power_toughness_modifiers.rs:306`'s comment
       first); "escape—{1}{r}, exile two other cards from your graveyard." (32) needs `Escape` in
       `COST_KEYWORD_ABILITIES` plus "exile <n> other cards from <zone>" as an imperative cost.
+
+---
+
+## Iteration 99
+- Fixed: seven root causes, seven commits. The handover's target was the `Player` group, and the
+  first three commits are it; the last four are the much bigger thing those turned up.
+  1. **The plural "players" names every player, so the exhaustive count comes from the rule.**
+     The lexer gives "players" and "player" the *same* `PlayerSpecifier::Player` token, so the
+     article-less plural had no reading at all and "players can't gain life.", "players play with
+     their hands revealed." and "players can't untap more than one land during their untap steps."
+     died at **char 0**. Two rules in `rules/player.rs`, one per voice. +3 cards, +6 abilities.
+  2. **A player can be forbidden a deed, so "can't" reads the whole clause at once.**
+     `rules/.../deed_cant_happen.rs` had a rule for every "<active creature> can't <verb>" and
+     none for a player subject, so the `Cant` group's biggest head -- "<player> can't cast
+     <spells>", 40-odd printings -- had nowhere to go: "you can't cast creature spells.", "your
+     opponents can't cast spells this turn.", "target player can't cast creature spells this
+     turn.". Two rules, cast and gain-life. **+16 cards, +40 abilities.** The shape matters: the
+     modal auxiliary sits *between* the subject and the verb, so the clause can never be built as
+     a deed and then negated -- every rule in that module reads subject, "can't" and verb phrase
+     in one go, and a player rule has to as well.
+  3. **"other" on a player always means other than you, so the comparand is implicit.**
+     `OtherPlayerSpecifier` was in the tree with **no producer anywhere in the parser**, so "each
+     other player" -- the `Player` group's second head -- had no reading: "each other player
+     discards a card." (Syphon Mind), "… loses x life." (Bond of Agony), "~ deals 2 damage to each
+     other player." (Syphon Soul). Two rules, one per voice, with `other_than` the same implicit
+     "you" that "draw a card" elides. +4 cards, +7 abilities.
+  4. **A forbidden block can name the blockers, so the "by" phrase fills the empty slot.**
+     "<creature> can't be blocked" parsed and `BecomesBlocked.blocking_creature` was already
+     optional, but nothing ever filled it in the active form, so the whole head of the `By` group
+     stopped at the preposition.
+  5. **An article-less plural creature can be described as well as acted upon** -- what 4 turned
+     out to need, and the first half of **D-121**. Commits 4 and 5 together: **+92 cards, +136
+     abilities**, the biggest single move of the session.
+  6. **Every object family's article-less plural can be described, not only acted upon.** The same
+     asymmetry, uniform across permanent, artifact, enchantment, land and spell: five rules, the
+     passive twin of the active implicit-"all" each already had. +39 cards, +67 abilities.
+  7. **A card has an article-less plural too, in both voices.** Cards were the one family with no
+     implicit-"all" rule at all. +4 cards, +5 abilities, but **+4730 frontier** -- this is the one
+     whose gain is nearly all in the frontier.
+- Tried, didn't work: nothing was reverted. Each commit was measured with its own `check.sh`,
+  except 4 and 5, which are one chain (5 is what makes 4 reachable) and are reported together on
+  purpose.
+- Learned about the codebase:
+  - **A one-letter card name poisons `debug_many`.** `preprocess` replaces the card's own name
+    with `~`, so running `debug_many -- "A" "… by a wall."` turns the *article* "a" into
+    `CardOwnName` and the card fails for a reason that has nothing to do with your rule. I lost
+    three turns to "a wall" not parsing. **Never use "A"/"B"/"C" as test card names** -- use
+    "Test One", "Test Two", or a real card's name.
+  - **`--group <name>` with a large N takes minutes and gets backgrounded**; `--group By 30` is
+    plenty to read a group's shape, and piping it through
+    `grep -oP '"[^"]*"' | sort | uniq -c | sort -rn` tallies the wordings in one line.
+  - **A node type with no producer is invisible in the error lists**, the same way iteration 98
+    found a *token family* with no consumer. `OtherPlayerSpecifier` had a `NodeKind`, a `Node`
+    impl, a `Default` and zero `grep` hits in `boseiju_parser/src`. Worth running
+    `grep -rn "<NodeName>" boseiju_parser/src` on any tree type you are about to read -- an empty
+    result is a finished node waiting for one rule.
+  - The `ApostropheS` group's name is doing **two** different jobs: the possessive ("exile target
+    player's graveyard.") and the contraction of "is" ("sacrifice a permanent that's one or more
+    colors."). They are unrelated gaps that happen to share a token.
+  - `cargo fmt --check` is still not clean on this repo before you touch it. Do not run
+    `cargo fmt`.
+  - `check.sh` still reports **30** unregistered rule modules (4554 lines); the check passes and
+    the AGENT.md figure of 28 is stale.
+- Corpus, against the baseline this session started from: **10408 -> 10566 cards (+158), 29642 ->
+  29903 abilities (+261), frontier 1782007 -> 1802448 (+20441)**. Both feature configurations
+  build; rule registration ok.
+- Next iteration should: **take "exile <zone>", the head of the `ApostropheS` group.** It is the
+  one thing I measured, located and did not have the budget to build.
+  - What already works: **the possessive zone reference is fine.** I checked this specifically,
+    because the error list makes it look like the gap --
+    `debug_many -- "Test One" "search target player's graveyard for a creature card." "Test Two"
+    "put target creature card from target player's graveyard onto the battlefield."` both parse
+    end to end. `rules/zone.rs`'s last rule, "<PlayerActive>'s <ownable zone>", handles "that
+    player's", "target player's", "each opponent's" and "its controller's" alike.
+  - What is missing is the **deed**: there is no reading for exiling a *zone* rather than an
+    object in one. "exile target player's graveyard." (Ravenous Trap, and 5 more printings among
+    the shortest cards alone), "exile each opponent's graveyard." (Phyrexian Scriptures), "exile
+    all opponents' graveyards.", "exile target opponent's graveyard." (Elspeth's Nightmare). The
+    parse dies *at the apostrophe* because nothing after "exile" ever predicts a `ZoneReference`,
+    which is why the group is named after a token the zone rule handles perfectly. Check
+    `rules/deed/move_card.rs` first: "exile every card in <zone>" is what the wording means, and
+    `Deed::MoveCard` may already carry the shape. If it does not, a new deed node is a **D-entry**
+    and yours to add.
+  - The group's second head is unrelated and probably cheaper: **"that's <characteristic>"**, the
+    contracted relative clause -- "create a token that's a copy of target creature you control."
+    (4 printings among the shortest), "sacrifice a permanent that's one or more colors.", "exile
+    target creature or planeswalker that's black or red.", "each spell you cast that's red or
+    green costs {1} less to cast.", "return each nonland permanent that's not historic to its
+    owner's hand." The lexer gives `That` + `ApostropheS`, so this is a specifier rule, and the
+    "with <characteristic>" specifiers in `rules/object_specifiers/common_specifiers.rs` are the
+    model. Its third head is "<player>'s life total becomes <number>" (4+).
+  - Other measured threads, in rough order of ratio:
+    - **`DoNot` (247 abilities) is one wording.** "~ doesn't untap during your untap step." --
+      `This`/`CardType`, `EnglishVerb(DoNot, 3rd person)`, `KeywordAction(Untap, BaseForm)`,
+      `EnglishTemporal(During)`, `Your`, `Step(Untap)`. The variants are all the same sentence:
+      "… during its controller's untap step.", "… during their controllers' untap steps.", "…
+      during your next untap step.", "nonbasic lands don't untap …", "islands don't untap …".
+      Note "doesn't untap" is a *forbidden deed* with a time restriction, and
+      `DeedCantHappenEffect` has only a `deed` child -- giving it a time child is additive and
+      therefore a D-entry, not a proposal. With commit 6 in place the article-less plural subjects
+      ("islands", "mercenaries", "nonbasic lands") now reduce, so only the verb phrase is left.
+    - **"can't be blocked by more than one creature"** (5+ of the shortest `By` cards) and "can't
+      cast more than one spell each turn" (10) and "can't draw more than one card each turn" (3)
+      are one missing quantifier: "more than one <noun>". That is `rules/quantifier.rs`, and it
+      would land on three groups at once.
+    - "can't be blocked **except by** walls." (dies on `Except`), "can't attack or block
+      **alone**." (8, dies on `Alone`), and the "**unless** …" tails (~30).
+    - "<something> gets +2/+2 **and** can't block." is still the `And` group (251): a conjunction
+      of continuous effects. It is the single most common tail on the `Cant` wordings and it needs
+      the conjunction, not another "can't" rule.
+    - Still open and still unstarted: `Have` (633) is **blocked on P-005**, filed and unanswered;
+      `Where` (558) is a design problem and **nobody has filed the P-entry iteration 96 asked
+      for**; "for each <countable>" must be keyed on the deed or the player action, never on
+      `Number` (read `rules/power_toughness_modifiers.rs:306`'s comment first); "escape—{1}{r},
+      exile two other cards from your graveyard." (32) needs `Escape` in `COST_KEYWORD_ABILITIES`.
