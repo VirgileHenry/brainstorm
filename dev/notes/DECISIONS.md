@@ -5402,3 +5402,31 @@ still has to be named.
 - Evidence: "equip elf {2}", "equip human {1}", "equip legendary creature {3}" and "equip {0}"
   all parse; corpus numbers in the iteration-102 NOTES entry.
 - Iteration: 102
+
+## D-128 · "<keyword> <number>—<cost>" is one node shape, not one node per keyword
+
+- Why: 20 abilities in the `NumberLiteral` group are a keyword followed by a number, a long dash
+  and a cost -- "awaken 3—{4}{u}{u}" (15), "impending 4—{1}{u}{u}" (5) -- and the grammar had no
+  reading for the shape except the one `rules/keyword_ability/reinforce.rs` hard-codes for
+  reinforce alone. A scan of the corpus for `<word> <digit>—{` finds exactly four keywords in it:
+  suspend, reinforce, awaken and impending, so the shape is small and closed.
+- The change, additive: new node `keyword_ability::NumericCostKeywordAbility`, a
+  `KeywordAbilityNodeKind::NumericCost` and an `ExpandedKeywordAbility::NumericCost` variant both
+  appended last so no existing id moves, and the rule module
+  `rules/keyword_ability/numeric_cost.rs` registered in its parent's `mod` list and `rules()`.
+- Why one node for the family rather than `AwakenKeywordAbility` and `ImpendingKeywordAbility`:
+  the node keeps the keyword itself as data, which is what `NumericKeywordAbility` and
+  `CostKeywordAbility` already do for the one-parameter shapes. Those two are the siblings this
+  completes: number only, cost only, and now both. A keyword-specific node would have been three
+  files to say what the keyword token already says.
+- What the node does not record: what the number *means*. Awaken's counts the +1/+1 counters the
+  awakened land gets, impending's counts the time counters the permanent enters with; neither
+  reading is on the card, so the node holds the number the text wrote and nothing more -- the
+  same line `NumericKeywordAbility` draws for "modular 2" and "dredge 3".
+- Why reinforce and suspend stay out of the keyword list: each owns a rule module already, and a
+  second rule over the same token sequence would give those cards two complete parses. The same
+  exclusion `numeric.rs` and `cost.rs` document.
+- Evidence: "awaken 3—{4}{u}{u}" (Scatter to the Winds), "awaken 6—{6}{u}{u}{u}" (Part the
+  Waterveil) and "impending 4—{1}{u}{u}" (Overlord of the Floodpits) all parse and none did
+  before. Corpus numbers in the iteration-102 NOTES entry.
+- Iteration: 102

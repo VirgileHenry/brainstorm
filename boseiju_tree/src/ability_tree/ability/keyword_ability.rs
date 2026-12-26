@@ -25,6 +25,7 @@ mod megamorph;
 mod morph;
 mod ninjutsu;
 mod numeric;
+mod numeric_cost;
 mod outlast;
 mod prototype;
 mod protection;
@@ -66,6 +67,7 @@ pub use megamorph::MegamorphKeywordAbility;
 pub use morph::MorphKeywordAbility;
 pub use ninjutsu::NinjutsuKeywordAbility;
 pub use numeric::NumericKeywordAbility;
+pub use numeric_cost::NumericCostKeywordAbility;
 pub use outlast::OutlastKeywordAbility;
 pub use prototype::PrototypeKeywordAbility;
 pub use protection::ProtectionKeywordAbility;
@@ -136,6 +138,7 @@ pub enum ExpandedKeywordAbility {
     Cost(CostKeywordAbility),
     Protection(ProtectionKeywordAbility),
     EnchantPlayer(EnchantPlayerKeywordAbility),
+    NumericCost(NumericCostKeywordAbility),
 }
 
 impl Default for ExpandedKeywordAbility {
