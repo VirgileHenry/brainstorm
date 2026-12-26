@@ -81,6 +81,7 @@ pub enum ParserNode {
     CreaturePassive { creature: PassiveCreature },
     CreatureSpecifier { specifier: CreatureSpecifier },
     CreatureSpecifiers { specifiers: Specifiers<CreatureSpecifier> },
+    CreatureStateSpecifier { specifier: CreatureStateSpecifier },
     CreatureSubtype { subtype: CreatureSubtype },
     CreatureTokenTypeLine { type_line: TypeLine },
     DamageReceiver { receiver: DamageReceiver },

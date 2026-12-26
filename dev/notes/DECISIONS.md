@@ -3719,3 +3719,30 @@ still has to be named.
   "tap target creature." are unchanged. Corpus: 8127 -> 8177 cards (+50), 26224 -> 26299 abilities
   (+75), frontier +4330.
 - Iteration: 81
+
+## D-081 · "attacking" and "blocking" are creature-only state specifiers
+- Why: D-080's construction, for the two words a creature's combat state is written with. "exile
+  target attacking creature." died on "attacking", "destroy target blocking creature." on
+  "blocking", and "attacking creatures get +2/+0 until end of turn." on the very first word -- the
+  whole `Attacking` group, 333 abilities, and the `Blocking` one behind it.
+- Separate from `StateSpecifier` because only a creature can be attacking or blocking
+  [CR 506.3, CR 509.1], so the specifier has no reading on an artifact, a land or a bare permanent.
+  That is a new `CreatureStateSpecifier` node holding the `CreatureState` the "<creature> is
+  attacking" condition rule already builds (new `NodeKind`, additive), a new `CombatState` variant
+  on `CreatureSpecifier`, and one lift into the creature family only -- the same two layers as
+  D-080, in the same rule module, because it is the same construction.
+- `CreatureState::Equipped` is left out of the generated list. "equipped creature" is the creature
+  an Equipment is attached to and `AttachedCreature` already parses it end to end, so a specifier
+  reading of the word would only give that span a second, differently-shaped derivation.
+- "destroy target attacking **or** blocking creature." parses with no extra rule: `Specifiers`'
+  existing or-list combines two creature specifiers, so the one lift buys the one-among wording
+  too. The postfix form, "each creature attacking you", is a different construction -- the state
+  takes an object -- and is untouched.
+- Evidence: "exile target attacking creature.", "destroy target attacking or blocking creature.",
+  "destroy target blocking creature.", "attacking creatures get +2/+0 until end of turn.",
+  "attacking creatures you control have double strike.", "~ deals 1 damage to each attacking
+  creature.", "put a -1/-1 counter on each attacking creature." and "exile x target attacking
+  creatures." all parse end to end and none did before; "equipped creature gets +2/+0.", "destroy
+  target creature." and D-080's "destroy target tapped creature." are unchanged. Corpus for this
+  fix alone: 8177 -> 8345 cards (+168), 26299 -> 26521 abilities (+222), frontier +13381.
+- Iteration: 81

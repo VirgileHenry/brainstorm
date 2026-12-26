@@ -23,11 +23,11 @@ use idris::Idris;
 /// "<specifiers> <kind>" rules then place it, which is where English puts the word, so no
 /// placement rule is needed.
 ///
-/// Only the two status words that every permanent has are here. "attacking" and "blocking" are
-/// states only a creature can be in, so they belong to the creature family alone and are not a
-/// common specifier; the card and spell families are left out for `supertype_specifiers`' reason,
-/// that "tapped <card type> card" reaches this specifier transitively through
-/// `CardKind::Permanent`.
+/// Only the two status words that every permanent has lift into every family. "attacking" and
+/// "blocking" are the same construction but are states only a creature can be in, so they get
+/// their own node and lift into the creature family alone -- see `creature_state` below. The card
+/// and spell families are left out for `supertype_specifiers`' reason, that "tapped <card type>
+/// card" reaches this specifier transitively through `CardKind::Permanent`.
 ///
 /// The word also appears *after* the noun -- "enters tapped", "put it onto the battlefield
 /// tapped" -- and that is a different construction, a status the object takes on rather than one
@@ -51,6 +51,32 @@ fn permanent_state(card_state: &intermediate::CardState) -> Option<state::Perman
             #[cfg(feature = "spanned_tree")]
             span: *span,
         })),
+        _ => None,
+    }
+}
+
+/// The combat states only a creature can be in, paired with the creature state node they build.
+/// `CreatureState::Equipped` is deliberately absent: "equipped creature" is the creature an
+/// Equipment is attached to, which `AttachedCreature` already parses, so a specifier reading of
+/// the word would only give that span a second derivation.
+fn creature_state(card_state: &intermediate::CardState) -> Option<state::CreatureState> {
+    match card_state {
+        intermediate::CardState::Attacking {
+            #[cfg(feature = "spanned_tree")]
+            span,
+            ..
+        } => Some(state::CreatureState::Attacking {
+            #[cfg(feature = "spanned_tree")]
+            span: *span,
+        }),
+        intermediate::CardState::Blocking {
+            #[cfg(feature = "spanned_tree")]
+            span,
+            ..
+        } => Some(state::CreatureState::Blocking {
+            #[cfg(feature = "spanned_tree")]
+            span: *span,
+        }),
         _ => None,
     }
 }
@@ -149,5 +175,58 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         },
     ];
 
-    [states_to_specifiers, lifts].into_iter().flatten()
+    let combat_states = [
+        intermediate::CardState::Attacking {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::CardState::Blocking {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+    ];
+
+    /* "<combat state word>" makes a creature state specifier, as in "attacking creature". One rule
+     * per word, for the reason the status words above need one each. */
+    let combat_states_to_specifiers = combat_states
+        .into_iter()
+        .map(|card_state| ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::CardState(card_state)).id()]),
+            merged: ParserNode::CreatureStateSpecifier {
+                specifier: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::LexerToken(Token::CardState(card_state))] => Ok(ParserNode::CreatureStateSpecifier {
+                    specifier: object::specified_object::CreatureStateSpecifier {
+                        state: creature_state(card_state).ok_or("Provided tokens do not match rule definition")?,
+                        #[cfg(feature = "spanned_tree")]
+                        span: boseiju_span::Spanned::span(card_state),
+                    },
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        })
+        .collect::<Vec<_>>();
+
+    /* "<creature state specifier>" is a creature specifier, and only a creature specifier. */
+    let combat_state_lift = vec![rule! {
+        [
+            ParserNode::CreatureStateSpecifier { specifier },
+        ] => ParserNode::CreatureSpecifier { specifier } => {
+            Ok(ParserNode::CreatureSpecifier {
+                specifier: object::specified_object::CreatureSpecifier::CombatState(specifier.clone()),
+            })
+        }
+    }];
+
+    [
+        states_to_specifiers,
+        lifts,
+        combat_states_to_specifiers,
+        combat_state_lift,
+    ]
+    .into_iter()
+    .flatten()
 }

@@ -1,7 +1,9 @@
 mod characteristic_specifier;
+mod state_specifier;
 mod subtype_specifier;
 
 pub use characteristic_specifier::*;
+pub use state_specifier::*;
 pub use subtype_specifier::*;
 
 use crate::ability_tree::object::specified_object::AnotherObjectSpecifier;
@@ -30,6 +32,8 @@ pub enum CreatureSpecifier {
     Subtype(CreatureSubtypeSpecifier),
     /* "tapped creature", "untapped creature". */
     State(StateSpecifier),
+    /* "attacking creature", "blocking creature" -- the states only a creature can be in. */
+    CombatState(CreatureStateSpecifier),
     /* "legendary creature", "snow creature", "token creature". */
     Supertype(SupertypeSpecifier),
     /* "artifact creature", "enchantment creature". */

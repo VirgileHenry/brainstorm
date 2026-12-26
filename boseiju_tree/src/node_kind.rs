@@ -96,6 +96,7 @@ pub enum NodeKind {
     CreatureSpecifier,
     CreatureState(crate::ability_tree::state::CreatureState),
     CreatureStateIdMarker,
+    CreatureStateSpecifier,
     CreatureSubtypeSpecifier,
     DamageReceiver,
     DamageReceiverKind,
