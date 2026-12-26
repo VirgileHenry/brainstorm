@@ -34,6 +34,23 @@ fn copula_ids() -> [usize; 2] {
     ]
 }
 
+/// The past-tense copula "was", as in "if this spell was kicked".
+///
+/// Kept apart from [`copula_ids`] on purpose: for a permanent state such as "tapped",
+/// "is tapped" and "was tapped" describe two different moments and a condition node
+/// carries no tense to tell them apart, so only the conditions whose states name an
+/// already-completed action may read the two copulas as one.
+fn past_copula_id() -> usize {
+    ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+        token: intermediate::EnglishVerb::Be {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        tense: boseiju_lexer::Tense::SimplePast,
+    }))
+    .id()
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
         creature_has_state::rules().collect::<Vec<_>>(),

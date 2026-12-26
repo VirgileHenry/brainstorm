@@ -338,6 +338,26 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "it" is a previously mentionned spell that is only described, as in
+         * "counter target spell if it was kicked" and "when this creature enters, if it
+         * was kicked, draw a card": the pronoun stands for the spell the ability talks
+         * about without acting on it. Only the described reading is given, because a
+         * spell the text acts upon is always named by a noun ("counter that spell"). */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPronoun(intermediate::EnglishPronoun::It {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::SpellPassive { spell } => {
+                Ok(ParserNode::SpellPassive {
+                    spell: object::Spell::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *span,
+                    }),
+                })
+            }
+        },
     ]
     .into_iter()
     .chain(those_anaphor_rules())
