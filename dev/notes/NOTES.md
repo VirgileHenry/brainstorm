@@ -4858,3 +4858,91 @@ What the reviewer said:
     name" another 240, so it is worth roughly twice what this whole session gained. Nothing
     about it is unclear; it is just the biggest single job on the board, and every handover has
     deferred it.
+
+## Iteration 87
+- Took the handover's first target, looked at it, and dropped it. The handover said
+  "cast this spell only <restriction>" was the head of the 490-ability `Cast` group. It is
+  not: `rg -o 'cast (this spell|~|it) only [^.]*'` over the corpus is **about 100 printings
+  split over 37 distinct wordings**, the largest of which ("only from your graveyard") is 27.
+  The size came from counting group *examples*, not corpus occurrences -- the same mistake
+  iteration 86 warned about in reverse. Running `--group Cast` showed the group's real head,
+  and it is one token away.
+- Fixed, 1: **"<player> casts <spell>" also has the third person singular agreement.**
+  `rules/deed/cast.rs` carried the cast deed only in `Tense::BaseForm`, so "whenever you cast
+  a spell" parsed and "whenever a player casts a spell" died *on the verb*, at the character
+  of "casts". Every other passive deed -- draw, discard, sacrifice, mill -- carries both
+  agreements, because only the verb ending tells a finite clause from the bare infinitive of a
+  causative, and the finite -s form is the one every trigger with a subject other than "you"
+  uses. "a player casts" is 215 printings, "an opponent casts" 119. Two rules, mirroring the
+  two that were there, no tree change. **+43 cards, +50 abilities.**
+- Fixed, 2: **D-097, "regenerate <permanent>" is a deed, not a keyword ability.** The
+  `Regenerate` group was 276 abilities and "regenerate target creature." stopped at character
+  0. There *was* a rule -- `rules/keyword_action/regenerate.rs` -- and it is in the dead 28:
+  `// mod keyword_action;` in `rules.rs`, so none of its 50 submodules compiles, and it
+  produces an `ImperativeKind` node the live tree no longer has. Written fresh as the sibling
+  of `destroy`, which is 240 printings in five shapes and no more. **+161 cards,
+  +205 abilities** -- the largest single fix in the last ten iterations.
+- Tried, didn't work: nothing was reverted. The first version of the regenerate rule only went
+  as far as `DeedRegenerateActive` -> `DeedActiveForm` and the card still failed at character
+  0, because **`DeedActiveForm` is not what an instruction reduces to**: the live imperative
+  path is `DeedXActive` -> `PlayerAction` -> `Imperative`, and `PlayerAction` is a deliberate
+  "barrier to prevent any deed from being a player action" (its own doc comment). A new
+  instruction deed needs an entry in *both* `rules/deed/active_deeds.rs` and
+  `rules/player_action.rs`, plus a variant on `PlayerAction`. That is the step to remember.
+- Learned about the codebase:
+  - **A missing tense reads exactly like a missing rule and is a tenth of the work.** The
+    tell is the error position: the parse stops *on the verb*, and the expectation list names
+    the deed you wanted ("trying to create DeedCastPassive, requiring Cast") while rejecting
+    the token in front of it. When that happens, check `Tense` before you write anything.
+    `rg -c 'Tense::BaseForm|ThirdPersonSingularPresent' rules/deed/*.rs` is the one-line audit;
+    a module with 2 is a module with one tense.
+  - **Single-letter and single-word card names corrupt `debug_many`.** `preprocess` replaces
+    the card's name with `~`, so a card called "A" turns "whenever you cast a spell" into
+    "whenever you cast ~ spell" and the verdict is about a card that does not exist. I lost
+    two rounds to this. Name the probes "Test Card One", never "A" or "a".
+  - **A dead rule module is sometimes evidence, not noise.** `keyword_action/regenerate.rs`
+    could not be revived -- `ImperativeKind` is gone -- but it said what the node should hold
+    (one permanent) and that the keyword was already lexed, which is two of the three questions
+    answered before writing a line. Read the dead file, then write against the live path.
+  - **`PlayerAction` is the real gate on an instruction**, and `active_deeds.rs` is not. Half
+    the deeds in `deed.rs` are events only and have no `PlayerAction` variant; the ones that
+    are instructions have both. Check which you are adding.
+- Corpus, against the baseline this session started from: **9168 -> 9372 cards (+204), 27730 ->
+  27985 abilities (+255), frontier 1621092 -> 1634909 (+13817)**. Both feature configurations
+  build; rule registration ok (still the same 28 unregistered modules, untouched).
+- Next iteration should: **sweep the rest of the dead `keyword_action/` tree for keyword
+  actions that have no live deed at all.** Regenerate was worth +161 cards on its own and it
+  was found by reading the `Regenerate` error group against the dead module of the same name.
+  The same shape is sitting in the node list right now:
+  - `rules/keyword_action/` has 50 submodules and **none of them compiles**. For each, ask
+    whether `rules/deed/` has a module of that name. `deed/` has 36; the ones missing from it
+    that the dead tree has a file for include **play, activate, attach, exchange, fight, goad,
+    detain, exile, transform, untap(active), explore, monstrosity, bolster, support, vote,
+    clash, manifest, meld, double, connive, plot**. Each dead file names the node shape and
+    proves the keyword lexes, which is most of the design work. Check the corpus count for
+    each wording before taking it -- "fight" is ~90 printings, "goad" ~60, "explore" ~60,
+    "exile <permanent>" is in the hundreds -- and take the biggest. **Follow the D-097
+    recipe exactly**: tree node under `deed/` (hand-written, generic over `Q`, nested
+    `NodeKind::DeedKind`), three arms in `deed.rs`'s hand-written enum, a `DeedNodeKind`
+    variant appended last, a `ParserNode::DeedXActive`, the rule module registered in
+    `deed.rs`'s two places, the lift in `active_deeds.rs`, **and** the lift in
+    `player_action.rs` with a `PlayerAction` variant. Missing the last one is why the first
+    attempt showed no change at all.
+  - **Then audit the remaining tense gaps**, which are cheap. I checked nine third-person
+    triggers; `casts` is fixed, and `plays` (10 printings), `cycles` (7) and `activates` (8)
+    still die on the verb -- but those three have no deed module at all, so they belong to the
+    sweep above, not to a tense fix. No other deed module looked short of a tense.
+  - **"cast this spell only <restriction>" is not worth a session.** ~100 printings over 37
+    wordings; the biggest, "only from your graveyard" (27), wants a zone-restricted casting
+    permission and the next, "only during the declare attackers step ..." (14), wants a step
+    reference, which iteration 86 already found does not reduce to a node. Leave it until the
+    step reference exists.
+  - **"you control enchanted <type>"** is 42 printings and **"enchanted <permanent> is a
+    <subtype>"** about 60 -- both one rule away now that D-096 built the reference, both small.
+    Good filler, not a target.
+  - The `Of` group's head, **"<objects> of the chosen type"**, is **still** untouched after
+    nine handovers and still the largest group at 679 abilities. A chosen-characteristic node
+    that "choose a <characteristic>" sets and "of the chosen <characteristic>" reads; head of
+    the `Of`, `Card`, `Creature` and `The` groups at once, ~550 occurrences between the setter
+    and the reader. It is the biggest single job on the board and every handover has deferred
+    it, including this one.
