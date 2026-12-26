@@ -110,6 +110,46 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<active creature> can't be blocked by <passive creature>" is a forbidden deed with
+         * the blocker named, as in "this creature can't be blocked by creatures with flying."
+         *
+         * It is the rule above with `BecomesBlocked::blocking_creature` filled in rather than
+         * left `None`: the attacker is still the subject of the passive voice, and the "by"
+         * phrase names the set of blockers the restriction is about. */
+        rule! {
+            [
+                ParserNode::CreatureActive { creature },
+                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::Cant {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _cant_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                    token: intermediate::EnglishVerb::Be {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _be_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+                ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::Blocks {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _block_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::By {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _by_span,
+                })),
+                ParserNode::CreaturePassive { creature: blocking_creature },
+            ] => ParserNode::DeedCantHappen { deed } => {
+                Ok(ParserNode::DeedCantHappen {
+                    deed: deed::Deed::BecomesBlocked(deed::becomes_blocked::BecomesBlockedActive {
+                        creature: creature.clone(),
+                        blocking_creature: Some(blocking_creature.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: creature.span().merge(&blocking_creature.span()),
+                    }),
+                })
+            }
+        },
         /* "<active player> can't cast <passive spell>" is a forbidden deed.
          *
          * The deed itself already exists as "<active player> cast <passive spell>" in
