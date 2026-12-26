@@ -97,4 +97,66 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
+    .chain(control_rules())
+}
+
+/// "<player> control(s) <permanent>" states the control change rather than granting it:
+/// "you control enchanted creature." (41 printings), "the monarch controls enchanted creature.",
+/// "another player controls enchanted creature". It is the same control-change effect
+/// "gain control of <permanent>" builds -- an aura that reads "you control enchanted creature"
+/// is doing nothing a "gain control of" wording would not -- so it reduces to the same node and
+/// reaches a static ability through [`crate::ability_tree::rules::continuous_effect`] the same
+/// way.
+///
+/// Two rules, one per tense, because the subject decides which one the text writes: "you
+/// control" but "the monarch controls". The condition reading of the very same words lives in
+/// `rules/conditional/player_control_permanent.rs` and is keyed on the passive object nodes, so
+/// the two never compete for the same derivation.
+fn control_rules() -> [crate::ability_tree::rules::ParserRule; 2] {
+    [
+        rule! {
+            [
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::EnglishVerb::Control {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _control_span,
+                    },
+                })),
+                ParserNode::PermanentActive { permanent },
+            ] => ParserNode::GainControlEffect { effect } => {
+                Ok(ParserNode::GainControlEffect {
+                    effect: gain_control::GainControlEffect {
+                        controller: player.clone(),
+                        object: permanent.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&permanent.span()),
+                    },
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                    tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                    token: intermediate::EnglishVerb::Control {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _control_span,
+                    },
+                })),
+                ParserNode::PermanentActive { permanent },
+            ] => ParserNode::GainControlEffect { effect } => {
+                Ok(ParserNode::GainControlEffect {
+                    effect: gain_control::GainControlEffect {
+                        controller: player.clone(),
+                        object: permanent.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&permanent.span()),
+                    },
+                })
+            }
+        },
+    ]
 }
