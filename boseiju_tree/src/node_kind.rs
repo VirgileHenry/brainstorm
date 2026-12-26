@@ -34,6 +34,7 @@ pub enum NodeKind {
     ActivatedAbility,
     ActiveQuantifier,
     AddManaImperative,
+    AllOf,
     AllPlayers,
     AllySpecifier,
     AnyTarget,

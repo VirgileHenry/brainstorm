@@ -1,5 +1,6 @@
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
+use crate::ability_tree::object::AllOf;
 use crate::ability_tree::object::OneAmong;
 use crate::ability_tree::object::PreviouslyMentionned;
 use crate::ability_tree::object::SelfReferencing;
@@ -16,6 +17,7 @@ pub enum Spell<Q>
 where
     Q: crate::ability_tree::quantifier::Quantifier,
 {
+    AllOf(AllOf<Self>),
     OneAmong(OneAmong<Self>),
     PreviouslyMentionned(PreviouslyMentionned),
     SelfReferencing(SelfReferencing),
@@ -33,6 +35,7 @@ where
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
         let mut children = arrayvec::ArrayVec::new_const();
         match self {
+            Self::AllOf(child) => children.push(child as &dyn Node),
             Self::OneAmong(child) => children.push(child as &dyn Node),
             Self::PreviouslyMentionned(child) => children.push(child as &dyn Node),
             Self::SelfReferencing(child) => children.push(child as &dyn Node),
@@ -46,6 +49,7 @@ where
         write!(out, "spell:")?;
         out.push_final_branch()?;
         match self {
+            Self::AllOf(child) => child.display(out)?,
             Self::OneAmong(child) => child.display(out)?,
             Self::PreviouslyMentionned(child) => child.display(out)?,
             Self::SelfReferencing(child) => child.display(out)?,
@@ -67,6 +71,7 @@ where
 {
     fn span(&self) -> boseiju_span::Span {
         match self {
+            Self::AllOf(child) => child.span(),
             Self::OneAmong(child) => child.span(),
             Self::PreviouslyMentionned(child) => child.span(),
             Self::SelfReferencing(child) => child.span(),

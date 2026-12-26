@@ -4516,3 +4516,43 @@ still has to be named.
   life." and "target player gains 2 life." still do. Corpus 9639 -> 9670 cards (+31), 28478 ->
   28517 abilities (+39).
 - Iteration: 91
+
+## D-105 · "and" over two object references is its own node, not a one among
+- Why: the `And` group was 553 failing abilities and `--group And 30` showed half of its
+  shortest members are one construction — a coordinated subject or object. "artifacts and
+  enchantments you control have shroud." (Fountain Watch), "goblins you control and elementals
+  you control have menace." (Caterwauling Boggart), "white creatures and blue creatures can't
+  block." (Magistrate's Veto), "return target creature and target land to their owners' hands."
+  (Churning Eddy), "instant and sorcery spells you cast cost {1} less to cast." (the Banneret
+  cycle, 18+ printings). Every one of them has a *singular* form that already parses
+  ("artifacts you control have shroud.", "white creatures can't block.", "kithkin spells you
+  cast cost {1} less to cast."), so the whole gap was the conjunction between two references.
+- `object::AllOf<T>`, a new node with the same shape as `object::OneAmong<T>` — a
+  `HeapArrayVec` of references of its own family — and a new `NodeKind::AllOf`. It is **not**
+  `OneAmong` reused. "target creature or target land" names one of two and only the chosen one
+  is affected; "target creature and target land" names two and both are. A coordinated subject
+  in a static ability ("artifacts and lands enter tapped") is the union of two sets, an
+  alternative is a choice, and collapsing them would lose that silently — the same argument
+  that keeps `OneAmong` out of the sequential-deed node.
+- The variant is added to the four families that already carry a reference-level `OneAmong` of
+  themselves: `Permanent`, `Creature`, `Card` and `Spell`. Artifacts, enchantments and lands
+  are deliberately left out, because they upscale into a permanent before the conjunction is
+  read, exactly as they do for the alternative reading — so "artifacts and lands" coordinates
+  as two permanents and needs no rule of its own. `Permanent::to_card` and
+  `Creature::to_permanent` grew the matching upscale arm.
+- Eight rules in `rules/object/all_of.rs`, one module named after the node rather than one
+  per family, because the splicing is the same code four times over: a local `Coordinated`
+  trait gives the generic helper a way to look inside the left hand side and put the list
+  back, so "<a> and <b> and <c>" flattens instead of nesting, the way
+  `one_among_permanents` does for "or". Nothing above the reference changes: a predicate rule
+  still sees one reference of the family it expects, which is why this buys every
+  subject position at once instead of needing a second subject slot per rule.
+- No kind-level rule was needed. "instant and sorcery spells you cast" parses off the
+  reference-level `Spell` rule, because "instant" on its own already reduces to a spell
+  reference — so the `and` inside the noun phrase was never a separate construction, and
+  `PermanentKind`/`SpellKind`/`CardKind` were left alone.
+- Evidence: Fountain Watch, Magistrate's Veto, Caterwauling Boggart, Churning Eddy, Reduce to
+  Dreams ("return all artifacts and enchantments to their owners' hands."), Ballyrush Banneret,
+  Mocking Sprite and Arcane Melee all parse end to end and none did before. Corpus 9670 -> 9736
+  cards (+66), 28517 -> 28622 abilities (+105), frontier +9415.
+- Iteration: 92

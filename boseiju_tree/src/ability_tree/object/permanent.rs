@@ -1,5 +1,6 @@
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
+use crate::ability_tree::object::AllOf;
 use crate::ability_tree::object::AttachedObject;
 use crate::ability_tree::object::OneAmong;
 use crate::ability_tree::object::PreviouslyMentionned;
@@ -17,6 +18,7 @@ pub enum Permanent<Q>
 where
     Q: crate::ability_tree::quantifier::Quantifier,
 {
+    AllOf(AllOf<Self>),
     Attached(AttachedObject),
     OneAmong(OneAmong<Self>),
     PreviouslyMentionned(PreviouslyMentionned),
@@ -37,6 +39,11 @@ where
         use boseiju_span::Spanned;
 
         match self {
+            Self::AllOf(all_of) => Card::AllOf(AllOf {
+                references: all_of.references.iter().map(|permanent| permanent.to_card()).collect(),
+                #[cfg(feature = "spanned_tree")]
+                span: all_of.span,
+            }),
             Self::Attached(attached) => Card::Attached(attached.clone()),
             Self::PreviouslyMentionned(attached) => Card::PreviouslyMentionned(attached.clone()),
             Self::SelfReferencing(attached) => Card::SelfReferencing(attached.clone()),
@@ -71,6 +78,7 @@ where
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
         let mut children = arrayvec::ArrayVec::new_const();
         match self {
+            Self::AllOf(child) => children.push(child as &dyn Node),
             Self::Attached(child) => children.push(child as &dyn Node),
             Self::OneAmong(child) => children.push(child as &dyn Node),
             Self::PreviouslyMentionned(child) => children.push(child as &dyn Node),
@@ -85,6 +93,7 @@ where
         write!(out, "permanent:")?;
         out.push_final_branch()?;
         match self {
+            Self::AllOf(child) => child.display(out)?,
             Self::Attached(child) => child.display(out)?,
             Self::OneAmong(child) => child.display(out)?,
             Self::PreviouslyMentionned(child) => child.display(out)?,
@@ -107,6 +116,7 @@ where
 {
     fn span(&self) -> boseiju_span::Span {
         match self {
+            Self::AllOf(child) => child.span(),
             Self::Attached(child) => child.span(),
             Self::OneAmong(child) => child.span(),
             Self::PreviouslyMentionned(child) => child.span(),
