@@ -4,6 +4,7 @@ use crate::ability_tree::object::specified_object::ControlSpecifier;
 use crate::ability_tree::object::specified_object::NonSpecifier;
 use crate::ability_tree::object::specified_object::OwnerSpecifier;
 use crate::ability_tree::object::specified_object::Specifier;
+use crate::ability_tree::object::specified_object::StateSpecifier;
 use crate::ability_tree::object::specified_object::SupertypeSpecifier;
 use crate::ability_tree::object::specified_object::TypeSpecifier;
 use crate::ability_tree::object::specified_object::ZoneSpecifier;
@@ -20,6 +21,8 @@ pub enum PermanentSpecifier {
     /* "nonland permanent", "nontoken permanent". */
     Non(NonSpecifier),
     Owner(OwnerSpecifier),
+    /* "tapped permanent", "untapped permanent". */
+    State(StateSpecifier),
     /* "legendary permanent", "snow permanent". */
     Supertype(SupertypeSpecifier),
     /* "artifact permanent", "enchantment permanent". */

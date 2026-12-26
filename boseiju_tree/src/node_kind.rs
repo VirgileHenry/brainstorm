@@ -254,6 +254,7 @@ pub enum NodeKind {
     StackObjectState,
     StackObjectStateCountered,
     StackObjectStateKicked,
+    StateSpecifier,
     Statement,
     StaticAbility,
     StaticAbilityKind,

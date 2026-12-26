@@ -10,6 +10,7 @@ use crate::ability_tree::object::specified_object::ControlSpecifier;
 use crate::ability_tree::object::specified_object::NonSpecifier;
 use crate::ability_tree::object::specified_object::OwnerSpecifier;
 use crate::ability_tree::object::specified_object::Specifier;
+use crate::ability_tree::object::specified_object::StateSpecifier;
 use crate::ability_tree::object::specified_object::SupertypeSpecifier;
 use crate::ability_tree::object::specified_object::TypeSpecifier;
 use crate::ability_tree::object::specified_object::ZoneSpecifier;
@@ -27,6 +28,8 @@ pub enum CreatureSpecifier {
     Non(NonSpecifier),
     Owner(OwnerSpecifier),
     Subtype(CreatureSubtypeSpecifier),
+    /* "tapped creature", "untapped creature". */
+    State(StateSpecifier),
     /* "legendary creature", "snow creature", "token creature". */
     Supertype(SupertypeSpecifier),
     /* "artifact creature", "enchantment creature". */

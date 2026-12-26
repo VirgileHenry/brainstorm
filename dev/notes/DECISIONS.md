@@ -3676,3 +3676,46 @@ still has to be named.
   nonlegendary creature." and "destroy target artifact creature." are unchanged. Corpus:
   7979 -> 8031 cards (+52), 25969 -> 26073 abilities (+104), frontier +17228.
 - Iteration: 80
+
+## D-080 · A status word before a noun is an object specifier
+- Why: "tapped" and "untapped" lex as `Token::CardState` and the grammar had no reading for either
+  word in front of a noun. "destroy target tapped creature." died on "tapped" with the deed still
+  open, and so did "untap target tapped artifact.", "other tapped creatures you control have
+  indestructible." and "return target tapped creature to its owner's hand." -- the whole `Tapped`
+  group, which is one of the larger ones in the list and almost entirely this one construction.
+- Tapped and untapped are a permanent's *status* [CR 110.5], not one of its characteristics
+  [CR 109.3], so this is not a `CharacteristicSpecifier`; and the word is written before the noun
+  it restricts, never as the noun. That is exactly `TypeSpecifier`'s and D-079's
+  `SupertypeSpecifier`'s shape, so the fix is their twin: a new common `StateSpecifier` node (new
+  `NodeKind`, additive), a new `State` variant on the five specifier enums that already carry
+  `Supertype` (artifact, creature, enchantment, land, permanent), and a `state_specifiers` rule
+  module wired the same two ways -- one rule per status word making the specifier, then one lift
+  per family. Placement needs no rule: the families' existing "<specifiers> <kind>" rules already
+  put a specifier where English puts the word.
+- `StateSpecifier` holds a `PermanentState`, the node the existing "enters tapped" replacement
+  effect already builds, so the two spellings of the same status produce the same subtree. It has
+  to be **boxed**: `PermanentState::Targeted` holds a spell reference, which reaches back to a
+  specifier through the object it specifies, and without the box `boseiju_tree` fails to compile
+  with a layout cycle.
+- Only the two status words every permanent has are generated here, unlike D-079 which is
+  generated over every supertype. The reason for the difference is that `Supertype` is a closed
+  `mtg_data` list whose every member is a type-line word, while `CardState` is 47 variants of very
+  different things -- "countered", "the gift was promised", "most recently cast" -- most of which
+  are never written in front of a noun and several of which already have their own grammar. So the
+  honest generalisation here is "the states a permanent's status can be", which is two.
+  "attacking" and "blocking" are the same construction but states only a *creature* can be in, so
+  they are a creature-family specifier rather than a common one; they are not in this entry.
+  The card and spell families are left out for D-079's reason: "tapped <card type> card" reaches
+  this specifier transitively through `CardKind::Permanent`, and a lift there would give the same
+  span a second, differently-shaped derivation for no new wording.
+- The word also appears *after* the noun -- "enters tapped", "put it onto the battlefield tapped"
+  -- and that is a different construction: a status the object takes on, not one it is required to
+  already be in. `replacement_effect/etb_replacement.rs` covers the first; the second is still
+  open, and is the rest of the `Tapped` group.
+- Evidence: "destroy target tapped creature.", "untap target tapped artifact.", "destroy target
+  untapped land.", "other tapped creatures you control have indestructible.", "return target tapped
+  creature to its owner's hand.", "destroy target tapped permanent." and "~ deals 5 damage to
+  target tapped creature." all parse end to end and none did before; "destroy target creature." and
+  "tap target creature." are unchanged. Corpus: 8127 -> 8177 cards (+50), 26224 -> 26299 abilities
+  (+75), frontier +4330.
+- Iteration: 81

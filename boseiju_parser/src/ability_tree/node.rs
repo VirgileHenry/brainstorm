@@ -223,6 +223,7 @@ pub enum ParserNode {
     SpellKind { spell: SpellKind },
     SpellSpecifier { specifier: SpellSpecifier },
     SpellSpecifiers { specifiers: Specifiers<SpellSpecifier> },
+    StateSpecifier { specifier: StateSpecifier },
     Statement { statement: Statement },
     TapActive { deed: deed::tap::TapActive },
     TapPassive { deed: deed::tap::TapPassive },
