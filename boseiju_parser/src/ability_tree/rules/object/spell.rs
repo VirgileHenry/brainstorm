@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::object;
@@ -18,6 +19,52 @@ fn that_token_id() -> usize {
         span: Default::default(),
     }))
     .id()
+}
+
+/// "those spells" is the same anaphor "that spell" is, read both ways the "that" rules below
+/// are read. A demonstrative names no count, so the plural says no more about how many than
+/// the singular does: the count belongs to the antecedent.
+fn those_anaphor_rules() -> [ParserRule; 2] {
+    [
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::Those {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Spell {
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::SpellActive { spell } => {
+                Ok(ParserNode::SpellActive {
+                    spell: object::Spell::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::Those {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Spell {
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::SpellPassive { spell } => {
+                Ok(ParserNode::SpellPassive {
+                    spell: object::Spell::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                })
+            }
+        },
+    ]
 }
 
 /// The bare noun "spell", which the lexer gives as a game term rather than a card type.
@@ -293,4 +340,5 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
+    .chain(those_anaphor_rules())
 }

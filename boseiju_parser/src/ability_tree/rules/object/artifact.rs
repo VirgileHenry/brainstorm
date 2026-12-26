@@ -22,6 +22,54 @@ fn that_token_id() -> usize {
     .id()
 }
 
+/// "those artifacts" is the same anaphor "that artifact" is, read both ways the "that" rules
+/// below are read. A demonstrative names no count, so the plural says no more about how many
+/// than the singular does: the count belongs to the antecedent.
+fn those_anaphor_rules() -> [ParserRule; 2] {
+    [
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::Those {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::CardType(terminal::CardType {
+                    card_type: mtg_data::CardType::Artifact,
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::ArtifactActive { artifact } => {
+                Ok(ParserNode::ArtifactActive {
+                    artifact: object::Artifact::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::Those {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::CardType(terminal::CardType {
+                    card_type: mtg_data::CardType::Artifact,
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::ArtifactPassive { artifact } => {
+                Ok(ParserNode::ArtifactPassive {
+                    artifact: object::Artifact::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                })
+            }
+        },
+    ]
+}
+
 /// The bare noun "artifact".
 fn artifact_token_id() -> usize {
     ParserNode::LexerToken(Token::CardType(terminal::CardType {
@@ -342,4 +390,5 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
+    .chain(those_anaphor_rules())
 }

@@ -14,6 +14,99 @@ use idris::Idris;
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
 
+/// "that card" and "those cards" are anaphoric card references, as in "exile that card" or
+/// "put those cards into your graveyard". The card family had no demonstrative anaphor at all
+/// -- only "this card", which is the self reference -- although every permanent kind has had
+/// one for a while, so these are the four rules that bring it in line.
+///
+/// Like the other families' anaphors they are written against the bare "card" noun rather than
+/// against a whole specified card: the counted wordings ("target card", "two cards") go through
+/// the quantifier rules above, and an anaphor names no count. For the same reason the plural
+/// says no more about how many than the singular does -- the count belongs to the antecedent,
+/// which the sentence that introduced it already carries -- so both demonstratives reduce to
+/// the same node, read both ways (active, for a clause acting on the cards, and passive, for
+/// one only describing them).
+fn demonstrative_anaphor_rules() -> [ParserRule; 4] {
+    [
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Card {
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::CardActive { card } => {
+                Ok(ParserNode::CardActive {
+                    card: object::Card::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Card {
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::CardPassive { card } => {
+                Ok(ParserNode::CardPassive {
+                    card: object::Card::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::Those {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Card {
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::CardActive { card } => {
+                Ok(ParserNode::CardActive {
+                    card: object::Card::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::Those {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Card {
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::CardPassive { card } => {
+                Ok(ParserNode::CardPassive {
+                    card: object::Card::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                })
+            }
+        },
+    ]
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     let default_card_rules = vec![
         /* "<quantifier active> <specified card>" is an active card */
@@ -321,7 +414,11 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ];
 
-    [default_card_rules, top_cards_of_library::rules().collect::<Vec<_>>()]
-        .into_iter()
-        .flatten()
+    [
+        default_card_rules,
+        demonstrative_anaphor_rules().into_iter().collect::<Vec<_>>(),
+        top_cards_of_library::rules().collect::<Vec<_>>(),
+    ]
+    .into_iter()
+    .flatten()
 }

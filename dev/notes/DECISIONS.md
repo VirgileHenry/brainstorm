@@ -3885,3 +3885,27 @@ still has to be named.
   "destroy that creature." are unchanged. Corpus for this fix alone: 8518 -> 8525 cards (+7),
   26752 -> 26764 abilities (+12), frontier +877.
 - Iteration: 82
+
+## D-087 · The card family gets the demonstrative anaphor the permanents already had
+- Why: D-086 left three families without "those <noun>" -- artifact, spell and card -- and the
+  last of them, `object/card.rs`, had **no demonstrative anaphor at all**, singular or plural.
+  Its only demonstrative rule was "this card", which is the *self* reference
+  (`Card::SelfReferencing`), so "exile that card" and "put those cards into your graveyard" had
+  nothing to reduce the card phrase with and died on the noun. "that card" and "those cards" are
+  written thousands of times between them and `Card` was the largest group in the list.
+- The card anaphor is the same node the other families' is, `Card::PreviouslyMentionned`, and
+  the same four readings: "that" and "those" each reduce to it, active and passive. Written
+  against the bare `GameTerm::Card` noun rather than against a whole `SpecifiedCard`, for the
+  reason the "this card" active rule next to it already gives and the reason land.rs and
+  artifact.rs give for their "that" rules: the counted wordings ("target card", "two cards") go
+  through the quantifier rules, and an anaphor names no count. The plural says no more about how
+  many than the singular does -- the count belongs to the antecedent -- which is D-086's argument.
+- `object/artifact.rs` and `object/spell.rs` got D-086's two-rule `those_anaphor_rules()` helper
+  verbatim, which closes D-086: every object family that has a "that <noun>" rule now has the
+  "those <noun>" sibling.
+- Evidence: "destroy those artifacts.", "counter those spells.", "put those cards into your
+  graveyard.", "put that card into your hand." and "reveal those cards." all parse end to end
+  and none did before. "exile that card." still fails, on the dot, but so does "exile this card."
+  -- that is a missing *deed*, not a missing reference. Corpus: 8525 -> 8582 cards (+57),
+  26764 -> 26839 abilities (+75), frontier +4746.
+- Iteration: 83
