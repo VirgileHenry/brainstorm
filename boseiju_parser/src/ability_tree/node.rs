@@ -16,6 +16,7 @@ use boseiju_tree::ability_tree::colors::Colors;
 use boseiju_tree::ability_tree::conditional::Condition;
 use boseiju_tree::ability_tree::continuous_effect::ContinuousEffect;
 use boseiju_tree::ability_tree::continuous_effect::ContinuousEffectKind;
+use boseiju_tree::ability_tree::continuous_effect::gain_control::GainControlEffect;
 use boseiju_tree::ability_tree::continuous_effect::prevent_damage::PreventDamageEffect;
 use boseiju_tree::ability_tree::continuous_effect::prevent_damage::PreventedDamageAmount;
 use boseiju_tree::ability_tree::cost::AtomicCost;
@@ -188,6 +189,7 @@ pub enum ParserNode {
     EnchantmentSpecifiers { specifiers: Specifiers<EnchantmentSpecifier> },
     Event { event: Event },
     ForwardDuration { duration: ForwardDuration },
+    GainControlEffect { effect: GainControlEffect },
     GameStateNumber { number: GameStateNumber },
     Imperative { imperative: Imperative },
     ImperativeList { imperatives: ImperativeList },

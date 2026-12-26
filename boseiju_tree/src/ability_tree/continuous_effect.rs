@@ -1,3 +1,4 @@
+pub mod gain_control;
 pub mod modify_rules;
 pub mod prevent_damage;
 
@@ -90,6 +91,7 @@ pub enum ContinuousEffectKind {
     /* Appended last so that no already-exported node kind id moves. */
     PlayerGainsAbilities(crate::ability_tree::player_mods::PlayerGainsAbilitiesEffect),
     PreventDamage(prevent_damage::PreventDamageEffect),
+    GainControl(gain_control::GainControlEffect),
 }
 
 impl Default for ContinuousEffectKind {

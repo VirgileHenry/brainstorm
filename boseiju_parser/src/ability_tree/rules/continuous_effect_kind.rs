@@ -1,3 +1,4 @@
+mod gain_control;
 mod modify_rules_effects;
 mod prevent_damage;
 
@@ -100,8 +101,27 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<gain control effect>" is a continuous effect kind */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::GainControlEffect {
+                effect: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::ContinuousEffectKind {
+                kind: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::GainControlEffect { effect }] => Ok(ParserNode::ContinuousEffectKind {
+                    kind: continuous_effect::ContinuousEffectKind::GainControl(effect.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
     ]
     .into_iter()
+    .chain(gain_control::rules())
     .chain(modify_rules_effects::rules())
     .chain(prevent_damage::rules())
 }

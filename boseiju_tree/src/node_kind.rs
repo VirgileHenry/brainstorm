@@ -331,6 +331,9 @@ pub enum NodeKind {
     PreventDamageEffect,
     PreventedDamageAmount,
     PreventedDamageAmountAll,
+    /* Control change, the other continuous effect that is not a characteristic modification
+     * [CR 613.1b, layer 2]. */
+    GainControlEffect,
 }
 
 #[derive(idris_derive::Idris)]
