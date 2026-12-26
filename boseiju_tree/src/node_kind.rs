@@ -342,6 +342,9 @@ pub enum NodeKind {
      * bargain and foretell, which the text asks after the same way kicker is asked after. */
     StackObjectStateBargained,
     StackObjectStateForetold,
+    /* The indirect complement of the same type- and color-setting sentence: "the chosen color",
+     * "the basic land type of your choice". */
+    ObjectSetChosenCharacteristic,
 }
 
 #[derive(idris_derive::Idris)]

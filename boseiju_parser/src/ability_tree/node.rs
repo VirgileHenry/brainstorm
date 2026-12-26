@@ -33,6 +33,7 @@ use boseiju_tree::ability_tree::object::kind::*;
 use boseiju_tree::ability_tree::object::specified_object::*;
 use boseiju_tree::ability_tree::object::*;
 use boseiju_tree::ability_tree::object_mods::ObjectModsEffect;
+use boseiju_tree::ability_tree::object_mods::object_mod::ObjectSetChosenCharacteristic;
 use boseiju_tree::ability_tree::object_mods::object_mod::ObjectSetLandType;
 use boseiju_tree::ability_tree::player::ActivePlayerReference;
 use boseiju_tree::ability_tree::player::PassivePlayerReference;
@@ -212,6 +213,7 @@ pub enum ParserNode {
     NonSpecifier { specifier: NonSpecifier },
     Number { number: Number },
     ObjectModsEffect { effect: ObjectModsEffect },
+    ObjectSetChosenCharacteristic { modification: ObjectSetChosenCharacteristic },
     ObjectSetLandType { modification: ObjectSetLandType },
     PayLife { deed: deed::pay_life::PayLife },
     PayMana { deed: deed::pay_mana::PayMana },

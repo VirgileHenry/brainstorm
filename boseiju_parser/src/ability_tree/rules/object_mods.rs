@@ -2,8 +2,51 @@ mod characteristic_defining;
 mod creature_get_p_t;
 mod creature_get_p_t_and_has_ab;
 mod creature_has_ab;
+mod object_set_chosen_characteristic;
 mod object_set_colors;
 mod object_set_land_type;
+
+/// The four verbs Oracle text uses to set a characteristic of an object: its colors, its land
+/// types, or the characteristic an earlier ability chose.
+///
+/// A singular subject takes "is" or "becomes", a plural one "are" or "become". `Be` and `Become`
+/// are different tokens, so the pair cannot be collapsed into a tense, and all four take the same
+/// subject and the same complement.
+fn characteristic_setting_verbs() -> [boseiju_lexer::Token; 4] {
+    [
+        (
+            boseiju_lexer::intermediate::EnglishVerb::Be {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+            boseiju_lexer::Tense::ThirdPersonSingularPresent,
+        ),
+        (
+            boseiju_lexer::intermediate::EnglishVerb::Be {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+            boseiju_lexer::Tense::BaseForm,
+        ),
+        (
+            boseiju_lexer::intermediate::EnglishVerb::Become {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+            boseiju_lexer::Tense::ThirdPersonSingularPresent,
+        ),
+        (
+            boseiju_lexer::intermediate::EnglishVerb::Become {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+            boseiju_lexer::Tense::BaseForm,
+        ),
+    ]
+    .map(|(token, tense)| {
+        boseiju_lexer::Token::EnglishVerb(boseiju_lexer::intermediate::TensedEnglishVerb { token, tense })
+    })
+}
 
 /// Collects the abilities an object is given by one clause into one ability tree.
 ///
@@ -32,6 +75,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         creature_get_p_t::rules().collect::<Vec<_>>(),
         creature_get_p_t_and_has_ab::rules().collect::<Vec<_>>(),
         creature_has_ab::rules().collect::<Vec<_>>(),
+        object_set_chosen_characteristic::rules().collect::<Vec<_>>(),
         object_set_colors::rules().collect::<Vec<_>>(),
         object_set_land_type::rules().collect::<Vec<_>>(),
     ]

@@ -18,6 +18,7 @@ pub enum ObjectMod {
     /* Appended last so that no already-exported node kind id moves. */
     SetColors(ObjectSetColors),
     SetLandType(ObjectSetLandType),
+    SetChosenCharacteristic(ObjectSetChosenCharacteristic),
 }
 
 impl Default for ObjectMod {
@@ -159,5 +160,55 @@ impl ObjectSetLandType {
 impl Default for ObjectSetLandType {
     fn default() -> Self {
         Self::Replacing(Default::default())
+    }
+}
+
+/// An object modification that sets a characteristic the sentence *names* instead of spelling
+/// out: "this creature is the chosen color." (Alloy Golem), "target land becomes the basic land
+/// type of your choice until end of turn." (Reef Shaman), "this creature becomes the creature
+/// type of your choice." (the shapeshifter wordings).
+///
+/// It is the same layer-4 and layer-5 modification [`ObjectSetLandType`] and [`ObjectSetColors`]
+/// build, written with an indirect complement, so the characteristic it sets is the only thing it
+/// carries: *which* color or type is not in the text at all, and the tree has nothing to put
+/// there.
+///
+/// The two variants are the two ways the text points at that characteristic, and they are not
+/// interchangeable. "the chosen color" refers back to a choice some earlier ability already made
+/// ("as this creature enters, choose a color."), so the characteristic is already fixed when this
+/// modification applies; "the color of your choice" makes the choice as the effect is applied,
+/// which is why the same activated ability can be used twice for two different colors.
+/// Collapsing them would read Alloy Golem as Tidal Visionary.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "object modification", custom_display)]
+pub enum ObjectSetChosenCharacteristic {
+    /// "this creature is the chosen color." — the characteristic an earlier ability chose.
+    PreviouslyChosen(crate::ability_tree::characteristic::Characteristic),
+    /// "target creature becomes the color of your choice." — chosen as the effect applies.
+    OfYourChoice(crate::ability_tree::characteristic::Characteristic),
+}
+
+impl ObjectSetChosenCharacteristic {
+    /// Called by the derived [`Node::display`].
+    fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+        use std::io::Write;
+        match self {
+            Self::PreviouslyChosen(_) => write!(out, "object becomes the chosen:")?,
+            Self::OfYourChoice(_) => write!(out, "object becomes, its controller choosing:")?,
+        }
+        out.push_final_branch()?;
+        match self {
+            Self::PreviouslyChosen(child) | Self::OfYourChoice(child) => child.display(out)?,
+        }
+        out.pop_branch();
+        Ok(())
+    }
+}
+
+impl Default for ObjectSetChosenCharacteristic {
+    fn default() -> Self {
+        Self::PreviouslyChosen(Default::default())
     }
 }

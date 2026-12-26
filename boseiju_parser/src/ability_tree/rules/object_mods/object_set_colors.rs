@@ -29,45 +29,6 @@ use idris::Idris;
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
 
-/// The four verbs Oracle text uses to set an object's colors.
-///
-/// A singular subject takes "is" or "becomes", a plural one "are" or "become". `Be` and `Become`
-/// are different tokens, so the pair cannot be collapsed into a tense, and all four take the
-/// same subject and the same color set.
-fn color_setting_verbs() -> [Token; 4] {
-    [
-        (
-            intermediate::EnglishVerb::Be {
-                #[cfg(feature = "spanned_tree")]
-                span: Default::default(),
-            },
-            boseiju_lexer::Tense::ThirdPersonSingularPresent,
-        ),
-        (
-            intermediate::EnglishVerb::Be {
-                #[cfg(feature = "spanned_tree")]
-                span: Default::default(),
-            },
-            boseiju_lexer::Tense::BaseForm,
-        ),
-        (
-            intermediate::EnglishVerb::Become {
-                #[cfg(feature = "spanned_tree")]
-                span: Default::default(),
-            },
-            boseiju_lexer::Tense::ThirdPersonSingularPresent,
-        ),
-        (
-            intermediate::EnglishVerb::Become {
-                #[cfg(feature = "spanned_tree")]
-                span: Default::default(),
-            },
-            boseiju_lexer::Tense::BaseForm,
-        ),
-    ]
-    .map(|(token, tense)| Token::EnglishVerb(intermediate::TensedEnglishVerb { token, tense }))
-}
-
 /// Builds the one modification behind "<object> <verb> <colors>".
 fn set_colors(permanent: &ActivePermanent, colors: &Colors) -> ParserNode {
     ParserNode::ObjectModsEffect {
@@ -89,7 +50,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     /* "<object> <verb> <colors>": "target creature becomes blue until end of turn.",
      * "{2}: this creature becomes colorless until end of turn.", "all creatures are black.",
      * "~ is all colors.", "one or more target creatures become red until end of turn." */
-    color_setting_verbs().into_iter().map(|verb| ParserRule {
+    super::characteristic_setting_verbs().into_iter().map(|verb| ParserRule {
         expanded: RuleLhs::new(&[
             ParserNode::PermanentActive {
                 permanent: Default::default(),

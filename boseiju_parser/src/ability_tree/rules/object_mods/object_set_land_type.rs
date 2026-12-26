@@ -34,44 +34,6 @@ use idris::Idris;
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
 
-/// The four verbs Oracle text uses to set an object's types, the same four that set its colors.
-///
-/// A singular subject takes "is" or "becomes", a plural one "are" or "become". `Be` and `Become`
-/// are different tokens, so the pair cannot be collapsed into a tense.
-fn type_setting_verbs() -> [Token; 4] {
-    [
-        (
-            intermediate::EnglishVerb::Be {
-                #[cfg(feature = "spanned_tree")]
-                span: Default::default(),
-            },
-            boseiju_lexer::Tense::ThirdPersonSingularPresent,
-        ),
-        (
-            intermediate::EnglishVerb::Be {
-                #[cfg(feature = "spanned_tree")]
-                span: Default::default(),
-            },
-            boseiju_lexer::Tense::BaseForm,
-        ),
-        (
-            intermediate::EnglishVerb::Become {
-                #[cfg(feature = "spanned_tree")]
-                span: Default::default(),
-            },
-            boseiju_lexer::Tense::ThirdPersonSingularPresent,
-        ),
-        (
-            intermediate::EnglishVerb::Become {
-                #[cfg(feature = "spanned_tree")]
-                span: Default::default(),
-            },
-            boseiju_lexer::Tense::BaseForm,
-        ),
-    ]
-    .map(|(token, tense)| Token::EnglishVerb(intermediate::TensedEnglishVerb { token, tense }))
-}
-
 /// The two articles a land type is written behind: "a swamp", "an island".
 fn articles() -> [Token; 2] {
     [
@@ -204,7 +166,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     /* "<object> <verb> <land type>": "enchanted land is a swamp." (Evil Presence), "target land
      * becomes a swamp until end of turn." (Slimy Kavu), "each land is a swamp in addition to its
      * other land types." (Urborg, Tomb of Yawgmoth). */
-    let objects_set_land_types = type_setting_verbs().map(|verb| ParserRule {
+    let objects_set_land_types = super::characteristic_setting_verbs().map(|verb| ParserRule {
         expanded: RuleLhs::new(&[
             ParserNode::PermanentActive {
                 permanent: Default::default(),
