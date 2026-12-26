@@ -4053,3 +4053,31 @@ still has to be named.
   did before. Corpus for this fix alone: 8754 -> 8831 cards (+77), 27107 -> 27244 abilities
   (+137), frontier +20453.
 - Iteration: 85
+
+## D-092 · "your opponents" is the "all" count over the opponent specifier
+- Why: `rules/player.rs` built a specified player from `<quantifier> opponent` only, so "each
+  opponent", "an opponent" and "target opponent" all worked and the plural possessive "your
+  opponents" -- 624 occurrences in the corpus, and the head of the 437-ability `Your` group --
+  had no rule at all. "creatures your opponents control get -1/-0." stopped on `Your`; the same
+  sentence with "an opponent controls" parsed.
+- No tree change. The decision is what count "your opponents" carries, and the answer is the one
+  "each opponent" already carries: the possessive plural is exhaustive, it names every opponent at
+  once, so it is `ActiveQuantifier::All` / `PassiveQuantifier::Any` over
+  `PlayerSpecifier::Opponent` -- the same node "each opponent" reduces to, where "each" lexes to
+  `CountSpecifier::All`. The "your" token takes the count's span, because "your" is the word doing
+  the quantifying; the noun keeps the specifier's span.
+- Two rules, one per player family, mirroring the two `<quantifier> opponent` rules directly above
+  them. Both are needed: a controller reference ("creatures your opponents control") can be built
+  from either family.
+- The possessive "your opponents' graveyards" falls out for free: `AmbiguousToken::Your` +
+  `Opponent` reduces to a player, and the existing `<player> "'s" <zone>` rule takes it from there.
+  Verified with "exile target creature card from your opponents' graveyards."
+- Deliberately not "your team" (30 occurrences, "warriors your team controls have haste"): a team
+  is not a player and there is no team node, so that one needs a node and is not this fix.
+- Evidence: "creatures your opponents control get -1/-0.", "your opponents lose 1 life.",
+  "destroy all creatures your opponents control.", "add {r} for each artifact your opponents
+  control.", "~ deals 1 damage to each creature your opponents control." and "exile target
+  creature card from your opponents' graveyards." all parse end to end and none did before.
+  Corpus for this fix alone: 8831 -> 8875 cards (+44), 27244 -> 27307 abilities (+63),
+  frontier +6448.
+- Iteration: 85

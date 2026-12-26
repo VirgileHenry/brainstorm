@@ -722,6 +722,73 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: super::ParserRuleDeclarationLocation::here(),
         },
+        /* "your opponents" names every opponent at once, exactly like "each opponent" does: the
+         * possessive is what makes the plural noun exhaustive, so it plays the part the "all"
+         * count specifier plays in "each opponent", and the count takes its span. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Your {
+                    #[cfg(feature = "spanned_tree")]
+                    span: your_span,
+                })),
+                ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::Opponent {
+                    #[cfg(feature = "spanned_tree")]
+                    span: opponent_span,
+                })),
+            ] => ParserNode::PlayerActive { player } => {
+                Ok(ParserNode::PlayerActive {
+                    player: player::PlayerReference::SpecifiedPlayer(player::SpecifiedPlayer {
+                        count: boseiju_tree::ability_tree::quantifier::ActiveQuantifier::All(
+                            boseiju_tree::ability_tree::quantifier::All {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *your_span,
+                            },
+                        ),
+                        specifiers: Some(boseiju_tree::ability_tree::object::specified_object::Specifiers::Single(
+                            player::player_specifier::PlayerSpecifier::Opponent(player::player_specifier::OpponentSpecifier {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *opponent_span,
+                            }),
+                        )),
+                        #[cfg(feature = "spanned_tree")]
+                        span: your_span.merge(opponent_span),
+                    }),
+                })
+            }
+        },
+        /* "your opponents" as a player the text only describes, as in
+         * "creatures your opponents control get -1/-0." */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Your {
+                    #[cfg(feature = "spanned_tree")]
+                    span: your_span,
+                })),
+                ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::Opponent {
+                    #[cfg(feature = "spanned_tree")]
+                    span: opponent_span,
+                })),
+            ] => ParserNode::PlayerPassive { player } => {
+                Ok(ParserNode::PlayerPassive {
+                    player: player::PlayerReference::SpecifiedPlayer(player::SpecifiedPlayer {
+                        count: boseiju_tree::ability_tree::quantifier::PassiveQuantifier::Any(
+                            boseiju_tree::ability_tree::quantifier::Any {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *your_span,
+                            },
+                        ),
+                        specifiers: Some(boseiju_tree::ability_tree::object::specified_object::Specifiers::Single(
+                            player::player_specifier::PlayerSpecifier::Opponent(player::player_specifier::OpponentSpecifier {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *opponent_span,
+                            }),
+                        )),
+                        #[cfg(feature = "spanned_tree")]
+                        span: your_span.merge(opponent_span),
+                    }),
+                })
+            }
+        },
     ]
     .into_iter()
 }
