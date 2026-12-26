@@ -5257,3 +5257,98 @@ What the reviewer said:
   If you would rather take a fresh group, `Be` (641) is still the largest and its head is
   "<permanent> gets +N/+N and is <color>" plus "x is <number>" -- but it is at least three
   unrelated constructions, so expect less per rule than `And` gives.
+
+## Iteration 92
+- **Took the handover's target, the coordinated subject, and the warm-up it named.** Three
+  commits, three root causes, all of them the conjunction `and`.
+  - **D-105, "<reference> and <reference>" is a coordinated reference to both of them.**
+    The `And` group's biggest thread. Every one of these had a *singular* form that already
+    parsed, so the whole gap was the conjunction: "artifacts and enchantments you control have
+    shroud." (Fountain Watch), "goblins you control and elementals you control have menace."
+    (Caterwauling Boggart), "white creatures and blue creatures can't block." (Magistrate's
+    Veto), "return target creature and target land to their owners' hands." (Churning Eddy),
+    "instant and sorcery spells you cast cost {1} less to cast." (the Banneret cycle).
+    New node `object::AllOf<T>`, same shape as `object::OneAmong<T>` and deliberately *not*
+    it — "or" names one of two and only the chosen one is affected, "and" names two and both
+    are. Variants on `Permanent`, `Creature`, `Card` and `Spell`; eight rules in one module
+    `rules/object/all_of.rs` named after the node, with a local `Coordinated` trait so the
+    left-splicing that flattens "<a> and <b> and <c>" is written once instead of four times.
+    **+66 cards, +105 abilities.**
+  - **D-106, the protection quality is a node the grammar builds.** "protection from black and
+    from red", 31 printings. The rule you first reach for — "<keyword ability> and from
+    <quality>" — is unwritable, because `ParserNode::KeywordAbility`'s id ignores its payload,
+    so it would match every keyword ability and have to `Err` on the non-protection ones, which
+    fails the whole card. Lifting the argument into `ParserNode::ProtectionQuality` makes the
+    coordination a rule *between two qualities* and the keyword rule reads
+    `"protection" "from" <quality>`. **+12 cards, +27 abilities.**
+  - **D-107, a card type is a protection quality.** The payoff D-106 was for: one generated
+    rule over `terminal::CardType::all()` buys "protection from artifacts" (11), "from
+    creatures" (6), "from enchantments" (4), "from instants" (3) — three of the six shortest
+    abilities in the `Creature` group were "protection from creatures" alone — and the
+    coordination comes free, so "protection from artifacts and from enchantments" and the mixed
+    "protection from black and from creatures" parse with no rule of their own.
+    **+21 cards, +25 abilities.**
+- Tried, didn't work: nothing was reverted. One thing was *not* needed and is worth knowing:
+  **no kind-level "and" rule was required.** The handover expected "instant and sorcery spells
+  you cast" to need an `AndBoth` inside the noun phrase, next to `DamageReceiverKind::OneAmong`.
+  It does not — "instant" on its own already reduces to a whole spell reference, so the
+  reference-level rule reads it, and `PermanentKind`/`SpellKind`/`CardKind` were left alone.
+  Check the singular form of the right-hand conjunct before assuming the `and` is inside the
+  noun phrase.
+- Learned about the codebase:
+  - **`cargo fmt` is not safe to run.** The repo is not fmt-clean: a plain `cargo fmt` rewrote
+    26 files I had not touched (and failed on the read-only crates), which would have arrived at
+    the gate as unexplained churn. It also re-collapsed `rules/keyword_ability/protection.rs`
+    into a one-element array. Format by hand, or run it and `git checkout --` everything outside
+    your own files; `check.sh` does not check formatting.
+  - **A trait bound gives you `.span()` without importing `Spanned`.** `boseiju_tree::Node` has
+    `SpannedHelper` as a supertrait, which *is* `boseiju_span::Spanned` under the feature, so a
+    generic helper bounded on `Node` can call `.span()` in both configurations with no `#[cfg]`
+    import at all — method resolution on a type parameter goes through its bounds, not through
+    what is in scope. That is what let `all_of()` be one generic function over four families
+    instead of four copies of `one_among_permanents`.
+  - **`#[derive(Node)]` with `custom_display` costs exactly one line per new variant.**
+    `ProtectionQuality` grew two variants this session and the only edits were the variant and
+    its `display_node` arm — no `children`, no `node_tag`, no `Spanned`. The hand-written
+    enums next door cost four arms each for the same change (`Permanent`, `Creature`, `Card`,
+    `Spell` all needed `children`/`display`/`span`/`to_*`). That difference is the argument for
+    migrating the 13 hand-written enums, not just the 254 structs.
+  - A new `NodeKind` variant can go in its alphabetical slot, not at the end. The ids are
+    computed by `idris` at compile time and every consumer reads them through `.id()`, so
+    inserting `AllOf` between `ActiveQuantifier` and `AllPlayers` renumbers ~500 variants and
+    nothing notices. The file is sorted; keep it sorted.
+- Corpus, against the baseline this session started from: **9670 -> 9769 cards (+99), 28517 ->
+  28674 abilities (+157), frontier 1686803 -> 1699113 (+12310)**. Both feature configurations
+  build; rule registration ok (still the same 28 unregistered modules, untouched).
+- Next iteration should: **take the coordinated *player*, "you and <X>".** It is what is left at
+  the head of `And` once the object coordination is in, it is the same construction one node
+  up, and `AllOf<T>` is already there to hold it — this is a two-variant, four-rule change
+  modelled directly on `rules/object/all_of.rs`.
+  - Two shapes, both measured: **player and player**, "you and target opponent each draw a
+    card." (24 printings; Sky Crier, Farsight Adept, and "you and an opponent" 3 more), and
+    **player and object**, "you and permanents you control gain hexproof until end of turn."
+    (Lazotep Plating, 11), "you and creatures you control" (7), "you and planeswalkers you
+    control" (4), "you and humans you control have hexproof." (Sigarda), "during your turn, you
+    and this creature have hexproof." (Gruul Spellbreaker), "prevent all damage that would be
+    dealt to you and creatures you control this turn." (Safe Passage, Endure).
+  - The first is `AllOf` on `ActivePlayerReference`/`PassivePlayerReference` plus the four
+    rules, and it is pure D-105 again. The second is the interesting one and needs a decision
+    before any code: a player and a permanent are two different families with no common
+    supertype, and the only node that already mixes them is `DamageReceiver`. Either a
+    `DamageReceiver`-shaped "affected object" family gets an `AllOf`, or the predicate rules
+    ("<X> have <keyword>", "prevent damage dealt to <X>") take a receiver where they now take a
+    player — check which of those two is smaller *before* writing either, because P-00x's
+    damage-receiver thread says the symmetry here has bitten before.
+  - If you would rather not open that, the other two independent threads in `And` are both
+    self-contained. **Restriction lists**, "this creature can't block and can't be blocked."
+    (Inkfathom Infiltrator, Tormented Soul, Changeling Outcast, Whispersilk Cloak; "can't block
+    and can't be" 5, "can't be blocked and has shroud" 2) — two continuous-effect clauses over
+    one subject, which is a coordination of *effects*, not of references, so a separate node
+    family. And **coordinated trigger conditions**, "whenever this creature attacks and isn't
+    blocked, draw a card." at **42 printings** (Eternal of Harsh Truths, Murk Dwellers, Abyssal
+    Nightstalker) — one `TriggerCondition and TriggerCondition` rule, and at 42 printings on a
+    single wording it is probably the best ratio of the three.
+  - Fresh groups, for reference: `Be` (642) is still the largest and still at least three
+    unrelated constructions; `Dot` (563) and `Comma` (527) are next. `Have` (482) has a
+    visible head — "spells you cast have <keyword>" (Teval, Thrumming Stone, The First Sliver,
+    Chief Engineer) — which looks like one rule over a spell reference and a keyword ability.
