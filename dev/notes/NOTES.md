@@ -5449,3 +5449,88 @@ What the reviewer said:
     is no event for "isn't blocked" either ("whenever this creature isn't blocked, draw a card."
     dies at `BeNot`), and the subject is elided in the second conjunct, so it is a coordination
     of predicates over one subject rather than of two whole conditions.
+
+## Iteration 94
+- **Took the handover's target.** It named "<spell reference> have <keyword>", the head of the
+  `Have` group, and said to file the proposal it needs and do the cheap sibling meanwhile. Both
+  done, plus a second root cause from the `A` group.
+- Filed **P-005**: `ObjectModsEffect.object` is an `ActivePermanent`, so every "<X> has/have/gains
+  <ability>" rule is keyed on `ParserNode::PermanentActive` and neither a spell nor a card in a
+  zone can be the subject. Measured the two wordings it blocks: "spells you cast have <keyword>"
+  is **39 printings** and "<card in a zone> has/have <keyword>" is **47**. Changing that field's
+  type is structural, so it is not mine; the proposal names `ActiveCard` as the obvious half (the
+  `CardKind::Permanent` variant and `Permanent<Q>::to_card()` already exist) and says a spell
+  still needs a third arm or a `Permanent | Card | Spell` union.
+- Fixed, two root causes, one commit each:
+  - **D-110, a supertype written as a bare noun is an object with its card type elided.**
+    "tokens you control have flying." had no reading at all: a supertype only lexed as the
+    attributive `SupertypeSpecifier`, which needs a noun after it, so the word blocked triggers,
+    ability grants and p/t modifications alike — "nontoken creatures you control have flying."
+    parsed and "tokens you control have flying." did not. Eight rules, four per family, one per
+    specifier placement, mirroring the four the spelled-out noun already has: the elided noun is
+    the family's bare kind and the supertype joins the specifiers around it. **Two readings, and
+    which applies is decided by the other specifiers** — "tokens you control" is a permanent, but
+    only a creature attacks or has power and toughness, so "attacking tokens" and "tokens ... get
+    +1/+1" are creatures and the permanent reading cannot reach them. `specified_permanent.rs`
+    plus the new `specified_creature/supertype_creature.rs`. **No tree change at all.**
+    **+17 cards, +32 abilities.**
+  - **D-111, a land type an object is said to become is an object modification.** "<land>
+    is/becomes a <basic land type>" is ~35 printings and none parsed, all dying on the article in
+    front of the type — Evil Presence, Slimy Kavu, Urborg, Yavimaya, Convincing Mirage. The same
+    sentence with a *color* complement has parsed since `object_set_colors.rs`, and types are the
+    layer right above colors [CR 613.1d], so this is one more `ObjectMod` variant beside that one:
+    `SetLandType(ObjectSetLandType)`, an enum of `Replacing` and `InAdditionToOtherTypes` because
+    the phrase changes the game action — a bare type *replaces* the object's land types and the
+    mana abilities with them [CR 305.7]. New `rules/object_mods/object_set_land_type.rs`.
+    **+13 cards, +16 abilities.**
+- Tried, didn't work: nothing was reverted. One thing deliberately not done: the bare-supertype
+  rules were *not* also given to the card and spell families. "token cards" is not a wording the
+  corpus uses, and the spell family's blocker is P-005 anyway.
+- Learned about the codebase:
+  - **Never name a debug card "A".** `preprocess` replaces the card's own name with `~`, so
+    `debug -- "A" "target land becomes a swamp."` silently turns every article into a
+    `CardOwnName` token and the card fails on a token stream the real card never has. Half an
+    investigation went into a group called `A` before that showed up. Use the real card's name, or
+    any multi-word string.
+  - **`rule!` takes a concrete value in a nested pattern, but `<pattern> = <expr>` only at the top
+    level of a list element.** `Token::CardType(CardType { card_type: mtg_data::CardType::Land,
+    .. })` compiles as a plain element, keyed on the Land id; writing it as
+    `Token::CardType(card_type = ...)` is a parse error. The `=` form in `rules/zone.rs` is at the
+    element level, not inside the token's fields.
+  - **`#[derive(Node)]` on a struct is not untested after all.** `ObjectSetColors` already uses it
+    (`boseiju_tree/src/ability_tree/object_mods/object_mod.rs`), so the struct path has at least
+    one live user; `custom_display` on an enum is used in `replacement_effect.rs`, `ability.rs`
+    and `zone.rs` and is the way to label variants rather than the node.
+  - **A specifier node is not a safe thing to match on in a rule.** "a swamp" reduces to
+    `LandSpecifier::Subtype`, so the obvious rule would take `ParserNode::LandSpecifier` and reject
+    the color/control/state variants — which means an `Err` reduction, which fails the whole card.
+    A dedicated node for the phrase is the only safe shape; that is why `ObjectSetLandType` is a
+    `ParserNode` variant of its own.
+- Corpus, against the baseline this session started from: **9854 -> 9884 cards (+30), 28807 ->
+  28855 abilities (+48), frontier 1719432 -> 1722206 (+2774)**. Both feature configurations build;
+  rule registration ok (still the same 28 unregistered modules, untouched).
+- Next iteration should: **take "<card in a zone> has <keyword>" under P-005 if the user has
+  answered it, and otherwise take the `Be` group, which is now the largest at 647 abilities and
+  has a measurable head.** Concretely, in rough order of ratio:
+  - `Be` (647) is at least three unrelated constructions and nobody has separated them yet. Run
+    `debug_many --group Be 40` first. Visible from the sample: **"x is <number>"** ("20 | x is
+    three." Wand of Wonder, "if x is 1, scry 1, then draw a card." Multiple Choice) is an
+    x-definition/condition over a number and is self-contained; **"<object> gets +N/+N and is
+    <color>"** (Grave Servitude, Sinister Strength) is a *coordination* of two object
+    modifications over one subject, which `creature_get_p_t_and_has_ab.rs` already does for the
+    p/t-plus-ability pair, so the generalisation is "a list of `ObjectMod`s" rather than one rule
+    per pair — measure how many pairs the corpus writes before picking a shape; and **"if it was
+    kicked"** (Ertai's Trickery) is a past-tense condition on a spell with no reading at all.
+  - `The` (291) has a clean cluster that D-111 just stopped one step short of: **"<object> is the
+    chosen type/color"** — "this land is the chosen type." (Multiversal Passage), "enchanted land
+    is the chosen color." (Shimmerwilds Growth), "{t}: add one mana of the chosen color." (Temple
+    of the Dragon Queen), "enchanted creature has landwalk of the chosen type."
+    (Traveler's Cloak). `ChosenCharacteristicSpecifier` already exists and already parses
+    "permanents you control of the chosen type", so the missing piece is the *complement* reading:
+    a chosen characteristic as the thing an object becomes, which is one more `ObjectSetLandType`-
+    shaped variant next to `SetColors` and `SetLandType`. With D-111's module as the template this
+    is a short job, and it reaches both the `The` group and part of `Of`.
+  - Still open from before and still unmeasured: **"whenever this creature attacks and isn't
+    blocked"** at 42 printings in `And` (257), which needs an event for "isn't blocked" *and* a
+    coordination of predicates over one elided subject. Two pieces, so do not start it with half
+    a session left.
