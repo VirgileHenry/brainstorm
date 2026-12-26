@@ -4395,3 +4395,90 @@ What the reviewer said:
     characteristic* node that the "choose a <characteristic>" deed sets and the "of the chosen
     <characteristic>" specifier reads, so it is a whole session. Three handovers have now deferred
     it; it is not getting smaller.
+
+## Iteration 82
+- Took the handover's target, "their owner", and it turned out to be four fixes in one family:
+  the grammar had no plural anaphora at all. Every one of them is "the plural of a word that
+  already works", which is why they were cheap and why they compound.
+- Fixed, 1: **D-083, the plural possessive marker is a token, not part of the noun.**
+  `PlayerSpecifier` spelled `"owners'"` and `"controllers'"` as literals of its own -- the **only**
+  two fused plural possessives in the whole lexer; every other plural ("opponents", "players")
+  has always relied on `'` lexing separately as `AmbiguousToken::ApostropheS`. Fused, "their
+  owners' hands" lexed as `Their` `Owner` `Hand` with no possessive between player and zone, so
+  the "<player>'s <zone>" rule could never see it. Dropping the two literals makes "owners'" lex
+  exactly like "owner's", and two rules in `rules/player.rs` -- `Their`+`Owner` and
+  `Their`+`Controller`, the plural siblings of the "its owner"/"its controller" rules next to
+  them -- finish the job. +27 cards, +38 abilities.
+- Fixed, 2: **D-084, "them" is the plural of "it".** `EnglishPronoun::Them` had no rule anywhere,
+  so every sentence that picks objects out once and acts on them again died on the pronoun. One
+  rule per object family that already has an "it" rule (card, permanent, creature active and
+  passive, land, artifact, enchantment), plus the *player* reading as `PlayerReference::Them`.
+  **+36 cards, +47 abilities** -- "search your library for up to two basic land cards, put them
+  onto the battlefield tapped, then shuffle." now parses end to end.
+- Fixed, 3: **D-085, an anaphoric player reads both active and passive.** The `Pay` group's head,
+  "counter target spell unless its controller pays {2}." (415 abilities), failed on the *verb*
+  although "unless you pay {2}" parsed: `deed/pay_mana.rs` takes a **passive** payer by design and
+  "its controller" had an active rule only. The active/passive split is about the quantifier a
+  player phrase was counted with, and an anaphor names no count, so all five anaphors get both
+  readings -- the way the two "you" rules have sat side by side all along. +41 cards, +54
+  abilities, from five rules that are each a copy of their sibling with the node swapped.
+- Fixed, 4: **D-086, "those <noun>" is the same anaphor as "that <noun>".** Same argument as
+  D-084 for the demonstrative. Done for permanent, land and creature; +7 cards, +12 abilities.
+- Tried, didn't work: nothing was reverted. "unless its controller pays **2 life**" was left
+  alone on purpose (19 occurrences, and `deed::pay_life::PayLife` has no `player` child, so it
+  needs a tree change for a group a thirtieth the size of the mana one).
+- Learned about the codebase:
+  - **The lexer's "longest run wins" rule silently hides sub-word structure.** A token arm that
+    spells a whole phrase ("owners'") beats the two-token reading of the same text, and nothing
+    tells you: the phrase just arrives at the parser as one atom and every rule that wanted the
+    parts fails somewhere else. Before writing a rule for a possessive, a plural or a compound,
+    **lex the phrase and look at the tokens** -- `debug` prints them. Grepping the token file for
+    the word you expect is not enough, because the arm that captured it may be in a different
+    file under a longer literal.
+  - **The error position is the furthest token reached, not the first missing rule.** "counter
+    target spell unless its controller pays {2}." reads `parse @43 Pay`, which points at the verb;
+    the actual gap was two tokens earlier, in the player phrase. The way to find it is to parse
+    the *same construction with a working filler*: "unless you pay {2}" parses, so the payment and
+    the conditional are fine and only the player differs.
+  - **Active vs passive is about the quantifier, not about who acts.** `PlayerReference<Q>` only
+    uses `Q` in its `SpecifiedPlayer` variant; `You`, `Them`, `ObjectOwner` and `ObjectController`
+    hold no quantifier at all, so any rule producing one of those should produce **both** parser
+    nodes. "you" does; nothing else did. Expect the same gap for any future anaphor, and check
+    `grep -c "merged: ParserNode::PlayerPassive"` against the active count.
+  - Appending generated rules to a hand-written array is one line: `] .into_iter()
+    .chain(those_anaphor_rules())`, with the helper returning `[ParserRule; 2]`. No restructuring
+    of the existing array, which keeps the diff readable.
+- Corpus, against the baseline this session started from: **8414 -> 8525 cards (+111), 26613 ->
+  26764 abilities (+151), frontier 1536897 -> 1543466 (+6569)**. Both feature configurations
+  build; rule registration ok. (`cargo fmt --check` reports a pre-existing divergence in ~30
+  files, including `node.rs` and several `rule!` bodies, that predates this session and is not
+  gated; none of the files this session touched are newly divergent.)
+- Next iteration should: **finish D-086, which is three more files of the same two rules and is
+  the largest single remaining piece of it.** `object/artifact.rs` and `object/spell.rs` each have
+  a "that artifact"/"that spell" anaphor and want the `Those` sibling -- copy
+  `those_anaphor_rules()` from `object/land.rs` verbatim, change the noun token and the two node
+  names, and `.chain(...)` it onto the array. Then **`object/card.rs`, which is the big one and is
+  different**: it has *no* "that card" rule at all, only "this card" (self-referencing), so
+  "exile that card." fails at `@11 Card` and "exile those cards." at `@6 Those`. "those cards" is
+  written **382 times** and "that card" more than that; both are one rule each over
+  `EnglishDemonstrative` + `GameTerm::Card`, active and passive, modelled on `land.rs`. That is
+  four rules in one file and it is the head of the **`Card` group, 743 abilities, the biggest in
+  the list**. Do that first.
+  After it, in order of how cheap they look:
+  - **"put them back in any order"** (33 occurrences) now fails at `Back`: "look at the top N
+    cards of your library, then put them back in any order." The `them` is fixed, the
+    look-at-top-N object exists (`object/card/top_cards_of_library.rs`), only the "put <cards>
+    back in any order" deed is missing. Small but completely self-contained.
+  - **"unless <player> pays <n> life"** (19 occurrences) needs `deed::pay_life::PayLife` to grow
+    a `player` child (additive, D-level) and a `DeedPayLifePassive` parser node, then one rule
+    that is `deed/pay_mana.rs` with the life cost. Low value but the diagnosis is done.
+  - **"as an additional cost to cast this spell, <cost>."** -- the `Additional` group, 319
+    abilities, and **the most uniform wording left in the whole list**: every single example
+    shares the same six-word prefix and differs only in the cost ("pay x life", "sacrifice a
+    creature", "discard a card"). It needs a new tree node for an additional cost -- nothing in
+    `boseiju_tree` carries one today, `AdverbialAdditive::Additional` is just the adjective -- so
+    it is a D-entry and most of a session, but it is the cleanest big job on the board.
+  - The `Of` group's head, **"<objects> of the chosen type"**, is *still* untouched after four
+    handovers. It needs a chosen-characteristic node that "choose a <characteristic>" sets and
+    "of the chosen <characteristic>" reads, and it is the head of the `Of`, `Card`, `Creature` and
+    `The` groups at once. Somebody has to take it.
