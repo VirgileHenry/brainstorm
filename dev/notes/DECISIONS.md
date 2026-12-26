@@ -5234,3 +5234,42 @@ still has to be named.
   "exile each opponent's graveyard." all parse end to end and none did before. Corpus 10593 ->
   10603 cards (+10), 29943 -> 29962 abilities (+19).
 - Iteration: 100
+
+## D-124 · "that's ..." is the postfix spelling of a specifier set, so the clause is transparent
+
+- Why: Magic writes a quality either in front of the noun ("target black or red creature") or
+  behind it as a contracted relative clause ("target creature that's black or red"). The two say
+  the same thing, and every object family already reads the postfix position -- "<kind>
+  <specifiers>" is the shape that gives "target creature you control" and "target card in your
+  graveyard", and "destroy target creature black or red." already parses today. What was missing
+  was only the clause's opening words, so the whole `that's` half of the `ApostropheS` group
+  (134 of the 246 abilities in it) died at the apostrophe on a construction whose body the
+  grammar could already read.
+- The change: no tree change. One rule per family in each family's own `*_specifiers.rs` --
+  artifact, card, creature, enchantment, land, permanent, spell -- reducing "that's
+  <specifiers>" to the same specifiers node. The three words carry no quality of their own, so
+  the rule is transparent and the reduction just hands the child back.
+- Where the shared part lives: `rules/object_specifiers/relative_clause.rs`, which declares **no
+  `rules()`** and is therefore not a rule module -- it only hands out the left-hand side. That
+  keeps the invariant that a rule lives in the module named after the node it produces (seven
+  different nodes here, so there is no one module that could own them) without writing the token
+  sequence seven times. `non_specifiers.rs` is the precedent for the split: one module for the
+  shared piece, the lifting written per family.
+- Why three openers and not one: a predicate noun takes an article -- "that's a wolf", "that's an
+  artifact" -- while a predicate adjective or participle does not -- "that's black or red",
+  "that's attacking", "that's tapped". So `RelativeClauseOpener` has `Bare`, `WithA` and `WithAn`,
+  and the article is swallowed with the rest of the scaffolding.
+- What it costs: the result's span is the specifiers' span, not the clause's. `Specifiers` takes
+  its span from the specifiers it holds, so recording the three extra words would mean rebuilding
+  every specifier underneath; the existing transparent rules ("<creature specifier>" ->
+  `Specifiers::Single`) already do the same.
+- Evidence: "destroy target creature that's black or red.", "… that's a wolf.", "… that's
+  attacking.", "… that's a fungus or saproling.", "… that's an artifact.", "sacrifice a permanent
+  that's tapped.", "exile target card that's in your graveyard." and "exile target creature or
+  planeswalker that's black or red. scry 1." (Devout Decree) all parse end to end and none did
+  before. The rest of the group now dies *past* the clause, on an unrelated gap each time: "one
+  or more colors" (`Color`), "costs {1} less to cast" (`Cost`), "not historic" (`Not`), "the
+  second spell cast this turn" (`Ordinal`). Corpus 10603 -> 10606 cards (+3), 29962 -> 29965
+  abilities (+3), frontier +704 -- a frontier move, which is the shape of a fix that lands one
+  step short of the end of its sentences.
+- Iteration: 100

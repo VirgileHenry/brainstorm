@@ -9,6 +9,10 @@ mod enchantment_specifiers;
 mod land_specifiers;
 mod non_specifiers;
 mod permanent_specifiers;
+/* Not a rule module: it declares no `rules()` of its own, it only hands out the left-hand side
+ * of the "that's ..." clause so that each family's module can write the rule that produces its
+ * own specifiers node. */
+mod relative_clause;
 mod spell_specifiers;
 mod state_specifiers;
 mod supertype_specifiers;

@@ -226,7 +226,37 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         },
     ];
 
-    [common_specifiers, characteristic_specifiers, merging_specifiers]
+    /* "that's <specifiers>" is the same specifiers written as a contracted relative clause,
+     * behind the noun instead of in front of it. See `super::relative_clause`. */
+    let relative_clause_specifiers = super::relative_clause::openers()
+        .map(|opener| ParserRule {
+            expanded: super::relative_clause::lhs(
+                opener,
+                ParserNode::CardSpecifiers {
+                    specifiers: Default::default(),
+                }
+                .id(),
+            ),
+            merged: ParserNode::CardSpecifiers {
+                specifiers: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match nodes.last() {
+                Some(ParserNode::CardSpecifiers { specifiers }) => Ok(ParserNode::CardSpecifiers {
+                    specifiers: specifiers.clone(),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        })
+        .collect::<Vec<_>>();
+
+    [
+        common_specifiers,
+        characteristic_specifiers,
+        merging_specifiers,
+        relative_clause_specifiers,
+    ]
         .into_iter()
         .flatten()
 }
