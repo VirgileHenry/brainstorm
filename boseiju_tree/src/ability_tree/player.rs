@@ -1,6 +1,7 @@
 mod defending_player;
 mod object_controller;
 mod object_owner;
+mod player_kind;
 mod specified_player;
 mod them;
 mod you;
@@ -10,6 +11,7 @@ pub mod player_specifier;
 pub use defending_player::DefendingPlayer;
 pub use object_controller::ObjectController;
 pub use object_owner::ObjectOwner;
+pub use player_kind::PlayerKind;
 pub use specified_player::SpecifiedPlayer;
 pub use them::Them;
 pub use you::You;
@@ -110,3 +112,5 @@ where
 
 pub type ActivePlayerReference = PlayerReference<crate::ability_tree::quantifier::ActiveQuantifier>;
 pub type PassivePlayerReference = PlayerReference<crate::ability_tree::quantifier::PassiveQuantifier>;
+
+pub type ActivePlayerKind = PlayerKind<crate::ability_tree::quantifier::ActiveQuantifier>;

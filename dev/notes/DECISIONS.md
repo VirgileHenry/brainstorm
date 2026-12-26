@@ -5010,3 +5010,52 @@ still has to be named.
   "this creature can't be blocked." and "whenever ~ attacks or blocks, draw a card." still do.
   Pacifism and Vigean Hydropon now parse whole.
 - Iteration: 97
+
+---
+
+## D-118 · a player can be named without a count, so it can be an alternative under a shared "target"
+
+- Why: "~ deals 2 damage to target player or planeswalker." is 137 printings, "… to target
+  opponent or planeswalker." another 42, and "… to target creature or player." the 2 pre-modern
+  ones P-004 left as residue -- 181 printings of one construction, and the biggest measured head
+  of the `Or` error group. "target creature or planeswalker" and "any target" already parsed end
+  to end; the *only* difference in the ones that failed is that one alternative is a player.
+- Why they failed. `rules/object_kind/damage_receiver_kind.rs` already had the one among
+  (`[DamageReceiverKind, Or, DamageReceiverKind]`), and its own comment states the design: "the
+  alternatives sit below the quantifier, because 'target creature or planeswalker' picks one
+  target among two kinds, not one target per kind". `SpecifiedCreature` and
+  `SpecifiedPlaneswalker` are kinds that carry **no count**, which is what lets one "target"
+  govern both. The player alternative had nothing to be: `DamageReceiverKind::Player` holds a
+  whole `ActivePlayerReference`, which carries its own count, so a bare "player" under a shared
+  "target" had no node at all and the parse died on `Or`.
+- The change, which is **additive**: a new node `player::PlayerKind<Q> { specifiers:
+  Option<Specifiers<PlayerSpecifier<Q>>> }` -- it is `player::SpecifiedPlayer` minus the `count`
+  -- plus `NodeKind::PlayerKind` and a `DamageReceiverKind::PlayerKind(ActivePlayerKind)`
+  variant, both **appended last** so that no existing exported id moves. Two rules in the new
+  `rules/player_kind.rs` read the bare nouns ("player" with no specifier, "opponent" with the
+  same `OpponentSpecifier` the counted `rules/player.rs` reading builds), and one
+  `[PlayerKind] => DamageReceiverKind` in `damage_receiver_kind.rs` lets them into the
+  enumeration.
+- **Hand-written, not `#[derive(Node)]`.** The derive's struct path emits
+  `children.push(&self.field as &dyn Node)` for every field, and `Option<Specifiers<…>>` is not
+  a `Node`: it needs the `none_node()` arm that `SpecifiedPlayer::children` already writes. The
+  derive cannot express an optional child, so `specified_player.rs` was copied instead -- which
+  is also the model for the manual `Idris` impl a generic node needs.
+- **Why not distribute the quantifier** (`DamageReceiver::OneAmong([target player, target
+  planeswalker])`): it would need no new node and it would parse, but it contradicts the design
+  the one among rule's own comment states, and extracting the count back out of a
+  `PlayerReference` would mean a reduction that returns `Err` on every variant but
+  `SpecifiedPlayer` -- which fails the whole card, not just that derivation.
+- `PlayerKind` is produced only from the two bare nouns and consumed only by the damage receiver
+  kind, so a bare "player" can never stand as a player reference on its own: the counted wordings
+  keep going through `PlayerActive`. "target player" does now have a second derivation (the
+  quantifier plus kind rule of `rules/object/damage_receiver.rs`, next to that module's
+  `[PlayerActive] => DamageReceiver`), but both reductions are total, so that is ambiguity, not a
+  regression.
+- Evidence: "~ deals 2 damage to target player or planeswalker.", "~ deals 3 damage to target
+  opponent or planeswalker." and "~ deals 1 damage to target creature or player." all parse end
+  to end and none did before; "~ deals 2 damage to target creature or planeswalker.",
+  "~ deals 2 damage to any target.", "~ deals 3 damage to target player." and "~ deals 2 damage
+  to target opponent." still do. Corpus 10315 -> 10387 cards (+72), 29514 -> 29601 abilities
+  (+87); the `Or` group fell from 364 to 252 abilities.
+- Iteration: 98

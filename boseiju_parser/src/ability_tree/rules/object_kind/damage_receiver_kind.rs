@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::object;
@@ -95,6 +96,16 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<player kind>" can be used as a damage receiver kind: the countless reading of
+         * the player noun, which is what lets "target player or planeswalker" share its
+         * single quantifier between the two alternatives. */
+        rule! {
+            [ParserNode::PlayerKind { kind }] => ParserNode::DamageReceiverKind { receiver } => {
+                Ok(ParserNode::DamageReceiverKind {
+                    receiver: object::kind::DamageReceiverKind::PlayerKind(kind.clone()),
+                })
+            }
         },
         /* "<damage receiver kind> or <damage receiver kind>" is one among those kinds.
          * The alternatives sit below the quantifier, because "target creature or

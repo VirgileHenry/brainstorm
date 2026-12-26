@@ -35,6 +35,7 @@ use boseiju_tree::ability_tree::object::*;
 use boseiju_tree::ability_tree::object_mods::ObjectModsEffect;
 use boseiju_tree::ability_tree::object_mods::object_mod::ObjectSetChosenCharacteristic;
 use boseiju_tree::ability_tree::object_mods::object_mod::ObjectSetLandType;
+use boseiju_tree::ability_tree::player::ActivePlayerKind;
 use boseiju_tree::ability_tree::player::ActivePlayerReference;
 use boseiju_tree::ability_tree::player::PassivePlayerReference;
 use boseiju_tree::ability_tree::player_action::PlayerAction;
@@ -244,6 +245,12 @@ pub enum ParserNode {
     PlayerActionInModal { mode: SpellAbility },
     PlayerActive { player: ActivePlayerReference },
     PlayerGainsAbilitiesEffect { effect: PlayerGainsAbilitiesEffect },
+    /// A player named by its specifiers alone, with no count of its own: the bare
+    /// "player" or "opponent" of "target player or planeswalker", where the single
+    /// "target" governs both alternatives. Only the damage receiver kind one among
+    /// consumes it, so a bare "player" can never stand as a player reference on its
+    /// own -- the counted wordings keep going through [`Self::PlayerActive`].
+    PlayerKind { kind: ActivePlayerKind },
     PlayerPassive { player: PassivePlayerReference },
     PowerToughness { power_toughness: PowerToughness },
     PowerToughnessModifiers { modifiers: PowerToughnessModifiers },

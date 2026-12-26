@@ -345,6 +345,9 @@ pub enum NodeKind {
     /* The indirect complement of the same type- and color-setting sentence: "the chosen color",
      * "the basic land type of your choice". */
     ObjectSetChosenCharacteristic,
+    /* A player described by its specifiers alone, with no count of its own, so that it can be
+     * an alternative under a shared quantifier: "target player or planeswalker". */
+    PlayerKind,
 }
 
 #[derive(idris_derive::Idris)]
