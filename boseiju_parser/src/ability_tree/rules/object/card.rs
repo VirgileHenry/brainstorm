@@ -167,6 +167,67 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<specified card>" is a card with an implicit "all", in both voices.
+         *
+         * Cards were the one object family with no reading at all for the article-less
+         * plural -- "cards in graveyards lose all abilities." (Yixlid Jailer) died at the
+         * first word -- so both twins are new here where the other six only lacked the
+         * passive one. The count spans nothing at the start of the noun, because no word in
+         * the text carries it. */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::SpecifiedCard {
+                card: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::CardActive {
+                card: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::SpecifiedCard { card }] => Ok(ParserNode::CardActive {
+                    card: object::Card::Reference(object::reference::CardReference {
+                        quantifier: boseiju_tree::ability_tree::quantifier::ActiveQuantifier::All(
+                            boseiju_tree::ability_tree::quantifier::All {
+                                #[cfg(feature = "spanned_tree")]
+                                span: card.span().empty_at_start(),
+                            },
+                        ),
+                        card: card.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: card.span(),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::SpecifiedCard {
+                card: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::CardPassive {
+                card: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::SpecifiedCard { card }] => Ok(ParserNode::CardPassive {
+                    card: object::Card::Reference(object::reference::CardReference {
+                        quantifier: boseiju_tree::ability_tree::quantifier::PassiveQuantifier::All(
+                            boseiju_tree::ability_tree::quantifier::All {
+                                #[cfg(feature = "spanned_tree")]
+                                span: card.span().empty_at_start(),
+                            },
+                        ),
+                        card: card.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: card.span(),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "another <specified card>" is a + other card */
         ParserRule {
             expanded: RuleLhs::new(&[
