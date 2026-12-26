@@ -56,7 +56,7 @@ where
     Attack(attack::Attack<F::Quantifier>),
     Cast(cast::Cast<F::Quantifier>),
     CreateToken(create_token::CreateToken<F::Quantifier>),
-    DealDamages(deal_damages::DealDamages),
+    DealDamages(deal_damages::DealDamages<F::Quantifier>),
     Destroy(destroy::Destroy<F::Quantifier>),
     Discard(discard::Discard<F::Quantifier>),
     Draw(draw::Draw<F::Quantifier>),

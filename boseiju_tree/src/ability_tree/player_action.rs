@@ -14,7 +14,7 @@ pub mod modal;
 pub enum PlayerAction {
     AddMana(crate::ability_tree::deed::add_mana::AddManaActive),
     CreateToken(crate::ability_tree::deed::create_token::CreateTokenActive),
-    DealDamages(crate::ability_tree::deed::deal_damages::DealDamages),
+    DealDamages(crate::ability_tree::deed::deal_damages::DealDamagesActive),
     Destroy(crate::ability_tree::deed::destroy::DestroyActive),
     Discard(crate::ability_tree::deed::discard::DiscardActive),
     Draw(crate::ability_tree::deed::draw::DrawActive),

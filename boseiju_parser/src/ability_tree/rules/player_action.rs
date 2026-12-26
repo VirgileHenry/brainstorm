@@ -50,7 +50,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
         /* "<active deal damage deed>" is a player action */
         ParserRule {
-            expanded: RuleLhs::new(&[ParserNode::DeedDealDamages {
+            expanded: RuleLhs::new(&[ParserNode::DeedDealDamagesActive {
                 deed: Default::default(),
             }
             .id()]),
@@ -59,7 +59,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             }
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
-                &[ParserNode::DeedDealDamages { deed }] => Ok(ParserNode::PlayerAction {
+                &[ParserNode::DeedDealDamagesActive { deed }] => Ok(ParserNode::PlayerAction {
                     action: boseiju_tree::ability_tree::player_action::PlayerAction::DealDamages(deed.clone()),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),

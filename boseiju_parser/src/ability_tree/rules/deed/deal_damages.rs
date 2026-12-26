@@ -2,6 +2,7 @@ use crate::ability_tree::rules::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::intermediate;
 use boseiju_lexer::terminal;
 use idris::Idris;
@@ -55,7 +56,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             }
                             .id(),
                         ]),
-                        merged: ParserNode::DeedDealDamages {
+                        merged: ParserNode::DeedDealDamagesActive {
                             deed: Default::default(),
                         }
                         .id(),
@@ -73,7 +74,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                     intermediate::EnglishPreposition::To { .. },
                                 )),
                                 ParserNode::DamageReceiver { receiver },
-                            ] => Ok(ParserNode::DeedDealDamages {
+                            ] => Ok(ParserNode::DeedDealDamagesActive {
                                 deed: boseiju_tree::ability_tree::deed::deal_damages::DealDamages {
                                     source: card.clone(),
                                     damages: std::iter::once(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
@@ -144,7 +145,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             }
                             .id(),
                         ]),
-                        merged: ParserNode::DeedDealDamages {
+                        merged: ParserNode::DeedDealDamagesActive {
                             deed: Default::default(),
                         }
                         .id(),
@@ -168,7 +169,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                     intermediate::EnglishPreposition::To { .. },
                                 )),
                                 ParserNode::DamageReceiver { receiver },
-                            ] => Ok(ParserNode::DeedDealDamages {
+                            ] => Ok(ParserNode::DeedDealDamagesActive {
                                 deed: boseiju_tree::ability_tree::deed::deal_damages::DealDamages {
                                     source: card.clone(),
                                     damages: std::iter::once(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
@@ -238,7 +239,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             }
                             .id(),
                         ]),
-                        merged: ParserNode::DeedDealDamages {
+                        merged: ParserNode::DeedDealDamagesActive {
                             deed: Default::default(),
                         }
                         .id(),
@@ -262,7 +263,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                     intermediate::EnglishPreposition::To { .. },
                                 )),
                                 ParserNode::Number { number },
-                            ] => Ok(ParserNode::DeedDealDamages {
+                            ] => Ok(ParserNode::DeedDealDamagesActive {
                                 deed: boseiju_tree::ability_tree::deed::deal_damages::DealDamages {
                                     source: card.clone(),
                                     damages: std::iter::once(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
@@ -309,7 +310,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             }
                             .id(),
                         ]),
-                        merged: ParserNode::DeedDealDamages {
+                        merged: ParserNode::DeedDealDamagesActive {
                             deed: Default::default(),
                         }
                         .id(),
@@ -326,7 +327,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                     intermediate::EnglishPreposition::To { .. },
                                 )),
                                 ParserNode::DamageReceiver { receiver },
-                            ] => Ok(ParserNode::DeedDealDamages {
+                            ] => Ok(ParserNode::DeedDealDamagesActive {
                                 deed: boseiju_tree::ability_tree::deed::deal_damages::DealDamages {
                                     source: card.clone(),
                                     damages: std::iter::once(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
@@ -367,7 +368,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             .id(),
                             ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind)).id(),
                         ]),
-                        merged: ParserNode::DeedDealDamages {
+                        merged: ParserNode::DeedDealDamagesActive {
                             deed: Default::default(),
                         }
                         .id(),
@@ -380,7 +381,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                     token: intermediate::ActionKeyword::Deal { .. },
                                 })),
                                 ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind)),
-                            ] => Ok(ParserNode::DeedDealDamages {
+                            ] => Ok(ParserNode::DeedDealDamagesActive {
                                 deed: boseiju_tree::ability_tree::deed::deal_damages::DealDamages {
                                     source: card.clone(),
                                     damages: std::iter::once(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
@@ -413,4 +414,289 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             })
         })
         .into_iter()
+        .chain(passive_source_rules())
+}
+
+/// The same deed with the damage source named passively, as a trigger condition names it.
+///
+/// "whenever a creature deals combat damage to you", "whenever another creature you
+/// control deals combat damage to a player", "whenever a human deals damage to you" --
+/// the source is quantified with "a"/"another"/a count, which is the passive quantifier,
+/// and nothing in `rules()` above accepts it: every wording there takes a `CardActive`.
+/// Before this the only sources a damage trigger could name were the ones that also
+/// derive actively (`~`, "this creature", "it"), which is why "whenever ~ deals combat
+/// damage to a player" parsed and "whenever a creature deals combat damage to a player"
+/// died on the verb.
+///
+/// Each wording of `rules()` is spelled once here, over the same two agreements, so the
+/// passive voice is not a subset of the active one: `deed/passive_deeds.rs` now lifts
+/// *this* node into `DeedPassiveForm`, and a wording missing here would be a wording no
+/// trigger could use.
+fn passive_source_rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
+    terminal::DamageKind::all().flat_map(|damage_kind| {
+        [
+            boseiju_lexer::Tense::ThirdPersonSingularPresent,
+            boseiju_lexer::Tense::BaseForm,
+        ]
+        .into_iter()
+        .flat_map(move |tense| {
+            [
+                /* "<passive source> deals <number> <damages> to <active damage receiver>" */
+                rule! {
+                    [
+                        ParserNode::CardPassive { card },
+                        ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            tense,
+                            token: intermediate::ActionKeyword::Deal {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _deal_span,
+                            },
+                        })) = ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            tense,
+                            token: intermediate::ActionKeyword::Deal {
+                                #[cfg(feature = "spanned_tree")]
+                                span: Default::default(),
+                            },
+                        })),
+                        ParserNode::Number { number },
+                        ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind))
+                            = ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind)),
+                        ParserNode::LexerToken(boseiju_lexer::Token::EnglishPreposition(
+                            intermediate::EnglishPreposition::To {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _to_span,
+                            },
+                        )),
+                        ParserNode::DamageReceiver { receiver },
+                    ] => ParserNode::DeedDealDamagesPassive { deed } => {
+                        Ok(ParserNode::DeedDealDamagesPassive {
+                            deed: boseiju_tree::ability_tree::deed::deal_damages::DealDamages {
+                                source: card.clone(),
+                                damages: std::iter::once(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
+                                    to: receiver.clone(),
+                                    amount: number.clone(),
+                                    kind: damage_kind.clone(),
+                                    #[cfg(feature = "spanned_tree")]
+                                    span: number.span().merge(&receiver.span()),
+                                })
+                                .collect(),
+                                #[cfg(feature = "spanned_tree")]
+                                span: card.span().merge(&receiver.span()),
+                            },
+                        })
+                    }
+                },
+                /* "<passive source> deals <damages> equal to <number> to <active damage receiver>" */
+                rule! {
+                    [
+                        ParserNode::CardPassive { card },
+                        ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            tense,
+                            token: intermediate::ActionKeyword::Deal {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _deal_span,
+                            },
+                        })) = ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            tense,
+                            token: intermediate::ActionKeyword::Deal {
+                                #[cfg(feature = "spanned_tree")]
+                                span: Default::default(),
+                            },
+                        })),
+                        ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind))
+                            = ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind)),
+                        ParserNode::LexerToken(boseiju_lexer::Token::EnglishComparison(
+                            intermediate::EnglishComparison::Equal {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _equal_span,
+                            },
+                        )),
+                        ParserNode::LexerToken(boseiju_lexer::Token::EnglishPreposition(
+                            intermediate::EnglishPreposition::To {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _first_to_span,
+                            },
+                        )),
+                        ParserNode::Number { number },
+                        ParserNode::LexerToken(boseiju_lexer::Token::EnglishPreposition(
+                            intermediate::EnglishPreposition::To {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _second_to_span,
+                            },
+                        )),
+                        ParserNode::DamageReceiver { receiver },
+                    ] => ParserNode::DeedDealDamagesPassive { deed } => {
+                        Ok(ParserNode::DeedDealDamagesPassive {
+                            deed: boseiju_tree::ability_tree::deed::deal_damages::DealDamages {
+                                source: card.clone(),
+                                damages: std::iter::once(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
+                                    to: receiver.clone(),
+                                    amount: number.clone(),
+                                    kind: damage_kind.clone(),
+                                    #[cfg(feature = "spanned_tree")]
+                                    span: number.span().merge(&receiver.span()),
+                                })
+                                .collect(),
+                                #[cfg(feature = "spanned_tree")]
+                                span: card.span().merge(&receiver.span()),
+                            },
+                        })
+                    }
+                },
+                /* "<passive source> deals <damages> to <active damage receiver> equal to <number>" */
+                rule! {
+                    [
+                        ParserNode::CardPassive { card },
+                        ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            tense,
+                            token: intermediate::ActionKeyword::Deal {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _deal_span,
+                            },
+                        })) = ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            tense,
+                            token: intermediate::ActionKeyword::Deal {
+                                #[cfg(feature = "spanned_tree")]
+                                span: Default::default(),
+                            },
+                        })),
+                        ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind))
+                            = ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind)),
+                        ParserNode::LexerToken(boseiju_lexer::Token::EnglishPreposition(
+                            intermediate::EnglishPreposition::To {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _first_to_span,
+                            },
+                        )),
+                        ParserNode::DamageReceiver { receiver },
+                        ParserNode::LexerToken(boseiju_lexer::Token::EnglishComparison(
+                            intermediate::EnglishComparison::Equal {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _equal_span,
+                            },
+                        )),
+                        ParserNode::LexerToken(boseiju_lexer::Token::EnglishPreposition(
+                            intermediate::EnglishPreposition::To {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _second_to_span,
+                            },
+                        )),
+                        ParserNode::Number { number },
+                    ] => ParserNode::DeedDealDamagesPassive { deed } => {
+                        Ok(ParserNode::DeedDealDamagesPassive {
+                            deed: boseiju_tree::ability_tree::deed::deal_damages::DealDamages {
+                                source: card.clone(),
+                                damages: std::iter::once(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
+                                    to: receiver.clone(),
+                                    amount: number.clone(),
+                                    kind: damage_kind.clone(),
+                                    #[cfg(feature = "spanned_tree")]
+                                    span: receiver.span().merge(&number.span()),
+                                })
+                                .collect(),
+                                #[cfg(feature = "spanned_tree")]
+                                span: card.span().merge(&number.span()),
+                            },
+                        })
+                    }
+                },
+                /* "<passive source> deals <damages> to <active damage receiver>", the amount implicit */
+                rule! {
+                    [
+                        ParserNode::CardPassive { card },
+                        ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            tense,
+                            token: intermediate::ActionKeyword::Deal {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _deal_span,
+                            },
+                        })) = ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            tense,
+                            token: intermediate::ActionKeyword::Deal {
+                                #[cfg(feature = "spanned_tree")]
+                                span: Default::default(),
+                            },
+                        })),
+                        ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind))
+                            = ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind)),
+                        ParserNode::LexerToken(boseiju_lexer::Token::EnglishPreposition(
+                            intermediate::EnglishPreposition::To {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _to_span,
+                            },
+                        )),
+                        ParserNode::DamageReceiver { receiver },
+                    ] => ParserNode::DeedDealDamagesPassive { deed } => {
+                        Ok(ParserNode::DeedDealDamagesPassive {
+                            deed: boseiju_tree::ability_tree::deed::deal_damages::DealDamages {
+                                source: card.clone(),
+                                damages: std::iter::once(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
+                                    to: receiver.clone(),
+                                    amount: boseiju_tree::ability_tree::number::Number::AnyNumber(
+                                        boseiju_tree::ability_tree::number::AnyNumber {
+                                            #[cfg(feature = "spanned_tree")]
+                                            span: damage_kind.span().empty_at_start(),
+                                        },
+                                    ),
+                                    kind: damage_kind.clone(),
+                                    #[cfg(feature = "spanned_tree")]
+                                    span: damage_kind.span().merge(&receiver.span()),
+                                })
+                                .collect(),
+                                #[cfg(feature = "spanned_tree")]
+                                span: card.span().merge(&receiver.span()),
+                            },
+                        })
+                    }
+                },
+                /* "<passive source> deals <damages>", both the amount and the receiver implicit */
+                rule! {
+                    [
+                        ParserNode::CardPassive { card },
+                        ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            tense,
+                            token: intermediate::ActionKeyword::Deal {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _deal_span,
+                            },
+                        })) = ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            tense,
+                            token: intermediate::ActionKeyword::Deal {
+                                #[cfg(feature = "spanned_tree")]
+                                span: Default::default(),
+                            },
+                        })),
+                        ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind))
+                            = ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind)),
+                    ] => ParserNode::DeedDealDamagesPassive { deed } => {
+                        Ok(ParserNode::DeedDealDamagesPassive {
+                            deed: boseiju_tree::ability_tree::deed::deal_damages::DealDamages {
+                                source: card.clone(),
+                                damages: std::iter::once(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
+                                    to: boseiju_tree::ability_tree::object::DamageReceiver::AnyTarget(
+                                        boseiju_tree::ability_tree::object::AnyTarget {
+                                            #[cfg(feature = "spanned_tree")]
+                                            span: damage_kind.span().empty_at_end(),
+                                        },
+                                    ),
+                                    amount: boseiju_tree::ability_tree::number::Number::AnyNumber(
+                                        boseiju_tree::ability_tree::number::AnyNumber {
+                                            #[cfg(feature = "spanned_tree")]
+                                            span: damage_kind.span().empty_at_start(),
+                                        },
+                                    ),
+                                    kind: damage_kind.clone(),
+                                    #[cfg(feature = "spanned_tree")]
+                                    span: damage_kind.span(),
+                                })
+                                .collect(),
+                                #[cfg(feature = "spanned_tree")]
+                                span: card.span().merge(&damage_kind.span()),
+                            },
+                        })
+                    }
+                },
+            ]
+        })
+    })
 }

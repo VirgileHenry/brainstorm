@@ -4241,3 +4241,57 @@ still has to be named.
   target artifact." and "regenerate each creature you control." all parse end to end and none
   did before; "destroy target creature." still parses.
 - Iteration: 87
+
+## D-098 · the deal-damage deed is generic over its source's voice
+- Why: `Deal` was a 345-ability error group, and the examples divide in two. One half is the
+  passive source -- "whenever a creature deals damage to you, destroy it.", "whenever a human
+  deals damage to you, destroy it.", "whenever a creature you control deals combat damage to a
+  player" -- which died *on the verb*, at the character of "deals". The other half is the
+  passive receiver, "whenever ~ is dealt damage", which is a different gap and is left alone
+  (see below). Sampling the group's 400 shortest cards, ~100 are the "is dealt" wording and the
+  rest are mostly a source the parser could not name.
+- The cause was in the tree, and the node said so itself: `deal_damages::DealDamages` was the
+  one deed that is *not* generic over the quantifier, with `source: ActiveCard` hard-coded, and
+  carried a Fixme reading "the source can be passive: 'whenever a creature you control deals
+  combat damage' (reconnaissance)". Because the deed had only one form, `deed/active_deeds.rs`
+  and `deed/passive_deeds.rs` both lifted the *same* node, so a damage trigger could only ever
+  be written about a source that happens to derive actively -- `~`, "this creature", "it" --
+  and "a creature" has a passive quantifier by construction ("a"/"another"/a count are
+  `PassiveQuantifier`; "target"/"all" are `ActiveQuantifier`).
+- So: `DealDamages<Q> { source: Card<Q>, damages }`, with `DealDamagesActive` /
+  `DealDamagesPassive` aliases, exactly the shape every other deed under `deed/` already has.
+  `Deed<F>::DealDamages` takes `DealDamages<F::Quantifier>`, `PlayerAction::DealDamages` takes
+  the active alias, and `ParserNode::DeedDealDamages` splits into `DeedDealDamagesActive`
+  (lifted into `DeedActiveForm` and `PlayerAction`, as before) and `DeedDealDamagesPassive`
+  (lifted into `DeedPassiveForm`, replacing the active lift there).
+- **This is the one change here that is not purely additive**, and it is additive in effect:
+  the node keeps its name, its children, their order and their meaning, and
+  `DealDamages<ActiveQuantifier>` *is* the old `DealDamages` field for field. Nothing outside
+  `boseiju_parser`/`boseiju_tree` names the type (`rg DealDamages` over the read-only crates is
+  empty), and the four parser sites that consumed the old parser node are all in the tree we
+  may edit.
+- All five wordings `rules()` spells actively are spelled again passively, in
+  `passive_source_rules()`, over the same two agreements and the same `DamageKind::all()`.
+  Spelling only the common ones would have been a regression: `passive_deeds.rs` now lifts the
+  *passive* node, so a wording absent from the passive list is a wording no trigger can use,
+  and "whenever ~ deals damage to target creature equal to …" was reaching `DeedPassiveForm`
+  through the active node before. `~` and "this creature" both reach `CardPassive`
+  (`~` -> `CreaturePassive` -> `PermanentPassive` -> `CardPassive`), so the active-only
+  references lose nothing.
+- Written with `rule!` rather than by hand: the passive block is five rules in 230 lines where
+  the active block is five rules in 400, and the damage kind and the tense decide the rule's id
+  while the pattern only binds them, which is exactly the `<pattern> = <expression>` form
+  `rules/zone.rs` introduced.
+- **The passive receiver is still missing**, and is not the same fix. "whenever ~ is dealt
+  damage" names no source at all, so it wants a source that may be absent -- a new variant or
+  an option on `source`, not another voice -- and that is ~100 of the group. The Fixme is
+  rewritten to say only that.
+- Evidence: "whenever a creature deals damage to you, destroy it.", "whenever a human deals
+  damage to you, destroy it.", "whenever a creature you control deals combat damage to a
+  player, draw a card." and "whenever another creature deals combat damage to you, you gain 1
+  life." all parse end to end and none did before; "whenever ~ deals combat damage to a player,
+  draw a card.", "whenever this creature deals combat damage to a player, draw a card.",
+  "whenever ~ deals damage, draw a card.", "~ deals 2 damage to any target." and "~ deals
+  damage to target creature equal to the number of elves you control." all still parse.
+  Corpus 9372 -> 9413 cards (+41), 27985 -> 28059 abilities (+74).
+- Iteration: 88

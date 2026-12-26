@@ -109,7 +109,12 @@ pub enum ParserNode {
     /// "<passive deed> or <shared subject deed>" one among, so that a bare verb can
     /// never stand as a deed on its own.
     DeedPassiveFormSharedSubject { deed: deed::PassiveFormDeed },
-    DeedDealDamages { deed: deed::deal_damages::DealDamages },
+    DeedDealDamagesActive {
+        deed: deed::deal_damages::DealDamagesActive,
+    },
+    DeedDealDamagesPassive {
+        deed: deed::deal_damages::DealDamagesPassive,
+    },
     DeedDestroyActive { deed: deed::destroy::DestroyActive },
     DeedDestroyPassive { deed: deed::destroy::DestroyPassive },
     DeedDiscardActive { deed: deed::discard::DiscardActive },

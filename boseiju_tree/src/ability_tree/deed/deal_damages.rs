@@ -5,20 +5,33 @@ const MAX_DAMAGES_DEALT: usize = MAX_CHILDREN_PER_NODE - 1;
 
 /// Deed for dealing damages to damage receiver.
 ///
-/// Fixme: we need an active / passive form on both the source and the receiver ?
-/// Fixme: exactly as said right before.
-/// The source can be passive: "whenever a creature you control deals combat damage" (reconnaissance)
-/// The receiver can be passive: "whenever a creature is dealt damage" (repercussion)
+/// The source carries the deed's own voice, exactly like every other deed: an
+/// instruction names the source actively ("~ deals 3 damage to any target"), while a
+/// trigger condition names it passively ("whenever a creature you control deals combat
+/// damage to a player"). Before the source was generic the whole deed only existed with
+/// an active source, so a trigger could only ever be written about a source that names
+/// itself -- `~`, "this creature" -- and never about "a creature" or "another creature
+/// you control".
+///
+/// Fixme: the receiver can be passive too: "whenever a creature is dealt damage"
+/// (repercussion). That is the other half of this node and is still missing: the
+/// wording names no source at all, so it wants a source that may be absent.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub struct DealDamages {
-    pub source: crate::ability_tree::object::ActiveCard,
+pub struct DealDamages<Q>
+where
+    Q: crate::ability_tree::quantifier::Quantifier,
+{
+    pub source: crate::ability_tree::object::Card<Q>,
     pub damages: crate::HeapArrayVec<DamagesDealt, MAX_DAMAGES_DEALT>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
 
-impl crate::Node for DealDamages {
+impl<Q> crate::Node for DealDamages<Q>
+where
+    Q: crate::ability_tree::quantifier::Quantifier,
+{
     fn node_id(&self) -> crate::NodeKind {
         crate::NodeKind::DeedKind(crate::node_kind::DeedNodeKind::DealDamages)
     }
@@ -61,13 +74,20 @@ impl crate::Node for DealDamages {
 }
 
 #[cfg(feature = "spanned_tree")]
-impl boseiju_span::Spanned for DealDamages {
+impl<Q> boseiju_span::Spanned for DealDamages<Q>
+where
+    Q: crate::ability_tree::quantifier::Quantifier,
+{
     fn span(&self) -> boseiju_span::Span {
         self.span
     }
 }
 
-impl Default for DealDamages {
+impl<Q> Default for DealDamages<Q>
+where
+    Q: crate::ability_tree::quantifier::Quantifier,
+    Q: Default,
+{
     fn default() -> Self {
         Self {
             source: Default::default(),
@@ -77,6 +97,9 @@ impl Default for DealDamages {
         }
     }
 }
+
+pub type DealDamagesActive = DealDamages<crate::ability_tree::quantifier::ActiveQuantifier>;
+pub type DealDamagesPassive = DealDamages<crate::ability_tree::quantifier::PassiveQuantifier>;
 
 /// Single damage dealing action.
 ///

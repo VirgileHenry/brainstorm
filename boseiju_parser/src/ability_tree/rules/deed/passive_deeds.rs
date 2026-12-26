@@ -115,9 +115,9 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
-        /* "<deal damages deed>" is a passive deed */
+        /* "<passive deal damages deed>" is a passive deed */
         ParserRule {
-            expanded: RuleLhs::new(&[ParserNode::DeedDealDamages {
+            expanded: RuleLhs::new(&[ParserNode::DeedDealDamagesPassive {
                 deed: Default::default(),
             }
             .id()]),
@@ -126,7 +126,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             }
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
-                &[ParserNode::DeedDealDamages { deed }] => Ok(ParserNode::DeedPassiveForm {
+                &[ParserNode::DeedDealDamagesPassive { deed }] => Ok(ParserNode::DeedPassiveForm {
                     deed: boseiju_tree::ability_tree::deed::Deed::DealDamages(deed.clone()),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
