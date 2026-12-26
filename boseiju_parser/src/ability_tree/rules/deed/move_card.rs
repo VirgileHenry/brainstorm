@@ -365,6 +365,74 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "exile <zone>" names the zone where the deed's own grammar expects an object:
+         * "exile target player's graveyard." (Ravenous Trap, Tormod's Crypt, Angel of
+         * Finality), "exile that player's graveyard." (Go Blank), "exile each opponent's
+         * graveyard." (Phyrexian Scriptures).
+         *
+         * A zone is not a game object and cannot be moved [CR 400.1], so what the sentence
+         * means is every card in it: the deed is a move of all the cards the zone holds, out
+         * of that zone and into exile. The two sibling rules above already read "exile all
+         * cards in target player's graveyard." into exactly this shape, so the reduction
+         * rebuilds that shape rather than inventing a second one -- the count is `All` and
+         * the zone becomes a zone specifier on an unqualified card, both spanning nothing at
+         * the start of the zone phrase, because no word in the text carries either.
+         *
+         * `from` is the zone itself, not `Anywhere`: unlike the card rule above, this
+         * wording does say where the cards come from. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Exile {
+                    #[cfg(feature = "spanned_tree")]
+                    span: exile_span,
+                })),
+                ParserNode::ZoneReference { zone },
+            ] => ParserNode::DeedMoveCardActive { deed } => {
+                use boseiju_tree::ability_tree::object;
+                use boseiju_tree::ability_tree::object::specified_object::CardSpecifier;
+                use boseiju_tree::ability_tree::object::specified_object::SpecifiedCard;
+                use boseiju_tree::ability_tree::object::specified_object::Specifiers;
+                use boseiju_tree::ability_tree::object::specified_object::ZoneSpecifier;
+
+                let held_cards = SpecifiedCard {
+                    kind: object::kind::CardKind::Card {
+                        #[cfg(feature = "spanned_tree")]
+                        span: zone.span().empty_at_start(),
+                    },
+                    specifiers: Some(Specifiers::Single(CardSpecifier::Zone(ZoneSpecifier {
+                        zone: zone.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: zone.span(),
+                    }))),
+                    #[cfg(feature = "spanned_tree")]
+                    span: zone.span(),
+                };
+                Ok(ParserNode::DeedMoveCardActive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        card: object::Card::Reference(object::reference::CardReference {
+                            quantifier: boseiju_tree::ability_tree::quantifier::ActiveQuantifier::All(
+                                boseiju_tree::ability_tree::quantifier::All {
+                                    #[cfg(feature = "spanned_tree")]
+                                    span: zone.span().empty_at_start(),
+                                },
+                            ),
+                            card: held_cards,
+                            #[cfg(feature = "spanned_tree")]
+                            span: zone.span(),
+                        }),
+                        from: zone.clone(),
+                        to: boseiju_tree::ability_tree::zone::ZoneReference::Exile(boseiju_tree::ability_tree::zone::Exile {
+                            #[cfg(feature = "spanned_tree")]
+                            span: *exile_span,
+                        }),
+                        controller: None,
+                        state: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: zone.span().merge(exile_span),
+                    },
+                })
+            }
+        },
         /* "<active move card deed> under <player>'s control" says who controls the object once
          * it has moved: "return it to the battlefield under its owner's control.", "return that
          * card to the battlefield under that player's control."

@@ -5203,3 +5203,34 @@ still has to be named.
   artifact, creature, or land." (Relm's Sketching) now reaches the comma, which is the separate
   three-way `OneAmong` gap. Corpus 10566 -> 10593 cards (+27), 29903 -> 29943 abilities (+40).
 - Iteration: 100
+
+## D-123 · exiling a zone is exiling every card it holds, so it reuses the move the text can spell out
+
+- Why: "exile target player's graveyard." puts a *zone* where the deed's grammar expects an
+  object. A zone is not a game object and nothing can move it [CR 400.1], so the sentence is an
+  abbreviation: what moves is every card the zone holds. The parser already had the long form --
+  "exile all cards in target player's graveyard." parses end to end and builds
+  `MoveCard { card: all cards with a zone specifier, from: anywhere, to: exile }` -- so the
+  question was whether the short form gets a node of its own or rebuilds the long form's.
+- The change: no tree change at all. One rule in `rules/deed/move_card.rs`,
+  `"exile" <ZoneReference> => DeedMoveCardActive`, whose reduction assembles the same
+  `CardReference` the long wording produces: count `All`, kind `CardKind::Card` with no
+  qualification, and the zone turned into the `ZoneSpecifier` that "in <zone>" would have made.
+  Both elided nodes span nothing at the start of the zone phrase, because no word in the text
+  carries either. `from` is the zone itself rather than `Anywhere`: unlike "exile that card.",
+  this wording does say where the cards come from.
+- Why rebuilding beats a new node: a consumer that wants to know what a card does should not have
+  to learn two spellings of one effect. Ravenous Trap and "exile all cards in target player's
+  graveyard" are the same effect, and a `DeedExileZone` node would have made them two shapes that
+  every later reader has to unify again. The abbreviation is a fact about the *English*, not about
+  the game, so it belongs in the reduction.
+- What it costs: the rule is active-voice only, which is all the corpus writes -- a zone is never
+  the described subject of an exile. And "exile" now predicts a `ZoneReference` as well as a card
+  and a permanent, so the grammar is more ambiguous at that position; the reduction is total, so
+  that is ambiguity and not a regression.
+- Evidence: "exile target player's graveyard." (Ravenous Trap, Tormod's Crypt, Angel of Finality,
+  Remorseful Cleric), "exile that player's graveyard." (Go Blank), "exile target opponent's
+  graveyard." (Elspeth's Nightmare), "exile all opponents' graveyards." (Phyrexian Scriptures) and
+  "exile each opponent's graveyard." all parse end to end and none did before. Corpus 10593 ->
+  10603 cards (+10), 29943 -> 29962 abilities (+19).
+- Iteration: 100
