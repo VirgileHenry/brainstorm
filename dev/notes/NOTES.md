@@ -4304,3 +4304,8 @@ What the reviewer said:
     - The handover's own fallback, **"<objects> of the chosen type"** (the `Of` group's head, 132 +
       101 + 76 occurrences, and the `Card`/`Creature` groups' heads too), is still untouched and
       still the biggest single-node job in the list. It is a whole session on its own.
+
+## Iteration 80 · ACCEPTED UNREVIEWED
+  The reviewer did not answer, twice: success.
+  Every mechanical check passed, so the iteration was accepted unreviewed.
+  Read the diff yourself: git diff 1ab79fb2213d87d9db333468fb3e67ec8f75540b..HEAD
