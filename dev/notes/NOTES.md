@@ -5352,3 +5352,100 @@ What the reviewer said:
     unrelated constructions; `Dot` (563) and `Comma` (527) are next. `Have` (482) has a
     visible head — "spells you cast have <keyword>" (Teval, Thrumming Stone, The First Sliver,
     Chief Engineer) — which looks like one rule over a spell reference and a keyword ability.
+
+## Iteration 93
+- **Did not take the handover's target.** The handover named the coordinated player, "you and
+  target opponent each draw a card", and flagged that its second shape (player *and* object)
+  needs a design decision first. I checked the cheaper half before writing anything and found
+  the thread is blocked *below* the conjunction: **"target opponent draws a card." and "each
+  opponent draws a card." do not parse today** (both die at `Card`, while "you draw a card." and
+  "each player draws a card." are fine). So `AllOf` on player references would have bought the
+  coordination of two things that mostly do not parse singly — exactly the check D-105's notes
+  say to run first. I took two fresh, larger, independent root causes instead. Say so to the
+  next session: **the draw deed with a non-"you" player subject is its own blocker and is worth
+  finding before the player coordination is attempted again.**
+- Fixed, two root causes, one commit each:
+  - **D-108, "the <step> on <player>'s turn" is a recurrent instant owned by that player.**
+    "at the beginning of combat on your turn" is **342 printings**, the single biggest wording
+    left in the corpus, and the whole `BeginningOfCombat` group (262 abilities) is essentially
+    it. The five existing rules in `rules/instant.rs` all spell the owner *before* the step, and
+    "beginning of combat" is one `Token::Step`, so there is nowhere in front of it to put the
+    owner — the text says whose turn it is afterwards instead. Two rules generated over the
+    step list already in the module: `"the" <step> "on" "your" "turn"` and `"the" <step> "on"
+    <passive player> "'s" "turn"`. **No tree change at all** — "on your turn" fills the same
+    `RecurrentInstant::owner` that "your" fills in "the beginning of your upkeep".
+    **+35 cards, +56 abilities.**
+  - **D-109, the counters on an object are a specifier of their own.** "<object> with a <kind>
+    counter on it" is ~190 printings read as a specifier and is the head of the `A` group (519
+    abilities): Time of Heroes, Vigean Graftmage, Sapphire Drake, Sporeback Troll all died on
+    the article in front of the counter. New shared node
+    `CounterSpecifier { amount: Number, counter: terminal::Counter }` with a `Counter(..)`
+    variant on `CreatureSpecifier`, `PermanentSpecifier` and `CardSpecifier`; new rule module
+    `rules/object_specifiers/counter_specifiers.rs`, generated over `terminal::Counter::all()`
+    and over both tail pronouns. **+50 cards, +77 abilities.**
+- Tried, didn't work: nothing was reverted. Two things were deliberately *not* done:
+  - "on **each** opponent's turn" (6 printings) is unreachable from D-108's second rule. "each
+    opponent" reduces to a `PlayerActive`, whose quantifier is `ActiveQuantifier::All`, and
+    `RecurrentInstant::owner` is a `PassivePlayerReference`, which has only `Any` and `Count`.
+    A rule over a whole `PlayerActive` would also have to accept `Target`, which has no passive
+    reading, and would then `Err` and fail the whole card. Six printings is not worth a
+    conversion that cannot be total.
+  - D-109 covers only the form that names a counter kind. "with **a counter** on it" (~26
+    printings) lexes the bare word as `AmbiguousToken::Counter`, not `Token::Counter`, and "with
+    counters on them" (~13) has no count at all. Both are one more variant each on
+    `CounterSpecifier` — see its "does not reach" paragraph in DECISIONS.md.
+- Learned about the codebase:
+  - **The lexer's greed changes the shape of the grammar, not just the token stream.** "beginning
+    of combat" is a single `Token::Step` while "beginning of your upkeep" is `Beginning` `Of`
+    `Your` `Step`, so two wordings that read identically in English need two unrelated rules.
+    When a group is named after a *terminal* token (`BeginningOfCombat`, `PlusOnePlusOne`), look
+    at the token stream before the English: the token boundary is usually the whole story.
+  - **`debug_many` on an ambiguous card lies about one run in three.** Both fixes this session
+    first looked half-broken — "at the beginning of combat on your turn, draw a card." and
+    "untap target creature with a +1/+1 counter on it." each reported a failure once and `ok`
+    four times in a row afterwards, on the same binary. The ambiguity is in the *effect* ("draw
+    a card"), not in the new rule. Re-run a one-card verdict three or four times before
+    believing it, or put several variants of the wording in one `debug_many` call so one unlucky
+    derivation does not read as a broken rule.
+  - **A `Number` is the cheapest way to absorb an article.** "a" already reduces to a number
+    through the rules `deed/put_counters.rs` uses, so writing `ParserNode::Number` where the
+    text says "a" buys "two", "three or more" and "X" in the same rule. Matching
+    `EnglishArticle::A` literally would have needed four times as many generated rules and
+    would still not reach the plural wordings.
+  - `grep | sed 's/.../.../'` is refused by the path guard hook even on a read-only corpus file.
+    Use `cut`/`uniq -c` or a second `grep -o` instead; it is the `s///` that trips it.
+- Corpus, against the baseline this session started from: **9769 -> 9854 cards (+85), 28674 ->
+  28807 abilities (+133), frontier 1699113 -> 1719432 (+20319)**. Both feature configurations
+  build; rule registration ok (still the same 28 unregistered modules, untouched).
+- Next iteration should: **take "<spell reference> have <keyword ability>", the head of the
+  `Have` group (490 abilities), and file the proposal it needs.** The wording is "spells you cast
+  have <keyword>" at ~40 printings (Thrumming Stone "ripple 4", Chief Engineer "convoke",
+  Silverquill Lecturer "demonstrate", The First Sliver "cascade", Hunting Velociraptor "prowl
+  {2}{R}", Cast Through Time "rebound", Prismari "storm", Sami "affinity for artifacts"), and its
+  sibling "<card in a zone> has <keyword>" is ~49 more ("each creature card in your graveyard
+  has unearth {2}{B}" Sedris, "each land card in your hand has cycling {R}" Tectonic Reformation,
+  "land cards in your graveyard have dredge 2" The Necrobloom, "nonland cards in your hand have
+  miracle {0}" Molecule Man). Both fail for one reason and it is a *design* reason:
+  `rules/object_mods/creature_has_ab.rs` keys every "<X> has/have/gains <ability>" rule on
+  `ParserNode::PermanentActive`, because `ObjectModsEffect::object` is an `ActivePermanent`, and
+  a spell is not a permanent. **Changing that field's type is structural, so it needs a P-nnn
+  proposal** — note that `Permanent<Q>::to_card()` already exists and `CardKind::Permanent` is
+  already a variant, so `ActiveCard` is the obvious union and the lift is already written. File
+  the proposal with these two wording groups as evidence, then do the best clean local thing
+  while it is pending.
+  - The cheap thing to do *instead* of waiting, same group, no design question: **"tokens you
+    control have <keyword>"** (~27 printings; Jaheira, Starry-Eyed Skyrider, Bone-Cairn
+    Butcher). It fails because "tokens" lexes as `Token::Supertype(Token)` and a bare supertype
+    is not a noun phrase — only `SupertypeSpecifier` consumes it, so "nontoken creatures you
+    control have flying." parses and "tokens you control have flying." does not. One rule
+    lifting a bare supertype to a permanent kind reaches every verb at once, not just "have",
+    and `rules/object_specifiers/supertype_specifiers.rs` is where its sibling lives.
+  - Other measured threads, for reference. `A` (519) still has **"<land> is/becomes a <basic land
+    type>"** — "enchanted land is a swamp." (Evil Presence), "target land becomes a swamp until
+    end of turn." (Slimy Kavu, Kavu Recluse), "each land is a swamp in addition to its other
+    land types." (Urborg, Yavimaya, Blanket of Night) — which is a self-contained cluster of a
+    dozen-plus printings. In `And` (257) the best single wording is still **"whenever this
+    creature attacks and isn't blocked"** at 42 printings, but note it needs *two* pieces: there
+    is no event for "isn't blocked" either ("whenever this creature isn't blocked, draw a card."
+    dies at `BeNot`), and the subject is elided in the second conjunct, so it is a coordination
+    of predicates over one subject rather than of two whole conditions.
