@@ -338,6 +338,10 @@ pub enum NodeKind {
     GainControlEffect,
     /* The type-changing object modification, one layer above the colors [CR 613.1d, layer 4]. */
     ObjectSetLandType,
+    /* Two more ways a spell can have been cast, beside being kicked: the additional costs
+     * bargain and foretell, which the text asks after the same way kicker is asked after. */
+    StackObjectStateBargained,
+    StackObjectStateForetold,
 }
 
 #[derive(idris_derive::Idris)]

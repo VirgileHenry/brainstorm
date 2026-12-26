@@ -1,7 +1,11 @@
+mod bargained_state;
 mod countered_state;
+mod foretold_state;
 mod kicked_state;
 
+pub use bargained_state::BargainedState;
 pub use countered_state::CounteredState;
+pub use foretold_state::ForetoldState;
 pub use kicked_state::KickedState;
 
 /// States that only creatures can have.
@@ -17,6 +21,10 @@ pub enum StackObjectState {
     Countered(CounteredState),
     /// Kicked spell state.
     Kicked(KickedState),
+    /// Bargained spell state.
+    Bargained(BargainedState),
+    /// Foretold spell state.
+    Foretold(ForetoldState),
 }
 
 impl Default for StackObjectState {

@@ -31,6 +31,22 @@ fn stack_object_state(card_state: &intermediate::CardState) -> Option<state::Sta
             #[cfg(feature = "spanned_tree")]
             span: *span,
         })),
+        intermediate::CardState::Bargained {
+            #[cfg(feature = "spanned_tree")]
+            span,
+            ..
+        } => Some(state::StackObjectState::Bargained(state::BargainedState {
+            #[cfg(feature = "spanned_tree")]
+            span: *span,
+        })),
+        intermediate::CardState::Foretold {
+            #[cfg(feature = "spanned_tree")]
+            span,
+            ..
+        } => Some(state::StackObjectState::Foretold(state::ForetoldState {
+            #[cfg(feature = "spanned_tree")]
+            span: *span,
+        })),
         _ => None,
     }
 }
@@ -42,6 +58,14 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             span: Default::default(),
         },
         intermediate::CardState::Kicked {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::CardState::Bargained {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::CardState::Foretold {
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         },
