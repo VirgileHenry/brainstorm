@@ -5097,3 +5097,81 @@ What the reviewer said:
   and `And` (520), and `Prevent` (274) is the cleanest-looking of the lot -- six examples, one
   construction, "prevent all damage that would be dealt to <receiver>", with every one of them
   failing at @0, i.e. there is no `prevent` rule at all.
+
+## Iteration 90
+- **Did not take the handover's target.** The handover's #1 was "<permanent> is the chosen
+  type/color" at the head of the `The` group, but the corpus says that wording is **26
+  printings** ("is the chosen type" 13, "are the chosen type" 5, "is the chosen color" 5, "are
+  the chosen color" 2, "becomes the chosen color" 1) -- it is the *first example* of the `The`
+  group, not its head. `--group The 40` shows what actually fills it: "put <object> on the
+  bottom of its owner's library" (587 printings) and "becomes the target of a spell or ability"
+  (229). I took `Prevent` instead, which the handover named as the fresh alternative: 268 cards,
+  328 failing abilities, **every one failing at @0 because there was no `prevent` rule at all**.
+  That was the right call -- the group is now **empty**.
+- Fixed, two root causes, one commit each:
+  - **D-101, damage prevention is a continuous effect, not a deed.**
+    `ContinuousEffectKind::PreventDamage(PreventDamageEffect { amount, kind, to, by })` with
+    `PreventedDamageAmount { All, Next(Number) }`. Putting it in `ContinuousEffectKind` is the
+    whole trick: a bare continuous effect already becomes a static ability and one followed by a
+    duration already becomes a `GenerateContinuousEffect`, so the static form (Dawn Elemental)
+    and the spell form ("... this turn.") are **one rule**, and the duration, "until end of
+    turn" and "as long as <condition>" all came free. +85 cards, +105 abilities.
+  - **D-102, a damage receiver may carry no count of its own.**
+    `DamageReceiver::SelfReferencing` existed with **no rule building it**, so "prevent all
+    damage that would be dealt to you." parsed and "... to ~." did not. Three rules over raw
+    tokens: `~`, "this <card type>" (generated over every card type) and the single
+    `AttachedCreature` token. +35 cards, +48 abilities, and it fixed "~ deals 1 damage to this
+    creature." too, which had never parsed.
+- Tried, didn't work: nothing was reverted. One thing I measured and dropped: "put <object> on
+  top of / on the bottom of <library>" looks like the biggest thing in the `The` group at 862
+  printings, but the `Top` group is only **42 cards / 47 abilities** and "bottom of" accounts for
+  13 abilities of the `The` group -- almost every printing of those phrases sits in a
+  multi-clause sentence ("look at the top four cards ... put the rest on the bottom of your
+  library in any order") that fails somewhere else first. **A phrase's printing count is not its
+  group's size**; check with `--group` before committing to a target.
+- Learned about the codebase:
+  - **Ask whether the construction is a continuous effect before writing it as a deed.** The
+    `ContinuousEffect` chain (`rules/continuous_effect.rs` + `generate_continuous_effect.rs` +
+    `rules/time.rs`) gives any new `ContinuousEffectKind` four sentence shapes for free: bare
+    (static ability), `+ "until end of turn"`, `+ "this turn"` (read forwards by `time.rs`), and
+    `+ "as long as <condition>"`. A deed gets none of them. This is worth a paragraph because the
+    prevent group looked exactly like an imperative -- it starts with a bare verb at @0.
+  - **A rule cannot be keyed on a node's payload, only on its id**, and for a non-token node the
+    id ignores the payload entirely. So "a `CreatureActive` that happens to be self-referencing"
+    is not expressible: the rule would match every `CreatureActive` and have to `Err` on the
+    rest, which fails the whole card. That is *why* `damage_receiver.rs` spells its countless
+    forms against raw tokens, and the reason generalises to every "only this variant of that
+    node" rule anyone is tempted to write.
+  - Writing an optional participant as a **suffix rule over the finished node** (what
+    `move_card.rs` does for "under <player>'s control") rather than as alternatives inside the
+    construction turns N optional clauses from 2^N rules into N+1, and makes the wording that
+    names *no* participant the base case instead of a special case.
+  - `DamageKind::all()` and `terminal::CardType::all()` both exist; generating a rule over an
+    `all()` with `rule!`'s `<pattern> = <expression>` form costs one line and is how a rule says
+    "whichever one the card wrote".
+- Corpus, against the baseline this session started from: **9474 -> 9594 cards (+120), 28268 ->
+  28421 abilities (+153), frontier 1658677 -> 1675015 (+16338)**. Both feature configurations
+  build; rule registration ok (still the same 28 unregistered modules, untouched).
+- Next iteration should: **take "gain control of <object>".** It is the head of the `Gain` group
+  (279 cards, 377 failing abilities) and, like `prevent` was, it has **no rule at all** -- every
+  one of "gain control of target creature.", "gain control of all permanents you own.",
+  "gain control of target artifact or creature." fails at **@0**. The corpus counts ~200
+  printings of the imperative plus "gains control of this creature" (13), "gains control of it"
+  (8) and "gains control of this artifact" (7) in the player-voiced form. Two things make it
+  cheap:
+  - It is a **continuous effect**, not a deed -- control-change effects are CR 613.1b layer 2 --
+    so by D-101's argument it belongs in `ContinuousEffectKind` and gets "until end of turn"
+    (47 printings), "for as long as <condition>" (10) and the static form free. The object is an
+    `ActivePermanent`, exactly the subject `rules/object_mods/*` already take.
+  - "gain" lexes as `Token::KeywordAction(Gain)` and "control" as
+    `Token::EnglishVerb(Control)` -- check with `debug` first, `object_mods/` has a near-identical
+    shape to copy in `object_set_colors.rs`.
+  The **second** blocker inside the same group is independent and also big: "you may gain N
+  life." fails at the "gain" on ~10 of the 30 shortest abilities ("whenever a land enters, you
+  may gain 1 life.", "when this creature dies, you may gain 3 life."). `deed/gain_life.rs`
+  exists and "you gain 3 life." parses, so this is the `you may <deed>` optional-imperative
+  wrapper rather than gain-life itself -- worth one `debug` run to confirm which node is
+  missing before choosing between the two.
+  If you would rather take a fresh group, the board's top three are now `Be` (641), `And` (547)
+  and `Dot` (528); `And`'s cleanest thread is "protection from <quality> and from <quality>",
+  which is one `OneAmong`-style rule over `ProtectionQuality`.
