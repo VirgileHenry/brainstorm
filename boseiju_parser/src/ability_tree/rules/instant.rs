@@ -344,6 +344,89 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     })
                 }
             },
+            /* "the <step> on your turn" is that step of every turn you take:
+             * "at the beginning of combat on your turn, create a treasure token."
+             *
+             * This wording cannot go through "the beginning of your <step>" above, because it
+             * says whose turn it is *after* the step rather than before it -- "beginning of
+             * combat" is one step token, so there is nowhere in front of it to put the owner.
+             * The instant it names is the same one either way: a step that comes round every
+             * turn, owned by the player whose turn it is. */
+            rule! {
+                [
+                    ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span,
+                    })),
+                    /* The id depends on which step this rule was generated for, and the
+                     * pattern below only binds it -- hence the explicit id expression. */
+                    ParserNode::LexerToken(Token::Step(step)) = ParserNode::LexerToken(Token::Step(step)),
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::On {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _on_span,
+                    })),
+                    ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Your {
+                        #[cfg(feature = "spanned_tree")]
+                        span: your_span,
+                    })),
+                    ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Turn {
+                        #[cfg(feature = "spanned_tree")]
+                        span: turn_span,
+                    })),
+                ] => ParserNode::RecurrentInstant { instant } => {
+                    Ok(ParserNode::RecurrentInstant {
+                        instant: boseiju_tree::ability_tree::time::RecurrentInstant {
+                            step_or_phase: boseiju_tree::ability_tree::time::StepOrPhase::Step(step.clone()),
+                            owner: boseiju_tree::ability_tree::player::PlayerReference::You(
+                                boseiju_tree::ability_tree::player::You {
+                                    #[cfg(feature = "spanned_tree")]
+                                    span: *your_span,
+                                },
+                            ),
+                            #[cfg(feature = "spanned_tree")]
+                            span: start_span.merge(turn_span),
+                        },
+                    })
+                }
+            },
+            /* "the <step> on <player>'s turn" is that step of the turns a named player takes:
+             * "at the beginning of combat on each opponent's turn, ~ deals 1 damage to you."
+             *
+             * The sibling of the rule above with the owner written out instead of "your", so the
+             * player reference goes straight into the instant's owner. */
+            rule! {
+                [
+                    ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span,
+                    })),
+                    /* The id depends on which step this rule was generated for, and the
+                     * pattern below only binds it -- hence the explicit id expression. */
+                    ParserNode::LexerToken(Token::Step(step)) = ParserNode::LexerToken(Token::Step(step)),
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::On {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _on_span,
+                    })),
+                    ParserNode::PlayerPassive { player },
+                    ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::ApostropheS {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _apostrophe_span,
+                    })),
+                    ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Turn {
+                        #[cfg(feature = "spanned_tree")]
+                        span: turn_span,
+                    })),
+                ] => ParserNode::RecurrentInstant { instant } => {
+                    Ok(ParserNode::RecurrentInstant {
+                        instant: boseiju_tree::ability_tree::time::RecurrentInstant {
+                            step_or_phase: boseiju_tree::ability_tree::time::StepOrPhase::Step(step.clone()),
+                            owner: player.clone(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: start_span.merge(turn_span),
+                        },
+                    })
+                }
+            },
         ]
     });
 

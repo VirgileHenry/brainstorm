@@ -4608,3 +4608,34 @@ still has to be named.
   enchantments" and "protection from black and from creatures" all parse end to end and none
   did before. Corpus 9748 -> 9769 cards (+21), 28649 -> 28674 abilities (+25).
 - Iteration: 92
+
+## D-108 · "on <player>'s turn" names the owner of a recurrent instant, not a condition on it
+- Why: "at the beginning of combat on your turn" is **342 printings**, the single biggest wording
+  left in the corpus, and the `BeginningOfCombat` group (262 abilities) is almost entirely it.
+  None of it parsed, because the five rules in `rules/instant.rs` all spell the owner *before*
+  the step — "the beginning of your upkeep", "the beginning of each end step" — and
+  "beginning of combat" is a single `Token::Step`, so there is nowhere in front of it to put
+  the owner. The text has to say whose turn it is afterwards instead.
+- So "on your turn" is read as the instant's `owner`, the same field "your" fills in "the
+  beginning of your upkeep", and not as a separate condition on the trigger. The two wordings
+  name the same instant — a step that comes round once per turn, on the turns of one player —
+  so they build the same `RecurrentInstant` and no new node was needed. The alternative,
+  attaching a `ConditionThisIsYourTurn` the way `rules/triggered_condition.rs` does for
+  "<event> during your turn", would spell one meaning two ways and leave the owner field empty
+  on the commonest instant in the game.
+- Two rules, both generated over `terminal::Step::all`-style step list already in the module:
+  `"the" <step> "on" "your" "turn"` and `"the" <step> "on" <passive player> "'s" "turn"`.
+  The second reaches "on an opponent's turn" and "on that player's turn".
+- What it does not reach, and why: "on **each** opponent's turn" (5 printings) and "on each
+  player's turn" (1). "each opponent" reduces to a `PlayerActive`, whose quantifier is
+  `ActiveQuantifier::All`, and `RecurrentInstant::owner` is a `PassivePlayerReference`, which
+  has no "all" — only `Any` and `Count`. Mapping `All` to `Any` is what the sibling "the
+  beginning of each <step>" rule does with the bare token, but a rule over a whole
+  `PlayerActive` would also have to accept `Target`, which has no passive reading at all, and
+  would then `Err` and fail the whole card. Six printings is not worth a conversion that
+  cannot be total.
+- Evidence: "at the beginning of combat on your turn, create a treasure token.", "... populate.",
+  "... untap target creature.", "at the beginning of combat on an opponent's turn, draw a card."
+  and "... on that player's turn, ..." all parse end to end and none did before. Corpus
+  9769 -> 9804 cards (+35), 28674 -> 28730 abilities (+56), frontier +16286.
+- Iteration: 93
