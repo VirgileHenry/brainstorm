@@ -110,6 +110,75 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<active player> can't cast <passive spell>" is a forbidden deed.
+         *
+         * The deed itself already exists as "<active player> cast <passive spell>" in
+         * `deed/cast.rs`, but the modal auxiliary sits between the subject and the verb, so
+         * the clause can never be built as a deed and then negated: the forbidden form has to
+         * read the whole clause at once, which is what every rule in this module does. */
+        rule! {
+            [
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::Cant {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _cant_span,
+                })),
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Cast,
+                        #[cfg(feature = "spanned_tree")]
+                        span: _cast_span,
+                    },
+                })),
+                ParserNode::SpellPassive { spell },
+            ] => ParserNode::DeedCantHappen { deed } => {
+                Ok(ParserNode::DeedCantHappen {
+                    deed: deed::Deed::Cast(deed::cast::Cast {
+                        caster: player.clone(),
+                        spell: spell.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&spell.span()),
+                    }),
+                })
+            }
+        },
+        /* "<active player> can't gain life" is a forbidden deed.
+         *
+         * No amount is named -- it is every gain that is forbidden, whatever its size -- so
+         * the amount is the "any number" the amountless "whenever you gain life" already
+         * uses, spanning nothing at the start of the noun. */
+        rule! {
+            [
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::Cant {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _cant_span,
+                })),
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Gain {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _gain_span,
+                })),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Life {
+                    #[cfg(feature = "spanned_tree")]
+                    span: life_span,
+                })),
+            ] => ParserNode::DeedCantHappen { deed } => {
+                Ok(ParserNode::DeedCantHappen {
+                    deed: deed::Deed::GainLife(deed::gain_life::GainLife {
+                        player: player.clone(),
+                        amount: boseiju_tree::ability_tree::number::Number::AnyNumber(
+                            boseiju_tree::ability_tree::number::AnyNumber {
+                                #[cfg(feature = "spanned_tree")]
+                                span: life_span.empty_at_start(),
+                            },
+                        ),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(life_span),
+                    }),
+                })
+            }
+        },
         /* "<forbidden deed> or <shared subject deed>" forbids one among those deeds: the
          * subject and the "can't" are written once and every verb shares them, as in
          * "this creature can't attack or block". The rule is binary, so a longer
