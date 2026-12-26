@@ -4660,3 +4660,99 @@ What the reviewer said:
     handovers. A chosen-characteristic node that "choose a <characteristic>" sets and "of the
     chosen <characteristic>" reads; it is the head of the `Of`, `Card`, `Creature` and `The`
     groups at once. Largest single job on the board, and it is not getting smaller.
+
+## Iteration 85
+- Took the handover's second target, not its first, and said so here because the first was
+  partly wrong. The handover ordered: (1) the bare plural "graveyards", (2) the `Additional`
+  group, (3) "the planeswalker specifier path is dead". (3) is **not true any more** --
+  "destroy target green planeswalker.", "destroy target planeswalker you control." and
+  "destroy all green planeswalkers." all parse today, so whatever was dead there has been
+  reached since; do not spend a session on it. (1) is ~70 abilities and wants a quantified
+  zone reference, which is a design question. (2) was 320 abilities with one dominant wording,
+  so it went first, and then there was room for two more root causes. Three commits.
+- Fixed, 1: **D-091, "as an additional cost to cast <spell>, <cost>".** `CostModification` had
+  three variants and all three hold a `ManaCost`, so the only cost modification the tree could
+  say was "costs {N} more/less/exactly to cast". Added `CostModification::AdditionalCost`
+  holding a `CostModificationAdditionalCost`, whose one child is an ordinary
+  `ability_tree::cost::Cost` -- the same node an activated ability's cost reduces to, which is
+  why "discard a card", "sacrifice a creature" and "pay X life" all fit with no further rules.
+  One rule in `rules/cost_modifications.rs`, producing a `CostModificationEffect` whose
+  `applies_to` is the `SpellPassive` built from "this spell". **+77 cards, +137 abilities.**
+- Fixed, 2: **D-092, "your opponents" is the "all" count over the opponent specifier.**
+  `rules/player.rs` built a specified player from `<quantifier> opponent` only, so "each
+  opponent" worked and the plural possessive -- 624 occurrences, the head of the `Your` group --
+  had no rule. Two rules, one per player family, giving the count `ActiveQuantifier::All` /
+  `PassiveQuantifier::Any` with "your" as its span. No tree change. "your opponents' graveyards"
+  fell out for free through the existing `<player> "'s" <zone>` rule. **+44 cards, +63 abilities.**
+- Fixed, 3: **D-093, an unnamed life amount is `Number::AnyNumber`.** All eight gain/lose life
+  rules require a `Number`, so "whenever you gain life, draw a card." (97 printings) could not
+  build its trigger condition and died on the comma. Two rules, passive form only, filling
+  `amount` with `AnyNumber` spanning `empty_at_start()` of "life" -- exactly what
+  `deed/deal_damages.rs` already does for the amountless "deals damage to <receiver>".
+  **+39 cards, +62 abilities.**
+- Tried, didn't work: nothing was reverted. Two groups were investigated and **put down on
+  purpose**: `Have` (437) is not one construction -- "if you have no cards in hand", "as long as
+  it has a +1/+1 counter on it", "can't have counters put on it" and "spells you cast have
+  cascade" are four unrelated jobs sharing a verb -- and its one real family, "spells you cast
+  have <keyword>", needs a new effect node because `ObjectModsEffect::object` is an
+  `ActivePermanent` and a spell is not a permanent (see below). `Comma` (487) is now an arity
+  gap at its head and worth little: "flying, trample, haste, vigilance" parses, five keywords
+  does not.
+- Learned about the codebase:
+  - **The tree already has a node for "the text did not say".** Three of them, in fact, and they
+    are the first thing to look for before proposing an `Option`: `ZoneReference::Anywhere` for an
+    unnamed zone (D-090), `Number::AnyNumber` for an unnamed amount (D-093), and `specifiers:
+    None` for an unmodified noun. All three are filled with a span that is `empty_at_start()` or
+    `empty_at_end()` of the neighbouring token. Fix 3 was three lines of thought and twenty of
+    code because that precedent was already in `deal_damages.rs`.
+  - **`AtomicCost` is the whole vocabulary of costs and it is reusable.** It covers discard,
+    sacrifice, pay life, pay mana, tap, untap, remove counters and loyalty, and `Cost` is a list
+    of them. Anything in Oracle text that is a cost -- an activation cost, an additional cost, a
+    ward cost, the thing after an em dash in "equip—pay 3 life" -- should hang a `Cost` off itself
+    rather than invent its own cost shape. Fix 1 is one rule precisely because of that.
+  - **Subject family is the recurring wall, not vocabulary.** `ObjectModsEffect::object` is an
+    `ActivePermanent`, so "<object> has <ability>" can only be said of permanents;
+    `PlayerGainsAbilitiesEffect` was added as a *separate* effect node for the player subject
+    rather than by widening `ObjectModsEffect`. That is the precedent, so a spell or card subject
+    ("spells you cast have cascade", "each creature card in your graveyard has unearth {2}{b}")
+    wants its own effect node too, not a new `Permanent` variant -- a spell is not a permanent and
+    putting it in `Permanent` would leak into every rule that takes a `PermanentActive`.
+  - **The handover's "this path is dead" claims decay.** The planeswalker specifier path was
+    reported dead two iterations running and is not dead now. One `debug_many` line checks a claim
+    like that in ten seconds; do it before budgeting a session on it.
+- Corpus, against the baseline this session started from: **8754 -> 8914 cards (+160), 27107 ->
+  27369 abilities (+262), frontier 1567138 -> 1599220 (+32082)**. Both feature configurations
+  build; rule registration ok (still the same 28 unregistered rule modules, untouched).
+- Next iteration should: **take "during <time>, <effect>" -- the `During` group -- then the
+  spell-subject gains-abilities node.** In order:
+  - **"during your turn, <continuous effect>."** Checked before writing this. `rules/time.rs`
+    has three rules and all three are *durations* read forwards ("until end of turn", "until end
+    of next turn", "this turn"); there is no rule for the preposition "during" at all, so every
+    "during your turn, this creature has flying." / "during your turn, this creature gets +0/+2."
+    stops at character 0. The group is extremely uniform -- ten of its twelve shortest abilities
+    are "during your turn, <effect>" with a different effect -- and "during your turn" alone is
+    341 occurrences in the corpus, with "during each opponent's turn" and "during combat" behind
+    it. The shape to aim for is the one that already works: "as long as you control a plains,
+    this creature has flying." parses, through `ContinuousEffect::condition: Option<Conditional>`,
+    so the question is whether `Conditional` can express "it is <player>'s turn" or whether that
+    needs an additive variant. Check `boseiju_tree/src/ability_tree/conditional.rs` first; "as
+    long as it's your turn, this creature has first strike." fails too, so the turn *reference*
+    is probably the real gap and fixing it buys both wordings at once.
+  - **A gains-abilities effect whose subject is a spell.** "spells you cast have cascade.",
+    "artifact spells you cast have convoke.", "sliver spells you cast have cascade." -- about 32
+    printings, plus the sibling "each creature card in your graveyard has unearth {2}{b}" family
+    (48) if the node is written to take a card subject too. `rules/object_mods/creature_has_ab.rs`
+    is the model and its header comment explains why it is keyed on `PermanentActive`; the new
+    node is a sibling of `ContinuousEffectKind::PlayerGainsAbilities`, which exists for exactly
+    this reason. Additive: new node, new `NodeKind`, new `ContinuousEffectKind` variant, so a
+    D-entry and no proposal.
+  - **The bare plural "graveyards"** is still open and still ~70 abilities ("exile all cards from
+    graveyards.", "cards in graveyards lose all abilities."). D-090 declined it because the lexer
+    folds "graveyards" onto the singular `OwnableZone::Graveyard` token, so the rule has to tell
+    plural from singular by span length or a new quantified zone reference. Unchanged this
+    session.
+  - The `Of` group's head, **"<objects> of the chosen type"**, is **still** untouched after seven
+    handovers, and it is now the largest group at 679 abilities. A chosen-characteristic node that
+    "choose a <characteristic>" sets and "of the chosen <characteristic>" reads; it is the head of
+    the `Of`, `Card`, `Creature` and `The` groups at once. Biggest single job on the board. Every
+    handover has deferred it and it has grown every time.
