@@ -4390,3 +4390,71 @@ still has to be named.
   28268 abilities (+180), frontier 1645541 -> 1658677 (+13136). The `Of` group fell from 698
   abilities to 280.
 - Iteration: 89
+
+## D-101 · damage prevention is a continuous effect, not a deed
+- Why: the `Prevent` group was 268 cards and 328 failing abilities with **no `prevent` rule at
+  all** -- every example failed at @0. Measured over the corpus: "prevent all damage" 146,
+  "prevent all combat damage" 130, "prevent the next <n> damage" ~130, "prevent all noncombat
+  damage" 7, plus "prevent that damage" 89 which belongs to the replacement-effect family and is
+  *not* done here. Of the participants, "that would be dealt to <receiver>" is 316 printings,
+  "dealt by <source>" 38, "dealt to and dealt by <x>" 24 and "dealt this turn" with no
+  participant at all 72.
+- `ContinuousEffectKind::PreventDamage`, appended last, rather than a `Deed::Prevent`. A
+  prevention effect *is* a continuous effect [CR 615], and putting it there is what makes the
+  two shapes the corpus writes one construction instead of two: a bare continuous effect already
+  becomes a static ability ("prevent all damage that would be dealt to ~." on Dawn Elemental),
+  one followed by a duration already becomes a `GenerateContinuousEffect` ("... to target
+  creature this turn." on a spell), and `rules/time.rs` already reads "this turn" forwards as
+  "until end of turn". So the node records **no duration**, and "until end of turn" and
+  "as long as <condition>" came free. This is the same argument `object_set_colors.rs` makes for
+  not consuming the duration of "<permanent> is/becomes <colors>".
+- `PreventDamageEffect { amount, kind, to: Option<DamageReceiver>, by: Option<ActiveCard> }`.
+  Both participants are optional because the wording names whichever ones it restricts the
+  shield to and may name neither -- "prevent all combat damage that would be dealt this turn."
+  (Jaheira's Respite) prevents damage whoever deals it and whoever takes it. `None` here means
+  "the text did not say", which for a prevention is "any", not "nobody". Two Options rather than
+  a direction enum so that "dealt to and dealt by that creature" (24 printings) is one more rule
+  on this node rather than a third variant.
+- `PreventedDamageAmount { All { span }, Next(Number) }` rather than a `Number` with "all"
+  squeezed in: "prevent all damage" prevents every point for as long as the effect lasts, while
+  "prevent the next 2 damage" is a shield that absorbs that much and is then used up [CR 615.3].
+  Those are different effects, not two spellings of one. Hand-written (span-only variant), with
+  `NodeKind::PreventedDamageAmountAll` as the leaf marker, the shape `Characteristic` uses.
+- The two participants are **suffix rules over the finished effect**, not alternatives inside
+  the construction -- the shape `deed/move_card.rs` uses for its "under <player>'s control"
+  clause. The clause follows the whole effect however the effect was spelled, so one rule per
+  clause beats one rule per combination, and the wording that names neither participant is the
+  base case rather than a special case.
+- Evidence: "prevent all damage that would be dealt to you.", "prevent all combat damage that
+  would be dealt this turn.", "prevent the next 3 damage that would be dealt to any target this
+  turn.", "prevent all combat damage that would be dealt by target creature this turn." all
+  parse end to end and none did before. Corpus 9474 -> 9559 cards (+85), 28268 -> 28373
+  abilities (+105).
+- Iteration: 90
+
+## D-102 · a damage receiver may carry no count of its own
+- Why: with D-101 in place, "prevent all damage that would be dealt to you." parsed and "prevent
+  all damage that would be dealt to ~." did not, because
+  `object::DamageReceiver::SelfReferencing` **had no rule building it at all** -- the variant
+  existed unused. "damage that would be dealt to this creature" is 19 printings on its own,
+  "dealt to enchanted creature"/"equipped creature" another 5+, and the same hole blocked every
+  deal-damage and is-dealt-damage wording naming the card itself.
+- Three rules in `rules/object/damage_receiver.rs`: `~` and "this <card type>" (generated over
+  every card type) build `DamageReceiver::SelfReferencing`, and the single `AttachedCreature`
+  token builds `DamageReceiver::Creature(Creature::Attached(..))`.
+- Written against the **raw tokens**, not against a whole `CreatureActive`, which is the reason
+  the "that creature" rule above them gives and is worth restating: `RuleLhs` keys a rule on the
+  *node id*, and for a non-token node the id does not depend on the payload. So a rule over
+  `ParserNode::CreatureActive` would match "target creature" too -- which already reaches a
+  receiver through the quantifier plus kind rule -- and could only reject it by returning `Err`,
+  which fails the whole card rather than that derivation. Raw tokens are how a rule says "the
+  forms with no quantifier" at all.
+- Still open, and the next step on this node: the bare plural, "prevent all damage that would be
+  dealt to creatures you control." / "... to creatures." A plural with no quantifier needs the
+  whole specifier chain under a countless quantifier, which is what P-002's
+  `DamageReceiver<Q>` would give; it is not one rule.
+- Evidence: "prevent all damage that would be dealt to ~.", "... to this creature.",
+  "... to enchanted creature.", "~ deals 1 damage to this creature." and "~ deals 1 damage to
+  enchanted creature." all parse end to end and none did before. Corpus 9559 -> 9594 cards
+  (+35), 28373 -> 28421 abilities (+48).
+- Iteration: 90
