@@ -4567,3 +4567,94 @@ What the reviewer said:
     handovers. A chosen-characteristic node that "choose a <characteristic>" sets and "of the
     chosen <characteristic>" reads; it is the head of the `Of`, `Card`, `Creature` and `The`
     groups at once. It is the largest single job on the board and it is not getting smaller.
+
+## Iteration 84
+- Took the handover's target (prefix specifiers on `specified_card.rs`) first, finished it, then
+  kept going on the two blockers it uncovered. Three root causes, three commits.
+- Fixed, 1: **card specifiers can precede the noun.** `specified_object/specified_card.rs` had
+  four rules, all with the specifiers *after* the kind, so "return target **green** card from
+  your graveyard to your hand." failed on the noun while "return target green **creature** card
+  …" parsed (the creature family reaches the kind through `SpecifiedCreature`, which does have
+  the prefix rules). Added the four siblings with `rule!`: `<specifiers> <kind>`,
+  `<specifiers> <kind> <specifiers>` (conjoined with `merge_specifiers`), `<specifiers> <kind>
+  card`, `<specifiers> <kind> card <specifiers>`. **+6 cards, +8 abilities** -- much less than
+  the handover expected, because most of these wordings then hit the *next* gap, which is fix 2
+  and fix 3 below. Worth knowing: a handover that says "this is four shortest-cards wordings"
+  is counting the wordings, not the abilities behind them.
+- Fixed, 2: **D-089, "with mana value <n>" is a specifier of every object family.** The shared
+  `CardManaValueSpecifier` node existed, in the shared `specifiers/common_specifier/` bucket, but
+  the only rule that built one produced a `CardSpecifier` and `CardSpecifier` was the only enum
+  that could hold it. So "destroy target **creature** with mana value 3." ran to the end of the
+  sentence having read the object as a *card* phrase and then had no deed to close it. Added a
+  `ManaValue` variant to `CreatureCharacteristicSpecifier`, `SpellSpecifier`,
+  `PermanentSpecifier`, `ArtifactSpecifier` and `EnchantmentSpecifier`, and five copies of the
+  `card_specifiers.rs` rule, one per family. **+54 cards, +73 abilities.**
+- Fixed, 3: **"exile <active card>" and D-090, "a graveyard".** Two rules that compose: exile had
+  only "exile <active *permanent*>", which hardcodes `from: TheBattlefield`, so every "exile that
+  card." / "exile target card from your hand." built the card phrase and died at the dot; and
+  "a graveyard" had no zone rule at all, because every `OwnedZone` rule requires a possessive.
+  The first is one rule with `from: Anywhere` (the `put <active card> <preposition> <zone>` rule
+  above it already uses `Anywhere` for exactly this "the text did not say" meaning, so no tree
+  change). The second is a new `zone::AnyOwnerZone` node and a `ZoneReference` variant appended
+  last, plus two rules per ownable zone ("a <zone>", "any <zone>"). **+6 then +42 cards.**
+- Tried, didn't work: nothing was reverted. One thing was *scoped out*: a
+  `PlaneswalkerSpecifier::ManaValue` variant, written and then taken back out, because **no rule
+  anywhere produces a bare `ParserNode::PlaneswalkerSpecifier`** -- `planeswalker_specifiers.rs`
+  only ever *consumes* `PlaneswalkerSpecifiers`, so the whole path is unreachable and the variant
+  would have been dead. That dead path is a finding in its own right; see below.
+- Learned about the codebase:
+  - **The specifier enums are per-family and the leaf specifier nodes are shared.** That asymmetry
+    is where the holes are: `CardManaValueSpecifier`, `KeywordAbilitySpecifier`, `ColorSpecifier`,
+    `NonSpecifier`, `ZoneSpecifier` all live in one shared bucket, but a family can only use one
+    if its own `*Specifier` enum has a variant wrapping it. Reading the shared bucket tells you
+    nothing about which families can say what -- read the seven enums side by side instead. Other
+    holes visible there right now: only card and creature have `WithCharacteristic` at all, so
+    "with <keyword ability>" cannot be said of a permanent, an artifact or a spell; `SpellSpecifier`
+    has no `Non`-sibling problem but also no zone, supertype or type specifier.
+  - **`ZoneReference::Anywhere` means "the text named no zone", and it is already load-bearing.**
+    `deed/move_card.rs` uses it as the implicit source of "put it onto the battlefield", with the
+    span `empty_at_end()` of the verb. That is the pattern to copy for any deed participant the
+    sentence leaves unstated, and it is why "exile <active card>" needed no tree change at all --
+    look for an existing "did not say" node before proposing an `Option`.
+  - **The lexer folds plurals onto the singular token**: "graveyards" is `OwnableZone(Graveyard)`
+    with a ten-character span. So a plural reading is not distinguishable at the token level and
+    needs a rule that knows the span length or a quantifier node -- which is why D-090 covers
+    "a graveyard" and "any graveyard" but not "from graveyards".
+  - The fastest diagnosis this session, again, was varying one word in a sentence that works:
+    "destroy target creature with **power** 3 or less." parses, "… with **mana value** 3 or less."
+    did not. The error position (the final dot) pointed nowhere near the gap.
+- Corpus, against the baseline this session started from: **8646 -> 8754 cards (+108), 26925 ->
+  27107 abilities (+182), frontier 1554794 -> 1567138 (+12344)**. Both feature configurations
+  build; rule registration ok. (`cargo fmt --check` reports the same pre-existing divergence in
+  ~30 files that iterations 81-83 noted; none of the files this session touched are newly
+  divergent.)
+- Next iteration should: **finish what "exile <active card>" started, by giving the `Graveyard`
+  and `Card` groups the two zone wordings D-090 deliberately left out, and then take the
+  `Additional` group.** In order:
+  - **"in a graveyard" as a *card* zone specifier, and the bare plural "graveyards".** D-090 made
+    "a graveyard" a `ZoneReference`, which is what "from a graveyard" needs. "enchant creature
+    card **in a graveyard**" (Animate Dead, Spellweaver Volute, and the head of the `Card` group)
+    goes through `ZoneSpecifier` instead -- check `object_specifiers/common_specifiers.rs:264`,
+    which builds the "from <zone>"/"in <zone>" specifier, and see whether it now accepts the new
+    variant for free; if it does this is already fixed and only needs verifying, and if it does
+    not it is one rule. Then "cards in graveyards lose all abilities." (21 + 28 + 18 + 6
+    occurrences of the bare plural) needs the quantified zone reference D-090 names and declines:
+    "all graveyards at once" is not the same reference as "one of them", so it wants either a
+    count on `AnyOwnerZone` or a separate variant. Verify with `debug_many "Zz Qq" "enchant
+    creature card in a graveyard" "Zz Qq" "exile all cards from graveyards."`.
+  - **"as an additional cost to cast this spell, <cost>."** -- the `Additional` group, 319
+    abilities, still the most uniform wording on the board: every example shares the same six-word
+    prefix and differs only in the cost. Needs a new tree node for an additional cost, so a
+    D-entry and most of a session, but nothing about it is unclear. It has been third on this
+    list for three iterations; it is not getting cheaper.
+  - **The planeswalker specifier path is dead.** `ParserNode::PlaneswalkerSpecifier` is consumed
+    by `specified_planeswalker/planeswalker_specifiers.rs` and produced by nothing, so
+    "destroy target green planeswalker" and every other specified planeswalker cannot parse. It
+    is a small file and the fix is to copy the `common_specifiers` lift rules the other six
+    families have (`ColorSpecifier`, `ControlSpecifier`, `AnotherObjectSpecifier`) plus the
+    single/and/or merging rules. Cheap, and it is the kind of hole that hides behind a group name
+    that is not in the top twenty.
+  - The `Of` group's head, **"<objects> of the chosen type"**, is **still** untouched after six
+    handovers. A chosen-characteristic node that "choose a <characteristic>" sets and "of the
+    chosen <characteristic>" reads; it is the head of the `Of`, `Card`, `Creature` and `The`
+    groups at once. Largest single job on the board, and it is not getting smaller.
