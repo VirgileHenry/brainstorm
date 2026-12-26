@@ -167,6 +167,7 @@ pub enum NodeKind {
     NumberUpToNumber,
     NumberXDefinition,
     NumberXNumber,
+    NonPermanentKind,
     ObjectAbilitiesMod,
     ObjectCharacteristicKind(crate::ability_tree::number::game_state_number::ObjectCharacteristicKind),
     ObjectCharacteristicKindIdMarker,

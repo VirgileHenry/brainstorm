@@ -3909,3 +3909,36 @@ still has to be named.
   -- that is a missing *deed*, not a missing reference. Corpus: 8525 -> 8582 cards (+57),
   26764 -> 26839 abilities (+75), frontier +4746.
 - Iteration: 83
+
+## D-088 · Instant and sorcery are object kinds, with a node of their own
+- Why: `CardKind` and `SpellKind` had three variants each -- `OneAmong`, `Permanent(SpecifiedPermanent)`
+  and the bare noun -- and reached every *permanent* type through `Permanent`: "creature" builds a
+  specified creature, which lifts to a specified permanent, which lifts to the kind. The two
+  **non** permanent types [CR 205.2a] have no permanent family to lift through, so "instant" and
+  "sorcery" had no rule anywhere and lexed into a dead end. "return target **sorcery card** from
+  your graveyard to your hand." failed on the noun while the same sentence with "creature card",
+  "land card", "artifact card", "enchantment card" or "planeswalker card" parsed end to end.
+  The wording is written **445 times as "instant or sorcery spell"**, 213 as "instant or sorcery
+  card", 357 as "sorcery card" and 40 as "instant card".
+- Added node: `object::kind::NonPermanentKind`, a struct holding the raw
+  `boseiju_lexer::terminal::CardType` token (which already implements `Node`), plus
+  `NodeKind::NonPermanentKind`. It holds the token rather than a specified object because there
+  is nothing else to say about "instant" than that it is "instant": a card that is never on the
+  battlefield has no permanent characteristics to specify, and the specifiers a sentence does
+  write ("from your graveyard") attach one level up, at `SpecifiedCard`/`SpecifiedSpell`.
+- Added variants: `CardKind::NonPermanent(NonPermanentKind)` and
+  `SpellKind::NonPermanent(NonPermanentKind)`. Both enums need it because the same two words name
+  a card in a graveyard and a spell on the stack.
+- Two generated rules per enum, over a shared `non_permanent_card_types()` list in
+  `rules/object_kind.rs`, written the way `rules/zone.rs` generates over its zones. Nothing else
+  was needed: "<kind> card" / "<kind> spell" and "<kind> or <kind>" are rules that already exist,
+  so "instant or sorcery card" and "instant or sorcery spell" fall out for free.
+- Deliberately only Instant and Sorcery, not every type `mtg_data::CardType` lists. The other
+  non-battlefield types (Plane, Scheme, Conspiracy, …) are not written as object kinds in the
+  corpus, and widening the list would add rules nothing reaches.
+- Evidence: "counter target instant spell.", "counter target instant or sorcery spell.",
+  "whenever you cast an instant or sorcery spell, draw a card.", "return target sorcery card from
+  your graveyard to your hand." and "return target instant or sorcery card from your graveyard to
+  your hand." all parse end to end and none did before. Corpus for this fix alone: 8582 -> 8646
+  cards (+64), 26839 -> 26925 abilities (+86), frontier +6582.
+- Iteration: 83

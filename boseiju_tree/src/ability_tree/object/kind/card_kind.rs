@@ -1,6 +1,7 @@
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
 use crate::ability_tree::object::OneAmong;
+use crate::ability_tree::object::kind::NonPermanentKind;
 use crate::ability_tree::object::specified_object::SpecifiedPermanent;
 
 /// An object reference is a way to refer to one or more objects in the game.
@@ -11,6 +12,7 @@ use crate::ability_tree::object::specified_object::SpecifiedPermanent;
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum CardKind {
+    NonPermanent(NonPermanentKind),
     OneAmong(OneAmong<Self>),
     Permanent(SpecifiedPermanent),
     Card {
@@ -27,6 +29,7 @@ impl crate::Node for CardKind {
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
         let mut children = arrayvec::ArrayVec::new_const();
         match self {
+            Self::NonPermanent(child) => children.push(child as &dyn Node),
             Self::OneAmong(child) => children.push(child as &dyn Node),
             Self::Permanent(child) => children.push(child as &dyn Node),
             Self::Card { .. } => {
@@ -43,6 +46,7 @@ impl crate::Node for CardKind {
         write!(out, "card card:")?;
         out.push_final_branch()?;
         match self {
+            Self::NonPermanent(child) => child.display(out)?,
             Self::OneAmong(child) => child.display(out)?,
             Self::Permanent(child) => child.display(out)?,
             Self::Card { .. } => write!(out, "card")?,
@@ -60,6 +64,7 @@ impl crate::Node for CardKind {
 impl boseiju_span::Spanned for CardKind {
     fn span(&self) -> boseiju_span::Span {
         match self {
+            Self::NonPermanent(child) => child.span(),
             Self::OneAmong(child) => child.span(),
             Self::Permanent(child) => child.span(),
             Self::Card { span } => *span,

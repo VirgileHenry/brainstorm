@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::object;
@@ -9,6 +10,34 @@ use idris::Idris;
 
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
+
+/// "instant" and "sorcery" are card kinds in their own right, as in "target instant card" or,
+/// through the "<card kind> or <card kind>" rule below, "target instant or sorcery card".
+///
+/// The permanent types never need a rule of their own here: "creature" builds a specified
+/// creature, which lifts to a specified permanent, which the `Permanent` rule below turns into a
+/// card kind. The two non permanent types have no permanent family to lift through, so the type
+/// word is all there is and this is where it becomes a kind.
+fn non_permanent_rules() -> impl Iterator<Item = ParserRule> {
+    super::non_permanent_card_types().into_iter().map(|card_type| {
+        rule! {
+            [
+                /* The id depends on which card type this rule was generated for, and the
+                 * pattern below only binds it -- hence the explicit id expression. */
+                ParserNode::LexerToken(Token::CardType(card_type))
+                    = ParserNode::LexerToken(Token::CardType(card_type)),
+            ] => ParserNode::CardKind { card } => {
+                Ok(ParserNode::CardKind {
+                    card: object::kind::CardKind::NonPermanent(object::kind::NonPermanentKind {
+                        card_type: *card_type,
+                        #[cfg(feature = "spanned_tree")]
+                        span: card_type.span(),
+                    }),
+                })
+            }
+        }
+    })
+}
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
@@ -101,4 +130,5 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
+    .chain(non_permanent_rules())
 }
