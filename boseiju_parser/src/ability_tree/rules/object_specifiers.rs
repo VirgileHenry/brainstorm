@@ -1,5 +1,6 @@
 mod artifact_specifiers;
 mod card_specifiers;
+mod chosen_characteristic_specifiers;
 mod common_specifiers;
 mod controller_reference;
 mod creature_specifiers;
@@ -16,6 +17,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
         artifact_specifiers::rules().collect::<Vec<_>>(),
         card_specifiers::rules().collect::<Vec<_>>(),
+        chosen_characteristic_specifiers::rules().collect::<Vec<_>>(),
         common_specifiers::rules().collect::<Vec<_>>(),
         controller_reference::rules().collect::<Vec<_>>(),
         creature_specifiers::rules().collect::<Vec<_>>(),

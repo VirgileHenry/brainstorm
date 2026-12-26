@@ -4333,3 +4333,60 @@ still has to be named.
   "whenever equipped creature is dealt damage, destroy it." all parse end to end and none did
   before. Corpus 9413 -> 9435 cards (+22), 28059 -> 28088 abilities (+29).
 - Iteration: 88
+
+## D-100 · the chosen characteristic is one node, shared by the ability that sets it and the ones that read it
+- Why: the `Of` group was the largest on the board (698 abilities) and the head of the `Of`,
+  `Card`, `Creature`, `Color` and `The` groups at once, and ten consecutive handovers had
+  deferred it. Measured over the corpus, the setter -- "choose a color" (106), "choose a creature
+  type" (96), "choose a card name" (51 + 19 "nonland" + 5 "creature"), "choose a card type" (11),
+  "choose a basic land type" (11), "choose a word" (10), "choose a land type" (6) -- and the
+  reader -- "the chosen type" (132), "the chosen color" (101), "the chosen name" (73),
+  "the chosen word" (10) -- come to roughly 550 printings between them. Nothing in the tree
+  named a characteristic at all: "as ~ enters, choose a creature type." died on the noun.
+- The two halves name the same thing, so they share one node:
+  `ability_tree::characteristic::Characteristic`, a hand-written enum (span-only variants, the
+  shape the nine `object/kind/*Kind` enums already have) with `Type`, `CardType`,
+  `Subtype { card_type }`, `BasicLandType`, `Color`, `Name` and `Word`.
+  `Type` exists *alongside* `Subtype` on purpose: the setter is the more precise of the two
+  because it has to say which kind of type it wants, and the reader never repeats it -- "choose
+  a creature type" then "creatures of the chosen type". Making the reader carry a card type it
+  does not write would be inventing information.
+  `BasicLandType` is its own variant rather than "basic" plus `Subtype(Land)`: the five basic
+  land types are a strictly smaller choice than all land types [CR 205.3i], and the tree should
+  say which one a card offered.
+- Setter: `deed::choose::Choose<Q> { player, characteristic }`, with the usual aliases, a
+  `DeedNodeKind::Choose` appended last, a `Deed::Choose` variant appended last, a
+  `PlayerAction::Choose`, and `ParserNode::DeedChooseActive` / `DeedChoosePassive`. Three
+  wordings, each over both indefinite articles: the bare imperative with an implicit "you"
+  ("choose a color."), the active-player form ("target player chooses a card name") and the
+  passive-player form ("each player chooses a creature type") -- the same two voices
+  `deed/sacrifice.rs` spells for its own subject, since "each player" is a `PassiveQuantifier`
+  by construction.
+- Reader: `ChosenCharacteristicSpecifier { characteristic }` under `common_specifier/`, built
+  from `<preposition> "the" "chosen" <characteristic>` and lifted into the artifact, card,
+  creature, enchantment, land, permanent and spell specifier families. Both prepositions are
+  accepted over every characteristic: which one a card writes follows from the characteristic
+  rather than the other way round -- an object is *of* a type and *with* a name -- so the
+  preposition carries nothing the characteristic does not already say, and keying each
+  preposition to its own characteristics would be two rules saying one thing.
+- Both lifts live in one module, `object_specifiers/chosen_characteristic_specifiers.rs`,
+  rather than one lift per `<family>_specifiers.rs`. All seven are the same single rule over
+  the same node, and reading them side by side is what shows they agree; the module is still
+  named after the node its construction rule produces.
+- `Characteristic` is also reachable from the bare nouns "type" and "name", which is what makes
+  the reader work ("the chosen type", "the chosen name"). That is deliberately permissive and
+  adds ambiguity rather than error: a `Characteristic` item can be created at any "type" or
+  "name" token, and it dies unless "choose a" or "the chosen" precedes it.
+- Not done here, and each is one more rule on top of this node: `<permanent> is the chosen
+  type/color` (a continuous effect, `The` group), "add one mana of the chosen color" (20
+  printings, the mana family), "protection from the chosen color" (~10), and "choose a number"
+  -- that last one lexes as the single token `Number(ANumber)`, with no article, so it belongs
+  to the number family rather than to this enum.
+- Evidence: "as ~ enters, choose a creature type.", "as ~ enters, choose a color.", "as ~
+  enters, choose a card type.", "as this aura enters, choose a card name.", "as ~ enters,
+  choose a basic land type.", "choose a card name.", "creatures of the chosen type get +1/+1.",
+  "creatures of the chosen type have fear." and "creatures you control with the chosen name have
+  haste." all parse end to end and none did before. Corpus 9435 -> 9474 cards (+39), 28088 ->
+  28268 abilities (+180), frontier 1645541 -> 1658677 (+13136). The `Of` group fell from 698
+  abilities to 280.
+- Iteration: 89

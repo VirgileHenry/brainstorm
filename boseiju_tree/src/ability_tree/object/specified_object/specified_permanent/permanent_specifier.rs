@@ -17,6 +17,8 @@ use crate::ability_tree::object::specified_object::ZoneSpecifier;
 #[node(tag = "permanent specifier", label = "permanent specifier:")]
 pub enum PermanentSpecifier {
     Another(AnotherObjectSpecifier),
+    /* "permanents you control of the chosen type", "permanents with the chosen name". */
+    ChosenCharacteristic(crate::ability_tree::object::specified_object::ChosenCharacteristicSpecifier),
     Color(ColorSpecifier),
     Control(ControlSpecifier),
     /* "permanent with mana value 3 or less" -- a permanent keeps the mana value its card

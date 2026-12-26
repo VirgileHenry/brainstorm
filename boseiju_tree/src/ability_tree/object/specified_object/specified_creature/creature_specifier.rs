@@ -24,6 +24,8 @@ use crate::ability_tree::object::specified_object::ZoneSpecifier;
 #[node(tag = "creature specifier", label = "creature specifier:")]
 pub enum CreatureSpecifier {
     Another(AnotherObjectSpecifier),
+    /* "creatures of the chosen type", "creatures you control with the chosen name". */
+    ChosenCharacteristic(crate::ability_tree::object::specified_object::ChosenCharacteristicSpecifier),
     Color(ColorSpecifier),
     Control(ControlSpecifier),
     /* "nontoken creature", "nonblack creature", "nonlegendary creature". */

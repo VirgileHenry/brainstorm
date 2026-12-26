@@ -11,6 +11,7 @@ use boseiju_tree::ability_tree::ability::statik::cost_modification_effect::CostM
 use boseiju_tree::ability_tree::ability::triggered::TriggerCondition;
 use boseiju_tree::ability_tree::ability::{Ability, KeywordAbility, WrittenAbility};
 use boseiju_tree::ability_tree::action::CreatureAction;
+use boseiju_tree::ability_tree::characteristic::Characteristic;
 use boseiju_tree::ability_tree::colors::Colors;
 use boseiju_tree::ability_tree::conditional::Condition;
 use boseiju_tree::ability_tree::continuous_effect::ContinuousEffect;
@@ -65,6 +66,8 @@ pub enum ParserNode {
     CardPassive { card: PassiveCard },
     CardSpecifier { specifier: CardSpecifier },
     CardSpecifiers { specifiers: Specifiers<CardSpecifier> },
+    Characteristic { characteristic: Characteristic },
+    ChosenCharacteristicSpecifier { specifier: ChosenCharacteristicSpecifier },
     Colors { colors: Colors },
     ColorSpecifier { specifier: ColorSpecifier },
     Condition { condition: Condition },
@@ -99,6 +102,8 @@ pub enum ParserNode {
     DeedBlocksPassive { deed: deed::blocks::BlocksPassive },
     DeedCastActive { deed: deed::cast::CastActive },
     DeedCastPassive { deed: deed::cast::CastPassive },
+    DeedChooseActive { deed: deed::choose::ChooseActive },
+    DeedChoosePassive { deed: deed::choose::ChoosePassive },
     DeedCounterActive { deed: deed::counter::CounterActive },
     DeedCounterPassive { deed: deed::counter::CounterPassive },
     DeedPassiveForm { deed: deed::PassiveFormDeed },

@@ -1,5 +1,6 @@
 mod another_specifier;
 mod characteristic_specifiers;
+mod chosen_characteristic_specifier;
 mod color_specifier;
 mod control_specifier;
 mod controller_reference;
@@ -12,6 +13,7 @@ mod zone_specifier;
 
 pub use another_specifier::*;
 pub use characteristic_specifiers::*;
+pub use chosen_characteristic_specifier::*;
 pub use color_specifier::*;
 pub use control_specifier::*;
 pub use controller_reference::*;

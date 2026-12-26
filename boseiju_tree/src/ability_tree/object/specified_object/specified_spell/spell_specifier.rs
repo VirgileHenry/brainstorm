@@ -15,6 +15,8 @@ use crate::ability_tree::object::specified_object::Specifier;
 pub enum SpellSpecifier {
     Another(AnotherObjectSpecifier),
     Caster(CasterSpecifier),
+    /* "spells you cast of the chosen type", "spells with the chosen name". */
+    ChosenCharacteristic(crate::ability_tree::object::specified_object::ChosenCharacteristicSpecifier),
     Color(ColorSpecifier),
     Control(ControlSpecifier),
     /* "spell with mana value 3 or less" -- a spell on the stack has the mana value of the card

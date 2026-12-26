@@ -6,6 +6,7 @@ pub mod attack;
 pub mod becomes_blocked;
 pub mod blocks;
 pub mod cast;
+pub mod choose;
 pub mod counter;
 pub mod create_token;
 pub mod deal_damages;
@@ -92,6 +93,7 @@ where
     Shuffle(shuffle::Shuffle<F::Quantifier>),
     Regenerate(regenerate::Regenerate<F::Quantifier>),
     IsDealtDamages(deal_damages::IsDealtDamages<F::Quantifier>),
+    Choose(choose::Choose<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -143,6 +145,7 @@ where
             Self::Shuffle(child) => children.push(child as &dyn Node),
             Self::Regenerate(child) => children.push(child as &dyn Node),
             Self::IsDealtDamages(child) => children.push(child as &dyn Node),
+            Self::Choose(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -190,6 +193,7 @@ where
             Self::Shuffle(child) => child.display(out)?,
             Self::Regenerate(child) => child.display(out)?,
             Self::IsDealtDamages(child) => child.display(out)?,
+            Self::Choose(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -245,6 +249,7 @@ where
             Self::Shuffle(child) => child.span(),
             Self::Regenerate(child) => child.span(),
             Self::IsDealtDamages(child) => child.span(),
+            Self::Choose(child) => child.span(),
         }
     }
 }

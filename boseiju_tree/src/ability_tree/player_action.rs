@@ -44,6 +44,7 @@ pub enum PlayerAction {
     GenerateDelayedTriggeredAbility(generate_delayed_triggered_ability::GenerateDelayedTriggeredAbility),
     Shuffle(crate::ability_tree::deed::shuffle::ShuffleActive),
     Regenerate(crate::ability_tree::deed::regenerate::RegenerateActive),
+    Choose(crate::ability_tree::deed::choose::ChooseActive),
 }
 
 impl Default for PlayerAction {

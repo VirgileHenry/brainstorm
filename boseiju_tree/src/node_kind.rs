@@ -316,6 +316,16 @@ pub enum NodeKind {
     ActivationRestriction,
     ActivationTimingRestriction,
     ActivationFrequencyRestriction,
+    /* The chosen-characteristic family: the node itself, the leaf markers of its
+     * childless variants, and the specifier that reads it back. */
+    Characteristic,
+    CharacteristicType,
+    CharacteristicCardType,
+    CharacteristicBasicLandType,
+    CharacteristicColor,
+    CharacteristicName,
+    CharacteristicWord,
+    ChosenCharacteristicSpecifier,
 }
 
 #[derive(idris_derive::Idris)]
@@ -354,6 +364,7 @@ pub enum DeedNodeKind {
     Shuffle,
     Regenerate,
     IsDealtDamages,
+    Choose,
 }
 
 #[derive(idris_derive::Idris)]

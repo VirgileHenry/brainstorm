@@ -18,6 +18,8 @@ use crate::ability_tree::object::specified_object::ZoneSpecifier;
 #[node(tag = "land specifier", label = "land specifier:")]
 pub enum LandSpecifier {
     Another(AnotherObjectSpecifier),
+    /* "lands of the chosen type", "lands with the chosen name". */
+    ChosenCharacteristic(crate::ability_tree::object::specified_object::ChosenCharacteristicSpecifier),
     Color(ColorSpecifier),
     Control(ControlSpecifier),
     /* "nonbasic land". */

@@ -19,6 +19,8 @@ use crate::ability_tree::object::specified_object::ZoneSpecifier;
 #[node(tag = "enchantment specifier", label = "enchantment specifier:")]
 pub enum EnchantmentSpecifier {
     Another(AnotherObjectSpecifier),
+    /* "enchantments of the chosen type", "enchantments with the chosen name". */
+    ChosenCharacteristic(crate::ability_tree::object::specified_object::ChosenCharacteristicSpecifier),
     Color(ColorSpecifier),
     Control(ControlSpecifier),
     /* "enchantment with mana value 3 or less" -- a permanent keeps the mana value its card

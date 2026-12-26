@@ -1,5 +1,6 @@
 pub mod ability;
 pub mod action;
+pub mod characteristic;
 pub mod colors;
 pub mod conditional;
 pub mod continuous_effect;

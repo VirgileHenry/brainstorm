@@ -16,6 +16,8 @@ use crate::ability_tree::object::specified_object::ZoneSpecifier;
 #[node(tag = "card specifier", label = "card specifier:")]
 pub enum CardSpecifier {
     Another(AnotherObjectSpecifier),
+    /* "cards of the chosen type", "a card with the chosen name". */
+    ChosenCharacteristic(crate::ability_tree::object::specified_object::ChosenCharacteristicSpecifier),
     Color(ColorSpecifier),
     /* "nonland card", "noncreature card". */
     Non(NonSpecifier),
