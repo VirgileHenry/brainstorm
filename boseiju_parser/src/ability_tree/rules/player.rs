@@ -464,6 +464,123 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* The five anaphors above read as passive players too, the way "you" does a few rules
+         * up: the active/passive split is about the quantifier a player phrase was counted
+         * with, and an anaphor names no count at all, so neither reading is more natural than
+         * the other. The passive one is what a payment asks for -- `deed/pay_mana.rs` takes a
+         * passive payer, which is why "counter target spell unless its controller pays {2}."
+         * could not parse while "unless you pay {2}" could. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::OwnerSpecifier(boseiju_lexer::terminal::OwnerSpecifier::ObjectOwner {
+                    #[cfg(feature = "spanned_tree")]
+                    span: owner_span,
+                })),
+            ] => ParserNode::PlayerPassive { player } => {
+                Ok(ParserNode::PlayerPassive {
+                    player: player::PlayerReference::ObjectOwner(player::ObjectOwner {
+                        object: Box::new(boseiju_tree::ability_tree::object::Card::PreviouslyMentionned(
+                            boseiju_tree::ability_tree::object::PreviouslyMentionned {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *owner_span,
+                            },
+                        )),
+                        #[cfg(feature = "spanned_tree")]
+                        span: *owner_span,
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPossessive(intermediate::EnglishPossessive::Its {
+                    #[cfg(feature = "spanned_tree")]
+                    span: its_span,
+                })),
+                ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::Controller {
+                    #[cfg(feature = "spanned_tree")]
+                    span: controller_span,
+                })),
+            ] => ParserNode::PlayerPassive { player } => {
+                Ok(ParserNode::PlayerPassive {
+                    player: player::PlayerReference::ObjectController(player::ObjectController {
+                        object: Box::new(boseiju_tree::ability_tree::object::Permanent::PreviouslyMentionned(
+                            boseiju_tree::ability_tree::object::PreviouslyMentionned {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *its_span,
+                            },
+                        )),
+                        #[cfg(feature = "spanned_tree")]
+                        span: its_span.merge(controller_span),
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPossessive(intermediate::EnglishPossessive::Their {
+                    #[cfg(feature = "spanned_tree")]
+                    span: their_span,
+                })),
+                ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::Controller {
+                    #[cfg(feature = "spanned_tree")]
+                    span: controller_span,
+                })),
+            ] => ParserNode::PlayerPassive { player } => {
+                Ok(ParserNode::PlayerPassive {
+                    player: player::PlayerReference::ObjectController(player::ObjectController {
+                        object: Box::new(boseiju_tree::ability_tree::object::Permanent::PreviouslyMentionned(
+                            boseiju_tree::ability_tree::object::PreviouslyMentionned {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *their_span,
+                            },
+                        )),
+                        #[cfg(feature = "spanned_tree")]
+                        span: their_span.merge(controller_span),
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPossessive(intermediate::EnglishPossessive::Their {
+                    #[cfg(feature = "spanned_tree")]
+                    span: their_span,
+                })),
+                ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::Owner {
+                    #[cfg(feature = "spanned_tree")]
+                    span: owner_span,
+                })),
+            ] => ParserNode::PlayerPassive { player } => {
+                Ok(ParserNode::PlayerPassive {
+                    player: player::PlayerReference::ObjectOwner(player::ObjectOwner {
+                        object: Box::new(boseiju_tree::ability_tree::object::Card::PreviouslyMentionned(
+                            boseiju_tree::ability_tree::object::PreviouslyMentionned {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *their_span,
+                            },
+                        )),
+                        #[cfg(feature = "spanned_tree")]
+                        span: their_span.merge(owner_span),
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPronoun(intermediate::EnglishPronoun::Them {
+                    #[cfg(feature = "spanned_tree")]
+                    span: them_span,
+                })),
+            ] => ParserNode::PlayerPassive { player } => {
+                Ok(ParserNode::PlayerPassive {
+                    player: player::PlayerReference::Them(player::Them {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *them_span,
+                    }),
+                })
+            }
+        },
         /* "Defending player" as an active specified player */
         super::ParserRule {
             expanded: super::RuleLhs::new(&[ParserNode::LexerToken(Token::PlayerSpecifier(

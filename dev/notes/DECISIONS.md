@@ -3834,3 +3834,31 @@ still has to be named.
   did before; "return it to its owner's hand." is unchanged. Corpus for this fix alone: 8441 ->
   8477 cards (+36), 26651 -> 26698 abilities (+47), frontier +2984.
 - Iteration: 82
+
+## D-085 · An anaphoric player reads both active and passive
+- Why: the `Pay` group's head, "counter target spell unless its controller pays {2}." and the 400
+  abilities written like it, failed on the verb even though "sacrifice this creature unless you
+  pay {2}." parsed. The reason is not the payment and not the conditional, both of which work:
+  `rules/deed/pay_mana.rs` takes a **passive** payer by design (a payment names its payer with a
+  bare noun phrase, never a targeted one), and "its controller" only had an *active* rule.
+- The active/passive split is about the quantifier a player phrase was counted with -- "target
+  player" against "a player" -- and `PlayerReference<Q>` carries the quantifier only in its
+  `SpecifiedPlayer` variant. `You`, `Them`, `ObjectOwner` and `ObjectController` hold no
+  quantifier at all, so neither reading is more natural than the other for them, and "you" has
+  had both rules side by side all along.
+- So the five anaphors get their passive counterpart: "its owner", "its controller", "their
+  owner", "their controller" (D-083) and "them" (D-084). Each is its active sibling with the
+  parser node swapped, which is exactly the shape the two "you" rules already have.
+- No tree change: the same `PlayerReference` value sits in both nodes, which is what the
+  quantifier parameter is for.
+- Still missing next door, and deliberately not fixed here: "unless its controller pays 2 life"
+  (19 occurrences). `boseiju_tree::ability_tree::deed::pay_life::PayLife` exists but has no
+  `player` child and no parser node, so a payer-ful life payment needs a tree change for a group
+  a thirtieth the size of the mana one.
+- Evidence: "counter target spell unless its controller pays {2}.", "{u}: tap target creature
+  unless its controller pays {1}.", "exile target attacking creature unless its controller pays
+  {x}." and "counter target spell unless its controller pays {1}. scry 1." all parse end to end
+  and none did before; "sacrifice this creature unless you pay {2}." and "return it to its
+  owner's hand." are unchanged. Corpus for this fix alone: 8477 -> 8518 cards (+41), 26698 ->
+  26752 abilities (+54), frontier +1600.
+- Iteration: 82
