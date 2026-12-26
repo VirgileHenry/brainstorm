@@ -5705,3 +5705,68 @@ What the reviewer said:
     level: the number right before "for" is the toughness half, so a `Number`-level rule would
     multiply the toughness alone and silently read a different card. Anyone taking "for each"
     next must read that comment first.
+- Tried, didn't work: nothing was reverted.
+- Corpus, against the baseline this session started from: **10228 -> 10280 cards (+52), 29355 ->
+  29467 abilities (+112), frontier 1759025 -> 1764404 (+5379)**. D-115 is +19/+52 of that and
+  D-116 is +33/+60. Both feature configurations build; rule registration ok (still the same 28
+  unregistered modules, untouched).
+- Next iteration should: **take "<player> can't <action>", which is the `Player` group's head and
+  has no rule at any level.** It is the clearest unstarted construction I measured, and unlike the
+  two groups below it needs no design decision.
+  - The gap: "players can't gain life." (Leyline of Punishment), "players can't draw cards."
+    (Maralen of the Mornsong), "players can't play lands." (Worms of the Earth), "players can't
+    cycle cards." (Stabilizer), "players can't get counters." (Solemnity), "players can't search
+    libraries." (Mindlock Orb) are the six shortest abilities in the `Player` group (245
+    abilities), and **the failure is not the "players" subject**: I checked, and "each player
+    can't gain life.", "your opponents can't gain life." and "target player can't gain life." all
+    die too, at `Cant` rather than at `Player`. So there is no "<player> can't <action>" rule at
+    all. The group is named `Player` only because the bare plural "players" also has no player
+    reference of its own, so the parse stops one token earlier on exactly those cards.
+  - So it is two pieces, in this order: (1) a rule reading "<player reference> can't <action>" into
+    a continuous effect -- `rules/continuous_effect_kind/event_cant_happen.rs` already exists and
+    is where the creature-side "this creature can't block" lives, so read it first and copy its
+    shape; (2) "players" as a plural player reference meaning every player [CR 102.1], which is
+    what turns the six cards above into parses. Do (1) first: it is the part that reaches the
+    other wordings ("creatures can't attack you." dies at `Attack`, same missing shape on the
+    object side).
+  - Other measured threads, in rough order of ratio:
+    - **The rest of the `LongDash` family is now blocked on costs, not on the dash.** After D-116
+      the dashed keyword wordings that still fail are the ones whose cost phrase has no reading:
+      "escape—{1}{r}, exile two other cards from your graveyard." (**32 printings**, and the
+      single biggest one left) needs `mtg_data::KeywordAbility::Escape` added to
+      `COST_KEYWORD_ABILITIES` in `rules/keyword_ability/cost.rs` **and** "exile <n> other cards
+      from <zone>" as an imperative cost; "cumulative upkeep—put a -1/-1 counter on this
+      creature." needs "put <n> <counter> counters on <object>" as one. Both of those cost phrases
+      are also whole abilities elsewhere (`Exile` 313, `Put` 270), so whoever fixes the deed fixes
+      the cost on the same day -- check `rules/cost/imperative_cost.rs` to see how an imperative
+      becomes a cost before starting.
+    - **"for each <countable>"** is still the largest unaddressed construction, spanning `Dot`,
+      `For` (269) and `Comma`: "add {r} for each card in your hand.", "you gain 2 life for each
+      card in your hand.", "draw a card for each creature card in your graveyard.", "for each land
+      you control, create a treasure token." The counted phrases are measured: "for each artifact
+      you control" 69, "for each creature you control" 51, "for each opponent" 50, "for each
+      creature card in your graveyard" 35, "for each card in your hand" 28. `number::ForEachNumber`
+      already exists and `rules/power_toughness_modifiers.rs:306` already builds it for
+      "+2/+2 for each Aura" -- **read that rule's comment before writing anything**, because it
+      says in as many words why the adjunct must not be read at the `Number` level (the number
+      right before "for" is the toughness half, so a `Number`-level rule multiplies the toughness
+      alone and silently reads a different card). A `Number`-level rule would therefore give every
+      "+2/+2 for each X" card a second, *wrong* derivation that can win at random. The safe
+      version keys on the deed or on the player action, not on `Number`.
+    - **`Where` (542 abilities) is the second-biggest group and it is a design problem, not a
+      grammar gap.** Every example is "<statement>, where x is <value>". `number::XNumber` holds
+      its own `x_definition`, so the definition has to be built *at the X token's position* -- and
+      the text writes it at the end of the sentence, which an Earley parser cannot reach backwards
+      to. The existing answer is to fold the whole sentence into one long rule per construction:
+      `rules/continuous_effect_kind/object_gains_abilities_rules/object_get_x_x.rs` is four
+      hand-written rules of eight to ten elements each, covering "gets +X/+X, where …" and nothing
+      else. Doing the other twenty constructions that way does not scale. The structural fix is to
+      bind X once per *ability* rather than once per occurrence (the same X can occur twice -- "you
+      draw x cards and you lose x life, where x is your devotion to black"), which means a node
+      above the ability carrying the definition, and `XNumber.x_definition` becoming something
+      that can say "defined by the clause at the end". That is a P-entry, not a D-entry; nobody has
+      filed it. **File it before you spend a session on the group.**
+    - Still open from iteration 95 and still unstarted: "if this creature was kicked" (43
+      printings, needs P-005's wider object union or a permanent-subject arm), "becomes the color
+      **or colors** of your choice" (7), "is the chosen type **in addition to** its other types"
+      (8), and "whenever this creature attacks and isn't blocked" (42).
