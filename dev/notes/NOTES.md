@@ -5770,3 +5770,133 @@ What the reviewer said:
       printings, needs P-005's wider object union or a permanent-subject arm), "becomes the color
       **or colors** of your choice" (7), "is the chosen type **in addition to** its other types"
       (8), and "whenever this creature attacks and isn't blocked" (42).
+
+## Iteration 97
+- Chose: **the `Or` group's head, "<creature> can't attack or block"**, not the handover's
+  "<player> can't <action>". Why I switched: the handover's six head cards need **three** missing
+  layers, not two. I measured each layer on its own with a neutral card name -- "each player
+  gains life.", "each player draws cards.", "each player searches libraries.", "each player gets
+  counters." and "each player plays lands." **all fail in the affirmative**, at `Dot`, `Dot`,
+  `Library`, `Counter` and `Play`. So besides (1) the plural "players" reference and (2) the
+  "<player> can't <deed>" shape the handover names, every one of those cards also needs (3) an
+  amount-less or bare-plural form of its deed, which is a separate rule per deed. The whole
+  bundle is worth ~19 printings for "can't gain life", the largest of them. "can't attack or
+  block" is 95 printings in one construction with both halves already parsing, so it was the
+  better ratio by an order of magnitude. The `Player` analysis is still good and is restated
+  below for whoever takes it.
+- Fixed: **D-117, a "can't" clause is a node of its own, so a shared subject can forbid several
+  deeds at once.** "this creature can't attack or block." writes the subject and the modal once
+  and then enumerates the verbs; "this creature can't attack." and "enchanted creature can't
+  block." already parsed, so the enumeration was the only gap. The fix copies the shape the
+  *trigger* side already uses for the same English: `rules/deed/shared_subject.rs` reads
+  "whenever ~ blocks or becomes blocked" by giving the second alternative no subject of its own
+  (it names the anaphoric "previously mentionned" creature) and splicing the alternatives into
+  one `Deed::OneAmong`. New `rules/deed/active_shared_subject.rs` does that in the active voice
+  for bare "attack", "block" and "be blocked", and `one_among_deeds` is **made generic over the
+  deed form and reused** rather than copied -- the splicing never looked at the voice.
+  Two new `ParserNode` variants, **no tree change**: `DeedActiveFormSharedSubject` (the active
+  twin of the existing `DeedPassiveFormSharedSubject`) and `DeedCantHappen` (the clause itself).
+  Naming the clause is the whole point: the three "<active creature> can't <verb>" rules merge
+  into it, one rule wraps it into the `DeedCantHappenEffect` that used to be built inline, and
+  **one** rule reads "<forbidden deed> or <shared subject deed>" over every verb instead of one
+  rule per pair of verbs.
+- Tried, didn't work: nothing was reverted.
+- Learned about the codebase:
+  - **An "or" rule must never be keyed on a general node whose reduction then has to reject
+    most of it.** The obvious shape here was `[ContinuousEffectKind, Or, ...]`, which matches
+    every continuous effect and would have to return `Err` for the ones that are not a forbidden
+    deed -- and a reduction that returns `Err` fails the **whole card**. Introducing
+    `DeedCantHappen` puts the restriction in the rule's *id*, where it costs nothing and cannot
+    fail. The same trap applies to the `And` group (251 abilities) and to "for each", so it is
+    worth remembering.
+  - **`rules/deed/shared_subject.rs` is the model for every "subject written once, verbs
+    enumerated" wording**, in either voice, and `Deed::OneAmong` is the node. It was written for
+    trigger conditions but nothing in it was voice-specific except the type signature.
+  - `cargo fmt --check` is **not** clean on this repo before you touch it (`node.rs`,
+    `rules/deed.rs`, `rules/deed/blocks.rs`, `rules/deed/add_mana.rs`,
+    `modify_rules_effects.rs`, and read-only `boseiju_bin/bin/debug_many.rs` all differ). Do not
+    run `cargo fmt`: it would rewrite files you did not touch. Check your own new files are
+    absent from `cargo fmt --check -p boseiju_parser` output instead.
+  - `check.sh`'s registration line now says **30** unregistered rule modules (4554 lines), not
+    the 28 AGENT.md quotes. The AGENT.md figure is stale, not a regression -- the check itself
+    still passes, and `rule_registration.sh --list` is not in the allow-list, so the only way to
+    audit the list by name is by hand.
+- Corpus, against the baseline this session started from: **10280 -> 10315 cards (+35), 29467 ->
+  29514 abilities (+47), frontier 1764404 -> 1767441 (+3037)**. Both feature configurations
+  build; rule registration ok. Pacifism, Vigean Hydropon, Qal Sisma Behemoth and every
+  "enchanted creature can't attack or block." aura now parse whole.
+- Next iteration should: **take "deals <n> damage to target player or planeswalker", which is
+  179 printings in one wording and the biggest measured construction left that is not blocked on
+  a proposal.** It needs one additive tree node; the design is worked out below so you do not
+  have to re-measure it.
+  - The measurement: `rg -o "to target [a-z]+ or [a-z]+"` over the corpus gives
+    "to target player or planeswalker" **137**, "to target creature or planeswalker" 123,
+    "to target attacking or blocking" 63, "to target opponent or planeswalker" **42**,
+    "to target creature or player" 3, "to target permanent or player" 1, "to target player or
+    battle" 1, "to target opponent or battle" 1. **"target creature or planeswalker" already
+    parses end to end** -- so does "to any target" -- and the *only* difference in the 179 that
+    fail is that one alternative is a player.
+  - Why they fail. `rules/object_kind/damage_receiver_kind.rs` already has the one among
+    (`[DamageReceiverKind, Or, DamageReceiverKind]`) and its comment states the design in as many
+    words: "the alternatives sit below the quantifier, because 'target creature or planeswalker'
+    picks one target among two kinds, not one target per kind". `SpecifiedCreature` and
+    `SpecifiedPlaneswalker` are kinds that carry **no count**, which is what lets one "target"
+    govern both. The player alternative has nothing to be: the only player variant,
+    `DamageReceiverKind::Player`, holds a whole `ActivePlayerReference`, which carries its own
+    count -- so a bare "player" under a shared "target" has no node, and
+    `DamageReceiverKind::Player` looks to be unreachable in practice (it would need "target
+    target player").
+  - The fix, which is **additive and therefore a D-entry, not a P-entry**: a new node
+    `player::PlayerKind<Q> { specifiers: Option<Specifiers<PlayerSpecifier<Q>>>, span }` -- it is
+    `player::SpecifiedPlayer` minus the `count` -- plus `NodeKind::PlayerKind` and a
+    `DamageReceiverKind::PlayerKind(ActivePlayerKind)` variant, both appended last so no exported
+    id moves. Then two rules in a new `rules/player_kind.rs` (bare "player" -> no specifiers,
+    bare "opponent" -> the `OpponentSpecifier` the existing player rules already build) and one
+    `[PlayerKind] => DamageReceiverKind` in `damage_receiver_kind.rs`.
+    **It has to be hand-written, not `#[derive(Node)]`**: the derive's struct path emits
+    `children.push(&self.field as &dyn Node)` for every field, and `Option<Specifiers<...>>` is
+    not a `Node` -- it needs the `none_node()` arm that `SpecifiedPlayer::children` already
+    writes. Copy `boseiju_tree/src/ability_tree/player/specified_player.rs`, which also shows the
+    manual `Idris` impl a generic node needs. Say that reason in the D-entry; "the derive cannot
+    express an optional child" is the justification for not using it.
+    Expect a second derivation of "target player" (quantifier + bare kind, next to the existing
+    `[PlayerActive] => DamageReceiver` rule at `rules/object/damage_receiver.rs:49`). Both
+    reductions are total, so that is ambiguity, not a regression.
+    **Do not distribute the quantifier instead** (`DamageReceiver::OneAmong([target player,
+    target planeswalker])`): it needs no new node and it would parse, but it contradicts the
+    design the one among rule's own comment states, and extracting the count back out of a
+    `PlayerReference` would mean a reduction that returns `Err` on every variant but
+    `SpecifiedPlayer` -- which fails the whole card.
+  - Other measured threads, in rough order of ratio:
+    - **"tap or untap target creature"** (51 printings) and **"one or two target creatures"**
+      (44) are the other two `Or` heads. The first is a disjunction of *imperatives* sharing one
+      object; the second is a numeric range as a quantifier. Both are the same "write the shared
+      part once" shape D-117 just solved for deeds, so `rules/deed/shared_subject.rs` and
+      D-117's own entry are the models.
+    - What D-117 does **not** reach, all still open and all in the same sentences: "can't attack
+      or block **alone**." (8, dies on `Alone`), the "**unless** ..." tails (~30, dies on
+      `Unless` -- though "unless you pay {2}." already works, so this is per-condition), and
+      "can't attack or block**, and** its activated abilities can't be activated." (31). That
+      last one needs *two* things: a conjunction of continuous effects (the `And` group, 251
+      abilities) **and** "<object>'s activated abilities can't be activated", which fails on its
+      own at `ActivatedAbility`.
+    - The handover's `Player` target (245 abilities), restated with what I measured: it is three
+      layers, not two. (1) "players" lexes as `PlayerSpecifier::Player` -- the same token as the
+      singular, the lexer gives no plural marker -- and has no rule, so the parse stops at char
+      0; the fix is the implicit-"all" rule that `rules/object/creature/count_specified.rs`
+      already writes for article-less plurals ("<specified creature>" with
+      `ActiveQuantifier::All` on `creature.span().empty_at_start()`), copied for the player
+      token. (2) "<player> can't <deed>" has no rule at any level -- "each player can't gain
+      life.", "your opponents can't gain life." and "target player can't gain life." all die at
+      `Cant` -- and after D-117 the place to put it is `DeedCantHappen`, which already exists and
+      already has the "or" form. (3) the amount-less deeds above. Do (1) first: it is ten lines
+      and it is what the rest of the group's wordings ("players skip their upkeep steps.",
+      "players play with their hands revealed.", "players can cast spells only during their own
+      turns.") are also waiting on.
+    - Still open and still unstarted: `Have` (606) is **blocked on P-005**, filed and unanswered;
+      `Where` (542) is a design problem and **nobody has filed the P-entry iteration 96 asked
+      for**; "for each <countable>" spans `Dot`/`For`/`Comma` and must be keyed on the deed or
+      the player action, never on `Number` (read `rules/power_toughness_modifiers.rs:306`'s
+      comment first); "escape—{1}{r}, exile two other cards from your graveyard." (32 printings)
+      needs `Escape` in `COST_KEYWORD_ABILITIES` plus "exile <n> other cards from <zone>" as an
+      imperative cost.
