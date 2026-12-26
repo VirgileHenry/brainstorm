@@ -34,6 +34,7 @@ const NUMERIC_KEYWORD_ABILITIES: &[mtg_data::KeywordAbility] = &[
     mtg_data::KeywordAbility::Frenzy,
     mtg_data::KeywordAbility::Graft,
     mtg_data::KeywordAbility::Hideaway,
+    mtg_data::KeywordAbility::Mobilize,
     mtg_data::KeywordAbility::Modular,
     mtg_data::KeywordAbility::Poisonous,
     mtg_data::KeywordAbility::Saddle,
