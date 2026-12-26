@@ -63,6 +63,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 ),
                                 to: to_zone.clone(),
                                 controller: None,
+                                state: None,
                                 #[cfg(feature = "spanned_tree")]
                                 span: put_span.merge(&to_zone.span()),
                             },
@@ -96,6 +97,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 from: from_zone.clone(),
                                 to: to_zone.clone(),
                                 controller: None,
+                                state: None,
                                 #[cfg(feature = "spanned_tree")]
                                 span: put_span.merge(&to_zone.span()),
                             },
@@ -103,6 +105,60 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     }
                 },
             ]
+        })
+        .collect::<Vec<_>>();
+
+    /* "<active move card deed> <status word>" says what status the object has once it has moved:
+     * "put it onto the battlefield tapped.", "return it to the battlefield tapped."
+     *
+     * Written over the finished deed, for the reason the "under <player>'s control" clause below
+     * is: the status word follows the whole move however the move was spelled, so one rule per
+     * word covers every spelling of it, and `..deed.clone()` keeps the rest. The deed the text
+     * wrote without the word has `state: None`, so this rule fills it in.
+     *
+     * One rule per status word, because the id a rule is keyed on is the id of the *value* in the
+     * token; the reduction is shared and reads the word back out of whichever token matched. */
+    let move_states = [
+        intermediate::CardState::Tapped {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::CardState::Untapped {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+    ];
+    let state_rules = move_states
+        .into_iter()
+        .map(|card_state| ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::DeedMoveCardActive {
+                    deed: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::CardState(card_state)).id(),
+            ]),
+            merged: ParserNode::DeedMoveCardActive {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::DeedMoveCardActive { deed },
+                    ParserNode::LexerToken(Token::CardState(card_state)),
+                ] => Ok(ParserNode::DeedMoveCardActive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        state: Some(Box::new(moved_card_state(card_state).ok_or(
+                            "Provided tokens do not match rule definition",
+                        )?)),
+                        #[cfg(feature = "spanned_tree")]
+                        span: deed.span().merge(&card_state.span()),
+                        ..deed.clone()
+                    },
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
         })
         .collect::<Vec<_>>();
 
@@ -153,6 +209,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         ),
                         to: to_zone.clone(),
                         controller: None,
+                        state: None,
                         #[cfg(feature = "spanned_tree")]
                         span: to_zone.span().merge(return_span),
                     },
@@ -213,6 +270,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         from: from_zone.clone(),
                         to: to_zone.clone(),
                         controller: None,
+                        state: None,
                         #[cfg(feature = "spanned_tree")]
                         span: to_zone.span().merge(return_span),
                     },
@@ -259,6 +317,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             span: *exile_span,
                         }),
                         controller: None,
+                        state: None,
                         #[cfg(feature = "spanned_tree")]
                         span: permanent.span().merge(exile_span),
                     },
@@ -345,4 +404,31 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     ]
     .into_iter()
     .chain(put_rules)
+    .chain(state_rules)
+}
+
+/// The status a moved object can be written as having, paired with the permanent state node it
+/// builds. Only the two a permanent's status can be [CR 110.5] -- the other 45 `CardState`
+/// variants are not statuses and are never written after a move.
+fn moved_card_state(card_state: &intermediate::CardState) -> Option<boseiju_tree::ability_tree::state::PermanentState> {
+    use boseiju_tree::ability_tree::state;
+    match card_state {
+        intermediate::CardState::Tapped {
+            #[cfg(feature = "spanned_tree")]
+            span,
+            ..
+        } => Some(state::PermanentState::Tapped(state::PermanentTappedState {
+            #[cfg(feature = "spanned_tree")]
+            span: *span,
+        })),
+        intermediate::CardState::Untapped {
+            #[cfg(feature = "spanned_tree")]
+            span,
+            ..
+        } => Some(state::PermanentState::Untapped(state::PermanentUntappedState {
+            #[cfg(feature = "spanned_tree")]
+            span: *span,
+        })),
+        _ => None,
+    }
 }

@@ -3746,3 +3746,37 @@ still has to be named.
   target creature." and D-080's "destroy target tapped creature." are unchanged. Corpus for this
   fix alone: 8177 -> 8345 cards (+168), 26299 -> 26521 abilities (+222), frontier +13381.
 - Iteration: 81
+
+## D-082 · A status word after a move says what status the moved object has
+- Why: the other half of D-080's word. "put it onto the battlefield **tapped**" is written 412
+  times and is the last missing piece of "search your library for a basic land card, put it onto
+  the battlefield tapped, then shuffle." -- the single sentence the corpus writes most, which
+  D-077, D-079, iteration 80's shuffle deed and this entry between them now parse end to end.
+- This is **not** D-080's specifier. Before the noun the word restricts which objects the sentence
+  is about ("destroy target tapped creature" only hits creatures already tapped); after the move it
+  says what the object's status becomes. Same word, opposite direction, so it is a participant of
+  the move, not of the object -- which is the shape `MoveCard::controller` already has from D-076.
+  So: a new `state: Option<Box<PermanentState>>` child on `MoveCard` (additive, 5 children of 12),
+  and one rule per status word over the *finished deed*, `<active move card deed> <status word>` ->
+  the same deed with `state` filled in. Written over the finished deed for D-076's reason: every
+  spelling of the move -- "put <card> onto <zone>", "return <permanent> to <zone>", "put <card>
+  from <zone> into <zone>", "exile <permanent>" -- takes the clause for free, and `..deed.clone()`
+  keeps the rest.
+- `None` means "the text did not say", not "untapped". A permanent entering the battlefield is
+  untapped by default [CR 110.5a], so the default and the explicit word mean the same thing on the
+  battlefield -- but they do not on a move to another zone, where a card has no status at all, and
+  reading `None` as a statement about status would make every "return it to its owner's hand." say
+  something the text does not.
+- Boxed for D-080's reason: `PermanentState::Targeted` holds a spell reference, which can reach
+  back to a deed through the object it targets.
+- Generated over tapped and untapped, the two a permanent's status can be, not over every
+  `CardState`. "tapped and attacking" is the same slot and is still unparsed: it needs a conjoined
+  state, and `PermanentState` has no and-list.
+- Evidence: "put it onto the battlefield tapped.", "return it to the battlefield tapped.", "put
+  target creature card from your graveyard onto the battlefield tapped." and "search your library
+  for a basic land card, put it onto the battlefield tapped, then shuffle." all parse end to end
+  and none did before; "put it onto the battlefield.", "put it onto the battlefield under your
+  control.", "return it to its owner's hand." and "search your library for a land card, put it onto
+  the battlefield, then shuffle." are unchanged. Corpus for this fix alone: 8345 -> 8414 cards
+  (+69), 26521 -> 26613 abilities (+92), frontier +3072.
+- Iteration: 81

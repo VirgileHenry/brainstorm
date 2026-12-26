@@ -22,6 +22,17 @@ where
     /// than a fourth required participant. `None` is "the text did not say", not "nobody": a
     /// card returned to a hand or a library has no controller to name.
     pub controller: Option<crate::ability_tree::player::ActivePlayerReference>,
+    /// What status the object has once it has moved: "put it onto the battlefield **tapped**".
+    ///
+    /// Only a permanent has a status [CR 110.5], so like `controller` this is only ever written on
+    /// a move onto the battlefield, and even there usually left out -- hence an option rather than
+    /// a fifth required participant. `None` is "the text did not say", which for a move onto the
+    /// battlefield means untapped by default; it is not the same statement as an explicit
+    /// "untapped".
+    ///
+    /// Boxed because `PermanentState::Targeted` holds a spell reference, which can reach back to a
+    /// deed through the object it targets.
+    pub state: Option<Box<crate::ability_tree::state::PermanentState>>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -41,6 +52,13 @@ where
         children.push(&self.to as &dyn Node);
         match self.controller.as_ref() {
             Some(controller) => children.push(controller as &dyn Node),
+            None => {
+                let none_node = crate::dummy_terminal::TreeNodeDummyTerminal::none_node();
+                children.push(none_node as &dyn Node);
+            }
+        }
+        match self.state.as_ref() {
+            Some(state) => children.push(state.as_ref() as &dyn Node),
             None => {
                 let none_node = crate::dummy_terminal::TreeNodeDummyTerminal::none_node();
                 children.push(none_node as &dyn Node);
@@ -67,7 +85,7 @@ where
         out.push_final_branch()?;
         self.to.display(out)?;
         out.pop_branch();
-        out.next_final_branch()?;
+        out.next_inter_branch()?;
         match self.controller.as_ref() {
             Some(controller) => {
                 write!(out, "under the control of:")?;
@@ -76,6 +94,16 @@ where
                 out.pop_branch();
             }
             None => write!(out, "under the control of: none")?,
+        }
+        out.next_final_branch()?;
+        match self.state.as_ref() {
+            Some(state) => {
+                write!(out, "with status:")?;
+                out.push_final_branch()?;
+                state.display(out)?;
+                out.pop_branch();
+            }
+            None => write!(out, "with status: none")?,
         }
         out.pop_branch();
         Ok(())
@@ -107,6 +135,7 @@ where
             from: Default::default(),
             to: Default::default(),
             controller: None,
+            state: None,
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }
