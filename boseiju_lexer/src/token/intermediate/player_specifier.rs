@@ -108,12 +108,16 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for PlayerSpecifier {
                 span: span.into(),
             }),
 
-            /* Object related players */
-            "controller" | "controllers" | "controllers'" => Ok(Self::Controller {
+            /* Object related players. The plural possessive is deliberately not spelled here:
+             * "owners'" is the noun plus the possessive marker the grammar already has a token
+             * for, so it lexes as `Owner` followed by `ApostropheS`, exactly the way
+             * "opponents'" and "players'" always have. Fusing it would hide the marker from
+             * every rule that reads a possessive. */
+            "controller" | "controllers" => Ok(Self::Controller {
                 #[cfg(feature = "spanned_tree")]
                 span: span.into(),
             }),
-            "owner" | "owners" | "owners'" => Ok(Self::Owner {
+            "owner" | "owners" => Ok(Self::Owner {
                 #[cfg(feature = "spanned_tree")]
                 span: span.into(),
             }),

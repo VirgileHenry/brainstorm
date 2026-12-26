@@ -1,4 +1,5 @@
 use super::ParserNode;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::player;
@@ -387,6 +388,63 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: super::ParserRuleDeclarationLocation::here(),
+        },
+        /* "their controller" is the plural counterpart of "its controller": the controller of
+         * objects the surrounding text already picked out, as in "creatures can't attack you
+         * unless their controller pays {1}". Only an object has a controller, so "their" here
+         * can never be the player anaphor the zone rules read it as. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPossessive(intermediate::EnglishPossessive::Their {
+                    #[cfg(feature = "spanned_tree")]
+                    span: their_span,
+                })),
+                ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::Controller {
+                    #[cfg(feature = "spanned_tree")]
+                    span: controller_span,
+                })),
+            ] => ParserNode::PlayerActive { player } => {
+                Ok(ParserNode::PlayerActive {
+                    player: player::PlayerReference::ObjectController(player::ObjectController {
+                        object: Box::new(boseiju_tree::ability_tree::object::Permanent::PreviouslyMentionned(
+                            boseiju_tree::ability_tree::object::PreviouslyMentionned {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *their_span,
+                            },
+                        )),
+                        #[cfg(feature = "spanned_tree")]
+                        span: their_span.merge(controller_span),
+                    }),
+                })
+            }
+        },
+        /* "their owner" is the plural counterpart of "its owner", as in "return them to their
+         * owners' hands". Unlike "its owner" the lexer does not fuse the phrase, so the
+         * possessive pronoun is matched separately here. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPossessive(intermediate::EnglishPossessive::Their {
+                    #[cfg(feature = "spanned_tree")]
+                    span: their_span,
+                })),
+                ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::Owner {
+                    #[cfg(feature = "spanned_tree")]
+                    span: owner_span,
+                })),
+            ] => ParserNode::PlayerActive { player } => {
+                Ok(ParserNode::PlayerActive {
+                    player: player::PlayerReference::ObjectOwner(player::ObjectOwner {
+                        object: Box::new(boseiju_tree::ability_tree::object::Card::PreviouslyMentionned(
+                            boseiju_tree::ability_tree::object::PreviouslyMentionned {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *their_span,
+                            },
+                        )),
+                        #[cfg(feature = "spanned_tree")]
+                        span: their_span.merge(owner_span),
+                    }),
+                })
+            }
         },
         /* "Defending player" as an active specified player */
         super::ParserRule {
