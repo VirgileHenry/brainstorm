@@ -6,6 +6,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_tree::ability_tree::continuous_effect;
 use idris::Idris;
 
@@ -82,6 +83,14 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<card gains abilities effect>" is a continuous effect kind */
+        rule! {
+            [ParserNode::CardGainsAbilitiesEffect { effect }] => ParserNode::ContinuousEffectKind { kind } => {
+                Ok(ParserNode::ContinuousEffectKind {
+                    kind: continuous_effect::ContinuousEffectKind::CardGainsAbilities(effect.clone()),
+                })
+            }
         },
         /* "<prevent damage effect>" is a continuous effect kind */
         ParserRule {

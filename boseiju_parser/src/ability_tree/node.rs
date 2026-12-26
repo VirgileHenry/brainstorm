@@ -12,6 +12,7 @@ use boseiju_tree::ability_tree::ability::statik::cost_modification_effect::CostM
 use boseiju_tree::ability_tree::ability::triggered::TriggerCondition;
 use boseiju_tree::ability_tree::ability::{Ability, KeywordAbility, WrittenAbility};
 use boseiju_tree::ability_tree::action::CreatureAction;
+use boseiju_tree::ability_tree::card_mods::CardGainsAbilitiesEffect;
 use boseiju_tree::ability_tree::characteristic::Characteristic;
 use boseiju_tree::ability_tree::colors::Colors;
 use boseiju_tree::ability_tree::conditional::Condition;
@@ -70,6 +71,7 @@ pub enum ParserNode {
     ArtifactSpecifiers { specifiers: Specifiers<ArtifactSpecifier> },
     AtomicCost { cost: AtomicCost },
     CardActive { card: ActiveCard },
+    CardGainsAbilitiesEffect { effect: CardGainsAbilitiesEffect },
     CardKind { card: CardKind },
     CardPassive { card: PassiveCard },
     CardSpecifier { specifier: CardSpecifier },

@@ -92,6 +92,7 @@ pub enum ContinuousEffectKind {
     PlayerGainsAbilities(crate::ability_tree::player_mods::PlayerGainsAbilitiesEffect),
     PreventDamage(prevent_damage::PreventDamageEffect),
     GainControl(gain_control::GainControlEffect),
+    CardGainsAbilities(crate::ability_tree::card_mods::CardGainsAbilitiesEffect),
 }
 
 impl Default for ContinuousEffectKind {

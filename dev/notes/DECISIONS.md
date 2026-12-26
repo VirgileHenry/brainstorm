@@ -5430,3 +5430,46 @@ still has to be named.
   Waterveil) and "impending 4—{1}{u}{u}" (Overlord of the Floodpits) all parse and none did
   before. Corpus numbers in the iteration-102 NOTES entry.
 - Iteration: 102
+
+## D-129 · a card in a zone gaining an ability is its own continuous effect, `CardGainsAbilitiesEffect`
+
+- Why: "each creature card in your graveyard has unearth {2}{b}." (Sedris, the Traitor King),
+  "land cards in your graveyard have dredge 2." (The Necrobloom) and "each land card in your hand
+  has cycling {r}." (Tectonic Reformation) had no node to land in. The subject parses on its own
+  already -- `rules/object/card.rs` reduces every one of them to a `ParserNode::CardActive` -- and
+  the verb is the same "has/have/gains" `rules/object_mods/creature_has_ab.rs` has always parsed.
+  What stopped them is that those rules build an `ObjectModsEffect`, whose `object` field is an
+  `object::ActivePermanent`, and a card in a graveyard, a hand or a library is not a permanent.
+- P-005 asked to *widen* that field to a union of permanent, card and spell. That is structural
+  and needs the user, it has been open and unanswered since iteration 94, and four iterations in
+  a row deferred the whole `Have` group on it. It is also not necessary: the same wall was hit
+  three times before (D-062, D-066, D-067) and the answer every time was a **sibling node**, which
+  is additive and is the worker's to make. This is the fourth instance of that answer and the
+  second one in the same family as D-067, so it is now the house pattern rather than a judgement
+  call: an existing node's field is never widened to admit a new subject; the new subject gets its
+  own node next to it.
+- What, all additive: `ability_tree::card_mods::CardGainsAbilitiesEffect { card: ActiveCard,
+  abilities: AbilityTree }`, a `NodeKind::CardGainsAbilitiesEffect` appended last, a
+  `ContinuousEffectKind::CardGainsAbilities` variant appended last, a
+  `ParserNode::CardGainsAbilitiesEffect`, `rules/card_mods.rs` (three rules, one per verb)
+  registered in `rules.rs`'s `mod` list and its `rules()` vec, and the one-element lift to
+  `ContinuousEffectKind` in `rules/continuous_effect_kind.rs`. Nothing existing changed type.
+- The node holds only the gained abilities, not a `HeapArrayVec<ObjectMod>`, for the reason D-067
+  gives for the player one: the other modifications an object can take -- power and toughness,
+  colors, types -- are characteristic changes over a permanent on the battlefield [CR 613.1,
+  layers 4 to 7], and a card in a graveyard has none of them to change. Reusing `ObjectMod` would
+  have let the tree say "cards in your graveyard get +1/+1".
+- **Known ambiguity, deliberately accepted.** `rules/object/card.rs` lifts every `PermanentActive`
+  to a `CardActive`, so "creatures you control have flying." now has two derivations: the
+  `ObjectModsEffect` it has always had, and a `CardGainsAbilitiesEffect` over the lifted subject.
+  Both are valid readings of the sentence -- a permanent is represented by a card -- so neither
+  reduction can fail, and AGENT.md's rule applies: an overlapping rule is not a regression, only a
+  reduction that can return `Err` is. The alternative was to key the rule on a "card in a zone"
+  node that does not exist, which would have meant inventing a second card subject to say what the
+  zone specifier already says. If the ambiguity ever needs settling, the place to settle it is the
+  lift in `object/card.rs`, not here.
+- Evidence: Sedris, the Traitor King, The Necrobloom, Tectonic Reformation, Molecule Man,
+  Rhet-Tomb Mystic and Deeproot Historian all parse end to end and none did before; "creatures you
+  control have flying." and "you have shroud." still parse. Corpus: 10874 -> 10884 cards,
+  30350 -> 30363 abilities, frontier 1828473 -> 1829340.
+- Iteration: 103

@@ -351,6 +351,9 @@ pub enum NodeKind {
     /* A created token described only by the permanent it copies: "create a token that's a
      * copy of target creature". */
     CopiedPermanentToken,
+    /* Granting an ability to an object that is not a permanent: a card in a zone, the
+     * card-subject sibling of `ObjectModsEffect`. */
+    CardGainsAbilitiesEffect,
 }
 
 #[derive(idris_derive::Idris)]
