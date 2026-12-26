@@ -183,6 +183,51 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "those creatures" is the same anaphor "that creature" is, read both ways it is
+         * read, as in "tap up to two target creatures. those creatures don't untap during
+         * their controller's next untap step." A demonstrative names no count, so the plural
+         * says no more about how many than the singular does: the count belongs to the
+         * antecedent. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::Those {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::CardType(terminal::CardType {
+                    card_type: mtg_data::CardType::Creature,
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::CreatureActive { creature } => {
+                Ok(ParserNode::CreatureActive {
+                    creature: object::Creature::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::Those {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::CardType(terminal::CardType {
+                    card_type: mtg_data::CardType::Creature,
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::CreaturePassive { creature } => {
+                Ok(ParserNode::CreaturePassive {
+                    creature: object::Creature::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                })
+            }
+        },
     ]
     .into_iter()
 }

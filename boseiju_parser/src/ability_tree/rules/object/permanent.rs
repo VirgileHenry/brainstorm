@@ -21,6 +21,53 @@ fn that_token_id() -> usize {
     .id()
 }
 
+/// "those permanents" is the same anaphor "that permanent" is, read both ways the "that"
+/// rules below are read. A demonstrative names no count, so the plural says no more about how
+/// many than the singular does: the count belongs to the antecedent, which the sentence that
+/// introduced it already carries.
+fn those_anaphor_rules() -> [ParserRule; 2] {
+    [
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::Those {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Permanent {
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::PermanentActive { permanent } => {
+                Ok(ParserNode::PermanentActive {
+                    permanent: object::Permanent::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::Those {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Permanent {
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::PermanentPassive { permanent } => {
+                Ok(ParserNode::PermanentPassive {
+                    permanent: object::Permanent::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                })
+            }
+        },
+    ]
+}
+
 /// The bare noun "permanent", which the lexer gives as a game term rather than a card type.
 fn permanent_token_id() -> usize {
     ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Permanent {
@@ -649,6 +696,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
+    .chain(those_anaphor_rules())
 }
 
 /// Builds the "one among" reference of "<permanent> or <permanent>".

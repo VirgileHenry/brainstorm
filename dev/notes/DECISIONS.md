@@ -3862,3 +3862,26 @@ still has to be named.
   owner's hand." are unchanged. Corpus for this fix alone: 8477 -> 8518 cards (+41), 26698 ->
   26752 abilities (+54), frontier +1600.
 - Iteration: 82
+
+## D-086 · "those <noun>" is the same anaphor as "that <noun>"
+- Why: `EnglishDemonstrative::Those` had no rule anywhere, while "that permanent", "that land"
+  and "that creature" all had one. "those cards" is written 382 times, "those creatures" 212,
+  "those tokens" 68, "those permanents" 32, "those spells" 30 -- the whole `Those` group, whose
+  head is "tap up to two target creatures. those creatures don't untap during their controller's
+  next untap step."
+- A demonstrative names no count, exactly as the "that" rules' own comments already say about the
+  singular, so the plural says no more about how many than the singular does: the count belongs
+  to the antecedent, which the sentence that introduced it already carries. So "those" reduces to
+  the same `PreviouslyMentionned` node, read both ways the "that" rules are read (active, for a
+  clause acting on the objects, and passive, for one only describing them). This is D-084's
+  argument about "them" applied to the demonstrative.
+- Done for **permanent, land and creature** only. The pattern is mechanical and the remaining
+  families -- `object/artifact.rs`, `object/spell.rs` ("those spells") and `object/card.rs`
+  ("those cards", 382 occurrences and the largest of the lot) -- want the same two rules each.
+  `card.rs` is the odd one: it has **no "that card" rule either**, only "this card", so "exile
+  that card." fails on the noun too and that family needs the singular and the plural together.
+- Evidence: "destroy those permanents.", "destroy those lands." and "destroy those creatures."
+  all parse end to end and none did before; "destroy that permanent.", "destroy that land." and
+  "destroy that creature." are unchanged. Corpus for this fix alone: 8518 -> 8525 cards (+7),
+  26752 -> 26764 abilities (+12), frontier +877.
+- Iteration: 82
