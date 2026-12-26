@@ -102,6 +102,50 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     })
                 }
             },
+            /* "a graveyard", "a library": the zone is named but not whose it is, which is a
+             * reference to any one of them [CR 400.2]. */
+            rule! {
+                [
+                    ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::A {
+                        #[cfg(feature = "spanned_tree")]
+                        span: article_span,
+                    })),
+                    ParserNode::LexerToken(Token::OwnableZone(zone))
+                        = ParserNode::LexerToken(Token::OwnableZone(zone)),
+                ] => ParserNode::ZoneReference { zone } => {
+                    Ok(ParserNode::ZoneReference {
+                        zone: boseiju_tree::ability_tree::zone::ZoneReference::AnyOwnerZone(
+                            boseiju_tree::ability_tree::zone::AnyOwnerZone {
+                                zone: zone.clone(),
+                                #[cfg(feature = "spanned_tree")]
+                                span: article_span.merge(&zone.span()),
+                            },
+                        ),
+                    })
+                }
+            },
+            /* "any graveyard" is the same reference written with the determiner instead of the
+             * article: "exile target card from any graveyard". */
+            rule! {
+                [
+                    ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Any {
+                        #[cfg(feature = "spanned_tree")]
+                        span: determiner_span,
+                    })),
+                    ParserNode::LexerToken(Token::OwnableZone(zone))
+                        = ParserNode::LexerToken(Token::OwnableZone(zone)),
+                ] => ParserNode::ZoneReference { zone } => {
+                    Ok(ParserNode::ZoneReference {
+                        zone: boseiju_tree::ability_tree::zone::ZoneReference::AnyOwnerZone(
+                            boseiju_tree::ability_tree::zone::AnyOwnerZone {
+                                zone: zone.clone(),
+                                #[cfg(feature = "spanned_tree")]
+                                span: determiner_span.merge(&zone.span()),
+                            },
+                        ),
+                    })
+                }
+            },
             /* Otherwise, any player specifier is valid: "enchanted creature's controller graveyard" is valid */
             rule! {
                 [

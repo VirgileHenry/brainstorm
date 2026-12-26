@@ -3981,3 +3981,37 @@ still has to be named.
   and none did before. Corpus for this fix alone: 8652 -> 8706 cards (+54), 26933 -> 27006
   abilities (+73), frontier +3359.
 - Iteration: 84
+
+## D-090 · "a graveyard" is a zone reference whose owner the text does not name
+- Why: `ZoneReference` had four variants -- `TheBattlefield`, `Exile`, `Anywhere` and
+  `OwnedZone { zone, owner }` -- and the only rules that built an `OwnedZone` all required a
+  possessive: "your graveyard", "their hand", "<player>'s library". A graveyard written without
+  whose it is had no rule, so "exile target card from **a graveyard**." stopped on the zone noun
+  while the same sentence with "your graveyard" parsed end to end. The `Graveyard` error group is
+  almost entirely this one wording: eight of the twelve shortest abilities in it are "exile
+  target card from a graveyard." with a different activation cost in front. Occurrences in the
+  corpus: "from a graveyard" 268, "into a graveyard" 265, "in a graveyard" 29.
+- Added node: `zone::AnyOwnerZone`, a struct holding the raw `terminal::OwnableZone` token and
+  nothing else, plus `NodeKind::ZoneReferenceAnyOwnerZone`. It is not an `OwnedZone` with the
+  owner left out: "a graveyard" picks one graveyard out of all of them and leaves the choice to
+  the rules [CR 400.2], which is a different statement from "that player's graveyard", and
+  making `OwnedZone::owner` an `Option` would be a structural change to a node other rules read.
+  It is not `Anywhere` either -- that one means "the text named no zone at all", as in the
+  implicit source of "put it onto the battlefield" -- because here the text does name the zone.
+- Added variant: `ZoneReference::AnyOwnerZone(AnyOwnerZone)`, **appended last** so that no
+  existing zone reference id moves, the way `PlayerReference::Them` was appended.
+- Two rules per ownable zone in `rules/zone.rs`, generated over the same three-zone list the
+  possessive rules use: "a <zone>" and "any <zone>". Nothing else was needed -- every deed that
+  already takes a `ZoneReference` takes this one too, so "exile target card from a graveyard.",
+  "return target creature card from a graveyard to your hand." and "put target creature card from
+  a graveyard onto the battlefield." all fell out of the same two rules.
+- Deliberately not the bare plural. The lexer folds "graveyards" onto the singular
+  `OwnableZone::Graveyard` token, so "from graveyards" and "from all graveyards" (28 and 18
+  occurrences) would need a bare-noun rule, and a bare `<zone>` -> `ZoneReference` rule would
+  also match the noun inside every possessive phrase. That is a quantified zone reference, which
+  is a wider question than this fix: all graveyards at once is not the same reference as one of
+  them.
+- Evidence: the six wordings above plus "exile target card from any graveyard." all parse end to
+  end and none did before. Corpus for this fix alone: 8712 -> 8754 cards (+42), 27032 -> 27107
+  abilities (+75), frontier +4834.
+- Iteration: 84

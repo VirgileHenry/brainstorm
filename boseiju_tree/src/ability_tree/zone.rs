@@ -1,8 +1,10 @@
+mod any_owner_zone;
 mod anywhere;
 mod exile;
 mod owned_zone;
 mod the_battlefield;
 
+pub use any_owner_zone::AnyOwnerZone;
 pub use anywhere::Anywhere;
 pub use exile::Exile;
 pub use owned_zone::OwnedZone;
@@ -24,6 +26,8 @@ pub enum ZoneReference {
     Exile(Exile),
     OwnedZone(OwnedZone),
     TheBattlefield(TheBattlefield),
+    /* appended last so that no existing zone reference id moves */
+    AnyOwnerZone(AnyOwnerZone),
 }
 
 impl ZoneReference {
@@ -34,6 +38,7 @@ impl ZoneReference {
             Self::Exile(owned) => owned.display(out),
             Self::OwnedZone(owned) => owned.display(out),
             Self::TheBattlefield(owned) => owned.display(out),
+            Self::AnyOwnerZone(owned) => owned.display(out),
         }
     }
 }

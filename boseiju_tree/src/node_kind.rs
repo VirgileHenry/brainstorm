@@ -278,6 +278,7 @@ pub enum NodeKind {
     XFromGameState,
     You,
     ZoneReference,
+    ZoneReferenceAnyOwnerZone,
     ZoneReferenceAnywhere,
     ZoneReferenceExile,
     ZoneReferenceOwnedZone,
