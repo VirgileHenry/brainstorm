@@ -4015,3 +4015,41 @@ still has to be named.
   end and none did before. Corpus for this fix alone: 8712 -> 8754 cards (+42), 27032 -> 27107
   abilities (+75), frontier +4834.
 - Iteration: 84
+
+## D-091 · an additional cost to cast is a cost modification carrying a whole `Cost`
+- Why: `CostModification` had three variants -- `More`, `Less` and `Set` -- and all three hold a
+  `ManaCost`. So the only cost modification the tree could express was a change to the amount of
+  mana paid. "As an additional cost to cast this spell, discard a card." is a cost modification
+  too [CR 601.2b], but the cost it adds is not mana: it is "discard a card", "sacrifice a
+  creature", "pay X life", and the group was 320 abilities with one dominant wording -- 351 of
+  the 358 "as an additional cost to" occurrences in the corpus are the exact prefix "as an
+  additional cost to cast this spell,".
+- Added node: `CostModificationAdditionalCost`, a struct holding one child, a
+  `ability_tree::cost::Cost`, plus `NodeKind::CostModificationAdditionalCost` appended last in
+  the "appended last" block so that no existing node kind id moves. `Cost` is the right child and
+  not a new cost-like node: it already is "a list of `AtomicCost`" covering discard, sacrifice,
+  pay life, pay mana, tap, untap and remove counters, which is exactly the vocabulary additional
+  costs are written in, and every one of those wordings already reduces to a `Cost` because an
+  activated ability's cost is the same phrase ("sacrifice a creature: draw two cards." parses, and
+  so does "sacrifice a creature" after the comma).
+- Added variant: `CostModification::AdditionalCost(CostModificationAdditionalCost)`, appended
+  last after `Set`.
+- Not a new `ContinuousEffectKind` and not a new static-ability shape: the enclosing
+  `CostModificationEffect { applies_to: PassiveSpell, modification }` already says "this
+  modification applies to that spell", and "this spell" is a `SpellPassive` the rules already
+  build (which is why "this spell costs {1} less to cast." parses). So the one new rule produces
+  a `CostModificationEffect` and everything above it -- continuous effect, static ability, the
+  closing dot -- was already there.
+- One rule, in `rules/cost_modifications.rs`, written with `rule!`:
+  `"as" "an" "additional" <cost property> "to" "cast" <spell passive> "," <cost>`. Keeping it as
+  one rule rather than a bare `<cost>` -> `CostModification::AdditionalCost` lift is deliberate:
+  a one-element lift would make every cost anywhere in any ability a candidate cost modification.
+- Because the spell is a `SpellPassive` and not a hardcoded "this spell", the seven
+  "as an additional cost to cast <kind> spells, ..." printings (Aether Flash-style enchantments)
+  go through the same rule.
+- Evidence: "as an additional cost to cast this spell, discard a card. / sacrifice a creature. /
+  pay x life. / discard x cards. / sacrifice an artifact. / sacrifice a land." and
+  "as an additional cost to cast creature spells, discard a card." all parse end to end and none
+  did before. Corpus for this fix alone: 8754 -> 8831 cards (+77), 27107 -> 27244 abilities
+  (+137), frontier +20453.
+- Iteration: 85

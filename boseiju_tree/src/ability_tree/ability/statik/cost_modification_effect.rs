@@ -70,6 +70,9 @@ pub enum CostModification {
     More(CostModificationCostMore),
     Less(CostModificationCostLess),
     Set(CostModificationCostSet),
+    /* Appended last so that no already-exported node kind id moves. */
+    /// An additional, non-mana cost: "as an additional cost to cast this spell, discard a card."
+    AdditionalCost(CostModificationAdditionalCost),
 }
 
 impl Default for CostModification {
@@ -172,6 +175,61 @@ impl Default for CostModificationCostLess {
     fn default() -> Self {
         Self {
             less: Default::default(),
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
+    }
+}
+
+/// An additional cost that is not a mana cost.
+///
+/// "As an additional cost to cast this spell, discard a card." [CR 601.2b]
+/// The additional cost is any cost a player can be asked to pay, so it is the
+/// same [`crate::ability_tree::cost::Cost`] an activated ability carries.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CostModificationAdditionalCost {
+    pub additional: crate::ability_tree::cost::Cost,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+impl Node for CostModificationAdditionalCost {
+    fn node_id(&self) -> crate::NodeKind {
+        crate::NodeKind::CostModificationAdditionalCost
+    }
+
+    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
+        let mut children = arrayvec::ArrayVec::new_const();
+        children.push(&self.additional as &dyn Node);
+        children
+    }
+
+    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+        use std::io::Write;
+        write!(out, "additional cost:")?;
+        out.push_final_branch()?;
+        self.additional.display(out)?;
+        out.pop_branch();
+        Ok(())
+    }
+
+    fn node_tag(&self) -> &'static str {
+        "cost modification: additional cost"
+    }
+}
+
+#[cfg(feature = "spanned_tree")]
+impl boseiju_span::Spanned for CostModificationAdditionalCost {
+    fn span(&self) -> boseiju_span::Span {
+        self.span
+    }
+}
+
+impl Default for CostModificationAdditionalCost {
+    fn default() -> Self {
+        Self {
+            additional: Default::default(),
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }

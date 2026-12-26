@@ -1,4 +1,8 @@
 use super::ParserNode;
+use crate::ability_tree::rules::ParserRule;
+use crate::ability_tree::rules::ParserRuleDeclarationLocation;
+use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use idris::Idris;
@@ -217,6 +221,70 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: super::ParserRuleDeclarationLocation::here(),
+        },
+        /* "as an additional cost to cast <spell>, <cost>" is an additional, non-mana cost
+         * modification of that spell [CR 601.2b]. The cost is the same cost node an activated
+         * ability carries, so "discard a card", "sacrifice a creature" and "pay 3 life" all fit. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::As {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::An {
+                    #[cfg(feature = "spanned_tree")]
+                    span: an_span,
+                })),
+                ParserNode::LexerToken(Token::AdverbialAdditive(intermediate::AdverbialAdditive::Additional {
+                    #[cfg(feature = "spanned_tree")]
+                    span: additional_span,
+                })),
+                ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::Cost {
+                    #[cfg(feature = "spanned_tree")]
+                    span: cost_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::To {
+                    #[cfg(feature = "spanned_tree")]
+                    span: to_span,
+                })),
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Cast,
+                        #[cfg(feature = "spanned_tree")]
+                        span: cast_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+                ParserNode::SpellPassive { spell },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: comma_span,
+                })),
+                ParserNode::Cost { cost },
+            ] => ParserNode::CostModificationEffect { cost_modification } => {
+                Ok(ParserNode::CostModificationEffect {
+                    cost_modification:
+                        boseiju_tree::ability_tree::ability::statik::cost_modification_effect::CostModificationEffect {
+                            applies_to: spell.clone(),
+                            modification:
+                                boseiju_tree::ability_tree::ability::statik::cost_modification_effect::CostModification::AdditionalCost(
+                                    boseiju_tree::ability_tree::ability::statik::cost_modification_effect::CostModificationAdditionalCost {
+                                        additional: cost.clone(),
+                                        #[cfg(feature = "spanned_tree")]
+                                        span: an_span
+                                            .merge(additional_span)
+                                            .merge(cost_span)
+                                            .merge(to_span)
+                                            .merge(cast_span)
+                                            .merge(comma_span)
+                                            .merge(&cost.span()),
+                                    },
+                                ),
+                            #[cfg(feature = "spanned_tree")]
+                            span: start_span.merge(&cost.span()),
+                        },
+                })
+            }
         },
     ]
     .into_iter()

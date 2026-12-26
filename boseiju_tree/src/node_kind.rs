@@ -312,6 +312,7 @@ pub enum NodeKind {
     DeedCantHappenEffect,
     StackObjectCantBeStateEffect,
     ObjectSetColors,
+    CostModificationAdditionalCost,
 }
 
 #[derive(idris_derive::Idris)]
