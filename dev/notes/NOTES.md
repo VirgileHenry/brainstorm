@@ -6224,3 +6224,95 @@ What the reviewer said:
     on the deed or the player action, never on `Number` (read
     `rules/power_toughness_modifiers.rs:306`'s comment first); "escape—{1}{r}, exile two other
     cards from your graveyard." (32) needs `Escape` in `COST_KEYWORD_ABILITIES`.
+
+---
+
+## Iteration 101
+- Fixed: the handover's target, the `DoNot` group, in three commits, plus one more group after
+  it. The `DoNot` group is now **empty**.
+  1. **"doesn't" forbids a deed exactly as "can't" does, and untapping can be forbidden.**
+     `deed_cant_happen.rs` was keyed on `EnglishModalAuxiliary::Cant` in all six of its rules, so
+     "doesn't" / "don't" had no reading anywhere; and its verbs were attack, block, be blocked,
+     cast and gain life, with no untap. The module is now generated once per *forbidding
+     auxiliary* -- `Cant`, `DoNot` base form (plural subjects, "lands don't untap") and `DoNot`
+     third person singular ("this land doesn't untap") -- and has a seventh reading,
+     "<active permanent> <aux> untap", which builds the same `Untap` deed "untap target land."
+     builds. The subject is a `PermanentActive` and not a creature, because the corpus forbids
+     untapping to lands, artifacts and the enchanted permanent alike; I checked all ten subject
+     wordings in the group reduce to `PermanentActive` by running them through the `untap`
+     imperative first, which is the cheap way to test a subject before the rule exists.
+     +0 cards, +0 abilities, **frontier +2540** -- every one of these sentences has the "during
+     ..." tail, which was commit 2.
+  2. **A forbidden deed can name the slice of the turn it is forbidden in.** `DeedCantHappenEffect`
+     gains `restricted_to: Option<Instant>` (**D-125**), read over the *finished* `DeedCantHappen`
+     by two rules, one per instant family, the way `move_card.rs` writes "under <player>'s
+     control" over a finished move -- so every "can't" and "doesn't" wording takes the clause for
+     free. The phrase itself is six new rules in `rules/instant.rs`: "your <step>",
+     "their <step>", "<player>'s <step>" and the three "next" variants, which are the possessive
+     phrase the five existing "the beginning of ..." rules already read *inside* themselves.
+     **+123 cards, +173 abilities, frontier +12771.**
+  3. **A permanent leaving the battlefield is a deed of its own** (**D-126**), the mirror of
+     `EntersTheBattlefield` down to its single `PassivePermanent` child. New node
+     `deed::ltb::LeavesTheBattlefield`, new `Deed::Ltb`, `DeedNodeKind::LeavesTheBattlefield`
+     appended last, `ParserNode::DeedLtb`, `rules/deed/ltb.rs`, and the two lifts a passive deed
+     needs -- `passive_deeds.rs` and the subjectless form in `shared_subject.rs`, which is what
+     makes "when this creature enters **or leaves the battlefield**" work.
+     **+41 cards, +58 abilities.**
+- Tried, didn't work: nothing was reverted. Each commit was measured with its own `check.sh`.
+- Learned about the codebase:
+  - **`derive(Node)` has no reading for an `Option<T>` child.** Adding one to a derived struct
+    fails to compile (`Option<Instant>` does not implement `Node`), so `DeedCantHappenEffect` had
+    to drop the derive and hand-write its impl. `deed/blocks.rs` is the shape to copy: a
+    `TreeNodeDummyTerminal::none_node()` in `children`, `" none"` in `display`. Also note
+    `arrayvec::ArrayVec<&dyn Node, { crate::MAX_CHILDREN_PER_NODE }>` -- the braces are required
+    when you write the impl by hand and the derive's output does not show you that.
+  - **The `rule!` `<pattern> = <expression>` form works on a whole `LexerToken`, not just a
+    nested payload.** `ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone())` keys a
+    rule on a token the pattern only binds, which is what let the auxiliary become a parameter of
+    the module instead of a copy of it. `rules/zone.rs` and `time/step_or_phase.rs` use it on a
+    payload; this is the same trick one level up, and it is how to generate over tokens from
+    *different* families (here `EnglishModalAuxiliary` and `EnglishVerb`).
+  - **"leave", "leaves", "leaving" and "left" are one untensed token**, `AmbiguousToken::Left`,
+    shared with the direction of "choose left or right". So unlike "enters" there is nothing to
+    generate per tense, and the zone is what tells the readings apart.
+  - **A group can empty itself without the cards parsing.** After commit 1 `--group DoNot`
+    returned nothing at all and I briefly thought the corpus had moved; the abilities had simply
+    been re-attributed to `During`. When a `--group` goes silent, check that the binary still
+    builds before reading anything into it (mine did not -- the tree change was half-applied).
+  - `check.sh` still reports **30** unregistered rule modules; AGENT.md's 28 is still stale.
+- Corpus, against the baseline this session started from: **10606 -> 10770 cards (+164), 29965 ->
+  30196 abilities (+231), frontier 1807159 -> 1825896 (+18737)**. Both feature configurations
+  build; rule registration ok.
+- Next iteration should: **take typecycling, which is ~87 of the 243 abilities in the
+  `ManaSymbol` group and the one thing I measured and did not start.** I tallied the group with
+  `--group ManaSymbol 300 | grep -oP '"[a-z−—\-]+ ?[a-z\-]*' | sort | uniq -c | sort -rn` and its
+  head is one family: "basic landcycling {2}" (31), "plainscycling {2}" (12), "mountaincycling
+  {2}" (12), "swampcycling {2}" (10), "islandcycling {2}" (10), "forestcycling {2}" (10),
+  "wizardcycling {2}" (2), "slivercycling", "landcycling", "typecycling". Every one of them is
+  **already a token** -- `terminal/mtg_data_as_token/standalone_kw_ab.rs` lists
+  `BasicLandcycling`, `Plainscycling`, `Swampcycling`, `Typecycling` and the rest -- so this is
+  not a vocabulary gap. It is that `rules/keyword_ability/cost.rs`'s `COST_KEYWORD_ABILITIES`
+  does not include them, so a keyword that takes a mana cost has no rule and the parse dies on
+  the `{2}`. **Check that list first**: if the fix is adding the ten typecycling variants to it,
+  that is one array literal and ~87 abilities, and it is the same list the still-open "escape"
+  note below wants. Read `cost.rs` before assuming -- the generated rule may be keyed on
+  something that does not fit a keyword whose *name* carries the type.
+  - Second in the same group: **"web-slinging {w}"** (10) and **"chroma"** (6) are two keywords
+    whose rule shape I did not look at; and `equip` with a quality ("equip elf {2}", "equip
+    human {1}", "equip wizard {1}", "equip legendary creature {3}", and "equip shaman, warlock,
+    or wizard {1}" in the `Comma` group) is **"equip <creature quality> <cost>"** -- the quality
+    is the restriction on what can be equipped, so it is the same `SpecifiedCreature` the rest of
+    the grammar builds, and it lands on two groups at once.
+  - Left over from my own work, both small: "one or more cards **leave your graveyard**"
+    (Stonebound Mentor) is the ltb verb over a *card* and a `ZoneReference` rather than the
+    battlefield -- a second node, not a second rule, which is why I left it (noted in D-126); and
+    the three remaining `DoNot` wordings are each a different family -- "doesn't **have**" (11) is
+    object mods, "don't **cause abilities to trigger**" (5, Torpor Orb) is a rule modification
+    with no deed under it, "doesn't **share** a creature type" (3) is a comparison.
+  - Still open and still unstarted, unchanged from four handovers: `Have` (657, now the largest
+    group) is **blocked on P-005**, filed and unanswered -- somebody should ask the user rather
+    than pass it on again; `Where` (558) is a design problem and **nobody has filed the P-entry
+    iteration 96 asked for**, so either file it or stop repeating it; "more than one <noun>" is
+    one missing quantifier in `rules/quantifier.rs` that lands on three groups at once; "for each
+    <countable>" must be keyed on the deed or the player action, never on `Number` (read
+    `rules/power_toughness_modifiers.rs:306`'s comment first).
