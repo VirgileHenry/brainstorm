@@ -358,6 +358,8 @@ pub enum NodeKind {
     SpellGainsAbilitiesEffect,
     /* The predicative form of `CounterSpecifier`: "as long as it has a +1/+1 counter on it". */
     ConditionPermanentHasCounters,
+    /* The open-bounded sibling of `NumberOrMoreNumber`: "more than one creature". */
+    NumberMoreThanNumber,
 }
 
 #[derive(idris_derive::Idris)]

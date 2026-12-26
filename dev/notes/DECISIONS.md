@@ -5532,3 +5532,32 @@ still has to be named.
   creature if it has three or more -1/-1 counters on it.") parse too. Corpus:
   10898 -> 10921 cards, 30384 -> 30436 abilities, frontier 1830291 -> 1834427.
 - Iteration: 104
+
+## D-131 · "more than <number>" is its own number node, `MoreThanNumber`
+
+- Additive tree change: a new `Number` variant, a new `NodeKind`, and the node behind them.
+- "more than one" lexes as `EnglishComparison::More`, `EnglishComparison::Than` and a number
+  literal, and no rule read that sequence, so 91 printings of "can't be blocked by more than one
+  creature" / "can't cast more than one spell each turn" / "no more than two creatures can
+  attack" had no number to count with.
+- Why not `OrMoreNumber { minimum: n + 1 }`, which would have needed no new node: the increment
+  is arithmetic the text does not write, and it is not always writable -- the bound can be an
+  `XNumber` ("more than X"), where there is no literal to add one to. "one or more" admits one
+  and "more than one" does not, so they are two numbers, the way "up to three" and "three or
+  more" are. The field is named `exceeded` rather than `minimum` to say that the bound itself is
+  out.
+- The rule goes in `rules/number/bounded_numbers.rs`, next to "up to <number>", "<number> or
+  less" and "<number> or more", which are the other three ways the grammar bounds a count. It is
+  the first `rule!` in that file; the four rules around it are still written the long way.
+- Not done, and the reason: "no more than two creatures" is the same bound read from above
+  ("up to two"), but every ability that uses it is a combat restriction -- "no more than one
+  creature can attack each combat" (Silent Arbiter, Dueling Grounds, Crawlspace) -- and that
+  sentence has no parse with any count in it: "up to two creatures can attack each combat."
+  fails on `Can` too. The number is not what is blocking those eight abilities. Likewise
+  "fewer than three" / "less than seven" exist (about 30 printings between them) but most of
+  their occurrences are characteristic comparisons ("if its mana value is less than X"), not
+  counts of a noun, so the mirror node wants measuring before it is written.
+- Evidence: Bristling Boar, Charging Rhino, Norwood Riders, Stalking Tiger, Huang Zhong,
+  Familiar Ground and Challenger Troll all parse end to end and none did before. Corpus, on top
+  of D-130: 10921 -> 10937 cards, 30436 -> 30458 abilities, frontier 1834427 -> 1835744.
+- Iteration: 104

@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::number;
@@ -116,6 +117,29 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "more than <number>" is a number bounded from below, the bound excluded:
+         * "can't be blocked by more than one creature" */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishComparison(intermediate::EnglishComparison::More {
+                    #[cfg(feature = "spanned_tree")]
+                    span: more_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishComparison(intermediate::EnglishComparison::Than {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _than_span,
+                })),
+                ParserNode::Number { number },
+            ] => ParserNode::Number { number } => {
+                Ok(ParserNode::Number {
+                    number: number::Number::MoreThan(number::MoreThanNumber {
+                        #[cfg(feature = "spanned_tree")]
+                        span: more_span.merge(&number.span()),
+                        exceeded: Box::new(number.clone()),
+                    }),
+                })
+            }
         },
     ]
     .into_iter()

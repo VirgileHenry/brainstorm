@@ -2,6 +2,7 @@ mod any_number;
 mod flat_number;
 mod for_each_number;
 mod game_state_count_number;
+mod more_than_number;
 mod or_more_number;
 mod up_to_number;
 mod x_number;
@@ -14,6 +15,7 @@ pub use flat_number::FlatNumber;
 pub use for_each_number::ForEachNumber;
 pub use game_state_count_number::GameStateCountNumber;
 pub use game_state_number::GameStateNumber;
+pub use more_than_number::MoreThanNumber;
 pub use or_more_number::OrMoreNumber;
 pub use up_to_number::UpToNumber;
 pub use x_definition::XDefinition;
@@ -42,6 +44,8 @@ pub enum Number {
     OrMore(OrMoreNumber),
     UpTo(UpToNumber),
     X(XNumber),
+    /* appended last so that no existing variant id moves */
+    MoreThan(MoreThanNumber),
 }
 
 impl Number {
@@ -55,6 +59,7 @@ impl Number {
             Self::OrMore(number) => number.display(out)?,
             Self::UpTo(number) => number.display(out)?,
             Self::X(number) => number.display(out)?,
+            Self::MoreThan(number) => number.display(out)?,
         }
         Ok(())
     }
