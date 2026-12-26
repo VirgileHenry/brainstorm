@@ -79,6 +79,7 @@ pub enum NodeKind {
     CostModificationEffect,
     CounterKind,
     CounterOnPermanent,
+    CounterSpecifier,
     Creature,
     CreatureBasicKind,
     CreatureAction,

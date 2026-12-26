@@ -19,6 +19,8 @@ pub enum CardSpecifier {
     /* "cards of the chosen type", "a card with the chosen name". */
     ChosenCharacteristic(crate::ability_tree::object::specified_object::ChosenCharacteristicSpecifier),
     Color(ColorSpecifier),
+    /* "card with a blood counter on it", "card with three time counters on it". */
+    Counter(crate::ability_tree::object::specified_object::CounterSpecifier),
     /* "nonland card", "noncreature card". */
     Non(NonSpecifier),
     Owner(OwnerSpecifier),

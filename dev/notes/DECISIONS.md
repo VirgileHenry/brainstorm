@@ -4639,3 +4639,36 @@ still has to be named.
   and "... on that player's turn, ..." all parse end to end and none did before. Corpus
   9769 -> 9804 cards (+35), 28674 -> 28730 abilities (+56), frontier +16286.
 - Iteration: 93
+
+## D-109 · the counters on an object are a specifier of their own, not a characteristic
+- Why: "<object> with a <kind> counter on it" is ~190 printings read as a specifier — 90 of them
+  "creature you control with a ... counter on it", plus ~56 bare "creature with a ... counter on
+  it" and ~15 on permanents — and none of it parsed. It is the head of the `A` group (519
+  abilities), where "each creature you control with a +1/+1 counter on it gets +2/+2."
+  (Time of Heroes), "{1}{u}: untap target creature with a +1/+1 counter on it." (Vigean
+  Graftmage) and "each creature you control with a +1/+1 counter on it has flying."
+  (Sapphire Drake) all died on the article in front of the counter.
+- `CounterSpecifier { amount: Number, counter: terminal::Counter }`, a new shared specifier next
+  to `ColorSpecifier` and `ControlSpecifier`, with a `Counter(..)` variant on `CreatureSpecifier`,
+  `PermanentSpecifier` and `CardSpecifier` — the three families the corpus writes it on.
+  Deliberately *not* a variant of the `*CharacteristicSpecifier` enums: counters are not a
+  characteristic [CR 109.3], they are game state sitting on the object, and the sibling
+  characteristic specifiers (power, mana value, keyword ability) are all things the card
+  prints.
+- The amount is a whole `Number` rather than a flag for "a". "put a +1/+1 counter on target
+  creature" already reads the article through `ParserNode::Number`, so taking a number here
+  makes "with a +1/+1 counter on it", "with two time counters on it" and "with three or more
+  +1/+1 counters on it" one rule shape instead of three, and the plural forms came for free.
+- The trailing "on it" / "on them" is consumed and not recorded: a specifier already applies to
+  the noun it is written on, so the pronoun carries only number agreement. Both are generated,
+  because the text agrees it with the noun.
+- What it does not reach: "with a counter on it" with no kind named (~26 printings) lexes the
+  bare word as `AmbiguousToken::Counter` rather than `Token::Counter`, so it needs the counter
+  side of the node to have an any kind reading; and "with counters on them" with no count at
+  all (~13) needs an elided amount. Both are one more variant each, on the same node.
+- Evidence: "each creature you control with a +1/+1 counter on it has flying.", "{1}{u}: untap
+  target creature with a +1/+1 counter on it.", "destroy target creature with a finality counter
+  on it." and "destroy target permanent with a time counter on it." all parse end to end and
+  none did before; "put a +1/+1 counter on target creature." and "untap target creature with
+  flying." still do. Corpus 9804 -> 9854 cards (+50), 28730 -> 28807 abilities (+77).
+- Iteration: 93

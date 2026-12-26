@@ -21,6 +21,8 @@ pub enum PermanentSpecifier {
     ChosenCharacteristic(crate::ability_tree::object::specified_object::ChosenCharacteristicSpecifier),
     Color(ColorSpecifier),
     Control(ControlSpecifier),
+    /* "permanent with a time counter on it", "permanents you control with oil counters on them". */
+    Counter(crate::ability_tree::object::specified_object::CounterSpecifier),
     /* "permanent with mana value 3 or less" -- a permanent keeps the mana value its card
      * printed, so the specifier is the same one the card family uses. */
     ManaValue(CardManaValueSpecifier),

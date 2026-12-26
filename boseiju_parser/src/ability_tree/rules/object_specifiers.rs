@@ -3,6 +3,7 @@ mod card_specifiers;
 mod chosen_characteristic_specifiers;
 mod common_specifiers;
 mod controller_reference;
+mod counter_specifiers;
 mod creature_specifiers;
 mod enchantment_specifiers;
 mod land_specifiers;
@@ -20,6 +21,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         chosen_characteristic_specifiers::rules().collect::<Vec<_>>(),
         common_specifiers::rules().collect::<Vec<_>>(),
         controller_reference::rules().collect::<Vec<_>>(),
+        counter_specifiers::rules().collect::<Vec<_>>(),
         creature_specifiers::rules().collect::<Vec<_>>(),
         enchantment_specifiers::rules().collect::<Vec<_>>(),
         land_specifiers::rules().collect::<Vec<_>>(),

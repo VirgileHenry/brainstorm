@@ -83,6 +83,7 @@ pub enum ParserNode {
     CostModification { cost_modification: CostModification },
     CostModificationEffect { cost_modification: CostModificationEffect },
     CounteredSpell { spell: deed::counter::CounteredSpell },
+    CounterSpecifier { specifier: CounterSpecifier },
     CreatedTokenKind { kind: deed::create_token::CreatedTokenKind },
     CreatureAction { action: CreatureAction },
     CreatureActive { creature: ActiveCreature },

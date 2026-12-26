@@ -28,6 +28,9 @@ pub enum CreatureSpecifier {
     ChosenCharacteristic(crate::ability_tree::object::specified_object::ChosenCharacteristicSpecifier),
     Color(ColorSpecifier),
     Control(ControlSpecifier),
+    /* "creature with a +1/+1 counter on it", "creatures you control with two time counters on
+     * them" -- the counters sitting on the creature rather than anything it is printed with. */
+    Counter(crate::ability_tree::object::specified_object::CounterSpecifier),
     /* "nontoken creature", "nonblack creature", "nonlegendary creature". */
     Non(NonSpecifier),
     Owner(OwnerSpecifier),
