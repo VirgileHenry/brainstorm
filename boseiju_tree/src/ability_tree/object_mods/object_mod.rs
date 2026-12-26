@@ -17,6 +17,7 @@ pub enum ObjectMod {
     GainAbility(ObjectGainAbility),
     /* Appended last so that no already-exported node kind id moves. */
     SetColors(ObjectSetColors),
+    SetLandType(ObjectSetLandType),
 }
 
 impl Default for ObjectMod {
@@ -98,5 +99,65 @@ impl Default for ObjectSetColors {
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }
+    }
+}
+
+/// An object modification that gives the object a land type.
+///
+/// Changing an object's types is a continuous effect over that object [CR 613.1d, layer 4], the
+/// layer right above the colors [`ObjectSetColors`] sets, so it is the same kind of modification
+/// written with a different complement: "target land becomes a Swamp until end of turn."
+/// (Slimy Kavu) next to "target land becomes black until end of turn."
+///
+/// The two variants are the two things Oracle text can mean by it, and they are not the same game
+/// action. A land type written on its own *replaces* the land types the object had and takes away
+/// the mana abilities that came with them [CR 305.7], which is the whole point of Evil Presence
+/// and Convincing Mirage; "in addition to its other land types" says instead that the object keeps
+/// what it had, which is the whole point of Urborg, Tomb of Yawgmoth. A single node with the
+/// phrase dropped would read the first as the second.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "object modification", custom_display)]
+pub enum ObjectSetLandType {
+    /// "enchanted land is a Swamp." — the type replaces the types the object had.
+    Replacing(boseiju_lexer::terminal::LandSubtype),
+    /// "each land is a Swamp in addition to its other land types." — the type is added to them.
+    InAdditionToOtherTypes(boseiju_lexer::terminal::LandSubtype),
+}
+
+impl ObjectSetLandType {
+    /// Called by the derived [`Node::display`].
+    fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+        use std::io::Write;
+        match self {
+            Self::Replacing(_) => write!(out, "object becomes land type:")?,
+            Self::InAdditionToOtherTypes(_) => write!(out, "object becomes land type in addition to its others:")?,
+        }
+        out.push_final_branch()?;
+        match self {
+            Self::Replacing(child) | Self::InAdditionToOtherTypes(child) => child.display(out)?,
+        }
+        out.pop_branch();
+        Ok(())
+    }
+
+    /// The same land type, read as added to the object's other types rather than replacing them.
+    ///
+    /// Applying the phrase to a modification that already carries it is the same modification, so
+    /// this is idempotent rather than an error: a reduction that can fail would fail the whole
+    /// card, and "in addition to its other types" twice over means no more than once.
+    pub fn in_addition_to_other_types(&self) -> Self {
+        match self {
+            Self::Replacing(subtype) | Self::InAdditionToOtherTypes(subtype) => {
+                Self::InAdditionToOtherTypes(subtype.clone())
+            }
+        }
+    }
+}
+
+impl Default for ObjectSetLandType {
+    fn default() -> Self {
+        Self::Replacing(Default::default())
     }
 }

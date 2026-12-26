@@ -4715,3 +4715,43 @@ still has to be named.
   Corpus 9854 -> 9871 cards (+17), 28807 -> 28839 abilities (+32), frontier +1671. The permanent
   reading alone was +14 cards and +26 abilities; the creature reading added the other +3 and +6.
 - Iteration: 94
+
+## D-111 · a land type an object is said to become is an object modification, and "in addition to its other types" is part of it
+- Why: "<land> is/becomes a <basic land type>" is ~35 printings and none of them parsed — "enchanted
+  land is a swamp." (Evil Presence), "target land becomes a swamp until end of turn." (Slimy Kavu,
+  Kavu Recluse), "each land is a swamp in addition to its other land types." (Urborg, Tomb of
+  Yawgmoth), "each land is a forest in addition to its other types." (Yavimaya, Cradle of Growth),
+  "enchanted land becomes an island." (Convincing Mirage). All of them died on the article in front
+  of the type, in the `A` group. The same sentence with a *color* complement has parsed since
+  `object_set_colors.rs`: "enchanted land is black." is fine. Changing an object's types is the
+  layer right above its colors [CR 613.1d, layers 4 and 5], so this is one more
+  `ObjectMod` variant and one more rule module beside that one, not new plumbing.
+- `ObjectMod::SetLandType(ObjectSetLandType)`, appended last for the reason `SetColors` was, plus
+  `NodeKind::ObjectSetLandType` appended at the end of `NodeKind`, so no exported node kind id
+  moves. Additive on both counts.
+- **The node is an enum of two variants, `Replacing` and `InAdditionToOtherTypes`, because the
+  phrase changes the game action and not just the prose.** A land type written on its own replaces
+  the land types the object had and takes away the mana abilities that came with them [CR 305.7] —
+  that is the whole point of Evil Presence — while "in addition to its other land types" says the
+  object keeps them, which is the whole point of Urborg. A single node with the phrase consumed
+  and dropped would read the first as the second, so the distinction is in the tree.
+- The land-type phrase ("a swamp", "an island") is its own `ParserNode::ObjectSetLandType` rather
+  than inlined into the verb rules. The id a rule is keyed on is the id of the *value* in the
+  token, so one rule per land type is unavoidable; building the phrase once keeps that count from
+  being multiplied by the four verbs and the three tail shapes, and gives "in addition to its other
+  types" one place to attach. Two tails are generated, with and without the "land" that names the
+  type line row, because the corpus writes both and they say the same thing.
+- `in_addition_to_other_types()` is idempotent rather than a checked conversion: a reduction that
+  can return `Err` fails the whole card, and applying the phrase to a modification that already
+  carries it means no more than applying it once.
+- Keyed on `ParserNode::PermanentActive` and the duration deliberately not consumed, both exactly
+  as in `object_set_colors.rs`: "enchanted land", "each land" and "target land" all reduce to a
+  permanent already, and "until end of turn" is closed above this node by
+  `rules/player_action/generate_continuous_effect.rs`.
+- What it does not reach: "becomes a plains or an island until end of turn." (1 printing) needs a
+  disjunction over the type phrase, and "is the land type of your choice." / "is the chosen type"
+  (the `The` group) is a different complement entirely — a chosen characteristic, not a named type.
+- Evidence: the five cards above all parse end to end and none did before; "enchanted land is
+  black.", "target land becomes black until end of turn." and "each land is black." still do.
+  Corpus 9871 -> 9884 cards (+13), 28839 -> 28855 abilities (+16).
+- Iteration: 94

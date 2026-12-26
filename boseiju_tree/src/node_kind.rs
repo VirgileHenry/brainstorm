@@ -336,6 +336,8 @@ pub enum NodeKind {
     /* Control change, the other continuous effect that is not a characteristic modification
      * [CR 613.1b, layer 2]. */
     GainControlEffect,
+    /* The type-changing object modification, one layer above the colors [CR 613.1d, layer 4]. */
+    ObjectSetLandType,
 }
 
 #[derive(idris_derive::Idris)]
