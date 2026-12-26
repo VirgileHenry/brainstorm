@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_lexer::terminal;
@@ -197,4 +198,83 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
+    .chain(countless_rules())
+}
+
+/// The receivers that carry no count of their own, beyond the "that creature" and "it" of
+/// [`rules`].
+///
+/// [`object::DamageReceiver::SelfReferencing`] had no rule building it at all, so "prevent all
+/// damage that would be dealt to ~." and "...to this creature." died on the noun while
+/// "...to you." and "...to target creature." parsed. Like the "that creature" rule above these
+/// are written against the raw tokens rather than against a whole `CreatureActive`: a rule over
+/// the node would also match "target creature", which already reaches a receiver through the
+/// quantifier plus kind rule, and the payload a rule is keyed on is the token's, not the node's
+/// -- so a node-level rule could only reject the counted forms by returning `Err`, which fails
+/// the whole card.
+fn countless_rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
+    let fixed_rules = vec![
+        /* "~" is a damage receiver: the card naming itself names no count. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::CardOwnName(intermediate::CardOwnName {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::DamageReceiver { receiver } => {
+                Ok(ParserNode::DamageReceiver {
+                    receiver: object::DamageReceiver::SelfReferencing(object::SelfReferencing {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *span,
+                    }),
+                })
+            }
+        },
+        /* "enchanted creature" and "equipped creature" are damage receivers, as in "prevent all
+         * damage that would be dealt to enchanted creature." The aura or Equipment names the
+         * object it is attached to, which is one object and so carries no count either. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AttachedObject(intermediate::AttachedObject::AttachedCreature {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::DamageReceiver { receiver } => {
+                Ok(ParserNode::DamageReceiver {
+                    receiver: object::DamageReceiver::Creature(object::Creature::Attached(object::AttachedObject {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *span,
+                    })),
+                })
+            }
+        },
+    ];
+
+    /* "this <card type>" is a damage receiver, as in "prevent all damage that would be dealt to
+     * this creature." Generated over every card type because which noun a card writes follows
+     * from what the card is -- "this creature", "this permanent", "this land" -- rather than
+     * from grammar, exactly as `object/creature/self_referencing.rs` spells it for creatures. */
+    let self_referencing_rules = terminal::CardType::all().map(|card_type| {
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
+                    #[cfg(feature = "spanned_tree")]
+                    span: this_span,
+                })),
+                /* The id depends on which card type this rule was generated for, and the
+                 * pattern below only binds it -- hence the explicit id expression. */
+                ParserNode::LexerToken(Token::CardType(card_type))
+                    = ParserNode::LexerToken(Token::CardType(card_type)),
+            ] => ParserNode::DamageReceiver { receiver } => {
+                Ok(ParserNode::DamageReceiver {
+                    receiver: object::DamageReceiver::SelfReferencing(object::SelfReferencing {
+                        #[cfg(feature = "spanned_tree")]
+                        span: this_span.merge(&card_type.span),
+                    }),
+                })
+            }
+        }
+    });
+
+    fixed_rules.into_iter().chain(self_referencing_rules)
 }
