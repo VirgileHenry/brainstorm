@@ -115,6 +115,14 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<is dealt damages deed>" is a passive deed */
+        rule! {
+            [ParserNode::DeedIsDealtDamagesPassive { deed }] => ParserNode::DeedPassiveForm { deed } => {
+                Ok(ParserNode::DeedPassiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::IsDealtDamages(deed.clone()),
+                })
+            }
+        },
         /* "<passive deal damages deed>" is a passive deed */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedDealDamagesPassive {

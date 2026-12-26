@@ -91,6 +91,7 @@ where
     RemoveCounters(remove_counters::RemoveCounters<F::Quantifier>),
     Shuffle(shuffle::Shuffle<F::Quantifier>),
     Regenerate(regenerate::Regenerate<F::Quantifier>),
+    IsDealtDamages(deal_damages::IsDealtDamages<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -141,6 +142,7 @@ where
             Self::RemoveCounters(child) => children.push(child as &dyn Node),
             Self::Shuffle(child) => children.push(child as &dyn Node),
             Self::Regenerate(child) => children.push(child as &dyn Node),
+            Self::IsDealtDamages(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -187,6 +189,7 @@ where
             Self::RemoveCounters(child) => child.display(out)?,
             Self::Shuffle(child) => child.display(out)?,
             Self::Regenerate(child) => child.display(out)?,
+            Self::IsDealtDamages(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -241,6 +244,7 @@ where
             Self::RemoveCounters(child) => child.span(),
             Self::Shuffle(child) => child.span(),
             Self::Regenerate(child) => child.span(),
+            Self::IsDealtDamages(child) => child.span(),
         }
     }
 }

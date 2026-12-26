@@ -4295,3 +4295,41 @@ still has to be named.
   damage to target creature equal to the number of elves you control." all still parse.
   Corpus 9372 -> 9413 cards (+41), 27985 -> 28059 abilities (+74).
 - Iteration: 88
+
+## D-099 · "<permanent> is dealt damage" is its own deed, not a form of the deal-damage deed
+- Why: the other half of the `Deal` group D-098 measured. Sampling the group's 400 shortest
+  cards, ~100 are this wording: "whenever this creature is dealt damage, you gain 1 life.",
+  "enrage — whenever this creature is dealt damage, draw a card.", "when enchanted creature is
+  dealt damage, destroy it.", "whenever a creature you control is dealt damage, put a +1/+1
+  counter on it." Every `enrage` card in the corpus is one of them.
+- It is **not** another voice of `DealDamages`. "<source> deals damage to <receiver>" names the
+  source and may leave the receiver implicit; "<object> is dealt damage" names the object
+  *taking* the damage and names no source at all -- that is the point of the wording, the
+  ability triggers on damage from anywhere. Fitting it into `DealDamages` would mean a source
+  that may be absent, i.e. an optional child on a node whose only child was mandatory, which
+  says less than a separate deed does and would make every reader of `DealDamages.source`
+  handle a case that only one wording produces.
+- So: `deal_damages::IsDealtDamages<Q> { object: Permanent<Q>, amount: Number, kind:
+  DamageKind }`, a new `DeedNodeKind::IsDealtDamages` appended last, a new
+  `Deed::IsDealtDamages` variant appended last, a new `ParserNode::DeedIsDealtDamagesPassive`.
+  All additive.
+- The subject is a `Permanent<Q>`, not a `DamageReceiver`. The corpus writes this wording about
+  a permanent and only a permanent -- "this creature", "enchanted creature", "equipped
+  creature", "a creature you control", "a dragon you control", `~` -- and `DamageReceiver` has
+  no passive creature reference anyway ("whenever ~ deals combat damage to a creature" still
+  fails on the noun, which is a separate gap in `object/damage_receiver.rs`).
+- **Passive only.** There is no instruction "<permanent> is dealt damage", so there is no
+  active twin, no `PlayerAction` variant and no entry in `active_deeds.rs` -- the same shape
+  `deed/becomes_blocked.rs` has. The amount is `Number::AnyNumber` when the wording gives none,
+  mirroring the implicit `AnyTarget` receiver of a bare "deals combat damage".
+- Two rules, over `DamageKind::all()` and over both agreements of "be". "is" lexes as
+  `EnglishVerb::Be` in the third person singular and "dealt" as `ActionKeyword::Deal` in the
+  **simple past** (not the past participle), exactly the pair `deed/destroy.rs` matches for
+  "<permanent> is destroyed"; the base form of "be" is spelled too, for a plural subject.
+- Evidence: "whenever this creature is dealt damage, draw a card.", "whenever ~ is dealt damage,
+  draw a card.", "when enchanted creature is dealt damage, destroy it.", "whenever a creature
+  you control is dealt damage, draw a card.", "whenever this creature is dealt combat damage,
+  you gain 1 life.", "whenever this creature is dealt 3 or more damage, investigate." and
+  "whenever equipped creature is dealt damage, destroy it." all parse end to end and none did
+  before. Corpus 9413 -> 9435 cards (+22), 28059 -> 28088 abilities (+29).
+- Iteration: 88

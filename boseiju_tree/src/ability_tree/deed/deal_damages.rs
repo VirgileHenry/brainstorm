@@ -173,3 +173,99 @@ impl Default for DamagesDealt {
         }
     }
 }
+
+/// Deed for a permanent being dealt damages, as in "whenever ~ is dealt damage".
+///
+/// This is the other voice of [`DealDamages`], and it is a node of its own rather than a
+/// form of that one because the two wordings name different things. "<source> deals
+/// damage to <receiver>" names the source and may leave the receiver implicit;
+/// "<object> is dealt damage" names the *object taking* the damage and never names a
+/// source at all -- the ability triggers on damage from anywhere, which is the whole point
+/// of the wording. Squeezing it into `DealDamages` would mean a source that may be absent,
+/// which is a worse thing to say than a separate deed.
+///
+/// The amount is `Number::AnyNumber` when the wording does not give one, the way the
+/// implicit receiver of a bare "deals combat damage" is `AnyTarget`.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct IsDealtDamages<Q>
+where
+    Q: crate::ability_tree::quantifier::Quantifier,
+{
+    pub object: crate::ability_tree::object::Permanent<Q>,
+    pub amount: crate::ability_tree::number::Number,
+    pub kind: boseiju_lexer::terminal::DamageKind,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+impl<Q> crate::Node for IsDealtDamages<Q>
+where
+    Q: crate::ability_tree::quantifier::Quantifier,
+{
+    fn node_id(&self) -> crate::NodeKind {
+        crate::NodeKind::DeedKind(crate::node_kind::DeedNodeKind::IsDealtDamages)
+    }
+
+    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
+        let mut children = arrayvec::ArrayVec::new_const();
+        children.push(&self.object as &dyn Node);
+        children.push(&self.amount as &dyn Node);
+        children.push(&self.kind as &dyn Node);
+        children
+    }
+
+    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+        use std::io::Write;
+        write!(out, "is dealt damage:")?;
+        out.push_inter_branch()?;
+        write!(out, "object:")?;
+        out.push_final_branch()?;
+        self.object.display(out)?;
+        out.pop_branch();
+        out.next_inter_branch()?;
+        write!(out, "amount:")?;
+        out.push_final_branch()?;
+        self.amount.display(out)?;
+        out.pop_branch();
+        out.next_final_branch()?;
+        write!(out, "kind:")?;
+        out.push_final_branch()?;
+        self.kind.display(out)?;
+        out.pop_branch();
+        out.pop_branch();
+        Ok(())
+    }
+
+    fn node_tag(&self) -> &'static str {
+        "is dealt damages"
+    }
+}
+
+#[cfg(feature = "spanned_tree")]
+impl<Q> boseiju_span::Spanned for IsDealtDamages<Q>
+where
+    Q: crate::ability_tree::quantifier::Quantifier,
+{
+    fn span(&self) -> boseiju_span::Span {
+        self.span
+    }
+}
+
+impl<Q> Default for IsDealtDamages<Q>
+where
+    Q: crate::ability_tree::quantifier::Quantifier,
+    Q: Default,
+{
+    fn default() -> Self {
+        Self {
+            object: Default::default(),
+            amount: Default::default(),
+            kind: Default::default(),
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
+    }
+}
+
+pub type IsDealtDamagesPassive = IsDealtDamages<crate::ability_tree::quantifier::PassiveQuantifier>;

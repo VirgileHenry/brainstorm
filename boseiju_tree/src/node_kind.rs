@@ -353,6 +353,7 @@ pub enum DeedNodeKind {
     GetCounters,
     Shuffle,
     Regenerate,
+    IsDealtDamages,
 }
 
 #[derive(idris_derive::Idris)]

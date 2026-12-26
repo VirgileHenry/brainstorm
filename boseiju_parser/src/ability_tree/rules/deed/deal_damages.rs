@@ -415,6 +415,115 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         })
         .into_iter()
         .chain(passive_source_rules())
+        .chain(is_dealt_damages_rules())
+}
+
+/// "<passive permanent> is dealt <damages>", the deed seen from the object taking the hit.
+///
+/// `enrage` and every "whenever this creature is dealt damage" card write it this way, and
+/// the corpus writes it about a permanent and only a permanent -- "this creature",
+/// "enchanted creature", "equipped creature", "a creature you control", "a dragon you
+/// control", `~`. No source is named, which is why this builds `IsDealtDamages` rather
+/// than a `DealDamages` with a hole where the source goes.
+///
+/// "is" is `EnglishVerb::Be` in the third person singular and "dealt" is
+/// `ActionKeyword::Deal` in the simple past, exactly the pair `deed/destroy.rs` matches
+/// for "<permanent> is destroyed"; the base form of "be" is spelled too, for the plural
+/// subject of "whenever creatures you control are dealt damage".
+fn is_dealt_damages_rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
+    terminal::DamageKind::all().flat_map(|damage_kind| {
+        [
+            boseiju_lexer::Tense::ThirdPersonSingularPresent,
+            boseiju_lexer::Tense::BaseForm,
+        ]
+        .into_iter()
+        .flat_map(move |be_tense| {
+            [
+                /* "<passive permanent> is dealt <damages>", the amount implicit */
+                rule! {
+                    [
+                        ParserNode::PermanentPassive { permanent },
+                        ParserNode::LexerToken(boseiju_lexer::Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                            tense: be_tense,
+                            token: intermediate::EnglishVerb::Be {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _be_span,
+                            },
+                        })) = ParserNode::LexerToken(boseiju_lexer::Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                            tense: be_tense,
+                            token: intermediate::EnglishVerb::Be {
+                                #[cfg(feature = "spanned_tree")]
+                                span: Default::default(),
+                            },
+                        })),
+                        ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            tense: boseiju_lexer::Tense::SimplePast,
+                            token: intermediate::ActionKeyword::Deal {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _dealt_span,
+                            },
+                        })),
+                        ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind))
+                            = ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind)),
+                    ] => ParserNode::DeedIsDealtDamagesPassive { deed } => {
+                        Ok(ParserNode::DeedIsDealtDamagesPassive {
+                            deed: boseiju_tree::ability_tree::deed::deal_damages::IsDealtDamages {
+                                object: permanent.clone(),
+                                amount: boseiju_tree::ability_tree::number::Number::AnyNumber(
+                                    boseiju_tree::ability_tree::number::AnyNumber {
+                                        #[cfg(feature = "spanned_tree")]
+                                        span: damage_kind.span().empty_at_start(),
+                                    },
+                                ),
+                                kind: damage_kind.clone(),
+                                #[cfg(feature = "spanned_tree")]
+                                span: permanent.span().merge(&damage_kind.span()),
+                            },
+                        })
+                    }
+                },
+                /* "<passive permanent> is dealt <number> <damages>", as in "is dealt 3 or more damage" */
+                rule! {
+                    [
+                        ParserNode::PermanentPassive { permanent },
+                        ParserNode::LexerToken(boseiju_lexer::Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                            tense: be_tense,
+                            token: intermediate::EnglishVerb::Be {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _be_span,
+                            },
+                        })) = ParserNode::LexerToken(boseiju_lexer::Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                            tense: be_tense,
+                            token: intermediate::EnglishVerb::Be {
+                                #[cfg(feature = "spanned_tree")]
+                                span: Default::default(),
+                            },
+                        })),
+                        ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            tense: boseiju_lexer::Tense::SimplePast,
+                            token: intermediate::ActionKeyword::Deal {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _dealt_span,
+                            },
+                        })),
+                        ParserNode::Number { number },
+                        ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind))
+                            = ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind)),
+                    ] => ParserNode::DeedIsDealtDamagesPassive { deed } => {
+                        Ok(ParserNode::DeedIsDealtDamagesPassive {
+                            deed: boseiju_tree::ability_tree::deed::deal_damages::IsDealtDamages {
+                                object: permanent.clone(),
+                                amount: number.clone(),
+                                kind: damage_kind.clone(),
+                                #[cfg(feature = "spanned_tree")]
+                                span: permanent.span().merge(&damage_kind.span()),
+                            },
+                        })
+                    }
+                },
+            ]
+        })
+    })
 }
 
 /// The same deed with the damage source named passively, as a trigger condition names it.

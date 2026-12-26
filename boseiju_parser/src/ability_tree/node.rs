@@ -115,6 +115,11 @@ pub enum ParserNode {
     DeedDealDamagesPassive {
         deed: deed::deal_damages::DealDamagesPassive,
     },
+    /// "<permanent> is dealt damage", the other voice of the deed above. It has no
+    /// active twin: the corpus only ever writes it as a trigger condition.
+    DeedIsDealtDamagesPassive {
+        deed: deed::deal_damages::IsDealtDamagesPassive,
+    },
     DeedDestroyActive { deed: deed::destroy::DestroyActive },
     DeedDestroyPassive { deed: deed::destroy::DestroyPassive },
     DeedDiscardActive { deed: deed::discard::DiscardActive },
