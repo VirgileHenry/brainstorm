@@ -5030,3 +5030,70 @@ What the reviewer said:
   - **A gains-abilities effect whose subject is a spell** -- "spells you cast have cascade."
     (~32 printings), head of the `Have` group's examples. `ObjectModsEffect::object` is an
     `ActivePermanent` and a spell is not a permanent, so it wants a sibling node. Additive.
+
+## Iteration 89
+- **Took the handover's target**, which was the right call: the chosen characteristic, deferred
+  by ten consecutive handovers. Confirmed it was still the head of the board before starting --
+  `--group Of 60` and `--group The 60` both show it, and the corpus counts are 550-ish printings
+  across the setter and the reader -- then built it in one piece.
+- Fixed: **D-100, the chosen characteristic is one node shared by the ability that sets it and
+  the ones that read it.** `Characteristic` (hand-written enum: `Type`, `CardType`,
+  `Subtype { card_type }`, `BasicLandType`, `Color`, `Name`, `Word`), a `Choose<Q>` deed that
+  builds it from "choose a <characteristic>" in three voices, and a
+  `ChosenCharacteristicSpecifier` that reads it back from `<of|with> "the chosen"
+  <characteristic>`, lifted into the artifact, card, creature, enchantment, land, permanent and
+  spell specifier families. All additive. **+39 cards, +180 abilities, and the `Of` group fell
+  from 698 abilities to 280.**
+- Tried, didn't work: nothing was reverted. Two things nearly went wrong:
+  - My first probe used card name `"A"`, so `preprocess` turned every article "a" into `~` and
+    "as ~ enters, draw a card." looked broken when it is not. **Never use a one- or two-letter
+    card name in `debug`/`debug_many`** -- `preprocess` replaces the name wherever it occurs.
+  - `rule!` forbids `..`, so a pattern element you do not use still has to be bound. Under
+    `spanned_tree` that is an unused-variable warning; naming it `_land_span` compiles clean in
+    both configurations, where a `let _ = land_span;` in the reduction body does not (the
+    binding does not exist feature-off).
+- Learned about the codebase:
+  - **The specifier families are the cheapest high-value integration point in the tree.** Seven
+    enums (`ArtifactSpecifier`, `CardSpecifier`, `CreatureSpecifier`, `EnchantmentSpecifier`,
+    `LandSpecifier`, `PermanentSpecifier`, `SpellSpecifier`) each take a new variant additively,
+    and one `rule!` per family lifts a shared node into all of them. Any construction of the form
+    "<objects> <modifier>" is one specifier node plus seven twelve-line lifts, and it reaches
+    every object reference in the grammar at once. That is what turned a 698-ability group into
+    a 280-ability one.
+  - **`boseiju_lexer::terminal::CardType` implements `Node`**, so a tree node can hold a card
+    type as a *child* rather than as `data()` -- `TypeSpecifier` already does it. That matters
+    because `AbTreeNodeData` has no card-type variant, and adding one would have been a second
+    design change for nothing.
+  - A leaf enum variant with no child pushes `TreeNodeDummyTerminal::new(NodeKind::X)` as its
+    single child, so **each childless variant needs its own `NodeKind`**. `object/kind/land_kind.rs`
+    is the model; `state/creature_state.rs` is the *other* model (whole enum embedded in
+    `NodeKind`) and only works when every variant is childless and `Copy`.
+  - `terminal::CardType::all()` exists, like `terminal::Color::all()`. Generating a rule over
+    every card type costs nothing and is how "a creature type", "a land type" and
+    "a planeswalker type" all come out of one `rule!` with the `<pattern> = <expression>` form.
+- Corpus, against the baseline this session started from: **9435 -> 9474 cards (+39), 28088 ->
+  28268 abilities (+180), frontier 1645541 -> 1658677 (+13136)**. Both feature configurations
+  build; rule registration ok (still the same 28 unregistered modules, untouched).
+- Next iteration should: **finish the chosen characteristic's reader side.** D-100 built the
+  node and the object-specifier reader; three more readers are each one rule on top of it and
+  they are sitting at the head of the groups they block, with the hard part already done:
+  - **`<permanent> is the chosen type/color`** -- "this land is the chosen type." (Multiversal
+    Passage), "this creature is the chosen color." (Alloy Golem), "enchanted land is the chosen
+    type." (Convincing Mirage), "creatures you control are the chosen type in addition to their
+    other types." This is the **head of the `The` group (288 abilities)**, which is now the
+    third largest on the board, and it wants a `ContinuousEffectKind` whose value is a
+    `Characteristic`. Note the "in addition to its other types" tail, which is ~8 printings and
+    can be a second rule.
+  - **"add one mana of the chosen color"** (20 printings, and "add {w} or one mana of the chosen
+    color" another 10) -- the mana family, `rules/mana.rs`. `Characteristic::Color` is built;
+    what is missing is a mana-color reference that reads it.
+  - **"protection from the chosen color"** (~10) and **"landwalk of the chosen type"** (Traveler's
+    Cloak, still in the `Of` group's examples) -- `ProtectionQuality` and the landwalk keyword.
+  - Also: **"choose a number"** is 22 printings and is *not* in `Characteristic`. "a number"
+    lexes as the single token `Number(ANumber)` with no article, so it is a `Number` the choose
+    deed should accept as an alternative object, not a characteristic. One rule in
+    `rules/deed/choose.rs` once you decide where `ANumber` reduces.
+  If you would rather take a fresh group: the board's new top three are `Be` (634), `Dot` (527)
+  and `And` (520), and `Prevent` (274) is the cleanest-looking of the lot -- six examples, one
+  construction, "prevent all damage that would be dealt to <receiver>", with every one of them
+  failing at @0, i.e. there is no `prevent` rule at all.
