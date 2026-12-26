@@ -789,6 +789,61 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* A bare "players" names every player at once, as in "players can't gain life." and
+         * "players play with their hands revealed."
+         *
+         * The lexer gives the plural no marker of its own -- "players" and "player" are the
+         * same `PlayerSpecifier::Player` token -- so the exhaustive reading has to come from
+         * the rule, exactly as `object/creature/count_specified.rs` supplies it for the
+         * article-less plural of "creatures you control get +1/+1.". The count spans nothing
+         * at the start of the noun, because no word in the text carries it. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::Player {
+                    #[cfg(feature = "spanned_tree")]
+                    span: player_span,
+                })),
+            ] => ParserNode::PlayerActive { player } => {
+                Ok(ParserNode::PlayerActive {
+                    player: player::PlayerReference::SpecifiedPlayer(player::SpecifiedPlayer {
+                        count: boseiju_tree::ability_tree::quantifier::ActiveQuantifier::All(
+                            boseiju_tree::ability_tree::quantifier::All {
+                                #[cfg(feature = "spanned_tree")]
+                                span: player_span.empty_at_start(),
+                            },
+                        ),
+                        specifiers: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: *player_span,
+                    }),
+                })
+            }
+        },
+        /* A bare "players" as a player the text only describes, as in "whenever players
+         * finish voting, ...". The passive "all" is what D-120 added for "each player's
+         * upkeep", and it means the same thing here. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::Player {
+                    #[cfg(feature = "spanned_tree")]
+                    span: player_span,
+                })),
+            ] => ParserNode::PlayerPassive { player } => {
+                Ok(ParserNode::PlayerPassive {
+                    player: player::PlayerReference::SpecifiedPlayer(player::SpecifiedPlayer {
+                        count: boseiju_tree::ability_tree::quantifier::PassiveQuantifier::All(
+                            boseiju_tree::ability_tree::quantifier::All {
+                                #[cfg(feature = "spanned_tree")]
+                                span: player_span.empty_at_start(),
+                            },
+                        ),
+                        specifiers: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: *player_span,
+                    }),
+                })
+            }
+        },
     ]
     .into_iter()
 }
