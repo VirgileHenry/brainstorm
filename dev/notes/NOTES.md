@@ -4756,3 +4756,105 @@ What the reviewer said:
     "choose a <characteristic>" sets and "of the chosen <characteristic>" reads; it is the head of
     the `Of`, `Card`, `Creature` and `The` groups at once. Biggest single job on the board. Every
     handover has deferred it and it has grown every time.
+
+## Iteration 86
+- Took the handover's first target second, and a group it never named first. The handover
+  ordered: (1) "during <time>, <effect>", (2) a spell-subject gains-abilities node, (3) the
+  bare plural "graveyards", (4) "<objects> of the chosen type". Before writing anything I
+  counted the corpus for a few wordings and found a bigger, more uniform family that no
+  handover had named: **"Activate only ..."**, ~900 occurrences, and the head of the
+  440-ability `Activate` group. That went first, then (1), then one more. Three commits, one
+  root cause each.
+- Fixed, 1: **D-094, an activation instruction is a third child of `ActivatedAbility`.** CR
+  113.3b writes an activated ability as "\[Cost\]: \[Effect.\] \[Activation instructions (if
+  any).\]" and the tree had the first two. Added `restriction:
+  Option<ActivationRestriction>`, appended last so cost and effect keep their child positions,
+  with three variants: `Timing` (a `CardType` -- "only as a sorcery" / "only as an instant",
+  590 + 20 printings), `Frequency` (a `Number` cap per turn -- "only once each turn", 110), and
+  `Conditional` (the existing `Conditional` node -- "only if <condition>" and "only during your
+  turn", which reuses `Condition::ThisIsYourTurn`). **+193 cards, +252 abilities.**
+- Fixed, 2: **D-095, "during your turn, <effect>" is the `ThisIsYourTurn` condition on a
+  continuous effect.** `continuous_effect.rs` had only one conjunction, "as long as", so the
+  conditioned-effect shape existed and this wording had no way in. One rule, no tree change --
+  `ContinuousEffect::condition` is already an `Option<Conditional>` and the condition under it
+  already existed. **+29 cards, +52 abilities.**
+- Fixed, 3: **D-096, "enchanted <type>" is the same attached object "enchanted creature" is.**
+  The lexer has "enchanted creature" / "equipped creature" / "enchanted artifacts" /
+  "fortified land" as whole `AttachedObject` tokens; every other noun "enchanted" qualifies
+  arrives as `CardState::Enchanted` + the noun and had no rule. Twelve rules over the six
+  permanent card types plus two for the `GameTerm` "permanent", each in both the active and the
+  passive family. **+32 cards, +57 abilities.**
+- Tried, didn't work: nothing was reverted. Three things were looked at and put down on
+  purpose: "Activate only during your upkeep" (35 printings) needs a step reference that does
+  not reduce to a node -- "at the beginning of your upkeep, draw a card." does not parse either,
+  so the gap is the step, not the restriction; bare "Activate only once" (16) is a rules
+  question, not a grammar one; and "during each opponent's turn" / "during turns other than
+  yours" need a turn condition carrying a player, which `ConditionThisIsYourTurn` is not.
+- Learned about the codebase:
+  - **Count the wording before you take a group.** The node list is per *ability*, so a
+    sentence that always shares an ability with something else is undercounted by it:
+    "Activate only as a sorcery" is 590 printings and never appears in the group examples,
+    because it is always the second sentence of a `<cost>: <effect>.` ability. Two `rg -o |
+    uniq -c` passes over `cards.jsonl` found the biggest uniform family on the board in about
+    four minutes, and no handover had named it in eighty-five iterations. Do that pass first.
+  - **Where to put a rule that extends an enum-valued node is a correctness question, not a
+    taste one.** The restriction wants to hang off an activated ability, and the obvious rule
+    -- "<written ability>. <activation restriction>" -- is wrong: `ParserNode::WrittenAbility`'s
+    id says nothing about which of its four variants it holds, so that rule matches a triggered
+    or static ability too and can only reject it from the reduction, which fails the whole card.
+    The rule has to span the whole `<cost>: <effect>. <restriction>` sequence instead. Any time
+    a new rule would read "<enum node> <something>" and the reduction needs a particular
+    variant, that is the same trap.
+  - **`#[derive(Node)]` on a struct works.** The guide says the struct path is untested;
+    `ActivationTimingRestriction` and `ActivationFrequencyRestriction` are the first two through
+    it and both render correctly (`label` gets a colon appended when the struct has children,
+    so write it without one). One less reason to hand-write a node.
+  - **The handover's "extremely uniform" can be read off the wrong axis.** `During` was
+    reported as ten of twelve shortest abilities being "during your turn, <effect>", and that
+    was true -- but the group is small, and the fix was worth 29 cards against the 193 of a
+    group whose examples looked like a mess. Size of the *wording* beats uniformity of the
+    *group*.
+- Corpus, against the baseline this session started from: **8914 -> 9168 cards (+254), 27369 ->
+  27730 abilities (+361), frontier 1599220 -> 1621092 (+21872)**. Both feature configurations
+  build; rule registration ok (still the same 28 unregistered rule modules, untouched).
+- Next iteration should: **take "cast this spell only <restriction>" -- it is the exact sibling
+  of D-094 and the node to hang it on is the only new thing needed.** In order:
+  - **"cast this spell only during your turn." / "only during combat." / "only after combat." /
+    "only before attackers are declared."** The `Cast` group is 490 abilities and this is its
+    head: four of its six shortest examples are this wording, all stopping at character 0. It
+    is the same construction D-094 just built for activated abilities, one level up -- a
+    casting restriction on the spell rather than an activation instruction on the ability -- and
+    "only during your turn" is already solved, because `Condition::ThisIsYourTurn` is what
+    `activation_restriction.rs` puts under "activate only during your turn". Read
+    `rules/activation_restriction.rs` first: the three rule shapes there transfer almost
+    verbatim, and the only open question is what node carries the restriction. There is no
+    "casting restriction" node; `ability/statik/alterative_casting_permissions.rs` is the
+    nearest thing and is about *permissions* ("you may cast this from your graveyard"), which is
+    the opposite sign, so this is probably a new sibling node under `StaticAbility` -- additive,
+    a D-entry, no proposal. Checked before writing this: "cast this spell only during your
+    turn." stops at character 0 today.
+  - **"you control enchanted <type>."** Now that D-096 built the reference, these abilities get
+    to character 26 and stop on the dot: "you control enchanted land." / "you control enchanted
+    artifact." / "you control enchanted permanent." / "you control enchanted enchantment." are
+    a control-change continuous effect with no rule, about 30 printings plus "you control
+    enchanted creature." (Spirit Away, in the `Dot` group's examples). Small but now one rule
+    away, and `ContinuousEffectKind` is where it goes.
+  - **"enchanted land is a swamp." / "enchanted permanent is the chosen color."** The other half
+    of what D-096 unblocked: the type-changing and color-setting effects, which stop at
+    character 18 on "is a <subtype>". `ObjectSetColors` already exists as a `NodeKind`, so the
+    colour half may be close; the subtype half ("is a swamp", "is an island", "is snow" -- 115
+    printings of "enchanted land" between them) needs an object-becomes-a-type effect.
+  - **A gains-abilities effect whose subject is a spell** -- unchanged from the last handover.
+    "spells you cast have cascade.", "artifact spells you cast have convoke." (~32 printings)
+    plus "each creature card in your graveyard has unearth {2}{b}" (48) if the node takes a card
+    subject too. `ObjectModsEffect::object` is an `ActivePermanent` and a spell is not a
+    permanent, so this wants its own effect node, a sibling of
+    `ContinuousEffectKind::PlayerGainsAbilities`. Additive.
+  - The `Of` group's head, **"<objects> of the chosen type"**, is **still** untouched after
+    eight handovers and still the largest group at 679 abilities. A chosen-characteristic node
+    that "choose a <characteristic>" sets and "of the chosen <characteristic>" reads; it is the
+    head of the `Of`, `Card`, `Creature` and `The` groups at once. I measured it this session:
+    "the chosen type/color/name" is 306 occurrences and "choose a color / creature type / card
+    name" another 240, so it is worth roughly twice what this whole session gained. Nothing
+    about it is unclear; it is just the biggest single job on the board, and every handover has
+    deferred it.
