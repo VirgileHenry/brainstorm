@@ -4309,3 +4309,89 @@ What the reviewer said:
   The reviewer did not answer, twice: success.
   Every mechanical check passed, so the iteration was accepted unreviewed.
   Read the diff yourself: git diff 1ab79fb2213d87d9db333468fb3e67ec8f75540b..HEAD
+
+## Iteration 81
+- Chose the handover's target after re-verifying it, as it asked. Of the three blockers it listed,
+  two were already gone: `Basic` is D-079 (iteration 80's commit) and `Shuffle` is iteration 80's
+  WIP, which the harness committed as `5567cbb` and which works -- "shuffle.", "shuffle your
+  library." and "search your library for a land card, put it onto the battlefield, then shuffle."
+  all parse. Only `Tapped` was left, and following it turned into one construction with three
+  faces, which is the three fixes below.
+- Fixed, 1: **D-080, a status word before a noun is an object specifier.** "tapped" and "untapped"
+  lex as `Token::CardState` and the grammar had no reading for either in front of a noun, so
+  "destroy target tapped creature." died on the word with the deed still open. A permanent's
+  tapped/untapped is its *status* [CR 110.5], not a characteristic, and the word is written before
+  the noun it restricts -- which is `TypeSpecifier`'s and D-079's `SupertypeSpecifier`'s shape
+  exactly. So: a new common `StateSpecifier` node holding a `PermanentState`, a `State` variant on
+  the five specifier enums that carry `Supertype`, and `rules/object_specifiers/state_specifiers.rs`
+  wired the same two ways `supertype_specifiers` is. +50 cards, +75 abilities.
+- Fixed, 2: **D-081, "attacking" and "blocking" are creature-only state specifiers.** The same
+  construction for the states only a creature can be in [CR 506.3, 509.1], so a separate
+  `CreatureStateSpecifier` node holding the existing `CreatureState`, a `CombatState` variant on
+  `CreatureSpecifier`, and one lift into the creature family alone. **+168 cards, +222 abilities --
+  three times the first fix, from a third of the work**, because the `Attacking` group is almost
+  purely this one wording and the cards in it are short. `CreatureState::Equipped` is deliberately
+  left out: "equipped creature" is the Equipment's target and `AttachedCreature` already parses it.
+- Fixed, 3: **D-082, a status word after a move says what status the moved object has.** The other
+  direction of the same word: before the noun it restricts which objects the sentence is about,
+  after the move it says what the object becomes. So a participant of the move, not of the object
+  -- `MoveCard` gained `state: Option<Box<PermanentState>>` next to D-076's `controller`, filled by
+  one rule per status word over the *finished* deed. +69 cards, +92 abilities. With D-079 and
+  iteration 80's shuffle deed this completes **"search your library for a basic land card, put it
+  onto the battlefield tapped, then shuffle."**, the sentence the corpus writes most.
+- Tried, didn't work: nothing was reverted. The fourth fix was started and deliberately not
+  finished -- see "Next iteration should", it is a five-minute job and the diagnosis is done.
+- Learned about the codebase:
+  - **A specifier node that holds a state has to be boxed.** `PermanentState::Targeted` holds a
+    spell reference, which reaches back to a specifier through the object it specifies, so
+    `StateSpecifier { state: PermanentState }` fails to compile with a layout cycle across eleven
+    types. `Box` on the one field fixes it; `CreatureState` needs no box, it bottoms out in a dummy
+    terminal. Expect this for any new node whose child is a *state* or a *player*, not just an
+    object.
+  - **`Edit` with `replace_all` matches substrings, and indentation makes that a real trap.**
+    Replacing `"                        controller: None,"` (24 spaces) also hit the tail of the
+    32-space lines I had just edited, giving two `state: None,` in two literals. The compiler
+    caught it, but a less lucky pattern would not have been caught. Anchor on something unique, or
+    do the deeper indent first and include its own prefix.
+  - **D-079's `supertype_specifiers.rs` is now the canonical model for this whole family**, and it
+    is better than `type_specifiers`: generated rules for the token layer, `rule!` for the lifts,
+    and a doc comment that states which families are left out and why. Copy it verbatim for the
+    next specifier; three of the top-20 groups are still single words in front of a noun.
+  - The `Tapped` group's examples looked like three unrelated problems (prenominal, postnominal,
+    "create a tapped token") and were two constructions plus one that is really the token-creation
+    rules. Reading a group means sorting its examples by *construction*, not by token.
+- Corpus, against the baseline this session started from: **8127 -> 8414 cards (+287), 26224 ->
+  26613 abilities (+389), frontier 1516114 -> 1536897 (+20783)**. Both feature configurations
+  build; rule registration ok. (`cargo fmt --check` reports a pre-existing divergence in
+  `boseiju_parser/src/ability_tree/node.rs` -- the one-variant-per-line enum -- that predates this
+  session and is not gated.)
+- Next iteration should: **take "their owner", which is diagnosed and un-started.** "return it to
+  their owner's hand." (55 occurrences), "return them to their owners' hands." (110) and "return it
+  to the battlefield under their owner's control." (24) all fail, 189 occurrences between them, and
+  it is one rule. The diagnosis: "its owner" is **fused by the lexer into a single
+  `Token::OwnerSpecifier(ObjectOwner)`**, which is why the rule for it at
+  `rules/player.rs:357` is a one-element rule -- but "their owner" is *not* fused, it lexes as
+  `EnglishPossessive(Their)` + `PlayerSpecifier(Owner)`, two tokens. So the rule to write is the
+  two-token one, and the model to copy is the "its controller" rule immediately above it at
+  `rules/player.rs:310`, which is `EnglishPossessive(Its)` + `PlayerSpecifier(Controller)` and
+  builds `PlayerReference::ObjectController` over a `PreviouslyMentionned`. Write the same thing
+  with `Their` + `Owner` -> `PlayerReference::ObjectOwner`. Verify with
+  `debug_many "A" "return it to their owner's hand."`, which currently reads `parse @19 Owner`.
+  Note "return **them** to their owners' hands." fails earlier, at `@7` on `Them`, so it needs a
+  plural pronoun reference as well and will not fall out of this rule -- check what `Them` reduces
+  to before promising it.
+  Two other things found while reading, in order of how cheap they look:
+  - **"tapped and attacking"** is D-082's slot with a conjoined state, and `PermanentState` has no
+    and-list. "put it onto the battlefield tapped and attacking." fails at the dot. Small group,
+    but it is the only thing left in the `Tapped` group after this session.
+  - **"creatures attacking you"** -- the *postfix* combat state, which takes an object ("you gain 3
+    life for each creature attacking you.", "creatures attacking you get -1/-0."). D-081 does not
+    reach it: the state there is a relative clause on the noun, not a word in front of it. It is
+    what is left of the `Attacking` group.
+  - The `Of` group's head, **"<objects> of the chosen type"** (132 + 101 + 76 occurrences, and the
+    heads of the `Card`, `Creature` and `The` groups too -- "choose a card type.", "choose a
+    creature type.", "this land is the chosen type.", "add one mana of the chosen color."), is
+    still untouched and is still the biggest single job in the list. It needs a *chosen
+    characteristic* node that the "choose a <characteristic>" deed sets and the "of the chosen
+    <characteristic>" specifier reads, so it is a whole session. Three handovers have now deferred
+    it; it is not getting smaller.
