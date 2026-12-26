@@ -4,6 +4,7 @@ use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::ability;
 use boseiju_tree::ability_tree::object;
+use idris::Idris;
 
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
@@ -62,6 +63,32 @@ fn all_of_qualities(
 /// [`ability::keyword_ability::ProtectionQuality`] variant, coordination
 /// included.
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
+    /* "<card type>" is a protection quality: "protection from artifacts",
+     * "protection from creatures", "protection from enchantments",
+     * "protection from instants".
+     *
+     * One rule per card type, because the id a rule is keyed on is the id of the *value* in
+     * the token, not of the token family. The reduction is shared and reads the type back out
+     * of whichever token matched, the way `object_specifiers/type_specifiers` does. */
+    let card_type_qualities = boseiju_lexer::terminal::CardType::all().map(|card_type| {
+        crate::ability_tree::rules::ParserRule {
+            expanded: crate::ability_tree::rules::RuleLhs::new(&[
+                ParserNode::LexerToken(Token::CardType(card_type)).id(),
+            ]),
+            merged: ParserNode::ProtectionQuality {
+                quality: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::LexerToken(Token::CardType(card_type))] => Ok(ParserNode::ProtectionQuality {
+                    quality: ability::keyword_ability::ProtectionQuality::CardType(*card_type),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: crate::ability_tree::rules::ParserRuleDeclarationLocation::here(),
+        }
+    });
+
     [
         /* "<color>" is a protection quality */
         rule! {
@@ -128,4 +155,5 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
+    .chain(card_type_qualities)
 }

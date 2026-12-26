@@ -86,6 +86,9 @@ impl Default for ProtectionKeywordAbility {
 #[node(tag = "protection quality", custom_display)]
 pub enum ProtectionQuality {
     AllOf(crate::ability_tree::object::AllOf<Self>),
+    /// "protection from artifacts", "protection from creatures": a card type
+    /// [CR 205.2a], which the text writes as the plural of the type word.
+    CardType(boseiju_lexer::terminal::CardType),
     Color(crate::ability_tree::object::specified_object::ColorSpecifier),
 }
 
@@ -94,6 +97,7 @@ impl ProtectionQuality {
     fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         match self {
             Self::AllOf(child) => child.display(out),
+            Self::CardType(child) => child.display(out),
             Self::Color(child) => child.display(out),
         }
     }

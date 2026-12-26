@@ -4585,3 +4585,26 @@ still has to be named.
   from red" still does, and still comes out as a bare `Color` rather than a one-element
   coordination. Corpus 9736 -> 9748 cards (+12), 28622 -> 28649 abilities (+27).
 - Iteration: 92
+
+## D-107 · a card type is a protection quality
+- Why: with the quality lifted into its own node (D-106), the next quality CR 702.16b allows
+  costs one lifting rule. The card-type reading is ~24 printings — "protection from artifacts"
+  11, "protection from creatures" 6, "protection from enchantments" 4, "protection from
+  instants" 3 — and three of the six shortest abilities in the `Creature` group (263 abilities)
+  were "protection from creatures" on its own line (Beloved Chaplain, Commander Eesha, Teysa).
+- `ProtectionQuality::CardType(boseiju_lexer::terminal::CardType)`: the type word itself, not a
+  specifier wrapping it, because there is no object here to specify — "protection from
+  creatures" names a characteristic a *source* may have [CR 702.16b], the way the colour
+  reading names a colour. The text writes the plural of the type word and the lexer already
+  folds that to the same `Token::CardType`, so no lexer work was needed.
+- One rule per card type, generated over `terminal::CardType::all()` with a shared reduction,
+  because the id a rule is keyed on is the id of the value inside the token rather than of the
+  token family — the pattern `object_specifiers/type_specifiers.rs` uses for the same token.
+- Coordination came free, which was the point of D-106: "protection from artifacts and from
+  enchantments" and the mixed "protection from black and from creatures" both parse off the one
+  `<quality> "and" "from" <quality>` rule, with no rule of their own.
+- Evidence: "protection from creatures", "flying, protection from creatures", "vigilance,
+  protection from creatures", "protection from artifacts", "protection from artifacts and from
+  enchantments" and "protection from black and from creatures" all parse end to end and none
+  did before. Corpus 9748 -> 9769 cards (+21), 28649 -> 28674 abilities (+25).
+- Iteration: 92
