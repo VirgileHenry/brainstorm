@@ -4755,3 +4755,129 @@ still has to be named.
   black.", "target land becomes black until end of turn." and "each land is black." still do.
   Corpus 9871 -> 9884 cards (+13), 28839 -> 28855 abilities (+16).
 - Iteration: 94
+
+## D-112 · a stack object state names a completed action, so "is" and "was" are one copula for it
+- Why: "<spell> was <state>" is the single largest wording left in the `Be` group — "was kicked"
+  alone is 261 printings (114 "this spell was kicked", 94 "it was kicked", 43 "this creature was
+  kicked"), plus 20 "was bargained" and 3 "spell was foretold" — and none of it parsed. Three
+  separate gaps held it: `rules/conditional/stack_object_has_state.rs` was one hand-written rule
+  keyed on `CardState::Countered` alone, so the `Kicked` token (which already lexes, and whose
+  `KickedState` node already exists) had no rule; the copula list only held the present tense;
+  and "it" had no spell reading at all, only the permanent/creature/card/artifact/land/enchantment
+  ones in `rules/object/*/previously_mentionned`-style rules.
+- **The copula split is the design point.** `past_copula_id()` is declared next to `copula_ids()`
+  in `rules/conditional.rs` but deliberately *not* folded into it: a `Condition*HasState` node
+  carries no tense, so for a permanent state "is tapped" and "was tapped" would reduce to the same
+  tree while describing two different moments, and the ones that matter ("return target creature
+  to its owner's hand. if it was tapped, …") genuinely mean the earlier one. Only the stack object
+  states may read the two copulas as one, and the reason is in the states themselves: `countered`,
+  `kicked`, `bargained` and `foretold` each name an action already taken on the spell, so "this
+  spell is countered" and "if this spell was kicked" assert the same thing — that the spell carries
+  that state — whichever copula the text picks. The reduction therefore matches `Be { .. }` with
+  the tense left free, and the rule table is what decides which tenses reach it.
+- The module is now table-driven over (state × copula), the shape
+  `conditional/permanent_has_state.rs` already uses, so a new stack object state is one arm of
+  `stack_object_state()` plus one entry in `states`.
+- **Additive tree change**: `StackObjectState` gains `Bargained(BargainedState)` and
+  `Foretold(ForetoldState)`, appended after `Kicked`, with `NodeKind::StackObjectStateBargained`
+  and `StackObjectStateForetold` appended at the very end of `NodeKind` so no exported node kind id
+  moves. Bargain and foretell are additional casting costs asked after exactly the way kicker is
+  ("if this spell was bargained, …"), so they belong in the same enum rather than in a node of
+  their own. Both are hand-written like their two siblings rather than derived, to stay uniform
+  with `CounteredState` and `KickedState`.
+- **"it" gets the passive spell reading only.** `rules/object/spell.rs` grows one rule turning the
+  pronoun into `Spell::PreviouslyMentionned` as a `SpellPassive`, matching what "that spell" and
+  "those spells" already do. The active reading is not given: a spell the text acts upon is always
+  named by a noun in the corpus ("counter that spell"), and every extra reading of a pronoun that
+  common is paid for in table size on every card that writes "it".
+- What it does not reach: **"if this creature was kicked" (43 printings)**, where the subject is
+  the permanent rather than the spell — "this creature" reduces to a permanent and the state is a
+  stack object state, so it needs either a permanent-subject arm whose meaning is "the spell that
+  became this permanent", or P-005's wider object union. Also "if the kicker cost was paid",
+  "for each time it was kicked" (8) and "the number of times ~ was kicked", which are counts rather
+  than conditions.
+- Evidence: "destroy target creature. if this spell was kicked, draw a card.", "when this creature
+  enters, if it was kicked, destroy target land.", "counter target spell if it was kicked.",
+  "if this spell was bargained, scry 2." and "if this spell was foretold, scry 2." all parse end to
+  end and none did before; "if this spell is countered, draw a card." still does.
+  Corpus 9884 -> 9958 cards (+74), 28855 -> 28946 abilities (+91) for the rule and the anaphor;
+  the two new states are measured on top of that.
+- Iteration: 95
+
+## D-113 · "<player> control(s) <permanent>" states a control change and reduces to the same effect "gain control of" does
+- Why: "you control enchanted <X>." is 41 printings (Annex, Spirit Away, Domineer, Control Magic's
+  modern wording) and all of them failed in the `Dot` group, with the parse reaching the end of the
+  ability and having nothing to close it with. The reason is instructive: the token sequence
+  already *had* a reading — "you control enchanted land" reduces to a `PermanentActive`, the noun
+  phrase "land you control" with the control specifier written in front — so the ability ended on a
+  bare object with no statement around it. What was missing is the *sentence* reading, where "you"
+  is the subject and "control" the verb.
+- The rule goes in `rules/continuous_effect_kind/gain_control.rs`, whose module doc already named
+  this wording as "the same statement by another route": a control change is a continuous effect
+  [CR 613.1b, layer 2], and an aura that reads "you control enchanted creature" does nothing a
+  "gain control of enchanted creature" wording would not. So it reduces to the same
+  `GainControlEffect` and reaches a static ability through the same path, rather than getting a
+  node of its own.
+- Two rules, one per tense, because the subject decides which the text writes: "you control" is
+  `Tense::BaseForm` and "the monarch controls" is `ThirdPersonSingularPresent`. That is the same
+  pair `rules/conditional/player_control_permanent.rs` declares for the *condition* reading of the
+  identical words ("as long as you control a Dragon"); the two never compete, because the condition
+  is keyed on `PlayerPassive`/`PermanentPassive` and the effect on the active nodes.
+- Neither the duration nor a "for as long as" tail is consumed, exactly as in the two
+  "gain control of" rules above it.
+- What it does not reach: "the monarch controls enchanted creature." (1 printing), where the
+  subject is not a player reference the parser builds yet.
+- Evidence: "you control enchanted land.", "you control enchanted creature." and "you control
+  enchanted permanent." all parse end to end and none did before; "creatures you control get
+  +1/+1.", "destroy all creatures you control.", "as long as you control a dragon, this creature
+  gets +1/+1.", "gain control of target creature until end of turn." and "target player gains
+  control of target creature." still do.
+  Corpus 9964 -> 9984 cards (+20), 28952 -> 28988 abilities (+36).
+- Iteration: 95
+
+## D-114 · a characteristic the sentence names rather than spells out is still an object modification
+- Why: "<object> is/becomes the chosen <characteristic>" and "<object> is/becomes the
+  <characteristic> of your choice" are ~50 printings between them and none parsed — "this land is
+  the chosen type." (Multiversal Passage), "this creature is the chosen color." (Alloy Golem),
+  "enchanted land is the chosen color." (Shimmerwilds Growth), "{t}: target creature becomes the
+  color of your choice until end of turn." (Tidal Visionary), "{t}: target land becomes the basic
+  land type of your choice until end of turn." (Reef Shaman, Sea Snidd), "{1}: this creature
+  becomes the creature type of your choice." All of them died on the article in the `The` group,
+  which is where D-111 left off: that entry fixed the complement that *names* a type ("a swamp")
+  and said in as many words that the chosen one was a different complement still missing.
+- It is the same sentence `object_set_colors.rs` and `object_set_land_type.rs` read, so it reduces
+  to one more `ObjectMod` variant rather than new plumbing, and the new module borrows their shape
+  wholesale: keyed on `ParserNode::PermanentActive`, four verbs ("is"/"are" state the effect,
+  "becomes"/"become" generate it), the complement built once as its own `ParserNode` so the four
+  verbs share it, and the duration deliberately not consumed.
+- **Additive tree change**: `ObjectMod::SetChosenCharacteristic(ObjectSetChosenCharacteristic)`,
+  appended last for the reason `SetColors` and `SetLandType` were, plus
+  `NodeKind::ObjectSetChosenCharacteristic` appended at the very end of `NodeKind`.
+- **Only the characteristic reaches the tree, and that is not a loss.** Which color or which type
+  the object becomes is not written on the card at all — the choice is made at the table — so a
+  node holding `Characteristic` holds everything the text says.
+- **The two determiners are two variants, because they say different things.** "the chosen color"
+  points back at a choice an earlier ability already made ("as this creature enters, choose a
+  color."), so the characteristic is fixed before the modification applies; "the color of your
+  choice" makes the choice as the effect applies, which is why the same activated ability can be
+  used twice for two different colors. One node with the determiner dropped would read Alloy Golem
+  as Tidal Visionary. Hence `PreviouslyChosen` and `OfYourChoice`.
+- The complement reading and the *specifier* reading of the same three words ("creatures of the
+  chosen type", `chosen_characteristic_specifiers.rs`) are kept apart by the preposition: the
+  specifier is introduced by "of" or "with" and the complement by nothing at all.
+- `color_setting_verbs()` and `type_setting_verbs()` were byte-identical and a third copy would
+  have been worse, so the list is hoisted to `rules/object_mods.rs` as
+  `characteristic_setting_verbs()` and all three modules call it. No rule changes shape.
+- What it does not reach: "becomes the color **or colors** of your choice" (7 printings), which
+  needs a plural complement phrase; "is the chosen type **in addition to** its other types"
+  (8 printings), which needs the tail `ObjectSetLandType` carries; and the activated-ability form
+  with no duration at all ("{1}: this creature becomes the creature type of your choice.") — that
+  one fails for a reason that predates this entry, since "{1}: this creature becomes blue." and
+  "{1}: this creature becomes a swamp." fail the same way, on a generated continuous effect with
+  no duration to close it.
+- Evidence: the six wordings above parse end to end where a duration is present and none did
+  before; "enchanted creature is black.", "target land becomes a swamp until end of turn.",
+  "creatures you control of the chosen type get +1/+1.", "each land is a swamp in addition to its
+  other land types." and "target creature becomes blue until end of turn." still do.
+  Corpus 9984 -> 10008 cards (+24), 28988 -> 29019 abilities (+31).
+- Iteration: 95
