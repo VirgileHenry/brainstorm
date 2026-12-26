@@ -46,6 +46,7 @@ use boseiju_tree::ability_tree::quantifier::ActiveQuantifier;
 use boseiju_tree::ability_tree::quantifier::PassiveQuantifier;
 use boseiju_tree::ability_tree::replacement_effect::ReplacementEffect;
 use boseiju_tree::ability_tree::statement::Statement;
+use boseiju_tree::ability_tree::time::StepOrPhase;
 use boseiju_tree::ability_tree::time::{IncomingInstant, RecurrentInstant};
 use boseiju_tree::ability_tree::type_line::TypeLine;
 use boseiju_tree::ability_tree::zone::ZoneReference;
@@ -280,6 +281,13 @@ pub enum ParserNode {
     SpellSpecifiers { specifiers: Specifiers<SpellSpecifier> },
     StateSpecifier { specifier: StateSpecifier },
     Statement { statement: Statement },
+    /// One discrete slice of a turn, whichever of the two token families wrote it:
+    /// the "upkeep" of "at the beginning of your upkeep" and the "first main phase"
+    /// of "at the beginning of your first main phase" are the same thing to every
+    /// rule that reads an instant, but one is a `Token::Step` and the other a
+    /// `Token::Phase`. Naming the slice is what lets those rules be written once
+    /// over both families instead of generated once per step.
+    StepOrPhase { step_or_phase: StepOrPhase },
     TapActive { deed: deed::tap::TapActive },
     TapPassive { deed: deed::tap::TapPassive },
     TokenDefinition { token: TokenLayout },

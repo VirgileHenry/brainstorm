@@ -1,3 +1,5 @@
+mod step_or_phase;
+
 use super::ParserNode;
 use super::ParserRule;
 use super::ParserRuleDeclarationLocation;
@@ -76,4 +78,5 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
+    .chain(step_or_phase::rules())
 }

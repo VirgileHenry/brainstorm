@@ -5059,3 +5059,48 @@ still has to be named.
   to target opponent." still do. Corpus 10315 -> 10387 cards (+72), 29514 -> 29601 abilities
   (+87); the `Or` group fell from 364 to 252 abilities.
 - Iteration: 98
+
+---
+
+## D-119 · a step and a phase are one node, so every instant reading is written once over both
+
+- Why: `rules/instant.rs` keyed all seven of its readings on `Token::Step`, which forced them to
+  be *generated once per step* -- and left `Token::Phase` with no rule at any level. So "at the
+  beginning of your upkeep" (1243 printings) parsed and "at the beginning of your first main
+  phase" (65) died on `PrecombatMain`, along with "your second main phase" (32), "your next main
+  phase" (6) and "your precombat <phase>" (3). Nothing about the sentence changes between the
+  two: a step and a phase are the same kind of thing to everything that reads a time, one
+  discrete slice of a turn.
+- The change: a new `ParserNode::StepOrPhase`, built from either token family by the two
+  generated rules of the new `rules/time/step_or_phase.rs`, and consumed by every rule in
+  `rules/instant.rs`, which is now a flat list of eight rules instead of seven families
+  generated over `all_steps`. No tree change at all -- `RecurrentInstant.step_or_phase` and
+  `IncomingNextStepOrPhase.step_or_phase` were already
+  `boseiju_tree::ability_tree::time::StepOrPhase`, which is exactly the union the parser was
+  missing; the rules had been writing `StepOrPhase::Step(...)` by hand and the `Phase` variant
+  of that enum had no producer.
+- The eighth rule is what the lift was for: "the beginning of **<player>'s** <step or phase>" --
+  "at the beginning of each player's upkeep, that player mills a card." It is the head of the
+  `Player` error group at 85 printings, with "each opponent's upkeep" (42), "each player's end
+  step" (23), "each player's draw step" (13), "each opponent's end step" (7) and "each player's
+  first main phase" (5) behind it. The owner is written out in front of the step instead of
+  being the "your" or the "each" the other rules read, so the player reference goes straight
+  into the instant's owner -- the same shape the "the <step> on <player>'s turn" rule in the
+  same module already used for the same possessive.
+- `StepOrPhase` is produced only from the two bare terminals and consumed only by the instant
+  rules, so nothing else in the grammar changes shape; the rules that read `Token::Step` outside
+  this module still see the token, since lifting a token into a node does not remove it from the
+  stream.
+- What it does not reach: "each player's" does not yet reduce to a `PlayerPassive`, because
+  `rules/quantifier.rs` gives `CountSpecifier::All` an *active* reading only -- so "that
+  player's upkeep" parses and "each player's upkeep" still dies on `ApostropheS`, which is the
+  next step and is a quantifier gap rather than an instant one. The 58 printings of "the
+  beginning of the next **turn's** upkeep" are a turn possessive, not a player one, and need
+  their own reading.
+- Evidence: "at the beginning of your first main phase, draw a card.", "… your second main
+  phase …" and "at the beginning of that player's upkeep, draw a card." all parse end to end and
+  none did before; "at the beginning of your upkeep, …", "… of your end step, …", "… of each
+  upkeep, …", "… of the end step, …", "… of your next upkeep, …", "at the beginning of combat on
+  your turn, …" and "… on each opponent's turn, …" still do. Corpus 10387 -> 10398 cards (+11),
+  29601 -> 29619 abilities (+18).
+- Iteration: 98
