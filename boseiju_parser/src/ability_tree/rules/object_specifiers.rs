@@ -8,6 +8,7 @@ mod land_specifiers;
 mod non_specifiers;
 mod permanent_specifiers;
 mod spell_specifiers;
+mod supertype_specifiers;
 mod type_specifiers;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
@@ -22,6 +23,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         non_specifiers::rules().collect::<Vec<_>>(),
         permanent_specifiers::rules().collect::<Vec<_>>(),
         spell_specifiers::rules().collect::<Vec<_>>(),
+        supertype_specifiers::rules().collect::<Vec<_>>(),
         type_specifiers::rules().collect::<Vec<_>>(),
     ]
     .into_iter()

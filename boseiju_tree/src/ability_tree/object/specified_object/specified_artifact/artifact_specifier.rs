@@ -6,6 +6,7 @@ use crate::ability_tree::object::specified_object::ControlSpecifier;
 use crate::ability_tree::object::specified_object::NonSpecifier;
 use crate::ability_tree::object::specified_object::OwnerSpecifier;
 use crate::ability_tree::object::specified_object::Specifier;
+use crate::ability_tree::object::specified_object::SupertypeSpecifier;
 use crate::ability_tree::object::specified_object::TypeSpecifier;
 use crate::ability_tree::object::specified_object::ZoneSpecifier;
 
@@ -22,6 +23,8 @@ pub enum ArtifactSpecifier {
     Non(NonSpecifier),
     Owner(OwnerSpecifier),
     Subtype(ArtifactSubtypeSpecifier),
+    /* "legendary artifact", "snow artifact". */
+    Supertype(SupertypeSpecifier),
     /* "creature artifact", "enchantment artifact". */
     Type(TypeSpecifier),
     /* "on the battlefield" is the only zone an artifact can be spelled as being in [CR 110.1], so

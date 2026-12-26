@@ -6,6 +6,7 @@ use crate::ability_tree::object::specified_object::ControlSpecifier;
 use crate::ability_tree::object::specified_object::NonSpecifier;
 use crate::ability_tree::object::specified_object::OwnerSpecifier;
 use crate::ability_tree::object::specified_object::Specifier;
+use crate::ability_tree::object::specified_object::SupertypeSpecifier;
 use crate::ability_tree::object::specified_object::TypeSpecifier;
 use crate::ability_tree::object::specified_object::ZoneSpecifier;
 
@@ -22,6 +23,8 @@ pub enum EnchantmentSpecifier {
     Non(NonSpecifier),
     Owner(OwnerSpecifier),
     Subtype(EnchantmentSubtypeSpecifier),
+    /* "legendary enchantment", "world enchantment". */
+    Supertype(SupertypeSpecifier),
     /* "artifact enchantment", "creature enchantment". */
     Type(TypeSpecifier),
     /* "on the battlefield" is the only zone an enchantment can be spelled as being in [CR 110.1],

@@ -225,6 +225,7 @@ pub enum ParserNode {
     TapActive { deed: deed::tap::TapActive },
     TapPassive { deed: deed::tap::TapPassive },
     TokenDefinition { token: TokenLayout },
+    SupertypeSpecifier { specifier: SupertypeSpecifier },
     TypeLine { type_line: TypeLine },
     TriggerCondition { condition: TriggerCondition },
     TypeSpecifier { specifier: TypeSpecifier },

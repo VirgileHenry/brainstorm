@@ -3644,3 +3644,35 @@ still has to be named.
   sentence. What they hit next is the clause after it -- "then shuffle." (1179 occurrences) and
   "reveal it" -- not the move.
 - Iteration: 79
+
+## D-079 · A supertype word is an object specifier, not a noun
+- Why: "basic", "legendary", "snow", "world" and "token" lex as `Token::Supertype` and the grammar
+  had no reading for any of them. "destroy target legendary creature." died on "legendary" with the
+  deed still open, "destroy target snow land." on "snow", and every "search your library for a
+  **basic** land card" -- the sentence the corpus writes most -- died at the same word, which is
+  why the `Basic`/`Legendary`/`Snow` groups all looked like three different problems.
+- A supertype is written before the card types on a type line [CR 205.4a] and Oracle text keeps
+  that order when it refers to an object, so a supertype word only ever restricts the noun that
+  follows it -- it is never the noun. That is exactly `TypeSpecifier`'s shape, so the fix is its
+  twin: a new common `SupertypeSpecifier` node (new `NodeKind`, additive), a new `Supertype`
+  variant on the five specifier enums that already carry `Type` (artifact, creature, enchantment,
+  land, permanent), and a `supertype_specifiers` rule module wired the same two ways
+  `type_specifiers` is -- one rule per supertype making the specifier, then one lift per family.
+  Placement needs no rule: the families' existing "<specifiers> <kind>" rules already put a
+  specifier exactly where English puts the supertype word.
+- Generated over **every** supertype, including `Token`, for the reason `type_specifiers` is
+  generated over every card type: the id a rule is keyed on is the id of the value in the token, so
+  a list is the only way to write "any supertype", and singling some out would be a judgement the
+  text does not support. "token creature" is a real reference, and `Token` as a *noun*
+  ("... creature token") is unaffected -- a specifier only ever precedes its kind.
+- Card, spell and planeswalker are left out, for `type_specifiers`' reason: "basic land card" picks
+  the specifier up transitively through `CardKind::Permanent` over the `SpecifiedLand` these rules
+  build, so a lift there would give the same span a second, differently-shaped derivation for no
+  new wording.
+- Evidence: "search your library for a basic land card.", "destroy target legendary creature.",
+  "destroy target snow land.", "destroy target legendary permanent.", "destroy target snow
+  permanent." and "destroy target legendary artifact." all parse end to end and none did before;
+  "create a 2/2 white Spirit creature token.", "destroy target nonbasic land.", "destroy target
+  nonlegendary creature." and "destroy target artifact creature." are unchanged. Corpus:
+  7979 -> 8031 cards (+52), 25969 -> 26073 abilities (+104), frontier +17228.
+- Iteration: 80

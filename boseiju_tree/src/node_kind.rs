@@ -258,6 +258,7 @@ pub enum NodeKind {
     StaticAbility,
     StaticAbilityKind,
     StepOrPhase,
+    SupertypeSpecifier,
     TapImperative,
     Terminal(TerminalNodeKind),
     ThisIsYourTurn,
