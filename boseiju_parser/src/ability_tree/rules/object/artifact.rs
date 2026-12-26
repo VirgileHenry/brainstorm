@@ -223,6 +223,34 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<specified artifact>" is a described artifact with an implicit "all", the passive
+         * twin of the rule above: an article-less plural reads the same way whether the text
+         * acts on the set or only describes it. */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::SpecifiedArtifact {
+                artifact: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::ArtifactPassive {
+                artifact: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::SpecifiedArtifact { artifact }] => Ok(ParserNode::ArtifactPassive {
+                    artifact: object::Artifact::Reference(object::reference::ArtifactReference {
+                        quantifier: quantifier::PassiveQuantifier::All(quantifier::All {
+                            #[cfg(feature = "spanned_tree")]
+                            span: artifact.span().empty_at_start(),
+                        }),
+                        artifact: artifact.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: artifact.span(),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "this <specified artifact>" can be used as a artifact reference */
         ParserRule {
             expanded: RuleLhs::new(&[

@@ -166,6 +166,34 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<specified land>" is a described land with an implicit "all", the passive twin of
+         * the rule above: an article-less plural reads the same way whether the text acts on
+         * the set or only describes it. */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::SpecifiedLand {
+                land: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::LandPassive {
+                land: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::SpecifiedLand { land }] => Ok(ParserNode::LandPassive {
+                    land: object::Land::Reference(object::reference::LandReference {
+                        quantifier: quantifier::PassiveQuantifier::All(quantifier::All {
+                            #[cfg(feature = "spanned_tree")]
+                            span: land.span().empty_at_start(),
+                        }),
+                        land: land.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: land.span(),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "another <specified land>" is a + other land */
         ParserRule {
             expanded: RuleLhs::new(&[

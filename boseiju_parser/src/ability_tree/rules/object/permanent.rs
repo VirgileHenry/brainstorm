@@ -284,6 +284,34 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<specified permanent>" is a described permanent with an implicit "all", the passive
+         * twin of the rule above: an article-less plural reads the same way whether the text
+         * acts on the set or only describes it. */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::SpecifiedPermanent {
+                permanent: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PermanentPassive {
+                permanent: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::SpecifiedPermanent { permanent }] => Ok(ParserNode::PermanentPassive {
+                    permanent: object::Permanent::Reference(object::reference::PermanentReference {
+                        quantifier: quantifier::PassiveQuantifier::All(quantifier::All {
+                            #[cfg(feature = "spanned_tree")]
+                            span: permanent.span().empty_at_start(),
+                        }),
+                        permanent: permanent.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: permanent.span(),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "another <specified permanent>" is a + other permanent */
         ParserRule {
             expanded: RuleLhs::new(&[

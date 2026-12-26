@@ -242,6 +242,34 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<specified spell>" is a described spell with an implicit "all", the passive twin of
+         * the rule above: an article-less plural reads the same way whether the text acts on
+         * the set or only describes it. */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::SpecifiedSpell {
+                spell: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::SpellPassive {
+                spell: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::SpecifiedSpell { spell }] => Ok(ParserNode::SpellPassive {
+                    spell: object::Spell::Reference(object::reference::SpellReference {
+                        quantifier: quantifier::PassiveQuantifier::All(quantifier::All {
+                            #[cfg(feature = "spanned_tree")]
+                            span: spell.span().empty_at_start(),
+                        }),
+                        spell: spell.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: spell.span(),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "this <specified spell>" can be used as a spell reference */
         ParserRule {
             expanded: RuleLhs::new(&[

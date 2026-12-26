@@ -236,6 +236,34 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<specified enchantment>" is a described enchantment with an implicit "all", the
+         * passive twin of the rule above: an article-less plural reads the same way whether
+         * the text acts on the set or only describes it. */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::SpecifiedEnchantment {
+                enchantment: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::EnchantmentPassive {
+                enchantment: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::SpecifiedEnchantment { enchantment }] => Ok(ParserNode::EnchantmentPassive {
+                    enchantment: object::Enchantment::Reference(object::reference::EnchantmentReference {
+                        quantifier: quantifier::PassiveQuantifier::All(quantifier::All {
+                            #[cfg(feature = "spanned_tree")]
+                            span: enchantment.span().empty_at_start(),
+                        }),
+                        enchantment: enchantment.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: enchantment.span(),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "this <specified enchantment>" can be used as a enchantment reference */
         ParserRule {
             expanded: RuleLhs::new(&[
