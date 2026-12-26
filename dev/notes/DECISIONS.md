@@ -4881,3 +4881,84 @@ still has to be named.
   other land types." and "target creature becomes blue until end of turn." still do.
   Corpus 9984 -> 10008 cards (+24), 28988 -> 29019 abilities (+31).
 - Iteration: 95
+
+## D-115 · a keyword ability that gates an ability writes that ability after an em-dash
+
+- Why: "boast", "exhaust" and "max speed" grant nothing on their own. Each one restricts when the
+  ability the card then spells out may be used -- boast only after this creature attacked, exhaust
+  only once, max speed only while the vehicle's speed is maxed [CR 702.142, 702.179, 702.184] --
+  so the keyword and the ability it gates are one ability, written with an em-dash between them.
+  100 printings between them (max speed 40, exhaust 42, boast 18) and every one of them died on
+  the dash in the `LongDash` group, because the only rule any of those three keywords had was the
+  generated "<keyword>" rule that reads the bare word and stops.
+- The node was already there: `ability::KeywordAbility` carries both a `keyword` and an `ability`,
+  and `standalone::keyword_to_abilities` fills the second with an empty spell ability and a
+  `/* Fixme */` beside it, which every other keyword rule inherits. This is the first rule that
+  puts a real ability in it, which is what that child is for. **No tree change.**
+- The em-dash is the same separator `rules/ability.rs` already reads between a saga's chapters and
+  its ability and between an ability word and its ability, so the new rule is their third sibling
+  in shape; it lives under `rules/keyword_ability/` rather than beside them because what it
+  produces is a `KeywordAbility`, not an `Ability`.
+- One rule per keyword, generated over a written-down list, for the two reasons
+  `keyword_ability/cost.rs` gives for `COST_KEYWORD_ABILITIES`: the Earley table keys a terminal
+  on `Idris::id()` so "boast" and "exhaust" are two different terminals, and `mtg_data` carries no
+  "gates an ability" metadata, so the set is vocabulary that has to be spelled out. Keying the
+  rule on every standalone keyword instead would have read "flying — draw a card." as an ability,
+  a shape no card writes.
+- What it does not reach: "visit — …" (49 printings), which is an Attraction's ability word and
+  does not lex at all yet; "start your engines!" (the line that usually precedes "max speed"),
+  which is a keyword ability with a trailing exclamation mark and no rule; and the flavour words
+  some cards write in the same position ("intangibility — …", "fear gas — …"), which are not
+  keywords at all.
+- Evidence: "max speed — {t}: add {r}{r}.", "max speed — this creature gets +1/+2.",
+  "exhaust — {3}: put a double strike counter on ~.", "boast — {1}{r}: this creature deals 1
+  damage to any target." and "boast — draw a card." all parse end to end and none did before;
+  "flying", "exhaust" on its own, "landfall — draw a card." and "i, ii — create a treasure token."
+  still do.
+  Corpus 10228 -> 10247 cards (+19), 29355 -> 29407 abilities (+52).
+- Iteration: 96
+
+## D-116 · an em-dash introduces a keyword ability's cost when that cost is not purely mana
+
+- Why: Oracle text writes the cost of a keyword ability right after the keyword when it is mana
+  ("equip {2}", "cumulative upkeep {1}", "flashback {1}{u}") and after an em-dash when it is
+  anything else ("equip—pay 3 life.", "cumulative upkeep—sacrifice a creature.",
+  "buyback—sacrifice a land.", "escalate—discard a card.", "madness—discard a card."). The cost
+  phrase itself already parsed -- "equip pay 3 life." and "cumulative upkeep sacrifice a creature."
+  both reduced end to end before this entry -- so the *only* thing between those ~115 printings
+  and a parse was the dash. They are the second of the two families in the `LongDash` group.
+- The dash is punctuation: it separates the keyword from the cost and says nothing neither of
+  them already says. So it is read as the head of the cost phrase it introduces, one rule
+  "—<cost>" is that cost, in a new `rules/cost/dashed_cost.rs`. **No tree change.**
+- **Why one rule at the cost level rather than a dashed twin per keyword.** Twenty-four modules
+  under `rules/keyword_ability/` consume a general `ParserNode::Cost`, and
+  `keyword_ability/cost.rs` generates the same shape over thirty more keywords; a dashed variant
+  of each is fifty-four near-identical rules, and the keyword node each of them builds would have
+  to be rebuilt in the twin. Reading the dash into the cost leaves every one of those rules and
+  every node they build exactly as it was. `ward.rs`, `reinforce.rs` and `suspend.rs` are the
+  proof of the alternative: each hand-writes a second dashed copy of its own rule, and those three
+  were the only keywords whose dashed spelling parsed.
+- Those three hand-written rules are **left where they are**. They now have a second derivation of
+  the same node, which the Earley table may pick either way; both reductions are total so neither
+  can fail a card, and the two trees differ only in whether the `Cost`'s span covers the dash.
+  Deleting them is tidier and is not a tree change, but it is a change with nothing to gain.
+- **What this over-generates, and why it is harmless.** A leading em-dash is now allowed anywhere
+  a cost is: "— {t}: draw a card." would read as an activated ability. No card writes a cost after
+  a dash except after a keyword, and where a dash does precede something costlike the extra
+  derivation is a `Cost` node with nothing above it to consume it -- a saga's "I, II — Create a
+  Treasure token." and an ability word's "landfall — draw a card." both still parse as they did,
+  because neither rule reads a cost. The price is table entries, not wrong readings.
+- What it does not reach: the dashed wordings whose *cost* has no reading yet, which is most of
+  what is left in the family -- "cumulative upkeep—put a -1/-1 counter on this creature." (the
+  cost dies on `Put`), "escape—{1}{r}, exile two other cards from your graveyard." (32 printings;
+  `Escape` is not in `COST_KEYWORD_ABILITIES` *and* "exile <n> cards from <zone>" is not a cost),
+  "morph—return a bird you control to its owner's hand.", "squad—exile four cards from your
+  graveyard.". Those are the `Exile` and `Put` groups, not this one.
+- Evidence: "equip—pay 3 life.", "equip—sacrifice a creature.", "equip—{2}, pay 2 life.",
+  "buyback—sacrifice a land.", "flashback—{1}{u}, pay 3 life.", "kicker—sacrifice a land.",
+  "madness—discard a card.", "echo—discard a card." and "escalate—discard a card." all parse end
+  to end and none did before; "equip {2}", "morph {2}{u}", "ward {2}", "ward—discard a card.",
+  "suspend 4—{1}{u}", "reinforce 2—{1}{g}", "{t}, pay 3 life: draw a card.",
+  "i, ii — create a treasure token." and "landfall — draw a card." still do.
+  Corpus 10247 -> 10280 cards (+33), 29407 -> 29467 abilities (+60).
+- Iteration: 96

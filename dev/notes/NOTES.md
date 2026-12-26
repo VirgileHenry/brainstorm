@@ -5662,3 +5662,46 @@ What the reviewer said:
   > - The `let _ = (in_addition_span, …)` discards the tail's spans, so `ObjectModsEffect`'s span stops at "swamp" and never covers "in addition to its other land types" — `statik_ability_kind.rs` merges that last token instead. The enum shape has no span field to hold it.
   > - `_supertype` is underscore-named in both helpers despite being used.
   > - Article-less plurals ("nonbasic lands are Mountains." — Blood Moon, Magus of the Moon) still have no reading; D-111's "what it does not reach" list omits that form.
+
+## Iteration 96
+- Chose: **the `LongDash` group (422 abilities)**, not the handover's target. The handover asked
+  for "a continuous effect with no duration written lasts forever" -- that rule is **already in
+  the tree**: commit 75bdd48 ("cleanup of leftover stuff") added it to
+  `rules/player_action/generate_continuous_effect.rs` between iteration 95 and this session, with
+  the `Forever` duration on `effect.span().empty_at_start()` exactly as the handover described.
+  Check before you rewrite a handover's target: iteration 95's *code* was reverted but someone
+  else's was not.
+- Fixed:
+  - **D-115, a keyword ability that gates an ability writes that ability after an em-dash.**
+    "boast", "exhaust" and "max speed" grant nothing of their own: each restricts when the ability
+    the card then spells out may be used, which is why the keyword and the ability are one
+    ability with a dash between them. 100 printings (max speed 40, exhaust 42, boast 18), all
+    failing on the dash. The node was already there -- `ability::KeywordAbility` carries both a
+    `keyword` and an `ability`, and every other keyword rule fills the second with the empty spell
+    ability `standalone::keyword_to_abilities` builds and a `/* Fixme */` beside it. This is the
+    first rule that puts a real ability in it. New
+    `rules/keyword_ability/gated_ability.rs`, one rule per keyword generated over a written-down
+    list, the shape `keyword_ability/cost.rs` already uses. **No tree change. +19 cards,
+    +52 abilities.**
+  - **D-116, an em-dash introduces a keyword ability's cost when that cost is not purely mana.**
+    See below for the measurement; it is one rule in a new `rules/cost/dashed_cost.rs`.
+- Learned about the codebase:
+  - **`debug_many`'s first argument is the card *name*, and `preprocess` replaces it with `~`.**
+    Testing `"landfall" "landfall — draw a card."` makes the text `"~ — draw a card."` and the
+    card fails for a reason that has nothing to do with your rule. Use a neutral name
+    ("Card A") for every synthetic probe. This cost me a round of wrong conclusions.
+  - **The `LongDash` group is two unrelated families and the examples mix them.** One is
+    `<keyword> — <ability>` (boast, exhaust, max speed -- D-115); the other is
+    `<keyword>—<cost>` (equip, morph, flashback, kicker, buyback, cumulative upkeep, echo,
+    escalate, entwine, madness, replicate, … -- D-116). A third, smaller, is the flavour word some
+    cards write in that position ("intangibility — ~ can't be blocked.", "fear gas — …",
+    "diana — equip {2}"), which is not a keyword at all.
+  - **`ward.rs`, `reinforce.rs` and `suspend.rs` each hand-write a second, dashed copy of their
+    own `<keyword> <cost>` rule**, with the comment "Ward with a different cost require a long
+    hyphen". That is why those three were the only keywords whose dashed spelling parsed, and it
+    is the duplication D-116 replaces with one rule.
+  - `rules/power_toughness_modifiers.rs` line 306 explains, in its own comment, why
+    "<modifiers> for each <permanent>" is read at the *modifiers* level and not at the `Number`
+    level: the number right before "for" is the toughness half, so a `Number`-level rule would
+    multiply the toughness alone and silently read a different card. Anyone taking "for each"
+    next must read that comment first.
