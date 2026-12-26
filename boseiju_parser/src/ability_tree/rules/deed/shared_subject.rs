@@ -17,7 +17,14 @@ use boseiju_span::Spanned;
 /// hand side already is a one among deed, its alternatives are spliced in
 /// instead of nested, so that every alternative of a single enumeration ends up
 /// as a sibling of the others.
-fn one_among_deeds(left: &deed::PassiveFormDeed, right: &deed::PassiveFormDeed) -> Result<deed::PassiveFormDeed, &'static str> {
+///
+/// It is generic over the deed form because the same enumeration appears in both
+/// voices: "whenever ~ blocks or becomes blocked" is passive, and "this creature
+/// can't attack or block" is active.
+pub(crate) fn one_among_deeds<F>(left: &deed::Deed<F>, right: &deed::Deed<F>) -> Result<deed::Deed<F>, &'static str>
+where
+    F: deed::form::DeedForm,
+{
     const TOO_MANY: &str = "Too many alternatives for a single one among deed";
 
     let mut references = boseiju_tree::HeapArrayVec::new();

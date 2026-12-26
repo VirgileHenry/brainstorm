@@ -29,7 +29,29 @@ fn deed_cant_happen(deed: deed::ActiveFormDeed) -> ParserNode {
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
-        /* "<active creature> can't block" is a rule modification effect.
+        /* "<active creature> can't attack" is a forbidden deed */
+        rule! {
+            [
+                ParserNode::CreatureActive { creature },
+                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::Cant {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _cant_span,
+                })),
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Attack {
+                    #[cfg(feature = "spanned_tree")]
+                    span: attack_span,
+                })),
+            ] => ParserNode::DeedCantHappen { deed } => {
+                Ok(ParserNode::DeedCantHappen {
+                    deed: deed::Deed::Attack(deed::attack::AttackActive::CreatureAttack(deed::attack::CreatureAttack {
+                        creature: creature.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: creature.span().merge(attack_span),
+                    })),
+                })
+            }
+        },
+        /* "<active creature> can't block" is a forbidden deed.
          *
          * The active voice names the blocker and leaves the attacker unsaid, which is what
          * `Blocks::blocked_creature` being optional is for. */
@@ -44,16 +66,18 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     #[cfg(feature = "spanned_tree")]
                     span: block_span,
                 })),
-            ] => ParserNode::ContinuousEffectKind { kind } => {
-                Ok(deed_cant_happen(deed::Deed::Blocks(deed::blocks::BlocksActive {
-                    creature: creature.clone(),
-                    blocked_creature: None,
-                    #[cfg(feature = "spanned_tree")]
-                    span: creature.span().merge(block_span),
-                })))
+            ] => ParserNode::DeedCantHappen { deed } => {
+                Ok(ParserNode::DeedCantHappen {
+                    deed: deed::Deed::Blocks(deed::blocks::BlocksActive {
+                        creature: creature.clone(),
+                        blocked_creature: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: creature.span().merge(block_span),
+                    }),
+                })
             }
         },
-        /* "<active creature> can't be blocked" is a rule modification effect.
+        /* "<active creature> can't be blocked" is a forbidden deed.
          *
          * The passive voice names the attacker instead, and leaves the blocker unsaid, so the
          * deed is `BecomesBlocked` rather than `Blocks` with its participants swapped. */
@@ -75,15 +99,40 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     #[cfg(feature = "spanned_tree")]
                     span: block_span,
                 })),
-            ] => ParserNode::ContinuousEffectKind { kind } => {
-                Ok(deed_cant_happen(deed::Deed::BecomesBlocked(
-                    deed::becomes_blocked::BecomesBlockedActive {
+            ] => ParserNode::DeedCantHappen { deed } => {
+                Ok(ParserNode::DeedCantHappen {
+                    deed: deed::Deed::BecomesBlocked(deed::becomes_blocked::BecomesBlockedActive {
                         creature: creature.clone(),
                         blocking_creature: None,
                         #[cfg(feature = "spanned_tree")]
                         span: creature.span().merge(block_span),
-                    },
-                )))
+                    }),
+                })
+            }
+        },
+        /* "<forbidden deed> or <shared subject deed>" forbids one among those deeds: the
+         * subject and the "can't" are written once and every verb shares them, as in
+         * "this creature can't attack or block". The rule is binary, so a longer
+         * enumeration nests to the left and `one_among_deeds` splices the alternatives. */
+        rule! {
+            [
+                ParserNode::DeedCantHappen { deed: left },
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::Or {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _or_span,
+                })),
+                ParserNode::DeedActiveFormSharedSubject { deed: right },
+            ] => ParserNode::DeedCantHappen { deed } => {
+                Ok(ParserNode::DeedCantHappen {
+                    deed: crate::ability_tree::rules::deed::shared_subject::one_among_deeds(left, right)?,
+                })
+            }
+        },
+        /* "<subject> can't <forbidden deed>" is a rule modification effect: it is the game
+         * that is not allowed to let the deed happen, so nothing about the subject changes */
+        rule! {
+            [ParserNode::DeedCantHappen { deed }] => ParserNode::ContinuousEffectKind { kind } => {
+                Ok(deed_cant_happen(deed.clone()))
             }
         },
     ]

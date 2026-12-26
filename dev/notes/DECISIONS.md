@@ -4962,3 +4962,51 @@ still has to be named.
   "i, ii — create a treasure token." and "landfall — draw a card." still do.
   Corpus 10247 -> 10280 cards (+33), 29407 -> 29467 abilities (+60).
 - Iteration: 96
+
+---
+
+## D-117 · a "can't" clause is a node of its own, so a shared subject can forbid several deeds at once
+
+- Why: "this creature can't attack or block." (Pacifism, Mogg Flunkies, Vigean Hydropon, Arrest,
+  Bound in Silence, Luminous Bonds, …) writes the subject once and the modal once, then
+  enumerates the verbs they govern. Both halves already parsed on their own -- "this creature
+  can't attack." and "enchanted creature can't block." reduce end to end -- so the only thing
+  missing was the enumeration. It is the head of the `Or` error group: 39 printings of
+  "can't attack or block." exactly, plus "… this turn." (6), "… until your next turn." (4),
+  "… alone." (8) and ~30 "… unless <condition>" tails that need their own readings.
+- The shape copied is the one the trigger side already uses for the same English.
+  `rules/deed/shared_subject.rs` reads "whenever ~ blocks or becomes blocked" by giving the
+  second alternative no subject of its own: it names the anaphoric "previously mentionned"
+  creature, and `one_among_deeds` splices the alternatives into a single `Deed::OneAmong`. The
+  "can't" side now does exactly that, in the active voice:
+  `rules/deed/active_shared_subject.rs` builds the bare "attack", "block" and "be blocked" as
+  `DeedActiveFormSharedSubject`, and `one_among_deeds` -- made generic over the deed form, since
+  the splicing never looked at the voice -- is reused rather than copied.
+- **Two new `ParserNode` variants, no tree change.** `DeedActiveFormSharedSubject` is the
+  active-form twin of the existing `DeedPassiveFormSharedSubject`. `DeedCantHappen` is the
+  clause itself: the three "<active creature> can't <verb>" rules now merge into it, one rule
+  wraps it into the `DeedCantHappenEffect` that was built inline before, and one rule reads
+  "<forbidden deed> or <shared subject deed>". Naming the clause is what makes the enumeration
+  **one** rule over every verb instead of one rule per pair of verbs, and it is why adding a
+  fourth "can't <verb>" later gets the "or" form for free.
+- **Why not at the effect level.** A rule keyed on `[ContinuousEffectKind, Or, …]` would match
+  every continuous effect, and its reduction would have to return `Err` for the ones that are
+  not a forbidden deed -- which fails the whole card, not just that derivation. Keying on
+  `DeedCantHappen` makes the restriction part of the rule's id, so no reduction can fail.
+- `DeedActiveFormSharedSubject` is consumed by that one rule only, so a bare "block" can never
+  stand as a deed on its own, the same guarantee the passive twin's doc comment states.
+- "<active creature> can't attack" is new here: it existed only in `modify_rules_effects.rs` on
+  the `CreaturePassive` subject, which cannot feed the enumeration. "this creature can't attack."
+  therefore now has two derivations of the same meaning, as "this creature can't block." already
+  did between that module and this one; both reductions are total, so neither can fail a card.
+- What it does not reach: "can't attack or block **alone**." (8), the "**unless** …" tails (~30),
+  and "can't attack or block**, and** its activated abilities can't be activated." (31) -- all
+  three fail after the enumeration, on `Alone`, `Unless` and `And`, which are separate readings.
+- Evidence: "this creature can't attack or block.", "enchanted creature can't attack or block.",
+  "this creature can't block or attack.", "this creature can't attack or be blocked.",
+  "this creature can't attack or block this turn." and "creatures you control can't attack or
+  block." all parse end to end and none did before; "this creature can't block.",
+  "this creature can't attack.", "enchanted creature can't attack.",
+  "this creature can't be blocked." and "whenever ~ attacks or blocks, draw a card." still do.
+  Pacifism and Vigean Hydropon now parse whole.
+- Iteration: 97

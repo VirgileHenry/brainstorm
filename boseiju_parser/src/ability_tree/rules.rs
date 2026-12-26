@@ -21,7 +21,7 @@ mod continuous_effect;
 mod continuous_effect_kind;
 mod cost;
 mod cost_modifications;
-mod deed;
+pub(crate) mod deed;
 mod event;
 mod imperative;
 mod imperative_list;

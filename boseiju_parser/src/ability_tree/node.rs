@@ -99,6 +99,22 @@ pub enum ParserNode {
     DamageReceiver { receiver: DamageReceiver },
     DamageReceiverKind { receiver: DamageReceiverKind },
     DeedActiveForm { deed: deed::ActiveFormDeed },
+    /// An active deed whose subject is not written next to its verb, because it is
+    /// shared with the deed it is enumerated with: the bare "block" of "this
+    /// creature can't attack or block". Its own subject is the anaphoric
+    /// "previously mentionned" reference, and the only rule that consumes it is the
+    /// "<forbidden deed> or <shared subject deed>" one among, so that a bare verb
+    /// can never stand as a deed on its own. It is the active-form twin of
+    /// [`Self::DeedPassiveFormSharedSubject`].
+    DeedActiveFormSharedSubject { deed: deed::ActiveFormDeed },
+    /// The deed a "can't" clause forbids, as in "this creature can't block".
+    ///
+    /// It sits between the "<subject> can't <verb>" rules that build it and the
+    /// [`boseiju_tree::ability_tree::continuous_effect::modify_rules::DeedCantHappenEffect`]
+    /// that wraps it. Naming the clause is what lets the enumeration
+    /// "<subject> can't <verb> or <verb>" be a single rule over every verb instead
+    /// of one rule per pair of verbs.
+    DeedCantHappen { deed: deed::ActiveFormDeed },
     DeedAddManaActive { deed: deed::add_mana::AddManaActive },
     DeedAddManaPassive { deed: deed::add_mana::AddManaPassive },
     DeedAttackActive { deed: deed::attack::AttackActive },
