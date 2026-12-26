@@ -4494,7 +4494,8 @@ still has to be named.
   of target artifact until end of turn.", "target opponent gains control of this creature.",
   "gain control of it until end of turn.", "gain control of that creature until end of turn.",
   "gain control of target creature an opponent controls until end of turn." and the whole of Act
-  of Treason all parse end to end and none did before.
+  of Treason all parse end to end and none did before. Corpus 9594 -> 9639 cards (+45), 28421 ->
+  28478 abilities (+57).
 - Iteration: 91
 
 ## D-104 · gain life has an imperative form, like every other deed
@@ -4512,5 +4513,6 @@ still has to be named.
 - Evidence: "gain 3 life.", "you may gain 1 life.", "whenever a land enters, you may gain 1
   life.", "you draw three cards and gain 3 life." (Voyage Home) and "you may gain life equal to
   the number of creatures you control." all parse end to end and none did before; "you gain 1
-  life." and "target player gains 2 life." still do.
+  life." and "target player gains 2 life." still do. Corpus 9639 -> 9670 cards (+31), 28478 ->
+  28517 abilities (+39).
 - Iteration: 91

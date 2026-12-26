@@ -5223,10 +5223,11 @@ What the reviewer said:
     counting *what precedes* a verb -- is how you find out whether a construction needs an
     implicit-subject rule and how much it is worth. "may" 48, "and" 16, "then" 1 was the whole
     answer for gain-life, in one command.
-- Corpus, against the baseline this session started from: **9594 -> 9639 cards (+45), 28421 ->
-  28478 abilities (+57), frontier 1675015 -> 1686057 (+11042)** measured with D-103 alone; the
-  final run with D-104 on top is in the commit that follows. Both feature configurations build;
-  rule registration ok (still the same 28 unregistered modules, untouched).
+- Corpus, against the baseline this session started from: **9594 -> 9670 cards (+76), 28421 ->
+  28517 abilities (+96), frontier 1675015 -> 1686803 (+11788)**. Split between the two fixes,
+  from an intermediate run with D-103 alone: gain control +45 cards / +57 abilities, the
+  gain-life imperative +31 cards / +39 abilities. Both feature configurations build; rule
+  registration ok (still the same 28 unregistered modules, untouched).
 - Next iteration should: **take the coordinated object subject, "<objects> and <objects>
   <predicate>".** It is what actually fills the `And` group (547 abilities, now the largest or
   second-largest on the board), and `--group And 30` shows it is one construction wearing many
