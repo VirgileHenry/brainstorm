@@ -70,6 +70,7 @@ const COST_KEYWORD_ABILITIES: &[mtg_data::KeywordAbility] = &[
     mtg_data::KeywordAbility::Transmute,
     mtg_data::KeywordAbility::Typecycling,
     mtg_data::KeywordAbility::Unearth,
+    mtg_data::KeywordAbility::WebSlinging,
     mtg_data::KeywordAbility::Wizardcycling,
 ];
 

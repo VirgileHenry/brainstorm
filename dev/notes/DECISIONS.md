@@ -5367,3 +5367,38 @@ still has to be named.
   draw a card." all parse end to end and none did before. Corpus 10729 -> 10770 cards (+41),
   30138 -> 30196 abilities (+58), frontier +5966.
 - Iteration: 101
+
+## D-127 · the equip keyword ability can name the quality it attaches to
+
+- Why: 13 abilities in the `ManaSymbol` group are "equip <quality> <cost>" -- "equip elf {2}",
+  "equip human {1}", "equip legendary creature {3}", "equip creature token {1}", "equip
+  planeswalker {1}", "equip soldier {w}" -- and the grammar had exactly one equip rule, `Equip
+  Cost`, so every one of them died on the mana symbol after the noun. CR 702.6e makes the quality
+  part of the keyword: "equip [quality] [cost]" means "[cost]: attach this permanent to target
+  creature that has [quality] you control", so the noun is a parameter of the keyword, not a
+  separate clause.
+- The change, additive: one new child on `EquipKeywordAbility`, `quality:
+  Option<SpecifiedPermanent>`, appended after `cost` so the existing child keeps its index, plus
+  the rule `Equip SpecifiedPermanent Cost` in `rules/keyword_ability/equip.rs`.
+- Why `SpecifiedPermanent`: it is the same node `rules/keyword_ability/enchant.rs` reads for the
+  subject of an aura, and for the same reason -- the quality is written as a bare noun with no
+  quantifier of its own. One node covers a subtype ("elf"), a supertype and type together
+  ("legendary creature"), a card type alone ("planeswalker") and a token ("creature token")
+  without a rule per wording.
+- Why `Option` rather than a second node: most equipment names no quality at all ("equip {3}" is
+  the overwhelming majority), and an `EquipWithQuality` node would have duplicated the cost child
+  and the `ExpandedKeywordAbility` variant to say one word more. The optional child is the shape
+  `deed::blocks::Blocks` already uses for its optional blocked creature, down to the
+  `TreeNodeDummyTerminal::none_node()` in `children` and the `" none"` in `display`.
+- What is deliberately not in the node: the implicit "target ... you control" of CR 702.6e.
+  `enchant` builds the implicit target because the aura's subject *is* the object it attaches to;
+  equip's quality is a restriction on an object the written text never names, and the activated
+  ability that would own that target is the `ability:` placeholder every keyword rule still
+  leaves. Recording "you control" would have been a fact the text does not state.
+- What it does not cover: "equip shaman, warlock, or wizard {1}" (Robe of the Archmagi) still
+  fails, on the comma -- a disjunction of three subtypes does not reduce to a `SpecifiedPermanent`
+  yet. That is the `Comma` group's problem, not equip's, and the rule picks it up for free once
+  the disjunction reduces.
+- Evidence: "equip elf {2}", "equip human {1}", "equip legendary creature {3}" and "equip {0}"
+  all parse; corpus numbers in the iteration-102 NOTES entry.
+- Iteration: 102
