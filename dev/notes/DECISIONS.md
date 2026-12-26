@@ -5494,3 +5494,41 @@ still has to be named.
   Lecturer, Cast Through Time, Hunting Velociraptor and Teval, Arbiter of Virtue all parse end to
   end and none did before. Corpus after both halves: 10874 -> 10898 cards, 30350 -> 30384
   abilities, frontier 1828473 -> 1830291.
+
+## D-130 · counters sitting on a permanent are a condition of their own, `ConditionPermanentHasCounters`
+
+- Additive tree change: a new `Condition` variant, a new `NodeKind`, and the node behind them.
+- `Condition` had eight variants and none of them could say "it has a +1/+1 counter on it".
+  `ConditionPermanentHasState` is the closest, but its `state` is a
+  `state::PermanentState` -- the tapped/untapped family -- and the counters on a permanent are
+  not one of its states: they are a piece of game state of their own [CR 122.1]. That is the
+  same call D-109 already made one level down, where "creature with a +1/+1 counter on it"
+  became a `CounterSpecifier` rather than a variant of the `*CharacteristicSpecifier` enums.
+  This node is the predicative form of that specifier, and it is spelled the same way:
+  `ConditionPermanentHasCounters { permanent: PassivePermanent, amount: Number, counter }`.
+- The amount is a whole `Number` for the reason the specifier gives: the article in "has a
+  +1/+1 counter on it" is the same "one" the rest of the grammar reads, so "has two +1/+1
+  counters on it" and "has three or more time counters on it" are one condition with a
+  different count instead of three shapes. `rules/number/english_numbers.rs` already turns "a"
+  and "an" into `FlatNumber { number: 1 }`, and `bounded_numbers.rs` already turns "three or
+  more" into an `OrMoreNumber`, so the count side needed no new rule at all.
+- `rules/conditional/permanent_has_counters.rs` generates the rule over every
+  `terminal::Counter`, both tail pronouns ("on it" / "on them") and both present tenses of "to
+  have" ("has" / "have"), the way `counter_specifiers.rs` generates over counters and pronouns.
+  The tense is part of the token's id, hence one rule per tense rather than an or-pattern.
+- **"had" is deliberately left out.** `conditional.rs`'s own `past_copula_id` says why: a
+  condition node carries no tense, so reading `Tense::SimplePast` into the same node would make
+  "if it had a +1/+1 counter on it" (a dies-trigger, evaluated on last known information) and
+  "if it has a +1/+1 counter on it" the same tree. That is ~8 abilities left on the table; the
+  honest fix is a tense on the condition, which is a change to existing nodes and so not mine.
+- Also left out: "has no +1/+1 counters on it" and bare "has counters on it". Neither is about
+  this node -- "no" does not reduce to a `Number` anywhere in the grammar and neither does the
+  absent article, so both fail identically in the *specifier* position too ("destroy target
+  creature with no +1/+1 counters on it" does not parse either). Whoever makes "no" a number
+  gets both for free.
+- Evidence: Lightwalker, Ainok Artillerist, Sigiled Contender, Baloth Pup and Promising
+  Duskmage's siblings all parse end to end and none did before; the fronted form ("as long as
+  it has a +1/+1 counter on it, this creature has flying.") and the if-form ("destroy target
+  creature if it has three or more -1/-1 counters on it.") parse too. Corpus:
+  10898 -> 10921 cards, 30384 -> 30436 abilities, frontier 1830291 -> 1834427.
+- Iteration: 104

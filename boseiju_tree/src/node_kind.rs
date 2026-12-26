@@ -356,6 +356,8 @@ pub enum NodeKind {
     CardGainsAbilitiesEffect,
     /* The same, for the other object that is not a permanent: a spell on the stack. */
     SpellGainsAbilitiesEffect,
+    /* The predicative form of `CounterSpecifier`: "as long as it has a +1/+1 counter on it". */
+    ConditionPermanentHasCounters,
 }
 
 #[derive(idris_derive::Idris)]

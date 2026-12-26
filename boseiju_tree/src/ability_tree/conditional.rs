@@ -2,6 +2,7 @@ mod creature_has_state;
 mod event_happens;
 mod event_occured;
 mod object_is_of_kind;
+mod permanent_has_counters;
 mod permanent_has_state;
 mod player_controls_permanent;
 mod stack_object_has_state;
@@ -11,6 +12,7 @@ pub use creature_has_state::ConditionCreatureHasState;
 pub use event_happens::ConditionEventHappens;
 pub use event_occured::ConditionEventOccured;
 pub use object_is_of_kind::ConditionCreatureMatchSpecifier;
+pub use permanent_has_counters::ConditionPermanentHasCounters;
 pub use permanent_has_state::ConditionPermanentHasState;
 pub use player_controls_permanent::ConditionPlayerControlsPermanent;
 pub use stack_object_has_state::ConditionStackObjectHasState;
@@ -155,6 +157,8 @@ pub enum Condition {
     PlayerControlsObject(ConditionPlayerControlsPermanent),
     StackObjectHasState(ConditionStackObjectHasState),
     ThisIsYourTurn(ConditionThisIsYourTurn),
+    /* appended last so that no existing variant id moves */
+    PermanentHasCounters(ConditionPermanentHasCounters),
 }
 
 impl Default for Condition {
