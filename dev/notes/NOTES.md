@@ -4631,17 +4631,19 @@ What the reviewer said:
 - Next iteration should: **finish what "exile <active card>" started, by giving the `Graveyard`
   and `Card` groups the two zone wordings D-090 deliberately left out, and then take the
   `Additional` group.** In order:
-  - **"in a graveyard" as a *card* zone specifier, and the bare plural "graveyards".** D-090 made
-    "a graveyard" a `ZoneReference`, which is what "from a graveyard" needs. "enchant creature
-    card **in a graveyard**" (Animate Dead, Spellweaver Volute, and the head of the `Card` group)
-    goes through `ZoneSpecifier` instead -- check `object_specifiers/common_specifiers.rs:264`,
-    which builds the "from <zone>"/"in <zone>" specifier, and see whether it now accepts the new
-    variant for free; if it does this is already fixed and only needs verifying, and if it does
-    not it is one rule. Then "cards in graveyards lose all abilities." (21 + 28 + 18 + 6
-    occurrences of the bare plural) needs the quantified zone reference D-090 names and declines:
-    "all graveyards at once" is not the same reference as "one of them", so it wants either a
-    count on `AnyOwnerZone` or a separate variant. Verify with `debug_many "Zz Qq" "enchant
-    creature card in a graveyard" "Zz Qq" "exile all cards from graveyards."`.
+  - **The bare plural "graveyards".** Checked before writing this, so take the two halves
+    separately. "in a graveyard" as a *card* zone specifier **already works** -- D-090's variant
+    goes through `object_specifiers/common_specifiers.rs`'s "in <zone>" rule for free, and "exile
+    target card in a graveyard." parses. What is left is the bare plural: "exile all cards from
+    graveyards." and "cards in graveyards lose all abilities." (21 + 28 + 18 + 6 occurrences)
+    still stop on the noun, and they need the quantified zone reference D-090 names and declines
+    -- "all graveyards at once" is not the same reference as "one of them", so it wants either a
+    count on `AnyOwnerZone` or a separate variant, plus a rule that can tell the plural from the
+    singular (the lexer cannot: both are `OwnableZone(Graveyard)`, differing only in span length).
+    Do **not** spend the session on "enchant <kind> card in a graveyard" (Animate Dead,
+    Spellweaver Volute): that one is four cards in the whole corpus and needs a new
+    `ExpandedKeywordAbility::EnchantCard` variant, because `EnchantKeywordAbility` holds a
+    `Permanent`. Not worth a node.
   - **"as an additional cost to cast this spell, <cost>."** -- the `Additional` group, 319
     abilities, still the most uniform wording on the board: every example shares the same six-word
     prefix and differs only in the cost. Needs a new tree node for an additional cost, so a
