@@ -1,4 +1,5 @@
 mod modify_rules_effects;
+mod prevent_damage;
 
 use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
@@ -81,7 +82,26 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<prevent damage effect>" is a continuous effect kind */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::PreventDamageEffect {
+                effect: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::ContinuousEffectKind {
+                kind: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::PreventDamageEffect { effect }] => Ok(ParserNode::ContinuousEffectKind {
+                    kind: continuous_effect::ContinuousEffectKind::PreventDamage(effect.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
     ]
     .into_iter()
     .chain(modify_rules_effects::rules())
+    .chain(prevent_damage::rules())
 }

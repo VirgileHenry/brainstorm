@@ -1,4 +1,5 @@
 pub mod modify_rules;
+pub mod prevent_damage;
 
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
@@ -88,6 +89,7 @@ pub enum ContinuousEffectKind {
     ReplacementEffect(crate::ability_tree::replacement_effect::ReplacementEffect),
     /* Appended last so that no already-exported node kind id moves. */
     PlayerGainsAbilities(crate::ability_tree::player_mods::PlayerGainsAbilitiesEffect),
+    PreventDamage(prevent_damage::PreventDamageEffect),
 }
 
 impl Default for ContinuousEffectKind {

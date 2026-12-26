@@ -16,6 +16,8 @@ use boseiju_tree::ability_tree::colors::Colors;
 use boseiju_tree::ability_tree::conditional::Condition;
 use boseiju_tree::ability_tree::continuous_effect::ContinuousEffect;
 use boseiju_tree::ability_tree::continuous_effect::ContinuousEffectKind;
+use boseiju_tree::ability_tree::continuous_effect::prevent_damage::PreventDamageEffect;
+use boseiju_tree::ability_tree::continuous_effect::prevent_damage::PreventedDamageAmount;
 use boseiju_tree::ability_tree::cost::AtomicCost;
 use boseiju_tree::ability_tree::cost::Cost;
 use boseiju_tree::ability_tree::cost::LoyaltyCost;
@@ -221,6 +223,8 @@ pub enum ParserNode {
     PlayerPassive { player: PassivePlayerReference },
     PowerToughness { power_toughness: PowerToughness },
     PowerToughnessModifiers { modifiers: PowerToughnessModifiers },
+    PreventDamageEffect { effect: PreventDamageEffect },
+    PreventedDamageAmount { amount: PreventedDamageAmount },
     PutCounterKind { kind: CounterKind },
     ReplacementEffect { effect: ReplacementEffect },
     QuantifierActive { count: ActiveQuantifier },

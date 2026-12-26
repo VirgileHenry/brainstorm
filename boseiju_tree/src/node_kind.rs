@@ -326,6 +326,11 @@ pub enum NodeKind {
     CharacteristicName,
     CharacteristicWord,
     ChosenCharacteristicSpecifier,
+    /* The damage-prevention family: the effect itself, the amount it prevents, and the leaf
+     * marker of that amount's childless variant. */
+    PreventDamageEffect,
+    PreventedDamageAmount,
+    PreventedDamageAmountAll,
 }
 
 #[derive(idris_derive::Idris)]
