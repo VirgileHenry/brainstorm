@@ -789,6 +789,81 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<active quantifier> other player" is every player but you, as in "each other player
+         * discards a card." and "each other player loses x life."
+         *
+         * `OtherPlayerSpecifier` records what the set is taken apart from, and MTG never writes
+         * that comparand out for a player: "other" on a player always means other than the
+         * ability's controller, so the reference is the same implicit "you" that "draw a card"
+         * elides, spanning nothing at the start of the determiner. */
+        rule! {
+            [
+                ParserNode::QuantifierActive { count },
+                ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Other {
+                    #[cfg(feature = "spanned_tree")]
+                    span: other_span,
+                })),
+                ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::Player {
+                    #[cfg(feature = "spanned_tree")]
+                    span: player_span,
+                })),
+            ] => ParserNode::PlayerActive { player } => {
+                Ok(ParserNode::PlayerActive {
+                    player: player::PlayerReference::SpecifiedPlayer(player::SpecifiedPlayer {
+                        count: count.clone(),
+                        specifiers: Some(boseiju_tree::ability_tree::object::specified_object::Specifiers::Single(
+                            player::player_specifier::PlayerSpecifier::Other(
+                                player::player_specifier::OtherPlayerSpecifier {
+                                    other_than: Box::new(player::PlayerReference::You(player::You {
+                                        #[cfg(feature = "spanned_tree")]
+                                        span: other_span.empty_at_start(),
+                                    })),
+                                    #[cfg(feature = "spanned_tree")]
+                                    span: *other_span,
+                                },
+                            ),
+                        )),
+                        #[cfg(feature = "spanned_tree")]
+                        span: count.span().merge(player_span),
+                    }),
+                })
+            }
+        },
+        /* "<passive quantifier> other player" is the same set, only described rather than
+         * acted upon, as in "whenever each other player loses life". */
+        rule! {
+            [
+                ParserNode::QuantifierPassive { count },
+                ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Other {
+                    #[cfg(feature = "spanned_tree")]
+                    span: other_span,
+                })),
+                ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::Player {
+                    #[cfg(feature = "spanned_tree")]
+                    span: player_span,
+                })),
+            ] => ParserNode::PlayerPassive { player } => {
+                Ok(ParserNode::PlayerPassive {
+                    player: player::PlayerReference::SpecifiedPlayer(player::SpecifiedPlayer {
+                        count: count.clone(),
+                        specifiers: Some(boseiju_tree::ability_tree::object::specified_object::Specifiers::Single(
+                            player::player_specifier::PlayerSpecifier::Other(
+                                player::player_specifier::OtherPlayerSpecifier {
+                                    other_than: Box::new(player::PlayerReference::You(player::You {
+                                        #[cfg(feature = "spanned_tree")]
+                                        span: other_span.empty_at_start(),
+                                    })),
+                                    #[cfg(feature = "spanned_tree")]
+                                    span: *other_span,
+                                },
+                            ),
+                        )),
+                        #[cfg(feature = "spanned_tree")]
+                        span: count.span().merge(player_span),
+                    }),
+                })
+            }
+        },
         /* A bare "players" names every player at once, as in "players can't gain life." and
          * "players play with their hands revealed."
          *
