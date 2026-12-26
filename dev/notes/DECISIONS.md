@@ -4150,3 +4150,29 @@ still has to be named.
   parses, so the restrictionless form is untouched. Corpus for this fix alone: 8914 -> 9107
   cards (+193), 27369 -> 27621 abilities (+252), frontier +11276.
 - Iteration: 86
+
+## D-095 · "during your turn, <effect>" is the `ThisIsYourTurn` condition on a continuous effect
+- Why: `rules/continuous_effect.rs` had three rules and only one conjunction between them, "as
+  long as", so "as long as you control a plains, this creature has flying." parsed and "during
+  your turn, this creature has flying." died on character 0. "During your turn" is 311
+  occurrences in the corpus and the whole head of the `During` group -- ten of its twelve
+  shortest abilities are "during your turn, <a different effect>".
+- No tree change. `ContinuousEffect::condition` is already an `Option<Conditional>`, and
+  `Condition::ThisIsYourTurn` already exists for exactly these three words:
+  `triggered_condition.rs` builds it from "whenever <event> during your turn". So "during" is
+  this wording's "as long as" and the condition under it is one the tree could already say.
+- The preposition stays inside the rule instead of reducing "during your turn" to a bare
+  `Condition` first. A bare condition would need a second rule reading "<condition>, <effect>"
+  with no conjunction in front of it, which is a shape Oracle text never writes and which would
+  make every condition a legal sentence opener.
+- Deliberately not generalised to "during each opponent's turn" (10), "during an opponent's
+  turn" (18) or "during turns other than yours" (10): `ConditionThisIsYourTurn` carries no
+  player, so those three want a turn condition that holds a player reference -- a new node, and
+  a different decision from this one. Nor to "during your upkeep" and the other step wordings,
+  which need a step reference that does not reduce to a node yet.
+- Evidence: "during your turn, this creature has flying.", "... gets +0/+2.", "during your turn,
+  attacking creatures get +1/+0." and "during your turn, creatures you control get +1/+1." all
+  parse end to end and none did before; "as long as you control a plains, this creature has
+  flying." still parses. Corpus for this fix alone: 9107 -> 9136 cards (+29), 27621 -> 27673
+  abilities (+52), frontier +4266.
+- Iteration: 86

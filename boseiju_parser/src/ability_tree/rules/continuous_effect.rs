@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::conditional;
@@ -130,6 +131,54 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "during your turn, <continuous effect kind>" is a continuous effect conditioned on
+         * whose turn it is.
+         *
+         * "During" is this wording's "as long as": the three words say the same thing as the
+         * condition `triggered_condition.rs` builds out of them for "whenever <event> during
+         * your turn", so the effect carries `Condition::ThisIsYourTurn` and nothing new is
+         * needed below it. The preposition stays inside the rule rather than reducing to a
+         * bare condition first, so that no rule reads "<condition>, <effect>" with no
+         * conjunction in front of it -- a shape Oracle text never writes. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::During {
+                    #[cfg(feature = "spanned_tree")]
+                    span: during_span,
+                })),
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Your {
+                    #[cfg(feature = "spanned_tree")]
+                    span: your_span,
+                })),
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Turn {
+                    #[cfg(feature = "spanned_tree")]
+                    span: turn_span,
+                })),
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: comma_span,
+                })),
+                ParserNode::ContinuousEffectKind { kind },
+            ] => ParserNode::ContinuousEffect { effect } => {
+                Ok(ParserNode::ContinuousEffect {
+                    effect: boseiju_tree::ability_tree::continuous_effect::ContinuousEffect {
+                        kind: kind.clone(),
+                        condition: Some(conditional::Conditional::If(conditional::ConditionalIf {
+                            condition: conditional::Condition::ThisIsYourTurn(
+                                conditional::ConditionThisIsYourTurn {
+                                    #[cfg(feature = "spanned_tree")]
+                                    span: during_span.merge(turn_span),
+                                },
+                            ),
+                            #[cfg(feature = "spanned_tree")]
+                            span: during_span.merge(turn_span),
+                        })),
+                        #[cfg(feature = "spanned_tree")]
+                        span: during_span.merge(&kind.span()),
+                    },
+                })
+            }
         },
     ]
     .into_iter()
