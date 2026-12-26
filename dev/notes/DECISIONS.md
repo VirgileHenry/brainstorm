@@ -4176,3 +4176,34 @@ still has to be named.
   flying." still parses. Corpus for this fix alone: 9107 -> 9136 cards (+29), 27621 -> 27673
   abilities (+52), frontier +4266.
 - Iteration: 86
+
+## D-096 · "enchanted <type>" is the same attached object "enchanted creature" is
+- Why: the lexer carries "enchanted creature", "equipped creature", "enchanted artifacts" and
+  "fortified land" as whole `AttachedObject` tokens, and `rules/object/permanent.rs` lifts each
+  one to `Permanent::Attached`. Every other noun "enchanted" can qualify arrives as two tokens
+  -- `CardState::Enchanted` and the noun -- and had no rule at all, so "enchanted land is a
+  swamp." and "enchanted permanent has indestructible." died on character 0. That is 115
+  printings of "enchanted permanent", 115 of "enchanted land", 25 of "enchanted artifact", 10
+  of "enchanted planeswalker" and 4 of "enchanted enchantment", and the head of the
+  294-ability `Enchanted` group.
+- No tree change. The answer is that the type the sentence names is **dropped**, which is what
+  the three existing rules already do: "fortified land" and "enchanted artifacts" both reduce to
+  a bare `AttachedObject`, a node with no children that says "the object this is attached to"
+  and nothing else. The type is not lost from the card -- the aura's own `enchant <type>`
+  keyword ability is where it is recorded, and it is the thing that makes the attachment legal.
+  Inventing a typed attached object would duplicate that and leave two places to keep in step.
+- Twelve rules generated over the six permanent card types (Kindred left out: it never stands
+  alone as a noun), plus two for "permanent", which is a `GameTerm` rather than a `CardType`.
+  Each type gets both the active and the passive permanent, the way
+  `object/creature/attached.rs` gives "enchanted creature" both.
+- Deliberately not "enchanted player" (57 printings): a player is not a permanent, and
+  `AttachedObject` reduces to `Permanent`, so that one wants the player family's own attached
+  reference. Nor "equipped <type>" -- outside "equipped creature", which the lexer already has,
+  the corpus has none.
+- Evidence: "enchanted permanent has indestructible.", "enchanted artifact has shroud.",
+  "enchanted land has shroud." and "enchanted enchantment has shroud." all parse end to end and
+  none did before; "enchanted creature has flying." still parses. "enchanted land is a swamp."
+  now reaches character 18 instead of 0 -- the attached reference is built and the remaining gap
+  is the type-changing effect "is a <subtype>", which is a different group. Corpus for this fix
+  alone: 9136 -> 9168 cards (+32), 27673 -> 27730 abilities (+57), frontier +6330.
+- Iteration: 86

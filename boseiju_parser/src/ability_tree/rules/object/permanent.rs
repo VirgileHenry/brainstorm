@@ -77,6 +77,121 @@ fn permanent_token_id() -> usize {
     .id()
 }
 
+/// "enchanted land", "enchanted permanent", "enchanted artifact": the attached object named by
+/// its type rather than by a token of its own.
+///
+/// The lexer carries "enchanted creature", "equipped creature", "enchanted artifacts" and
+/// "fortified land" as whole `AttachedObject` tokens, and the rules above lift each of them to
+/// an attached permanent. Every other type the word "enchanted" can qualify arrives as two
+/// tokens -- the card state and the noun -- and had no rule, so "enchanted land is a swamp."
+/// and "enchanted permanent has indestructible." died on the first word.
+///
+/// The type the sentence names is dropped, exactly as "fortified land" already drops "land":
+/// `AttachedObject` says "the object this is attached to" and nothing more, and the aura's own
+/// `enchant <type>` keyword ability is where the type is recorded.
+fn attached_by_type_rules() -> Vec<ParserRule> {
+    /* The permanent types, which are the types an aura can be attached to. "Kindred" is left
+     * out: it never stands alone as a noun. */
+    let permanent_types = [
+        mtg_data::CardType::Artifact,
+        mtg_data::CardType::Battle,
+        mtg_data::CardType::Creature,
+        mtg_data::CardType::Enchantment,
+        mtg_data::CardType::Land,
+        mtg_data::CardType::Planeswalker,
+    ]
+    .into_iter()
+    .flat_map(|card_type| {
+        let card_type = boseiju_lexer::terminal::CardType {
+            card_type,
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        };
+        [
+            rule! {
+                [
+                    ParserNode::LexerToken(Token::CardState(intermediate::CardState::Enchanted {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span,
+                    })),
+                    /* The id depends on which type this rule was generated for, and the
+                     * pattern below only binds it. */
+                    ParserNode::LexerToken(Token::CardType(card_type))
+                        = ParserNode::LexerToken(Token::CardType(card_type)),
+                ] => ParserNode::PermanentActive { permanent } => {
+                    Ok(ParserNode::PermanentActive {
+                        permanent: object::Permanent::Attached(object::AttachedObject {
+                            #[cfg(feature = "spanned_tree")]
+                            span: start_span.merge(&card_type.span()),
+                        }),
+                    })
+                }
+            },
+            rule! {
+                [
+                    ParserNode::LexerToken(Token::CardState(intermediate::CardState::Enchanted {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span,
+                    })),
+                    ParserNode::LexerToken(Token::CardType(card_type))
+                        = ParserNode::LexerToken(Token::CardType(card_type)),
+                ] => ParserNode::PermanentPassive { permanent } => {
+                    Ok(ParserNode::PermanentPassive {
+                        permanent: object::Permanent::Attached(object::AttachedObject {
+                            #[cfg(feature = "spanned_tree")]
+                            span: start_span.merge(&card_type.span()),
+                        }),
+                    })
+                }
+            },
+        ]
+    });
+
+    /* "permanent" is a game term rather than a card type, so it takes its own pair. */
+    let bare_permanent = [
+        rule! {
+            [
+                ParserNode::LexerToken(Token::CardState(intermediate::CardState::Enchanted {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Permanent {
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::PermanentActive { permanent } => {
+                Ok(ParserNode::PermanentActive {
+                    permanent: object::Permanent::Attached(object::AttachedObject {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::CardState(intermediate::CardState::Enchanted {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Permanent {
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::PermanentPassive { permanent } => {
+                Ok(ParserNode::PermanentPassive {
+                    permanent: object::Permanent::Attached(object::AttachedObject {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                })
+            }
+        },
+    ];
+
+    permanent_types.chain(bare_permanent).collect()
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
         /* "<quantifier active> <specified permanent>" is an active permanent */
@@ -697,6 +812,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     ]
     .into_iter()
     .chain(those_anaphor_rules())
+    .chain(attached_by_type_rules())
 }
 
 /// Builds the "one among" reference of "<permanent> or <permanent>".
