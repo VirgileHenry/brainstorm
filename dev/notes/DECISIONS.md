@@ -5473,3 +5473,24 @@ still has to be named.
   control have flying." and "you have shroud." still parse. Corpus: 10874 -> 10884 cards,
   30350 -> 30363 abilities, frontier 1828473 -> 1829340.
 - Iteration: 103
+- Second half, same decision, second commit: `spell_mods::SpellGainsAbilitiesEffect { spell:
+  ActiveSpell, abilities: AbilityTree }`, with its own `NodeKind` and `ContinuousEffectKind`
+  variant appended last and `rules/spell_mods.rs` keyed on `ParserNode::SpellActive`. "spells you
+  cast have ripple 4." is the same sentence over the third subject family, and
+  `rules/object/spell.rs` already reduces both the bare plural and the specified form to a
+  `SpellActive`. Unlike the card one this adds **no** ambiguity: nothing lifts a permanent or a
+  card to a spell, so `SpellActive` is reachable only from spell grammar.
+- Why two nodes rather than one node over a `Permanent | Card | Spell` subject enum, which is what
+  P-005 floated: the subject is not the only thing that differs. `ObjectModsEffect` carries a list
+  of `ObjectMod`s because a permanent can be modified several ways at once; these two carry an
+  ability tree and nothing else. A shared node would have had to carry the union of both, which is
+  the `HeapArrayVec<ObjectMod>` objection above with an extra variant on top. Three small nodes --
+  card, spell, player -- say exactly what each subject can be given.
+- The three verbs are now generated from one `rules::ability_gaining_verbs()` on the `rules`
+  module rather than a fourth copy of the array. `player_mods.rs` reads it from there too;
+  `object_mods/creature_has_ab.rs` keeps its own, which predates it and which its own doc comment
+  points at.
+- Evidence for the spell half: Thrumming Stone, Chief Engineer, The First Sliver, Silverquill
+  Lecturer, Cast Through Time, Hunting Velociraptor and Teval, Arbiter of Virtue all parse end to
+  end and none did before. Corpus after both halves: 10874 -> 10898 cards, 30350 -> 30384
+  abilities, frontier 1828473 -> 1830291.

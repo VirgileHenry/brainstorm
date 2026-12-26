@@ -93,6 +93,7 @@ pub enum ContinuousEffectKind {
     PreventDamage(prevent_damage::PreventDamageEffect),
     GainControl(gain_control::GainControlEffect),
     CardGainsAbilities(crate::ability_tree::card_mods::CardGainsAbilitiesEffect),
+    SpellGainsAbilities(crate::ability_tree::spell_mods::SpellGainsAbilitiesEffect),
 }
 
 impl Default for ContinuousEffectKind {

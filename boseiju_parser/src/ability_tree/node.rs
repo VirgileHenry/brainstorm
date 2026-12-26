@@ -46,6 +46,7 @@ use boseiju_tree::ability_tree::power_toughness::PowerToughnessModifiers;
 use boseiju_tree::ability_tree::quantifier::ActiveQuantifier;
 use boseiju_tree::ability_tree::quantifier::PassiveQuantifier;
 use boseiju_tree::ability_tree::replacement_effect::ReplacementEffect;
+use boseiju_tree::ability_tree::spell_mods::SpellGainsAbilitiesEffect;
 use boseiju_tree::ability_tree::statement::Statement;
 use boseiju_tree::ability_tree::time::StepOrPhase;
 use boseiju_tree::ability_tree::time::{IncomingInstant, RecurrentInstant};
@@ -278,6 +279,7 @@ pub enum ParserNode {
     SagaChapters { chapters: SagaChapters },
     SpellAbility { ability: SpellAbility },
     SpellActive { spell: ActiveSpell },
+    SpellGainsAbilitiesEffect { effect: SpellGainsAbilitiesEffect },
     SpellPassive { spell: PassiveSpell },
     SpellKind { spell: SpellKind },
     SpellSpecifier { specifier: SpellSpecifier },

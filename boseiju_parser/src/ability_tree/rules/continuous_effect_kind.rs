@@ -92,6 +92,14 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<spell gains abilities effect>" is a continuous effect kind */
+        rule! {
+            [ParserNode::SpellGainsAbilitiesEffect { effect }] => ParserNode::ContinuousEffectKind { kind } => {
+                Ok(ParserNode::ContinuousEffectKind {
+                    kind: continuous_effect::ContinuousEffectKind::SpellGainsAbilities(effect.clone()),
+                })
+            }
+        },
         /* "<prevent damage effect>" is a continuous effect kind */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::PreventDamageEffect {

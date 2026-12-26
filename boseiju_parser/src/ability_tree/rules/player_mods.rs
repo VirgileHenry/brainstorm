@@ -11,45 +11,15 @@
 use crate::ability_tree::rules::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use boseiju_derive::rule;
-use boseiju_lexer::Token;
-use boseiju_lexer::intermediate;
 
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
 
-/// The three verbs Oracle text uses to give a player abilities.
-///
-/// "you have shroud." takes the base form, "each opponent has shroud." the
-/// third person singular, and a generated effect "gains". All three take the
-/// same subject and the same ability, and the id a rule is keyed on includes
-/// both the verb's token family and its tense, so each rule below is generated
-/// once per verb -- the same shape `ability_gaining_verbs()` uses on the
-/// permanent side.
-fn ability_gaining_verbs() -> [Token; 3] {
-    [
-        Token::EnglishVerb(intermediate::TensedEnglishVerb {
-            token: intermediate::EnglishVerb::Have {
-                #[cfg(feature = "spanned_tree")]
-                span: Default::default(),
-            },
-            tense: boseiju_lexer::Tense::BaseForm,
-        }),
-        Token::EnglishVerb(intermediate::TensedEnglishVerb {
-            token: intermediate::EnglishVerb::Have {
-                #[cfg(feature = "spanned_tree")]
-                span: Default::default(),
-            },
-            tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
-        }),
-        Token::AmbiguousToken(intermediate::AmbiguousToken::Gain {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }),
-    ]
-}
-
 pub fn rules() -> impl Iterator<Item = ParserRule> {
-    ability_gaining_verbs().into_iter().map(|verb| {
+    /* "you have shroud." takes the base form, "each opponent has shroud." the third person
+     * singular, and a generated effect "gains". The list is shared with the other subject
+     * families, since the verb is the one thing they all have in common. */
+    super::ability_gaining_verbs().into_iter().map(|verb| {
         /* "<player> <verb> <ability>", as in "you have shroud.", "you have hexproof." or
          * "each opponent has shroud." */
         rule! {

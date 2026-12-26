@@ -46,6 +46,7 @@ mod replacement_effect;
 mod saga_chapters;
 mod specified_object;
 mod spell_ability;
+mod spell_mods;
 mod statement;
 mod statik;
 mod time;
@@ -56,6 +57,42 @@ mod x_definition;
 mod zone;
 
 use crate::ability_tree::node::ParserNode;
+
+/// The three verbs Oracle text uses to give an object or a player abilities.
+///
+/// A plural subject takes "have", a singular one "has", and a generated effect "gains". All three
+/// take the same subject and the same ability list, and a rule's id includes both the verb's token
+/// family and its tense, so every "<subject> <verb> <ability>" rule is generated once per verb.
+///
+/// It lives here rather than in one of the subject modules because there is one such module per
+/// subject family and the verb is the one thing they all share: `card_mods`, `player_mods` and
+/// `spell_mods` read it from here. `object_mods/creature_has_ab.rs` still carries its own copy,
+/// which predates this one.
+pub(super) fn ability_gaining_verbs() -> [boseiju_lexer::Token; 3] {
+    use boseiju_lexer::Token;
+    use boseiju_lexer::intermediate;
+
+    [
+        Token::EnglishVerb(intermediate::TensedEnglishVerb {
+            token: intermediate::EnglishVerb::Have {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+            tense: boseiju_lexer::Tense::BaseForm,
+        }),
+        Token::EnglishVerb(intermediate::TensedEnglishVerb {
+            token: intermediate::EnglishVerb::Have {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+            tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+        }),
+        Token::AmbiguousToken(intermediate::AmbiguousToken::Gain {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }),
+    ]
+}
 
 pub fn default_rules() -> impl Iterator<Item = ParserRule> {
     /* Mmh, I think this will create vtables for Iterator<Item = ParserRule> ? */
@@ -96,6 +133,7 @@ pub fn default_rules() -> impl Iterator<Item = ParserRule> {
         Box::new(saga_chapters::rules()),
         Box::new(specified_object::rules()),
         Box::new(spell_ability::rules()),
+        Box::new(spell_mods::rules()),
         Box::new(statement::rules()),
         Box::new(statik::rules()),
         Box::new(token::rules()),

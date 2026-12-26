@@ -17,45 +17,12 @@
 use crate::ability_tree::rules::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use boseiju_derive::rule;
-use boseiju_lexer::Token;
-use boseiju_lexer::intermediate;
 
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
 
-/// The three verbs Oracle text uses to give an object abilities.
-///
-/// A plural subject takes "have", a singular one "has", and a generated effect
-/// "gains". All three take the same subject and the same ability, and the id a
-/// rule is keyed on includes both the verb's token family and its tense, so the
-/// rule below is generated once per verb -- the same shape
-/// `object_mods::creature_has_ab::ability_gaining_verbs()` and
-/// `player_mods::ability_gaining_verbs()` use on their own subjects.
-fn ability_gaining_verbs() -> [Token; 3] {
-    [
-        Token::EnglishVerb(intermediate::TensedEnglishVerb {
-            token: intermediate::EnglishVerb::Have {
-                #[cfg(feature = "spanned_tree")]
-                span: Default::default(),
-            },
-            tense: boseiju_lexer::Tense::BaseForm,
-        }),
-        Token::EnglishVerb(intermediate::TensedEnglishVerb {
-            token: intermediate::EnglishVerb::Have {
-                #[cfg(feature = "spanned_tree")]
-                span: Default::default(),
-            },
-            tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
-        }),
-        Token::AmbiguousToken(intermediate::AmbiguousToken::Gain {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }),
-    ]
-}
-
 pub fn rules() -> impl Iterator<Item = ParserRule> {
-    ability_gaining_verbs().into_iter().map(|verb| {
+    super::ability_gaining_verbs().into_iter().map(|verb| {
         /* "<card> <verb> <ability>", as in "each creature card in your graveyard has
          * unearth {2}{b}.", "land cards in your graveyard have dredge 2." or "each land
          * card in your hand has cycling {r}." */

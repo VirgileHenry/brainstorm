@@ -354,6 +354,8 @@ pub enum NodeKind {
     /* Granting an ability to an object that is not a permanent: a card in a zone, the
      * card-subject sibling of `ObjectModsEffect`. */
     CardGainsAbilitiesEffect,
+    /* The same, for the other object that is not a permanent: a spell on the stack. */
+    SpellGainsAbilitiesEffect,
 }
 
 #[derive(idris_derive::Idris)]

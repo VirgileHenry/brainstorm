@@ -20,6 +20,7 @@ pub mod player_mods;
 pub mod power_toughness;
 pub mod quantifier;
 pub mod replacement_effect;
+pub mod spell_mods;
 pub mod state;
 pub mod statement;
 pub mod time;
