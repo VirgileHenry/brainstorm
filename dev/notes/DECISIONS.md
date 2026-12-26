@@ -3942,3 +3942,42 @@ still has to be named.
   your hand." all parse end to end and none did before. Corpus for this fix alone: 8582 -> 8646
   cards (+64), 26839 -> 26925 abilities (+86), frontier +6582.
 - Iteration: 83
+
+## D-089 · "with mana value <n>" is a specifier of every object family, not just cards
+- Why: `CardManaValueSpecifier` lives in the shared `specifiers/common_specifier/` bucket, but the
+  only rule that built one produced a `CardSpecifier`, and `CardSpecifier` is the only specifier
+  enum that could hold it. So "return target **card** with mana value 3 from your graveyard to
+  your hand." parsed while "destroy target **creature** with mana value 3." did not -- the parse
+  reached the end of the sentence having read "creature with mana value 3" as a *card* phrase,
+  and then had no deed that destroys a card. The identical sentence with the one characteristic
+  the creature family does carry, "destroy target creature with **power** 3 or less.", parsed end
+  to end, which is what pinned the gap to the specifier enums rather than to the deeds.
+  Occurrences of "<noun> with mana value" in the corpus: card 409 (already worked), spell 128,
+  creature 65, permanent 35, artifact 16, enchantment 10, planeswalker 7, land 0.
+- Added variants, all wrapping the existing shared `CardManaValueSpecifier`:
+  `CreatureCharacteristicSpecifier::ManaValue`, `SpellSpecifier::ManaValue`,
+  `PermanentSpecifier::ManaValue`, `ArtifactSpecifier::ManaValue`,
+  `EnchantmentSpecifier::ManaValue`. No new node type and no new `NodeKind`: a permanent keeps
+  the mana value its card printed [CR 202.3] and a spell has the mana value of the card it was
+  cast from, so there is one game concept here and it already had a node.
+- Why creature goes through a layer and the others do not: `CreatureSpecifier` (like
+  `CardSpecifier`) already had a `WithCharacteristic(<Family>CharacteristicSpecifier)` grouping
+  variant, because those two families carry more than one characteristic (power, keyword
+  ability). The other four carry exactly one, so they get a direct `ManaValue(...)` variant
+  rather than a new one-variant enum each. Add the grouping layer to a family when it gains its
+  second characteristic, not before.
+- Deliberately not `LandSpecifier` and not `PlaneswalkerSpecifier`. "land with mana value" is
+  written zero times in the corpus. The planeswalker family is a separate problem: no rule
+  anywhere produces a bare `ParserNode::PlaneswalkerSpecifier`, so the whole
+  `PlaneswalkerSpecifiers` path is unreachable and a variant added there would be dead. That is
+  worth a look on its own; a mana value variant is not the way in.
+- Five rules, one per family, each a copy of the `card_specifiers.rs` one written with `rule!`,
+  each in its family's `object_specifiers/*_specifiers.rs` module under a
+  `characteristic_specifiers` list (new in four of them, registered in the flatten list).
+- Evidence: "destroy target creature with mana value 3.", "destroy all creatures with mana value
+  3 or less.", "exile target permanent with mana value 3 or less.", "destroy target artifact with
+  mana value 3.", "destroy each artifact with mana value x or less.", "counter target spell with
+  mana value 2 or less." and "destroy target enchantment with mana value 2." all parse end to end
+  and none did before. Corpus for this fix alone: 8652 -> 8706 cards (+54), 26933 -> 27006
+  abilities (+73), frontier +3359.
+- Iteration: 84

@@ -1,6 +1,7 @@
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
 use crate::ability_tree::object::specified_object::AnotherObjectSpecifier;
+use crate::ability_tree::object::specified_object::CardManaValueSpecifier;
 use crate::ability_tree::object::specified_object::ColorSpecifier;
 use crate::ability_tree::object::specified_object::ControlSpecifier;
 use crate::ability_tree::object::specified_object::NonSpecifier;
@@ -20,6 +21,9 @@ pub enum EnchantmentSpecifier {
     Another(AnotherObjectSpecifier),
     Color(ColorSpecifier),
     Control(ControlSpecifier),
+    /* "enchantment with mana value 3 or less" -- a permanent keeps the mana value its card
+     * printed, so the specifier is the same one the card family uses. */
+    ManaValue(CardManaValueSpecifier),
     /* "noncreature enchantment", "nontoken enchantment". */
     Non(NonSpecifier),
     Owner(OwnerSpecifier),

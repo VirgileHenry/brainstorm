@@ -36,6 +36,33 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         })
         .collect::<Vec<_>>();
 
+    let characteristic_specifiers = vec![
+        /* "with mana value <number>" makes a mana value specifier */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::With {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::ManaValue {
+                    #[cfg(feature = "spanned_tree")]
+                    span: mana_value_span,
+                })),
+                ParserNode::Number { number },
+            ] => ParserNode::ArtifactSpecifier { specifier } => {
+                Ok(ParserNode::ArtifactSpecifier {
+                    specifier: object::specified_object::ArtifactSpecifier::ManaValue(
+                        object::specified_object::CardManaValueSpecifier {
+                            mana_value: number.clone(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: number.span().merge(start_span),
+                        },
+                    ),
+                })
+            }
+        },
+    ];
+
     let common_specifiers = vec![
         /* "<control specifier>" is a artifact specifier */
         ParserRule {
@@ -213,7 +240,12 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         },
     ];
 
-    [subtypes_to_specifiers, common_specifiers, merging_specifiers]
+    [
+        subtypes_to_specifiers,
+        characteristic_specifiers,
+        common_specifiers,
+        merging_specifiers,
+    ]
         .into_iter()
         .flatten()
 }

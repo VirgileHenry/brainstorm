@@ -37,6 +37,32 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         .collect::<Vec<_>>();
 
     let characteristic_specifiers = vec![
+        /* "with mana value <number>" makes a mana value specifier */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::With {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::ManaValue {
+                    #[cfg(feature = "spanned_tree")]
+                    span: mana_value_span,
+                })),
+                ParserNode::Number { number },
+            ] => ParserNode::CreatureSpecifier { specifier } => {
+                Ok(ParserNode::CreatureSpecifier {
+                    specifier: object::specified_object::CreatureSpecifier::WithCharacteristic(
+                        object::specified_object::CreatureCharacteristicSpecifier::ManaValue(
+                            object::specified_object::CardManaValueSpecifier {
+                                mana_value: number.clone(),
+                                #[cfg(feature = "spanned_tree")]
+                                span: number.span().merge(start_span),
+                            },
+                        ),
+                    ),
+                })
+            }
+        },
         /* "with power <number>" makes a power specifier */
         ParserRule {
             expanded: RuleLhs::new(&[

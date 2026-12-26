@@ -1,6 +1,7 @@
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
 use crate::ability_tree::object::specified_object::AnotherObjectSpecifier;
+use crate::ability_tree::object::specified_object::CardManaValueSpecifier;
 use crate::ability_tree::object::specified_object::ColorSpecifier;
 use crate::ability_tree::object::specified_object::ControlSpecifier;
 use crate::ability_tree::object::specified_object::NonSpecifier;
@@ -16,6 +17,9 @@ pub enum SpellSpecifier {
     Caster(CasterSpecifier),
     Color(ColorSpecifier),
     Control(ControlSpecifier),
+    /* "spell with mana value 3 or less" -- a spell on the stack has the mana value of the card
+     * it was cast from, so the specifier is the same one the card family uses. */
+    ManaValue(CardManaValueSpecifier),
     /* "noncreature spell", "nonartifact spell". */
     Non(NonSpecifier),
 }
