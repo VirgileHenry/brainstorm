@@ -4254,3 +4254,53 @@ What the reviewer said:
   - The handover's own fallback, **"<objects> of the chosen type"** (the `Of` group's head, 132 +
     101 + 76 occurrences, and the `Card`/`Creature` groups' heads too), is still untouched and
     still the biggest single-node job in the list. It is a whole session on its own.
+
+## Iteration 80
+- **Ran out of turns. The harness wrote this entry, not the session.**
+  It was killed at the 140-turn ceiling before it could write its own,
+  so nothing below is its judgement: there is no "tried, didn't work" and
+  no "learned" for this iteration, and whatever it was mid-way through is
+  not described anywhere.
+- Commits it managed to make:
+  - 79a241b feat(parser): a supertype word is an object specifier (D-079)
+- The last thing it said before it was cut off:
+  > Now wire `Shuffle` into `Deed`:
+  > Now the `ParserNode` variants and rule module.
+  > Now register the rule module and add the active/passive deed lifts.
+- Next iteration should: **re-verify the target below before trusting it.**
+  Iteration 80 ran out of turns without reporting, so what follows is the
+  target it was *given*, repeated verbatim. It may be half-done, already
+  landed, or no longer the biggest group. Check it against the error lists
+  in your prompt and against the tree itself before you start -- and
+  remember that a DECISIONS.md entry is not evidence the node exists.
+
+  The target it was given:
+
+    **"search your library for a basic land card, put it onto the battlefield
+    tapped, then shuffle."** -- the single sentence the corpus writes most, now blocked in three
+    places at once, each of which is worth taking alone. After this session "put it onto the
+    battlefield" and "put it into your hand" parse, so what is left of it is:
+    - **`Basic` (405 occurrences of "basic land card").** "search your library for a land card."
+      parses; "search your library for a basic land card." fails at `@26` on `Basic`. `Basic` is a
+      supertype, so this is one more specifier in the land/card specifier family -- look for where
+      `Snow` or `Legendary` is handled (`rules/object_specifiers/`) and whether `mtg_data` has the
+      supertype. This is the cheapest of the three and it gates the other two.
+    - **`Tapped` (412 occurrences of "onto the battlefield tapped").** "put it onto the battlefield
+      tapped." fails at `@28`. It is a state the object enters with, so it is probably an
+      `Option<CreatureState>`-shaped child on `MoveCard` -- and `MoveCard` now has the precedent for
+      exactly that, D-076's `controller`, plus the "<deed> + trailing clause" rule shape that filled
+      it. Note "tapped and attacking" and "with a +1/+1 counter on it" are the same slot.
+    - **`Shuffle` (1179 occurrences of "then shuffle").** "search your library for a land card, put
+      it onto the battlefield, then shuffle." fails at `@71` on `Shuffle`. A bare intransitive
+      imperative with an elided "your library" -- check `rules/deed/` for a shuffle module before
+      writing one.
+    - Do **not** re-take the delayed-trigger family: "the next end step", "your next upkeep" and
+      both the prefix and postfix forms are done. What is left of *that* group is "under **their**
+      owner's control" (24 occurrences), which is really a `rules/player.rs` gap -- `PlayerActive`
+      has no rule for "their owner", so "return it to their owner's hand." (55 occurrences) and
+      "return them to their owners' hands." (110) fail on it too. One rule in `player.rs` next to the
+      "its owner" rule at line ~356 fixes all three; it is small but it is 189 occurrences and it is
+      unambiguous.
+    - The handover's own fallback, **"<objects> of the chosen type"** (the `Of` group's head, 132 +
+      101 + 76 occurrences, and the `Card`/`Creature` groups' heads too), is still untouched and
+      still the biggest single-node job in the list. It is a whole session on its own.
