@@ -5561,3 +5561,30 @@ still has to be named.
   Familiar Ground and Challenger Troll all parse end to end and none did before. Corpus, on top
   of D-130: 10921 -> 10937 cards, 30436 -> 30458 abilities, frontier 1834427 -> 1835744.
 - Iteration: 104
+
+## D-132 · a disjunction of more than two permanent kinds is the comma list oracle text writes
+
+- No tree change: `PermanentKind::OneAmong` already holds a `HeapArrayVec` of alternatives, and
+  the two-way "<kind> or <kind>" rule already built it. What was missing is the only way oracle
+  text writes *three* alternatives: a comma list closed by a serial comma and "or" -- "destroy
+  target artifact, enchantment, or land.", "tap target artifact, creature, or land.", "enchant
+  artifact, creature, or planeswalker". Two rules in
+  `rules/object_kind/permanent_kind.rs` cover it: "<kind>, <kind>" for the inner separators and
+  "<kind>, or <kind>" for the last one, where the comma is glue on the conjunction.
+- The existing "or" reduction pushed its two sides into a fresh `OneAmong` unconditionally, which
+  would have made "artifact, enchantment, or land" the nested `OneAmong[OneAmong[artifact,
+  enchantment], land]` -- a two-way choice whose left branch is a two-way choice, which is not
+  what the sentence says. All three rules now go through one `one_among_permanent_kinds` helper
+  that appends to a list already open on the left, so the three alternatives come out flat. The
+  helper is `rules/object/creature/one_among.rs`'s `one_among_creatures` applied to the kind
+  enum, overflow error included -- twelve alternatives is `MAX_CHILDREN_PER_NODE`, and the
+  longest list in the corpus is four.
+- The comma rule does overlap the comma that separates clauses, so an ability that writes two
+  permanent kinds either side of one ("sacrifice a creature, destroy target land") now has a
+  second derivation. Both reductions succeed on any input the rule matches, so by AGENT.md's
+  test this is an ambiguity and not a regression; the corpus run agrees.
+- Evidence: Mind Games, Reclaiming Vines, Planar Disruption, Orim's Thunder and the rest of the
+  "target artifact, creature, or land" family parse end to end and none did before. Corpus, on
+  top of D-130 and D-131: 10937 -> 10996 cards, 30458 -> 30534 abilities, frontier
+  1835744 -> 1842164 -- the largest of the three fixes this session.
+- Iteration: 104
