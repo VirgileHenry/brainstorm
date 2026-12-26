@@ -4106,3 +4106,47 @@ still has to be named.
   before; "you gain 2 life." still parses, so the counted form is untouched. Corpus for this fix
   alone: 8875 -> 8914 cards (+39), 27307 -> 27369 abilities (+62), frontier +5181.
 - Iteration: 85
+
+## D-094 · an activation instruction is a third child of `ActivatedAbility`
+- Why: CR 113.3b writes an activated ability as "\[Cost\]: \[Effect.\] \[Activation
+  instructions (if any).\]", and the tree had the first two and nothing for the third.
+  `ActivatedAbility` held `effect` and `cost` only, so every "Activate only ..." sentence --
+  590 printings of "Activate only as a sorcery", 110 of "Activate only once each turn", 69 of
+  "Activate only during your turn", and ~90 of "Activate only if <condition>", about 900
+  occurrences and the head of the 440-ability `Activate` group -- had nowhere to go. The
+  activated ability itself parsed; the sentence after it did not, so the whole ability failed.
+- Tree change, additive: a new `restriction: Option<ActivationRestriction>` child appended last
+  on `ActivatedAbility` (cost and effect keep their child positions), a new
+  `ActivationRestriction` enum with three variants, and two new structs under it. Three new
+  `NodeKind` variants, appended last.
+  - `Timing(ActivationTimingRestriction)` holds a `boseiju_lexer::terminal::CardType`: "only as
+    a sorcery" / "only as an instant" are the two timings CR 602.5d names, and a card type is
+    exactly what distinguishes them. Generated over the (type, article) pairs because "a" and
+    "an" are distinct tokens, the way `object_kind.rs` already keys on
+    `[CardType::Instant, CardType::Sorcery]`.
+  - `Frequency(ActivationFrequencyRestriction)` holds a `Number`, the cap on activations per
+    turn, rather than a per-turn flag -- "no more than three times each turn" exists on two
+    cards and now has somewhere to land without another variant.
+  - `Conditional(Conditional)` holds the existing conditional node, so "only if you control a
+    Swamp" reuses every `Condition` the parser can already build, and "only during your turn"
+    reuses `Condition::ThisIsYourTurn` -- the same condition `triggered_condition.rs` builds
+    out of the same three words.
+  - `Option` with the `none_node` dummy is the shape `ContinuousEffect::condition` already uses
+    for "the text did not say", so consumers that walk `children()` see a stable arity.
+- The rule attaching the restriction is **in `activated_ability.rs`, over the whole
+  `<cost>: <effect>. <restriction>` sequence**, not a lift over a finished `WrittenAbility`.
+  That is the load-bearing part: `ParserNode::WrittenAbility`'s id says nothing about which of
+  the four variants it carries, so a rule reading "<written ability>. <activation restriction>"
+  would also match a triggered or a static ability and could only reject it from its reduction
+  -- and a reduction that returns `Err` fails the whole card, not just that derivation.
+- Deliberately left out: bare "Activate only once" (16 printings -- whether it means once per
+  game or once per turn is a rules question, not a grammar one), "Activate only during your
+  upkeep" (35, needs a step reference that does not reduce to a node yet -- "at the beginning
+  of your upkeep" does not parse either), and the conjoined "Activate only once each turn and
+  only if ..." (under 10 printings each).
+- Evidence: "{2}: draw a card. activate only as a sorcery.", "... only as an instant.",
+  "... only once each turn.", "... only during your turn." and "{t}: add {w}. activate only if
+  you control a plains." all parse end to end and none did before; "{2}: draw a card." still
+  parses, so the restrictionless form is untouched. Corpus for this fix alone: 8914 -> 9107
+  cards (+193), 27369 -> 27621 abilities (+252), frontier +11276.
+- Iteration: 86

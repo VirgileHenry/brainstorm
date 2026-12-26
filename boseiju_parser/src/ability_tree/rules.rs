@@ -14,6 +14,7 @@ mod ability;
 mod ability_tree;
 mod ability_word;
 mod activated_ability;
+mod activation_restriction;
 mod conditional;
 mod continuous_effect;
 mod continuous_effect_kind;
@@ -60,6 +61,7 @@ pub fn default_rules() -> impl Iterator<Item = ParserRule> {
         Box::new(ability_tree::rules()),
         Box::new(ability_word::rules()),
         Box::new(activated_ability::rules()),
+        Box::new(activation_restriction::rules()),
         Box::new(continuous_effect::rules()),
         Box::new(continuous_effect_kind::rules()),
         Box::new(cost::rules()),

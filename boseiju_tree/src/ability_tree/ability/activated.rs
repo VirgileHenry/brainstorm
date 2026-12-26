@@ -1,3 +1,9 @@
+mod activation_restriction;
+
+pub use activation_restriction::ActivationFrequencyRestriction;
+pub use activation_restriction::ActivationRestriction;
+pub use activation_restriction::ActivationTimingRestriction;
+
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
 
@@ -13,6 +19,12 @@ use crate::Node;
 pub struct ActivatedAbility {
     pub effect: crate::ability_tree::ability::spell::SpellAbility,
     pub cost: crate::ability_tree::cost::Cost,
+    /// The activation instruction, when the ability carries one: the
+    /// "Activate only ..." sentence that follows the effect.
+    ///
+    /// Appended last so that the cost and the effect keep the child positions they
+    /// always had.
+    pub restriction: Option<ActivationRestriction>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -26,6 +38,10 @@ impl Node for ActivatedAbility {
         let mut children = arrayvec::ArrayVec::new_const();
         children.push(&self.effect as &dyn Node);
         children.push(&self.cost as &dyn Node);
+        match self.restriction.as_ref() {
+            Some(restriction) => children.push(restriction as &dyn Node),
+            None => children.push(crate::dummy_terminal::TreeNodeDummyTerminal::none_node() as &dyn Node),
+        }
         children
     }
 
@@ -37,11 +53,16 @@ impl Node for ActivatedAbility {
         out.push_final_branch()?;
         self.cost.display(out)?;
         out.pop_branch();
-        out.next_final_branch()?;
+        out.next_inter_branch()?;
         write!(out, "effects:")?;
         out.push_final_branch()?;
         self.effect.display(out)?;
         out.pop_branch();
+        out.next_final_branch()?;
+        match self.restriction.as_ref() {
+            Some(restriction) => restriction.display(out)?,
+            None => write!(out, "activation restriction: none")?,
+        }
         out.pop_branch();
         Ok(())
     }

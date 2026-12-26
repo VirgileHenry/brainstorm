@@ -313,6 +313,9 @@ pub enum NodeKind {
     StackObjectCantBeStateEffect,
     ObjectSetColors,
     CostModificationAdditionalCost,
+    ActivationRestriction,
+    ActivationTimingRestriction,
+    ActivationFrequencyRestriction,
 }
 
 #[derive(idris_derive::Idris)]
