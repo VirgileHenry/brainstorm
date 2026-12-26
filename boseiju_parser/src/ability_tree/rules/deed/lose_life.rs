@@ -2,6 +2,7 @@ use crate::ability_tree::rules::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use idris::Idris;
@@ -220,6 +221,36 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<player passive> lose life" names no amount, as in "whenever an opponent loses life,
+         * ...": the event is the losing, whatever the amount was, so the amount is the "any
+         * number" the amountless "deals damage" already uses. */
+        rule! {
+            [
+                ParserNode::PlayerPassive { player },
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Lose {
+                    #[cfg(feature = "spanned_tree")]
+                    span: lose_span,
+                })),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Life {
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::DeedLoseLifePassive { deed } => {
+                Ok(ParserNode::DeedLoseLifePassive {
+                    deed: boseiju_tree::ability_tree::deed::lose_life::LoseLife {
+                        player: player.clone(),
+                        amount: boseiju_tree::ability_tree::number::Number::AnyNumber(
+                            boseiju_tree::ability_tree::number::AnyNumber {
+                                #[cfg(feature = "spanned_tree")]
+                                span: end_span.empty_at_start(),
+                            },
+                        ),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(lose_span).merge(end_span),
+                    },
+                })
+            }
         },
     ]
     .into_iter()

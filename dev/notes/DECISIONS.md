@@ -4081,3 +4081,28 @@ still has to be named.
   Corpus for this fix alone: 8831 -> 8875 cards (+44), 27244 -> 27307 abilities (+63),
   frontier +6448.
 - Iteration: 85
+
+## D-093 · an unnamed life amount is `Number::AnyNumber`, not an optional amount
+- Why: `deed/gain_life.rs` and `deed/lose_life.rs` had four rules each, and every one of them
+  requires a `Number` between the verb and "life" ("gain <n> life", "gain life equal to <n>").
+  "Whenever you gain life, draw a card." names no amount, so the trigger condition could not be
+  built and the ability died on the comma -- 97 printings of "whenever you gain life", 15 of
+  "whenever you lose life", 7 of "whenever an opponent loses life", and they are the head of the
+  568-ability `Comma` group.
+- No tree change. `GainLife::amount` and `LoseLife::amount` are a plain `Number`, and the right
+  filler is `Number::AnyNumber`: the event is the gaining, whatever the amount was, which is
+  exactly what "any number" says. The precedent is already in the tree --
+  `deed/deal_damages.rs` fills the amountless "deals damage to <receiver>" with
+  `Number::AnyNumber` spanning `empty_at_start()` of the following noun, and these two rules copy
+  it verbatim. Making `amount` an `Option` would have been a structural change to a node several
+  rules read, for no gain: `AnyNumber` already is the "the text did not say" number, the way
+  `ZoneReference::Anywhere` is the "the text did not say" zone (D-090).
+- Two rules, one per file, passive form only. The active form is deliberately left out: an
+  amountless *active* "you gain life" is not written on any card -- an effect that grants life
+  always says how much -- so an active rule would be grammar with no corpus behind it.
+- Evidence: "whenever you gain life, draw a card.", "whenever you lose life, draw a card.",
+  "whenever an opponent loses life, draw a card.", "whenever a player gains life, draw a card."
+  and "whenever you gain life, each opponent loses 1 life." all parse end to end and none did
+  before; "you gain 2 life." still parses, so the counted form is untouched. Corpus for this fix
+  alone: 8875 -> 8914 cards (+39), 27307 -> 27369 abilities (+62), frontier +5181.
+- Iteration: 85
