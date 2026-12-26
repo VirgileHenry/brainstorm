@@ -257,3 +257,55 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   field is the design they want**; it costs nothing to leave as it is, so this
   stays open as a design question rather than a blocker. Do not defer a group
   on it again.
+
+## P-006 · open · X is bound per occurrence, so "…, where X is <value>" cannot be parsed without one rule per sentence
+
+- Problem: `number::XNumber { x_definition: Box<XDefinition> }` makes the definition of X a
+  *child of the X token*. The oracle text writes the definition at the **end** of the sentence
+  ("this creature gets -X/-X, where X is your life total."), so by the time the parser reads
+  "where X is …" the `XNumber` it belongs to has already been reduced, several nodes down, and
+  an Earley parser has no way to reach backwards into it. The only way to build the tree the
+  node demands is to fold the whole sentence -- subject, verb, modifiers, comma, "where", "x",
+  "is", value -- into a single rule, one per construction.
+  Worse, the same X can occur **twice** in one ability: "you draw X cards and you lose X life,
+  where X is your devotion to black." (Sanguimancy). One definition, two occurrences, two
+  `XNumber` nodes that each have to hold a copy of it -- so even the fold-the-sentence workaround
+  duplicates the definition in the tree rather than sharing it.
+- Evidence: error group `Where`, **563 abilities**, the second largest in the corpus and flat in
+  wording -- every one of them is "<statement>, where X is <value>":
+  - "this creature gets -x/-x, where x is your life total." (Death's Shadow)
+  - "equipped creature gets +x/+x, where x is its mana value." (Hedron Matrix)
+  - "target player mills x cards, where x is the number of lands you control." (Dreadwaters)
+  - "~ deals x damage to each creature, where x is the number of gates you control." (Gates Ablaze)
+  - "this spell costs {x} less to cast, where x is your devotion to black." (Marshmist Titan)
+  - "put x +1/+1 counters on target creature, where x is that creature's power." (Soul's Might)
+  - "{t}: add x mana of any one color, where x is ~'s power." (Mona Lisa, Science Geek)
+  - "you draw x cards and you lose x life, where x is your devotion to black." (Sanguimancy)
+  The statements themselves are twenty-odd different constructions -- get +X/+X, mill X, deal X
+  damage, add X mana, put X counters, discover X, mobilize X, devour X, cost {X} less -- so the
+  fold-the-sentence workaround is twenty-odd long rules, each duplicating grammar that already
+  exists one node down.
+  **Nothing in the group parses today.** The four hand-written rules that cover "gets +X/+X,
+  where …" live in
+  `rules/continuous_effect_kind/object_gains_abilities_rules/object_get_x_x.rs`, whose parent has
+  `// mod object_get_x_x;` commented out: the module is not in the module tree, so it is not
+  compiled, not type-checked and never consulted. It is one of the 30 modules
+  `dev/harness/rule_registration.sh` reports. So the "existing answer" to this group is 514 lines
+  that have never run, which is itself evidence that the per-occurrence binding does not work.
+- Proposed change: bind X **once per ability** instead of once per occurrence.
+  - `XNumber` stops owning its definition: it becomes a reference to the ability's X, with no
+    child. That is a subtractive change to an existing node, hence this proposal.
+  - The definition moves to a node above the statement -- the obvious home is `Ability`, or a
+    wrapper between the ability and its statement -- holding an optional `XDefinition` built from
+    the trailing "where X is <value>" clause, which can then be its own small rule
+    (`<statement> , where x is <x definition>` -> statement-with-X) reused by every one of the
+    twenty-odd constructions.
+  - Consumers that want to know what X is read it from the ability, not from the number, so
+    Sanguimancy's two occurrences share one definition instead of copying it.
+  The cheap alternative, if the user would rather not move the field: keep `XNumber` as it is and
+  make `x_definition` admit a "defined by the trailing clause of this ability" variant, so the
+  `XNumber` can be reduced at its own position with a placeholder and the trailing clause fills
+  it in at the ability level. That is additive on `XDefinition` but still needs the ability-level
+  carrier, and it leaves the tree with two ways to say what X is.
+- Raised by: iteration 104, on behalf of iterations 96, 98, 99, 100, 101, 102 and 103, every one
+  of which named this group as "a design problem, and nobody has filed the P-entry".
