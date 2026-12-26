@@ -4946,3 +4946,87 @@ What the reviewer said:
     the `Of`, `Card`, `Creature` and `The` groups at once, ~550 occurrences between the setter
     and the reader. It is the biggest single job on the board and every handover has deferred
     it, including this one.
+
+## Iteration 88
+- **Did not take the handover's target**, and the handover's premise was wrong in a way worth
+  recording. It said to sweep the dead `rules/keyword_action/` tree for keyword actions with no
+  live deed, and listed "play, activate, attach, exchange, fight, goad, detain, **exile**,
+  transform, **untap(active)**, explore, monstrosity, bolster, support, vote, clash, manifest,
+  meld, double, connive, plot" as missing. It was built from `ls rules/deed/` alone. Probing
+  the actual wordings first: "exile target creature.", "exile all creatures.", "exile target
+  white permanent.", "untap target creature.", "tap target creature." and "exile target
+  creature card from a graveyard." **all already parse** -- those live somewhere other than a
+  module named after them. The rest (fight, goad, explore, monstrosity, bolster, support,
+  detain, transform, attach, exchange, clash, manifest, connive, play, double) do fail at the
+  verb, but their groups are small: 75 cards for `Explore`, 133 for `Exchange`, 37 for `Detain`,
+  163 for `Vote`. **Run the probe before trusting a list of module names.**
+- Took the `Deal` group (345 abilities) instead, whose examples name a construction twice over,
+  and the tree node itself was carrying the Fixme for both halves.
+- Fixed, 1: **D-098, the deal-damage deed is generic over its source's voice.**
+  `deal_damages::DealDamages` was the one deed under `deed/` that is not generic over the
+  quantifier -- `source: ActiveCard` hard-coded -- so `active_deeds.rs` and `passive_deeds.rs`
+  both lifted the *same* node and a damage trigger could only ever name a source that also
+  derives actively. "a creature"/"another creature you control" are `PassiveQuantifier` by
+  construction, so "whenever a creature deals combat damage to a player" died *on the verb*
+  while "whenever ~ deals combat damage to a player" parsed. Now `DealDamages<Q> { source:
+  Card<Q> }` with the usual aliases, the parser node split in two, and all five wordings spelled
+  again in the passive voice with `rule!`. **+41 cards, +74 abilities.**
+- Fixed, 2: **D-099, "<permanent> is dealt damage" is a passive-only deed of its own.** The
+  other ~100 abilities of the group, including every `enrage` card. It names the object taking
+  the damage and no source at all, so it is a new node (`IsDealtDamages<Q> { object:
+  Permanent<Q>, amount, kind }`) rather than a `DealDamages` with an optional source. Two rules.
+  **+22 cards, +29 abilities.**
+- Tried, didn't work: nothing was reverted. The one thing I nearly got wrong: spelling only the
+  *common* passive-source wordings. Because `passive_deeds.rs` now lifts the passive node
+  instead of the active one, a wording left out of the passive list is a wording no trigger can
+  use -- "whenever ~ deals damage to target creature equal to …" was reaching `DeedPassiveForm`
+  through the active node before. All five are spelled, and that card still parses.
+- Learned about the codebase:
+  - **A node's own Fixme is a corpus measurement someone already made.**
+    `deal_damages.rs` said "the source can be passive: 'whenever a creature you control deals
+    combat damage' (reconnaissance) / the receiver can be passive: 'whenever a creature is dealt
+    damage' (repercussion)" -- both halves of a 345-ability group, with example cards, sitting
+    in a doc comment. `rg -n "Fixme" boseiju_tree/src` is worth one pass at the start of a
+    session.
+  - **Active/passive is about the quantifier, not about the position in the sentence.**
+    `ActiveQuantifier` is "target"/"all"; `PassiveQuantifier` is "a"/"another"/a count. So a
+    *subject* can be either, and a deed whose subject slot is hard-typed to one of them silently
+    rules out half the sentences that can carry it. Any node under `deed/` that is not generic
+    over `Q` is the same bug waiting.
+  - **`~` reaches `CardPassive`, by a chain, and that is load-bearing.**
+    `~` -> `CreaturePassive` (object/creature/self_referencing.rs) -> `PermanentPassive`
+    (object/permanent.rs) -> `CardPassive` (object/card.rs). The direct `~` -> `CardActive` and
+    `~` -> `PermanentActive` rules exist too, but there is no direct `~` -> `CardPassive` and
+    none is needed. "it"/"them"/"this card" have **no** passive derivation at all, which is a
+    real if small hole if a trigger ever says "whenever it deals damage".
+  - `rule!`'s `<pattern> = <expression>` form is what makes a generated rule readable: the
+    passive-source block is five rules in 230 lines where the hand-written active block is five
+    rules in 400. Both the damage kind and the tense decide the id while the pattern only binds
+    them, so both elements need the explicit-id form.
+  - "dealt" lexes as `ActionKeyword::Deal` in **`Tense::SimplePast`**, not `PastParticiple`,
+    the same way "destroyed" does. Do not guess the tense of a past participle; run `debug`.
+- Corpus, against the baseline this session started from: **9372 -> 9435 cards (+63), 27985 ->
+  28088 abilities (+103), frontier 1634909 -> 1645541 (+10632)**. Both feature configurations
+  build; rule registration ok (still the same 28 unregistered modules, untouched).
+- Next iteration should: **take "<objects> of the chosen type".** It is the largest group on the
+  board (`Of`, 685 abilities), it is the head of the `Of`, `Card`, `Creature` and `The` groups at
+  once, and **ten consecutive handovers have now deferred it**, including this one. Nothing about
+  it is unclear and iteration 86 already measured it: "the chosen type/color/name" is 306
+  occurrences and "choose a color / creature type / card name" another 240, ~550 between the
+  setter and the reader. The shape is one new node -- a chosen-characteristic reference that
+  "as ~ enters, choose a creature type." sets and "creatures of the chosen type get +1/+1." /
+  "this land is the chosen type." / "add one mana of the chosen color." reads -- plus a
+  specifier that consumes it. It is a day's work, not an hour's, which is exactly why it keeps
+  being skipped; it is also worth more than the last three sessions put together. Start by
+  running `--group Of 60` and `--group The 60` and writing down the two halves separately.
+  If you want a warm-up before it, these are each one rule and were checked this session:
+  - **"whenever ~ deals combat damage to a creature"** still fails on the noun. `DamageReceiver`
+    has a passive *player* reference but no passive creature one, so a damage trigger can name
+    "a player" and not "a creature". `object/damage_receiver.rs` is the module and D-099's note
+    on the subject type explains why I did not do it there.
+  - **"you control enchanted <type>."** (42 printings) and **"enchanted <permanent> is a
+    <subtype>."** (~60) -- both one rule away since D-096 built the reference, both still open
+    after two handovers. `ContinuousEffectKind` is where both go.
+  - **A gains-abilities effect whose subject is a spell** -- "spells you cast have cascade."
+    (~32 printings), head of the `Have` group's examples. `ObjectModsEffect::object` is an
+    `ActivePermanent` and a spell is not a permanent, so it wants a sibling node. Additive.
