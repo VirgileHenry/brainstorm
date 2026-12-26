@@ -19,6 +19,7 @@ mod equip;
 mod fabricate;
 mod flashback;
 mod freerunning;
+mod gated_ability;
 mod kicker;
 mod megamorph;
 mod morph;
@@ -94,6 +95,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         fabricate::rules().collect::<Vec<_>>(),
         flashback::rules().collect::<Vec<_>>(),
         freerunning::rules().collect::<Vec<_>>(),
+        gated_ability::rules().collect::<Vec<_>>(),
         kicker::rules().collect::<Vec<_>>(),
         megamorph::rules().collect::<Vec<_>>(),
         morph::rules().collect::<Vec<_>>(),
