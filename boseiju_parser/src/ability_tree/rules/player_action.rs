@@ -336,6 +336,24 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<active shuffle deed>" is a player action */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedShuffleActive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::PlayerAction {
+                action: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedShuffleActive { deed }] => Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::Shuffle(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<active investigate deed>" is a player action */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedInvestigateActive {

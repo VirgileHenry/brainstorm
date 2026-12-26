@@ -457,6 +457,24 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<passive shuffle deed>" is a passive deed */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedShufflePassive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::DeedPassiveForm {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedShufflePassive { deed }] => Ok(ParserNode::DeedPassiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::Shuffle(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<passive investigate deed>" is a passive deed */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedInvestigatePassive {

@@ -30,6 +30,7 @@ pub mod reveal;
 pub mod sacrifice;
 pub mod scry;
 pub mod search;
+pub mod shuffle;
 pub mod surveil;
 pub mod tap;
 pub mod turn_face_up;
@@ -87,6 +88,7 @@ where
     Discover(discover::Discover<F::Quantifier>),
     Recruit(recruit::Recruit<F::Quantifier>),
     RemoveCounters(remove_counters::RemoveCounters<F::Quantifier>),
+    Shuffle(shuffle::Shuffle<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -135,6 +137,7 @@ where
             Self::Discover(child) => children.push(child as &dyn Node),
             Self::Recruit(child) => children.push(child as &dyn Node),
             Self::RemoveCounters(child) => children.push(child as &dyn Node),
+            Self::Shuffle(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -179,6 +182,7 @@ where
             Self::Discover(child) => child.display(out)?,
             Self::Recruit(child) => child.display(out)?,
             Self::RemoveCounters(child) => child.display(out)?,
+            Self::Shuffle(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -231,6 +235,7 @@ where
             Self::Discover(child) => child.span(),
             Self::Recruit(child) => child.span(),
             Self::RemoveCounters(child) => child.span(),
+            Self::Shuffle(child) => child.span(),
         }
     }
 }

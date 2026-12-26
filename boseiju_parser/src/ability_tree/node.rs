@@ -139,6 +139,8 @@ pub enum ParserNode {
     DeedInvestigatePassive {
         deed: deed::investigate::InvestigatePassive,
     },
+    DeedShuffleActive { deed: deed::shuffle::ShuffleActive },
+    DeedShufflePassive { deed: deed::shuffle::ShufflePassive },
     DeedAmassActive { deed: deed::amass::AmassActive },
     DeedAmassPassive { deed: deed::amass::AmassPassive },
     DeedDiscoverActive { deed: deed::discover::DiscoverActive },

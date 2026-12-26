@@ -343,6 +343,7 @@ pub enum DeedNodeKind {
     Recruit,
     RemoveCounters,
     GetCounters,
+    Shuffle,
 }
 
 #[derive(idris_derive::Idris)]

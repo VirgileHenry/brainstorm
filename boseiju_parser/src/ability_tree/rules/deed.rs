@@ -30,6 +30,7 @@ mod reveal;
 mod sacrifice;
 mod scry;
 mod search;
+mod shuffle;
 mod shared_subject;
 mod surveil;
 mod tap;
@@ -70,6 +71,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         sacrifice::rules().collect::<Vec<_>>(),
         scry::rules().collect::<Vec<_>>(),
         search::rules().collect::<Vec<_>>(),
+        shuffle::rules().collect::<Vec<_>>(),
         shared_subject::rules().collect::<Vec<_>>(),
         surveil::rules().collect::<Vec<_>>(),
         tap::rules().collect::<Vec<_>>(),
