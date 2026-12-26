@@ -4458,3 +4458,59 @@ still has to be named.
   enchanted creature." all parse end to end and none did before. Corpus 9559 -> 9594 cards
   (+35), 28373 -> 28421 abilities (+48).
 - Iteration: 90
+
+## D-103 · gaining control of a permanent is a continuous effect, not a deed
+- Why: the `Gain` group was 279 cards and 377 failing abilities, and its head had **no rule at
+  all** -- "gain control of target creature.", "gain control of all permanents you own." and
+  "gain control of target artifact or creature." all failed at @0, on the `gain`. Measured over
+  the corpus: the imperative is ~200 printings ("gain control of target creature until end of
+  turn" 47 alone), and the player-voiced form adds "gains control of this creature" 13, "gains
+  control of it" 8, "gains control of this artifact" 7, "gains control of this enchantment" 5,
+  "gains control of target permanent you control" 4 and a tail of singles.
+- `ContinuousEffectKind::GainControl`, appended last, rather than a `Deed::GainControl`. A
+  control-change effect *is* a continuous effect [CR 613.1b, layer 2], and D-101's argument
+  applies unchanged: a bare continuous effect already becomes a static ability, one followed by
+  a duration already becomes a `GenerateContinuousEffect`, and `rules/time.rs` already reads
+  "this turn" forwards. So the node records **no duration** and the 60-odd "until end of turn"
+  printings came free -- "gain control of target creature until end of turn. untap that
+  creature. it gains haste until end of turn." (Act of Treason) parses all three sentences off
+  one rule pair.
+- `GainControlEffect { controller: ActivePlayerReference, object: ActivePermanent }`. The
+  controller is **not** optional, unlike `PreventDamageEffect`'s two participants: a control
+  change always has a new controller, and the imperative names "you" by leaving it out. That is
+  the elided subject `rules/deed/draw.rs` writes back as an empty
+  `player::You { span: span.empty_at_start() }`, so "gain control of X" and "<player> gains
+  control of X" are two rules over one node rather than two nodes.
+- The object is an `ActivePermanent`, the subject every rule in `rules/object_mods/` takes, so
+  "target creature", "target artifact", "target legendary permanent", "all creatures", "it" and
+  "that creature" all reach the rule without a single rule of their own.
+- **First node in the tree built with `#[derive(Node)]` on a struct.** AGENT.md flagged that path
+  as supported but untested; it works, and it generates exactly the shape the hand-written
+  siblings have -- `"gain control:"` then one labelled branch per field, the field names as
+  labels, `span` skipped by name, and the `Spanned` impl behind the feature. 254 struct nodes
+  are still hand-written; this is evidence the migration is safe for the plain
+  children-only ones.
+- Evidence: "gain control of target artifact.", "gain control of target sliver.", "gain control
+  of target artifact until end of turn.", "target opponent gains control of this creature.",
+  "gain control of it until end of turn.", "gain control of that creature until end of turn.",
+  "gain control of target creature an opponent controls until end of turn." and the whole of Act
+  of Treason all parse end to end and none did before.
+- Iteration: 91
+
+## D-104 · gain life has an imperative form, like every other deed
+- Why: `rules/deed/gain_life.rs` had five rules and every one of them began with a player
+  reference, so "you gain 1 life." parsed and "gain 1 life." did not. That is the clause inside
+  every `you may <imperative>` wrapper -- `rules/statement/may_ability.rs` reads
+  `<player> may <imperative list>`, and the imperative it wants names no player because the
+  wrapper already supplied one. Measured: "may gain <n> life" 48 printings, "and gain <n> life"
+  16, sentence-initial "Gain <n> life" 5, plus "then"/comma-led singles.
+- Two rules, `"gain <number> life"` and the mirrored `"gain life equal to <number>"`, both
+  producing `DeedGainLifeActive` with the subject written back as an empty `player::You` at the
+  start of the verb -- the shape `rules/deed/draw.rs` uses for "draw a card". No new node and no
+  change to an existing one: the implicit subject was always representable, it was simply never
+  built here.
+- Evidence: "gain 3 life.", "you may gain 1 life.", "whenever a land enters, you may gain 1
+  life.", "you draw three cards and gain 3 life." (Voyage Home) and "you may gain life equal to
+  the number of creatures you control." all parse end to end and none did before; "you gain 1
+  life." and "target player gains 2 life." still do.
+- Iteration: 91

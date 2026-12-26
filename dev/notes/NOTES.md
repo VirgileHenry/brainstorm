@@ -5175,3 +5175,84 @@ What the reviewer said:
   If you would rather take a fresh group, the board's top three are now `Be` (641), `And` (547)
   and `Dot` (528); `And`'s cleanest thread is "protection from <quality> and from <quality>",
   which is one `OneAmong`-style rule over `ProtectionQuality`.
+
+## Iteration 91
+- **Took the handover's target, both halves of it.** The `Gain` group (279 cards, 377 failing
+  abilities) had two independent blockers and I fixed both, one commit each.
+  - **D-103, gaining control of a permanent is a continuous effect, not a deed.**
+    "gain control of target creature." had **no rule at all** -- every printing failed at @0 on
+    the `gain`. `ContinuousEffectKind::GainControl(GainControlEffect { controller, object })`,
+    by D-101's argument: control change is CR 613.1b layer 2, so the static form, the
+    "until end of turn" form (60-odd printings) and the "as long as <condition>" form are all
+    one construction and the duration is deliberately not consumed. Two rules: the imperative,
+    whose elided subject is written back as the empty `You` of "draw a card", and
+    `<player active> gains control of <permanent>`. The object is an `ActivePermanent`, so
+    "target creature", "target legendary permanent", "all creatures", "it" and "that creature"
+    came free. Act of Treason parses all three of its sentences now.
+  - **D-104, gain life has an imperative form with an implicit "you".**
+    `deed/gain_life.rs` had five rules and all five began with a player reference, so
+    "you gain 1 life." parsed and "gain 1 life." did not -- and the clause inside every
+    `<player> may <imperative list>` wrapper names no player, because the wrapper supplies it.
+    Two rules mirroring `deed/draw.rs`: "gain <number> life" and "gain life equal to <number>".
+    "you may gain 1 life." is 48 printings, "and gain 3 life." 16, sentence-initial "Gain N
+    life." 5.
+- Tried, didn't work: nothing was reverted.
+- Learned about the codebase:
+  - **`#[derive(Node)]` on a struct works.** AGENT.md flags the struct path as supported but
+    untested; `GainControlEffect` is the first node to use it and it generates exactly what the
+    hand-written siblings have: `"<label>:"` then one labelled branch per field, field names as
+    labels (`words()` turns `power_toughness` into "power toughness"), `span` skipped by name,
+    and the `Spanned` impl behind `#[cfg(feature = "spanned_tree")]` -- which is why it compiles
+    in both configurations with no cfg of its own. The only thing it does not give you is
+    `Default`, which `ParserNode::X { .. }.id()` needs, so write that by hand. 254 struct nodes
+    are still hand-written and at least the plain children-only ones can now be migrated with
+    confidence.
+  - **"gain" and "gains" are the same token.** `AmbiguousToken::Gain` carries no `Tense`, unlike
+    `TensedPlayerAction`/`TensedEnglishVerb`. So "gain control of X" and "<player> gains control
+    of X" cannot be told apart by the token, only by whether a `PlayerActive` precedes it, and
+    both rules are keyed on the same `Gain` id. That is also why the bare-imperative gain-life
+    rule is not a "wrong tense" risk: there is no tense to get wrong.
+  - **A "<player> may <X>" card that fails tells you `X` has no imperative form**, not that
+    `may` is broken. `rules/statement/may_ability.rs` has read `<player active> may <imperative
+    list>` all along; "you may scry 1." and "you may draw a card." parsed, "you may gain 1 life."
+    did not, and the difference was entirely in whether the inner deed had an implicit-"you"
+    rule. Worth checking the same way for any other deed that only exists in the player-voiced
+    form.
+  - A phrase's printing count still is not its group's size (iteration 90's lesson), but the
+    inverse also holds: `grep -oE '[a-z,]+ gain ...' | sed 's/ gain.*//' | sort | uniq -c` --
+    counting *what precedes* a verb -- is how you find out whether a construction needs an
+    implicit-subject rule and how much it is worth. "may" 48, "and" 16, "then" 1 was the whole
+    answer for gain-life, in one command.
+- Corpus, against the baseline this session started from: **9594 -> 9639 cards (+45), 28421 ->
+  28478 abilities (+57), frontier 1675015 -> 1686057 (+11042)** measured with D-103 alone; the
+  final run with D-104 on top is in the commit that follows. Both feature configurations build;
+  rule registration ok (still the same 28 unregistered modules, untouched).
+- Next iteration should: **take the coordinated object subject, "<objects> and <objects>
+  <predicate>".** It is what actually fills the `And` group (547 abilities, now the largest or
+  second-largest on the board), and `--group And 30` shows it is one construction wearing many
+  hats -- 14 of the 30 shortest abilities are it:
+  - "artifacts and lands enter tapped." (Root Maze), "artifacts and enchantments you control
+    have shroud." (Fountain Watch), "instant and sorcery spells cost {2} less to cast."
+    (Arcane Melee), "white creatures and blue creatures can't block." (Magistrate's Veto),
+    "goblins you control and elementals you control have menace." (Caterwauling Boggart),
+    "lands you control and land cards in your library are basic." (Rootpath Purifier),
+    "merfolk and druid cards in your graveyard have retrace." (Deeproot Historian).
+  - Note the two shapes: **two whole object references** joined ("artifacts you control and land
+    cards in your library") and **two kinds sharing one specifier tail** ("instant and sorcery
+    spells you cast", 18+ printings; "merfolk and druid cards"). The first is the general rule;
+    the second is what makes it worth doing, because the `and` sits *inside* the noun phrase.
+    `DamageReceiverKind::OneAmong` (iteration 14) is the precedent for the second shape and
+    `rules/object_kind/` is where it lives -- a kind-level `AndBoth` alongside it would reach
+    every object family at once, the way D-100's specifier lift did.
+  - The other clean thread in the same group is **"protection from <quality> and from <quality>"
+    at 31 printings** ("protection from black and from red", Auriok Champion; it is also what
+    blocks Mirran Crusader, Phyrexian Crusader and Sabertooth Nishoba). That one is a single
+    `OneAmong`-style rule over `ProtectionQuality` with the second `from` repeated, and it is
+    the cheapest thing on the board -- do it first as a warm-up if the subject rule looks big.
+  - The third independent blocker inside `And` is **"this creature can't block and can't be
+    blocked."** (Inkfathom Infiltrator, Tormented Soul, Changeling Outcast, Whispersilk Cloak),
+    which is a *restriction list* rather than a coordinated subject: two can't-clauses over one
+    subject. Separate rule, separate node family, do not bundle it with the above.
+  If you would rather take a fresh group, `Be` (641) is still the largest and its head is
+  "<permanent> gets +N/+N and is <color>" plus "x is <number>" -- but it is at least three
+  unrelated constructions, so expect less per rule than `And` gives.
