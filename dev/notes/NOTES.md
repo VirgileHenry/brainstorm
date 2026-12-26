@@ -6124,3 +6124,103 @@ What the reviewer said:
       for**; "for each <countable>" must be keyed on the deed or the player action, never on
       `Number` (read `rules/power_toughness_modifiers.rs:306`'s comment first); "escape—{1}{r},
       exile two other cards from your graveyard." (32) needs `Escape` in `COST_KEYWORD_ABILITIES`.
+
+---
+
+## Iteration 100
+- Fixed: three root causes, three commits. The handover's target was the `ApostropheS` group and
+  all three commits are it -- but **not in the order the handover suggested**: I tallied the group
+  first (`--group ApostropheS 250 | grep -oP "that's [a-z0-9]+ ?[a-z0-9]*" | sort | uniq -c`) and
+  "that's a copy of" alone is 118 of the 246 abilities, against 51 for "'s graveyard". So the
+  handover's primary target was the group's *second* head, not its first.
+  1. **A token can be described by the permanent it copies.** `CreatedTokenKind` had two readings
+     -- a token the text describes in full, and a predefined token named by subtype -- and no node
+     at all for "create a token that's a copy of target creature", the single biggest wording in
+     the group. New `CopiedPermanentToken` struct node, new `CreatedTokenKind::CopiedPermanent`
+     variant, new `NodeKind` appended last: **D-122**. The copied child is `ActivePermanent`,
+     which already carries `OneAmong` ("target artifact or creature"), `SelfReferencing` ("this
+     creature", "~") and `PreviouslyMentionned` ("it"), so one child covers every wording.
+     **+27 cards, +40 abilities.**
+  2. **Exiling a zone is exiling every card it holds.** "exile target player's graveyard." puts a
+     *zone* where the deed expects an object; a zone cannot move [CR 400.1], so the sentence means
+     its contents. No tree change: the reduction rebuilds the exact `MoveCard` that "exile all
+     cards in target player's graveyard." already produces -- count `All`, unqualified
+     `CardKind::Card`, the zone turned into the `ZoneSpecifier` that "in <zone>" would have made.
+     **D-123**. +10 cards, +19 abilities.
+  3. **A specifier set can be written behind the noun as a "that's" clause.** The postfix position
+     already works for every family -- "destroy target creature black or red." parses today -- so
+     the only thing missing was the clause's opening words. One transparent rule per family
+     (artifact, card, creature, enchantment, land, permanent, spell), with the shared left-hand
+     side in a new `rules/object_specifiers/relative_clause.rs` that declares **no `rules()`** and
+     so is not a rule module. Three openers, because a predicate noun takes an article ("that's a
+     wolf") and a predicate adjective does not ("that's black or red"). **D-124**. +3 cards, +3
+     abilities, +704 frontier.
+- Tried, didn't work: nothing was reverted. Each commit was measured with its own `check.sh`.
+- Learned about the codebase:
+  - **Tally a group before you trust the handover's reading of it.** The `ApostropheS` examples in
+    the error list are five arbitrary cards; the group's real shape was 118 "that's a copy of"
+    against 51 "'s graveyard", and the handover had ranked them the other way round. One
+    `--group <name> 250 | grep -oP '<pattern>' | sort | uniq -c | sort -rn` is 30 seconds and it
+    reorders the work.
+  - **`CreatedTokenKind` is already `derive(Node)`**, so adding a variant was editing the enum and
+    nothing else. AGENT.md lists it among the 13 hand-written enums -- that figure is stale for
+    this one; check the file before believing the list.
+  - **`derive(Node)` on a struct works.** `PredefinedToken` in the same file is a derived struct
+     with a `#[node(label = ...)]` field, and `CopiedPermanentToken` copied it with no trouble.
+     AGENT.md's "254 structs … that path is untested" is now one card less untested.
+  - **The way to find out what shape a new rule should build is to find the long wording that
+    already parses and dump its tree.** For commit 2 that was "exile all cards in target player's
+    graveyard." -- `cargo run --bin debug` on it printed the exact `MoveCard` to rebuild, which is
+    both less invention than designing a node and the reason no tree change was needed.
+  - A non-rule helper module under `rules/` passes the registration check, because the check keys
+    on a module declaring `rules()`. That is the way to share a left-hand side across families
+    without breaking "a rule lives in the module named after the node it produces".
+  - `check.sh` still reports **30** unregistered rule modules (4554 lines); AGENT.md's figure of
+    28 is still stale.
+- Corpus, against the baseline this session started from: **10566 -> 10606 cards (+40), 29903 ->
+  29965 abilities (+62), frontier 1802448 -> 1807159 (+4711)**. Both feature configurations build;
+  rule registration ok.
+- Next iteration should: **take the `DoNot` group (253 abilities), which is one sentence --
+  "~ doesn't untap during your untap step." -- but three separate gaps. I measured all three and
+  started none of them.**
+  - `debug_many -- "Test One" "This creature doesn't untap." "Test Two" "This creature can't
+    untap." "Test Three" "This creature can't attack during your untap step." "Test Four" "This
+    creature can't attack."` gives, in order: `parse @14 DoNot`, `parse @20 Untap`,
+    `parse @27 During`, **`ok`**. So the base "<creature> can't <verb>" shape works and the group
+    needs exactly these three pieces, each of which is worth cards on its own:
+    1. **"doesn't" is not read at all.** `EnglishVerb(DoNot, ThirdPersonSingularPresent)` has no
+       rule anywhere. Semantically "doesn't untap" and "can't untap" are the same untap
+       restriction, so the cheapest correct move is a second auxiliary in
+       `rules/continuous_effect_kind/modify_rules_effects/deed_cant_happen.rs` -- every rule there
+       reads subject, auxiliary and verb phrase in one go (see D-117 and iteration 99's commit 2
+       on why it cannot be built as a deed and then negated), so this is a generated twin of the
+       existing rules over `[Cant, DoNot]` rather than a new family. **Start here**: it is the
+       piece the group is named after.
+    2. **"untap" is not among the forbidden verbs.** That file has arms for attack, block, be
+       blocked, cast and gain life, and no arm for untap -- so even "this creature can't untap."
+       fails. One more arm.
+    3. **A forbidden deed takes no time restriction.** "can't attack during your untap step."
+       dies at `During`, and `DeedCantHappenEffect` has only a `deed` child. Giving it an optional
+       time child is **additive, so a D-entry and yours to add** -- the handover before me said
+       the same thing and it is still true. Write it over the *finished* forbidden deed, the way
+       `move_card.rs` writes "under <player>'s control" over a finished `DeedMoveCardActive`, so
+       every "can't" wording takes the clause for free. The variants are all one sentence:
+       "… during its controller's untap step.", "… during their controllers' untap steps.",
+       "… during your next untap step.".
+    With commits 6 and 7 of iteration 99 in place the article-less plural subjects ("lands",
+    "islands", "nonbasic lands") already reduce, so the subject side of this group is done.
+  - Second choice, if `DoNot` turns out to be bigger than it looks: **"one or more colors"**. It
+    is what three of the `ApostropheS` cards now die on after commit 3 ("destroy target creature
+    that's one or more colors.", "sacrifice a permanent that's one or more colors.", dying at
+    `Color`), and "that's exactly three colors" and "that's both white and black" are the same
+    construction -- a count over the *colour* characteristic rather than over objects. It wants a
+    specifier, so it goes in each family's `*_specifiers.rs` the way commit 3 did, and it would
+    land on the `Color` group at the same time.
+  - Still open and still unstarted, unchanged from the last two handovers: `Have` (645) is
+    **blocked on P-005**, filed and unanswered; `Where` (558) is a design problem and **nobody has
+    filed the P-entry iteration 96 asked for** -- three handovers have now passed that on, so
+    either file it or stop repeating it; "more than one <noun>" is one missing quantifier in
+    `rules/quantifier.rs` that lands on three groups at once; "for each <countable>" must be keyed
+    on the deed or the player action, never on `Number` (read
+    `rules/power_toughness_modifiers.rs:306`'s comment first); "escape—{1}{r}, exile two other
+    cards from your graveyard." (32) needs `Escape` in `COST_KEYWORD_ABILITIES`.
