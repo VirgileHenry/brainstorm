@@ -242,3 +242,18 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   third head, "tokens you control have <keyword>", was a grammar gap rather
   than a design one and is fixed under D-110.
 - Raised by: iteration 94
+- Update, iteration 103 — **both wordings now parse and this proposal no longer
+  blocks anything.** The widening it asks for was never needed: a sibling node
+  per subject is additive, and that is what D-129 did —
+  `card_mods::CardGainsAbilitiesEffect` keyed on `ParserNode::CardActive` and
+  `spell_mods::SpellGainsAbilitiesEffect` keyed on `ParserNode::SpellActive`,
+  each with its own `NodeKind` and `ContinuousEffectKind` variant appended last.
+  Nothing existing changed type. All 13 example cards listed above parse end to
+  end; corpus 10874 -> 10898 cards, 30350 -> 30384 abilities.
+  Four iterations (95, 97, 99, 102) deferred the whole `Have` group on this
+  entry without noticing the additive route was open — the same route D-062,
+  D-066 and D-067 had already taken three times for the same wall. **The
+  question left for the user is only whether three small nodes or one widened
+  field is the design they want**; it costs nothing to leave as it is, so this
+  stays open as a design question rather than a blocker. Do not defer a group
+  on it again.

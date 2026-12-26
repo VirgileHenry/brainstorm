@@ -6410,3 +6410,85 @@ What the reviewer said:
     family: I tallied both this session and they are genuinely heterogeneous -- the largest head
     in each is "when this creature enters, ..." at under 30, i.e. long abilities failing
     somewhere in the middle, not one construction.
+
+## Iteration 103
+- Took the handover's target, `Have`, and it was right in every detail: **P-005 has been
+  blocking nothing since it was filed.** It asks to *widen* `ObjectModsEffect.object` from
+  `ActivePermanent` to a union, which is structural and needs the user, and four iterations (95,
+  97, 99, 102) deferred the whole group on it. But a **sibling node per subject is additive**, and
+  that is the same answer D-062, D-066 and D-067 had already given three times to this exact wall.
+  Two commits, one per subject family, both under D-129:
+  1. **`card_mods::CardGainsAbilitiesEffect`** — "each creature card in your graveyard has
+     unearth {2}{b}.", "land cards in your graveyard have dredge 2.", "each land card in your
+     hand has cycling {r}.", "nonland cards in your hand have miracle {0}.", "merfolk and druid
+     cards in your graveyard have retrace." New node + `NodeKind` + `ContinuousEffectKind`
+     variant (both appended last) + `rules/card_mods.rs` keyed on `ParserNode::CardActive`.
+     **+10 cards, +13 abilities** on its own.
+  2. **`spell_mods::SpellGainsAbilitiesEffect`** — "spells you cast have ripple 4.", "artifact
+     spells you cast have convoke.", "sliver spells you cast have cascade.", "instant and sorcery
+     spells you control have rebound.", "dinosaur spells you cast have prowl {2}{r}.", "spells
+     you cast have delve." Same shape, keyed on `ParserNode::SpellActive`. **+14 cards,
+     +21 abilities** on top of the first.
+  Neither needed a single line of new subject grammar: `rules/object/card.rs` and
+  `rules/object/spell.rs` already reduce every one of those subjects. Both files are the verb and
+  nothing else, ~45 lines each including the module doc.
+- Also, because I was adding a fourth copy of the same array: the three ability-granting verbs now
+  come from one `rules::ability_gaining_verbs()` on the `rules` module. `card_mods`, `spell_mods`
+  and `player_mods` read it from there; `object_mods/creature_has_ab.rs` keeps its own, which its
+  own doc comment points at. Behaviourally identical, verified by a corpus run after the change.
+- Tried, didn't work: nothing was reverted.
+- Learned about the codebase:
+  - **The house pattern for "this subject has nowhere to reduce to" is a sibling node, not a wider
+    field, and it is additive — so it never needs the user.** Four instances now (D-062 aura
+    subject, D-066 enchant player, D-067 player abilities, D-129 card and spell abilities). If a
+    future handover says "blocked on a P-entry that wants a field widened", check first whether a
+    sibling node says the same thing; it has so far, every time.
+  - `#[derive(Node)]` on a struct works and is now three nodes old (D-067 was the first). The
+    only thing it needs hand-holding on is a field label: `abilities` reads as "abilities" without
+    `#[node(label = "gained abilities")]`.
+  - **`ParserNode` is alphabetical and its ids are not persisted**, unlike `NodeKind` — they come
+    from `Idris::id()` at runtime, so a variant can be inserted in alphabetical order rather than
+    appended. `NodeKind` and the node enums still need appending last.
+  - **`git reset <path>` and writing outside the repo are both refused by the harness.** To commit
+    one half of a working tree, use `git commit -- <pathspecs>`; to keep scratch output, write it
+    under the repo and `rm` it before staging. Cost me three turns to find.
+  - `--group <name>` takes a count as its second argument (`--group Have 600`); without it you get
+    about twenty cards, which is not enough to tally a 600-ability group.
+  - `cargo fmt --check` is still dirty repo-wide (~60 files); filter its output by your own
+    filenames.
+- Corpus, against the baseline this session started from: **10874 -> 10898 cards (+24), 30350 ->
+  30384 abilities (+34), frontier 1828473 -> 1830291 (+1818)**. Both feature configurations build;
+  rule registration ok; `Have` dropped 663 -> 613 abilities.
+- Next iteration should: **take what is left of `Have` (613), which is now a different group than
+  the one five handovers were about.** The ability-granting verb is done; every remaining head is
+  the verb *inside a condition*, and they split into two families worth one rule each:
+  - **"<subject> has <ability>" as a condition or a trigger**, ~45 abilities: "when this creature
+    has flying, sacrifice it." (Floodgate), "~ has vigilance as long as there's a lesson card in
+    your graveyard.", "if enchanted creature has toxic, ...", "whenever you cast a spell that has
+    convoke, ...", "counter target spell if it has the same mana value as the revealed card." The
+    subject and the ability both parse; what is missing is a *condition* node for "object has
+    ability", next to whatever `rules/conditional/` already builds for "object has a counter on
+    it" — and that one does exist, since "as long as it has a +1/+1 counter on it" appears in the
+    group only as part of a longer ability. Read `rules/conditional.rs` first and copy the
+    counter-condition shape; it is the same sentence with an ability where the counter is.
+  - **"you have <game state>"**, ~40 abilities and a different thing entirely: "you have no cards
+    in hand", "you have 20 or more life", "you have max speed", "you have the city's blessing",
+    "you have two or more opponents", "a player has 3 or less life". These are player-state
+    conditions, not abilities, and `Transcendence`/`Idle Thoughts`/`Hazoret, Godseeker` are the
+    short ones to work from. "max speed" and "the city's blessing" are designations and may need a
+    token each — check the lexer before assuming they are grammar.
+  Measured and ready, smaller, unchanged from the last handover and still unstarted: **"more than
+  one <noun>" is 72 cards** (49 of them "more than one creature"), one missing quantifier in
+  `rules/quantifier.rs`. In the `Or` group (261) the two heads are **"magecraft" (12) and "void"
+  (10)**, both dying on a *deed disjunction* in the trigger ("whenever you cast **or copy** an
+  instant or sorcery spell") — one rule over two deeds, landing on several groups at once; and
+  "equip {2} or {b}" / "cumulative upkeep {w} or {u}" / "reconfigure—pay {2} or {e}{e}{e}" are an
+  **alternative cost**, `Cost or Cost -> Cost`, maybe 15 abilities. "equip shaman, warlock, or
+  wizard {1}" needs only a three-way subtype disjunction reducing to a `SpecifiedPermanent`; the
+  D-127 equip rule picks it up for free the moment that lands.
+  **P-005 is updated, not deleted**: both wordings parse, nothing is blocked on it, and the only
+  question left for the user is whether three small nodes or one widened field is the design they
+  want. Do not defer a group on it again. `Where` (563) is still a design problem and **nobody has
+  filed the P-entry iteration 96 asked for** — file it or stop repeating it. And iteration 102's
+  warning stands: `Comma` (498) and `Dot` (486) are genuinely heterogeneous, do not go family
+  hunting in them.
