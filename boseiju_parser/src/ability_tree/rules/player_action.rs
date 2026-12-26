@@ -426,6 +426,16 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<active regenerate deed>" is a player action */
+        rule! {
+            [
+                ParserNode::DeedRegenerateActive { deed },
+            ] => ParserNode::PlayerAction { action } => {
+                Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::Regenerate(deed.clone()),
+                })
+            }
+        },
         /* "<active scry deed>" is a player action */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedScryActive {

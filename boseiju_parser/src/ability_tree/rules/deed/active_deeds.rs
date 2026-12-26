@@ -493,6 +493,16 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<active regenerate deed>" is an active deed */
+        rule! {
+            [
+                ParserNode::DeedRegenerateActive { deed },
+            ] => ParserNode::DeedActiveForm { deed } => {
+                Ok(ParserNode::DeedActiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::Regenerate(deed.clone()),
+                })
+            }
+        },
         /* "<active remove counters deed>" is an active deed */
         rule! {
             [

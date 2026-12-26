@@ -43,6 +43,7 @@ pub enum PlayerAction {
     RemoveCounters(crate::ability_tree::deed::remove_counters::RemoveCountersActive),
     GenerateDelayedTriggeredAbility(generate_delayed_triggered_ability::GenerateDelayedTriggeredAbility),
     Shuffle(crate::ability_tree::deed::shuffle::ShuffleActive),
+    Regenerate(crate::ability_tree::deed::regenerate::RegenerateActive),
 }
 
 impl Default for PlayerAction {

@@ -25,6 +25,7 @@ pub mod pay_life;
 pub mod pay_mana;
 pub mod put_counters;
 pub mod recruit;
+pub mod regenerate;
 pub mod remove_counters;
 pub mod reveal;
 pub mod sacrifice;
@@ -89,6 +90,7 @@ where
     Recruit(recruit::Recruit<F::Quantifier>),
     RemoveCounters(remove_counters::RemoveCounters<F::Quantifier>),
     Shuffle(shuffle::Shuffle<F::Quantifier>),
+    Regenerate(regenerate::Regenerate<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -138,6 +140,7 @@ where
             Self::Recruit(child) => children.push(child as &dyn Node),
             Self::RemoveCounters(child) => children.push(child as &dyn Node),
             Self::Shuffle(child) => children.push(child as &dyn Node),
+            Self::Regenerate(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -183,6 +186,7 @@ where
             Self::Recruit(child) => child.display(out)?,
             Self::RemoveCounters(child) => child.display(out)?,
             Self::Shuffle(child) => child.display(out)?,
+            Self::Regenerate(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -236,6 +240,7 @@ where
             Self::Recruit(child) => child.span(),
             Self::RemoveCounters(child) => child.span(),
             Self::Shuffle(child) => child.span(),
+            Self::Regenerate(child) => child.span(),
         }
     }
 }

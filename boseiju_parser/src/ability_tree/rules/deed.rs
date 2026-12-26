@@ -25,6 +25,7 @@ mod move_card;
 mod pay_mana;
 mod put_counters;
 mod recruit;
+mod regenerate;
 mod remove_counters;
 mod reveal;
 mod sacrifice;
@@ -66,6 +67,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         pay_mana::rules().collect::<Vec<_>>(),
         put_counters::rules().collect::<Vec<_>>(),
         recruit::rules().collect::<Vec<_>>(),
+        regenerate::rules().collect::<Vec<_>>(),
         remove_counters::rules().collect::<Vec<_>>(),
         reveal::rules().collect::<Vec<_>>(),
         sacrifice::rules().collect::<Vec<_>>(),

@@ -4207,3 +4207,37 @@ still has to be named.
   is the type-changing effect "is a <subtype>", which is a different group. Corpus for this fix
   alone: 9136 -> 9168 cards (+32), 27673 -> 27730 abilities (+57), frontier +6330.
 - Iteration: 86
+
+## D-097 · "regenerate <permanent>" is a deed, not a keyword ability
+- Why: `Regenerate` was a 276-ability error group and "regenerate target creature." died on
+  character 0. The corpus writes it 240 times, in five shapes and no more: "regenerate this
+  creature" (154), "regenerate target creature" (30), "regenerate enchanted creature" (15),
+  "regenerate it" (10) and a tail of typed targets ("target artifact", "target zombie", "each
+  creature you control"). Every one of them is a single permanent reference the parser already
+  builds.
+- There *was* a regenerate rule, in `rules/keyword_action/regenerate.rs`, and it is one of the
+  28 rule modules that are not in the module tree: `// mod keyword_action;` in `rules.rs` is
+  commented out, so none of its 50 submodules is compiled. It produces
+  `ParserNode::ImperativeKind` holding an `ImperativeKind::KeywordAction`, a node shape the live
+  tree no longer has -- `rules/imperative.rs` builds `Imperative { action }` from a
+  `PlayerAction`. Reviving that file would mean reviving the whole obsolete branch, so the rule
+  was written fresh against the live path instead and the dead file left exactly as it was.
+- The live path for an instruction is `DeedXActive` -> `PlayerAction` -> `Imperative`, and the
+  tree node is a deed with one object child, so regenerate is modelled as the sibling of
+  `destroy`: new `deed::regenerate::Regenerate<Q> { object: Permanent<Q> }`, new
+  `DeedNodeKind::Regenerate` appended last so no existing deed kind id moves, new
+  `Deed::Regenerate` variant, new `PlayerAction::Regenerate` variant, new
+  `ParserNode::DeedRegenerateActive`. All additive.
+- Hand-written rather than `#[derive(Node)]`, because every node under `deed/` is generic over
+  the quantifier `Q` and its `node_id` is the nested `NodeKind::DeedKind(DeedNodeKind::_)`,
+  which the derive's `kind = Ident` cannot spell. The three arms in `deed.rs`'s own
+  hand-written enum have to be added by hand for the same reason.
+- No passive form. The corpus never writes "<permanent> is regenerated", so there is no
+  `DeedRegeneratePassive` and no entry in `passive_deeds.rs`; the active deed is still lifted
+  into the generic `DeedActiveForm` the way every other active deed is, so a cost or a
+  one-among can reach it.
+- Evidence: "{g}: regenerate ~.", "regenerate target creature.", "regenerate target permanent.",
+  "{b}: regenerate this creature.", "{g}: regenerate enchanted creature.", "{g}: regenerate
+  target artifact." and "regenerate each creature you control." all parse end to end and none
+  did before; "destroy target creature." still parses.
+- Iteration: 87
