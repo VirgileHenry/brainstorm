@@ -5900,3 +5900,112 @@ What the reviewer said:
       comment first); "escape—{1}{r}, exile two other cards from your graveyard." (32 printings)
       needs `Escape` in `COST_KEYWORD_ABILITIES` plus "exile <n> other cards from <zone>" as an
       imperative cost.
+
+---
+
+## Iteration 98
+- Fixed: three root causes, three commits.
+  1. **D-118 -- a player can be named without a count, so a shared "target" can govern it.**
+     The handover's target. "~ deals 2 damage to target player or planeswalker." (137 printings),
+     "… target opponent or planeswalker." (42) and "… target creature or player." (2, the residue
+     P-004 was declined over) all died on `Or`. The one among in
+     `rules/object_kind/damage_receiver_kind.rs` puts the alternatives *below* the quantifier, so
+     every alternative must carry no count -- and the only player variant,
+     `DamageReceiverKind::Player`, holds a whole `ActivePlayerReference`, which carries its own.
+     New node `player::PlayerKind<Q>` (= `SpecifiedPlayer` minus the `count`), `NodeKind::PlayerKind`,
+     a `DamageReceiverKind::PlayerKind` variant, two rules in the new `rules/player_kind.rs` for the
+     bare "player" and "opponent", one `[PlayerKind] => DamageReceiverKind`. Hand-written, not
+     `#[derive(Node)]`: the derive's struct path cannot emit the `none_node()` arm an
+     `Option<Specifiers<…>>` child needs.
+  2. **D-119 -- a step and a phase are one node, so every instant reading is written once over
+     both.** `rules/instant.rs` keyed all seven readings on `Token::Step` and generated them once
+     per step, so `Token::Phase` had **no rule anywhere**: "at the beginning of your first main
+     phase" (65 printings), "your second main phase" (32) and "your next main phase" (6) died on
+     the phase token. New `ParserNode::StepOrPhase` built from either family by
+     `rules/time/step_or_phase.rs`; `instant.rs` is now a flat list of eight rules. **No tree
+     change** -- `RecurrentInstant.step_or_phase` was already
+     `boseiju_tree::…::time::StepOrPhase`; the rules had been writing `StepOrPhase::Step(…)` by
+     hand and the `Phase` variant had no producer at all. The eighth rule is the point of the
+     lift: "the beginning of **<player>'s** <step or phase>", the `Player` group's head.
+  3. **D-120 -- "each" has a passive reading too.** `rules/quantifier.rs` gave
+     `CountSpecifier::All` an active reading only, so "each player" could never be a
+     `PlayerPassive` and "at the beginning of each player's upkeep" (85 printings) still died on
+     `ApostropheS` after D-119 while "that player's upkeep" worked. One new variant,
+     `PassiveQuantifier::All(All)`, appended last, plus the rule that builds it. This also fixed
+     "at the beginning of combat on each opponent's turn" -- the example in `instant.rs`'s own doc
+     comment, which had never parsed.
+- Tried, didn't work: nothing was reverted. D-119 and D-120 were committed separately on purpose,
+  with a `check.sh` between them, so that each one's gain is attributable.
+- Learned about the codebase:
+  - **A token family with no node is invisible in the error lists.** `Token::Phase` was consumed
+    by *zero* rules in the whole parser (`grep -rn "Token::Phase" boseiju_parser/src` was empty)
+    and nothing in the node list said so: the phases showed up scattered under `PrecombatMain`,
+    `MainPhase` and friends, none of them big enough to rank. Worth grepping
+    `grep -rn "Token::<Family>" boseiju_parser/src` on any terminal family you touch -- an empty
+    result is a whole vocabulary with no grammar.
+  - **A rule keyed on a payload-bearing token has to be generated once per payload**, which is
+    what pushed `instant.rs` into seven `flat_map`ped families and is why it never grew a phase
+    arm. Lifting the terminal into a node first (`[Token::Step(s)] => StepOrPhase`, generated;
+    everything above it written once) is the cheaper shape whenever more than one rule reads the
+    same terminal. `rules/object/damage_receiver.rs` still has the generated form for card types
+    and would benefit from the same treatment.
+  - `PassiveQuantifier` had only `Any` and `Count`, while `ActiveQuantifier` has `All` and
+    `Target`. The asymmetry was not a design decision anyone recorded -- it was just that nothing
+    had needed a passive "each" yet. Check for that shape before assuming a missing variant is
+    deliberate.
+  - `cargo fmt --check` is still **not** clean on this repo before you touch it (~55 files,
+    including `node.rs`, `rules/instant.rs`'s `any_player` helper and read-only crates). Do not
+    run `cargo fmt`. Check that *your* new files are absent from
+    `cargo fmt --check -p boseiju_parser -p boseiju_tree 2>&1 | grep "^Diff in"` instead; note
+    that `node.rs` reports a diff for a block that merely *contains* your addition, which is the
+    pre-existing one, not yours.
+  - `check.sh` still reports **30** unregistered rule modules (4554 lines); the AGENT.md figure of
+    28 is stale, and the check itself passes.
+- Corpus, against the baseline this session started from: **10315 -> 10408 cards (+93), 29514 ->
+  29642 abilities (+128), frontier 1767441 -> 1782007 (+14566)**. Both feature configurations
+  build; rule registration ok. The `Or` group fell from 364 to 252 abilities.
+- Next iteration should: **take "<player> can't <deed>", the rest of the `Player` group (245
+  abilities).** Three of its four layers are now in place, so this is the one that is left.
+  - What already works after this session: "each player", "each opponent", "that player" and
+    "target player" all reduce to a player reference in both voices (D-120 added the passive
+    "each"), and `DeedCantHappen` exists as a node with the "or" enumeration on it (D-117).
+  - What is missing: there is **no rule at any level for "<player> can't <deed>"**. Verify with
+    `cargo run --release --bin debug_many -- "A" "each player can't gain life." "B" "your
+    opponents can't gain life." "C" "target player can't gain life."` -- all three die at `Cant`.
+    The place to put it is `rules/continuous_effect_kind/modify_rules_effects/deed_cant_happen.rs`,
+    which D-117 just rebuilt and which already holds the three "<active creature> can't <verb>"
+    rules plus the one among; the player subject is the same shape with `PlayerActive` in place of
+    `CreatureActive`. Mind D-117's warning: key the rule on `DeedCantHappen`, **never** on
+    `ContinuousEffectKind`, or the reduction has to return `Err` for every effect that is not a
+    forbidden deed -- and that fails the whole card.
+  - The group's other layer, which is independent and probably smaller: the article-less plural
+    "**players** can't gain life." (Leyline of Punishment, Maralen of the Mornsong, Worms of the
+    Earth, Stabilizer, Solemnity, Mindlock Orb, …) stops at **char 0**. "players" lexes as
+    `PlayerSpecifier::Player`, the *same* token as the singular -- the lexer gives no plural
+    marker -- so the implicit quantifier has to come from a rule, exactly as
+    `rules/object/creature/count_specified.rs` writes it for article-less plural creatures
+    (`ActiveQuantifier::All` on `creature.span().empty_at_start()`). Ten lines, and it is what the
+    rest of the group's wordings are also waiting on: "players play with their hands revealed.",
+    "players can cast spells only during their own turns.", "players can't untap more than one
+    artifact during their untap steps." **Do that one first** -- it is cheap and it is a
+    precondition for the "can't" rule reaching the biggest wordings.
+  - Measured threads I did not take, in rough order of ratio:
+    - **"the beginning of the next turn's upkeep"** (58 printings) plus "that turn's end step"
+      (7): a *turn* possessive, not a player one, so D-119's eighth rule does not reach it. It
+      wants a reading of "<turn reference>'s <step or phase>" -- and there is no turn node, which
+      is probably a D-entry.
+    - **"tap or untap target creature"** (51) and **"one or two target creatures"** (44) are the
+      other two `Or` heads: a disjunction of *imperatives* sharing one object, and a numeric range
+      as a quantifier. Both are the "write the shared part once" shape, so
+      `rules/deed/shared_subject.rs` and D-117 are the models.
+    - "can't attack or block **alone**." (8, dies on `Alone`), the "**unless** …" tails (~30), and
+      "can't attack or block**, and** its activated abilities can't be activated." (31) -- that
+      last needs both a conjunction of continuous effects (the `And` group, 251 abilities) and
+      "<object>'s activated abilities can't be activated", which fails on its own at
+      `ActivatedAbility`.
+    - Still open and still unstarted: `Have` (606) is **blocked on P-005**, filed and unanswered;
+      `Where` (542) is a design problem and **nobody has filed the P-entry iteration 96 asked
+      for**; "for each <countable>" spans `Dot`/`For`/`Comma` and must be keyed on the deed or the
+      player action, never on `Number` (read `rules/power_toughness_modifiers.rs:306`'s comment
+      first); "escape—{1}{r}, exile two other cards from your graveyard." (32) needs `Escape` in
+      `COST_KEYWORD_ABILITIES` plus "exile <n> other cards from <zone>" as an imperative cost.
