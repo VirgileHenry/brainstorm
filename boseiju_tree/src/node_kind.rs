@@ -390,6 +390,7 @@ pub enum DeedNodeKind {
     Regenerate,
     IsDealtDamages,
     Choose,
+    LeavesTheBattlefield,
 }
 
 #[derive(idris_derive::Idris)]

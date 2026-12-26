@@ -5331,3 +5331,39 @@ still has to be named.
   before. The `DoNot` group is empty afterwards. Corpus 10606 -> 10729 cards (+123), 29965 ->
   30138 abilities (+173), frontier +12771.
 - Iteration: 101
+
+## D-126 · "leaves the battlefield" is its own deed, mirroring "enters the battlefield"
+
+- Why: 171 of the 248 abilities in the `Left` group say "leave(s) the battlefield" -- "when this
+  creature leaves the battlefield, create a food token.", "whenever another permanent leaves the
+  battlefield, put a +1/+1 counter on ~." -- and the grammar had no reading for it at all, while
+  "enters the battlefield" has had its own deed since the beginning.
+- The change, additive: new node `deed::ltb::LeavesTheBattlefield`, a new `Deed::Ltb` variant, a
+  `DeedNodeKind::LeavesTheBattlefield` appended last so no existing deed kind id moves, a
+  `ParserNode::DeedLtb`, the rule module `rules/deed/ltb.rs` and the two lifts every passive deed
+  needs (`passive_deeds.rs` into `DeedPassiveForm`, `shared_subject.rs` for the subjectless
+  "enters **or leaves the battlefield**").
+- Why not a `MoveCard`: a leave-the-battlefield wording never says where the permanent went, and
+  that is the point of it -- "when ~ leaves the battlefield" fires whether the permanent was
+  destroyed, exiled, bounced or sacrificed [CR 603.6c], which is exactly what distinguishes it
+  from "when ~ dies" and "when ~ is put into a graveyard". A `MoveCard` with an unsaid
+  destination would have recorded a fact the text does not state. So the node is the mirror of
+  `EntersTheBattlefield` down to its single `PassivePermanent` child: nothing makes a permanent
+  leave on purpose, so there is no active voice to carry.
+- What the lexer gave for free: "leave", "leaves", "leaving" and the past "left" are one untensed
+  `AmbiguousToken::Left`, shared with the direction of "choose left or right". So the rule needs
+  no per-tense generation, unlike "enters", and the zone is what keeps the two readings apart --
+  a direction is never followed by "the battlefield". There is no bare "<permanent> leaves" to
+  match the bare "<permanent> enters", because the corpus writes the zone every time.
+- What it costs: "one or more cards leave your graveyard" (Stonebound Mentor) is the same verb
+  over a *card* and a non-battlefield zone, and is not covered -- the subject is a card reference
+  and the destination is a `ZoneReference`, which is a second node rather than a second rule. It
+  is a handful of printings; the battlefield is where the wording lives.
+- Evidence: "when this creature leaves the battlefield, sacrifice a land." (Goblin Firebug,
+  Servant of Volrath, Zoo Escapees), "whenever another permanent leaves the battlefield, put a
+  +1/+1 counter on ~." (Super Shredder), "whenever one or more permanents you control leave the
+  battlefield, scry 1." (Nefarious Imp), "when this creature enters or leaves the battlefield,
+  create a food token." (Brandywine Farmer) and "when enchanted creature leaves the battlefield,
+  draw a card." all parse end to end and none did before. Corpus 10729 -> 10770 cards (+41),
+  30138 -> 30196 abilities (+58), frontier +5966.
+- Iteration: 101

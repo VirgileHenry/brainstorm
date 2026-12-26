@@ -198,6 +198,52 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "leaves the battlefield" alone is an ltb deed of the subject shared with the deed
+         * it is enumerated with, as in "when this creature enters or leaves the battlefield".
+         *
+         * Two tokens rather than one, because the zone is written every time -- see
+         * `deed/ltb.rs` on why there is no bare "leaves". */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Left {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::GlobalZone(intermediate::GlobalZone::TheBattlefield {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+            ]),
+            merged: ParserNode::DeedPassiveFormSharedSubject {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Left {
+                        #[cfg(feature = "spanned_tree")]
+                            span: leaves_span,
+                    })),
+                    ParserNode::LexerToken(Token::GlobalZone(intermediate::GlobalZone::TheBattlefield {
+                        #[cfg(feature = "spanned_tree")]
+                            span: the_bf_span,
+                    })),
+                ] => Ok(ParserNode::DeedPassiveFormSharedSubject {
+                    deed: deed::Deed::Ltb(deed::ltb::LeavesTheBattlefield {
+                        permanent: object::Permanent::PreviouslyMentionned(object::PreviouslyMentionned {
+                            #[cfg(feature = "spanned_tree")]
+                            span: leaves_span.empty_at_start(),
+                        }),
+                        #[cfg(feature = "spanned_tree")]
+                        span: leaves_span.merge(the_bf_span),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "attacks" alone is an attack deed of the subject shared with the deed it is
          * enumerated with, as in "whenever ~ enters or attacks" */
         ParserRule {

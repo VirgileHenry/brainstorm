@@ -15,6 +15,7 @@ pub mod discard;
 pub mod discover;
 pub mod draw;
 pub mod etb;
+pub mod ltb;
 pub mod gain_life;
 pub mod get_counters;
 pub mod investigate;
@@ -62,6 +63,7 @@ where
     Discard(discard::Discard<F::Quantifier>),
     Draw(draw::Draw<F::Quantifier>),
     Etb(etb::EntersTheBattlefield),
+    Ltb(ltb::LeavesTheBattlefield),
     GainLife(gain_life::GainLife<F::Quantifier>),
     GetCounters(get_counters::GetCounters<F::Quantifier>),
     MoveCard(move_card::MoveCard<F::Quantifier>),
@@ -116,6 +118,7 @@ where
             Self::Discard(child) => children.push(child as &dyn Node),
             Self::Draw(child) => children.push(child as &dyn Node),
             Self::Etb(child) => children.push(child as &dyn Node),
+            Self::Ltb(child) => children.push(child as &dyn Node),
             Self::GainLife(child) => children.push(child as &dyn Node),
             Self::GetCounters(child) => children.push(child as &dyn Node),
             Self::MoveCard(child) => children.push(child as &dyn Node),
@@ -164,6 +167,7 @@ where
             Self::Discard(child) => child.display(out)?,
             Self::Draw(child) => child.display(out)?,
             Self::Etb(child) => child.display(out)?,
+            Self::Ltb(child) => child.display(out)?,
             Self::GainLife(child) => child.display(out)?,
             Self::GetCounters(child) => child.display(out)?,
             Self::MoveCard(child) => child.display(out)?,
@@ -220,6 +224,7 @@ where
             Self::Discard(child) => child.span(),
             Self::Draw(child) => child.span(),
             Self::Etb(child) => child.span(),
+            Self::Ltb(child) => child.span(),
             Self::GainLife(child) => child.span(),
             Self::GetCounters(child) => child.span(),
             Self::MoveCard(child) => child.span(),
