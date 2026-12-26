@@ -4556,3 +4556,32 @@ still has to be named.
   Mocking Sprite and Arcane Melee all parse end to end and none did before. Corpus 9670 -> 9736
   cards (+66), 28517 -> 28622 abilities (+105), frontier +9415.
 - Iteration: 92
+
+## D-106 · the protection quality is a node the grammar builds, not a colour specifier a rule reads
+- Why: "protection from black and from red" is 31 printings (Auriok Champion, Great Sable Stag,
+  Mirran Crusader, Phyrexian Crusader, Sabertooth Nishoba, Animar) and all of them failed on the
+  `and`. The obvious rule — "<keyword ability> and from <quality>" over the finished ability —
+  cannot be written: `ParserNode::KeywordAbility`'s id ignores its payload, so the rule would
+  match every keyword ability and have to `Err` on the ones that are not protection, which
+  fails the whole card (the lesson recorded under D-102's damage-receiver work).
+- So the argument of "protection from ..." is lifted into a `ParserNode::ProtectionQuality` of
+  its own, built by a one-element rule from a colour specifier, and the keyword rule now reads
+  `"protection" "from" <quality>` instead of `"protection" "from" <color specifier>`. The
+  coordination is then one rule *between two qualities*, `<quality> "and" "from" <quality>`,
+  and nothing about the keyword ability is involved.
+- `ProtectionQuality::AllOf(object::AllOf<Self>)`, the same coordination node D-105 added for
+  object references, flattened to the left the same way: CR 702.16g reads "protection from
+  black and from red" as two protection abilities at once, which is exactly "all of", not
+  "one among". `object::AllOf` is generic over any `Node`, and `OneAmong` is already used
+  outside the object families (`deed::Deed::OneAmong`), so reusing it here is in keeping.
+- The payoff is in what comes next rather than in these 31 printings: every other quality CR
+  702.16b allows — a card type ("protection from creatures", "from artifacts"), a subtype
+  ("from dragons"), a card name, "everything" — now joins by adding one lifting rule and one
+  `ProtectionQuality` variant, and gets the coordination for free instead of needing its own
+  "and" rule.
+- Evidence: "protection from black and from red", "protection from blue and from black",
+  "double strike, protection from black and from green" and the three-way "protection from
+  white and from blue and from black" all parse end to end and none did before; "protection
+  from red" still does, and still comes out as a bare `Color` rather than a one-element
+  coordination. Corpus 9736 -> 9748 cards (+12), 28622 -> 28649 abilities (+27).
+- Iteration: 92

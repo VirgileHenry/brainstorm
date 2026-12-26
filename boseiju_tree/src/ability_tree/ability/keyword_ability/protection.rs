@@ -75,11 +75,17 @@ impl Default for ProtectionKeywordAbility {
 /// a name, "everything" — so this is an enum with room to grow, not a bare
 /// colour. Only the colour reading is built today; it is 190 of the ~370
 /// printings, and every other reading needs a different child node.
+///
+/// [`Self::AllOf`] is the "protection from black and from red" wording, 31
+/// printings: CR 702.16g reads it as several protection abilities at once, so
+/// it is the same coordination [`crate::ability_tree::object::AllOf`] records
+/// for object references, over qualities instead.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "protection quality", custom_display)]
 pub enum ProtectionQuality {
+    AllOf(crate::ability_tree::object::AllOf<Self>),
     Color(crate::ability_tree::object::specified_object::ColorSpecifier),
 }
 
@@ -87,6 +93,7 @@ impl ProtectionQuality {
     /// Called by the derived [`Node::display`].
     fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         match self {
+            Self::AllOf(child) => child.display(out),
             Self::Color(child) => child.display(out),
         }
     }

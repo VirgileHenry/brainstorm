@@ -4,6 +4,7 @@ use boseiju_lexer::terminal::ForwardDuration;
 use boseiju_tree::AbilityTree;
 use boseiju_tree::ability_tree::ability::ability_word::ExpandedAbilityWord;
 use boseiju_tree::ability_tree::ability::activated::ActivationRestriction;
+use boseiju_tree::ability_tree::ability::keyword_ability::ProtectionQuality;
 use boseiju_tree::ability_tree::ability::saga_chapter::SagaChapters;
 use boseiju_tree::ability_tree::ability::spell::SpellAbility;
 use boseiju_tree::ability_tree::ability::statik::cost_modification_effect::CostModification;
@@ -227,6 +228,7 @@ pub enum ParserNode {
     PowerToughnessModifiers { modifiers: PowerToughnessModifiers },
     PreventDamageEffect { effect: PreventDamageEffect },
     PreventedDamageAmount { amount: PreventedDamageAmount },
+    ProtectionQuality { quality: ProtectionQuality },
     PutCounterKind { kind: CounterKind },
     ReplacementEffect { effect: ReplacementEffect },
     QuantifierActive { count: ActiveQuantifier },

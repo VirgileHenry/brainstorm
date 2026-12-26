@@ -3,26 +3,94 @@ use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::ability;
+use boseiju_tree::ability_tree::object;
 
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
 
-/// "protection from <color>".
+/// Splices "<quality> and from <quality>" into a flat coordination.
+///
+/// The rule below is binary, so "from a and from b and from c" nests to the
+/// left; when the left hand side already is a coordination its qualities are
+/// spliced in instead of nested, so that every quality of one enumeration ends
+/// up a sibling of the others. This is what `rules/object/all_of.rs` does for
+/// object references (D-105).
+fn all_of_qualities(
+    left: &ability::keyword_ability::ProtectionQuality,
+    right: &ability::keyword_ability::ProtectionQuality,
+) -> Result<ability::keyword_ability::ProtectionQuality, &'static str> {
+    use ability::keyword_ability::ProtectionQuality;
+
+    const TOO_MANY: &str = "Too many qualities for a single protection ability";
+
+    let mut references = boseiju_tree::HeapArrayVec::new();
+    match left {
+        ProtectionQuality::AllOf(already) => {
+            for quality in already.references.iter() {
+                references.try_push(quality.clone()).map_err(|_| TOO_MANY)?;
+            }
+        }
+        left => references.try_push(left.clone()).map_err(|_| TOO_MANY)?,
+    }
+    references.try_push(right.clone()).map_err(|_| TOO_MANY)?;
+
+    Ok(ProtectionQuality::AllOf(object::AllOf {
+        references,
+        #[cfg(feature = "spanned_tree")]
+        span: left.span().merge(&right.span()),
+    }))
+}
+
+/// "protection from <quality>".
 ///
 /// The word "protection" alone already reduces, as a
 /// [`boseiju_lexer::terminal::StandaloneKeywordAbility`], and that reading is
 /// what every "protection from ..." printing died on: the parse closed the
-/// keyword and then had no rule for the preposition. This rule consumes the
+/// keyword and then had no rule for the preposition. These rules consume the
 /// argument the ability always has (CR 702.16).
 ///
-/// Only the colour quality is built here. `ParserNode::ColorSpecifier` already
-/// covers all five colours plus colorless, which is about half of the group,
-/// and every other quality CR 702.16b allows — a card type, a subtype, a card
-/// name, "everything" — reduces to a different node and so needs its own rule
-/// and its own [`ability::keyword_ability::ProtectionQuality`] variant.
+/// The quality is a node of its own rather than the colour specifier it used to
+/// be read as, because the argument is written in more than one shape and only
+/// the shapes compose: "protection from black and from red" is 31 printings
+/// (Auriok Champion, Mirran Crusader, Phyrexian Crusader, Sabertooth Nishoba),
+/// and reading that off the finished keyword ability would mean a rule keyed on
+/// every [`ParserNode::KeywordAbility`] that then has to `Err` on the ones that
+/// are not protection, which fails the whole card. With the quality lifted out,
+/// the coordination is one rule between two qualities and every quality CR
+/// 702.16b allows — a card type, a subtype, a card name, "everything" — joins by
+/// adding one lifting rule and one
+/// [`ability::keyword_ability::ProtectionQuality`] variant, coordination
+/// included.
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
-        /* "protection from <color>" */
+        /* "<color>" is a protection quality */
+        rule! {
+            [ParserNode::ColorSpecifier { specifier }] => ParserNode::ProtectionQuality { quality } => {
+                Ok(ParserNode::ProtectionQuality {
+                    quality: ability::keyword_ability::ProtectionQuality::Color(specifier.clone()),
+                })
+            }
+        },
+        /* "<quality> and from <quality>" is protection from both of them */
+        rule! {
+            [
+                ParserNode::ProtectionQuality { quality: left },
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::From {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _from_span,
+                })),
+                ParserNode::ProtectionQuality { quality: right },
+            ] => ParserNode::ProtectionQuality { quality } => {
+                Ok(ParserNode::ProtectionQuality {
+                    quality: all_of_qualities(left, right)?,
+                })
+            }
+        },
+        /* "protection from <quality>" */
         rule! {
             [
                 ParserNode::LexerToken(Token::KeywordAbility(intermediate::KeywordAbility {
@@ -34,15 +102,15 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     #[cfg(feature = "spanned_tree")]
                     span: _from_span,
                 })),
-                ParserNode::ColorSpecifier { specifier },
+                ParserNode::ProtectionQuality { quality },
             ] => ParserNode::KeywordAbility { keyword_ability } => {
                 Ok(ParserNode::KeywordAbility {
                     keyword_ability: ability::KeywordAbility {
                         keyword: ability::keyword_ability::ExpandedKeywordAbility::Protection(
                             ability::keyword_ability::ProtectionKeywordAbility {
-                                quality: ability::keyword_ability::ProtectionQuality::Color(specifier.clone()),
+                                quality: quality.clone(),
                                 #[cfg(feature = "spanned_tree")]
-                                span: protection_span.merge(&specifier.span()),
+                                span: protection_span.merge(&quality.span()),
                             },
                         ),
                         /* Fixme: as for every other keyword ability, what the keyword expands
@@ -53,7 +121,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             span: Default::default(),
                         }),
                         #[cfg(feature = "spanned_tree")]
-                        span: protection_span.merge(&specifier.span()),
+                        span: protection_span.merge(&quality.span()),
                     },
                 })
             }
