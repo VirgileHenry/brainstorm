@@ -5104,3 +5104,36 @@ still has to be named.
   your turn, …" and "… on each opponent's turn, …" still do. Corpus 10387 -> 10398 cards (+11),
   29601 -> 29619 abilities (+18).
 - Iteration: 98
+
+---
+
+## D-120 · "each" has a passive reading too, so a described set can be the subject of a trigger
+
+- Why: `rules/quantifier.rs` gave `CountSpecifier::All` -- the token "each" and "all" lex to --
+  an **active** reading only, so every rule that reads a described rather than acted-upon set
+  stopped dead in front of it. With D-119 in place that was the one thing standing between the
+  `Player` group's head and a parse: "at the beginning of **that** player's upkeep, draw a
+  card." worked and "at the beginning of **each** player's upkeep, …" died on `ApostropheS`,
+  because the instant's owner is a `PassivePlayerReference` and "each player" could only ever
+  reduce to a `PlayerActive`. "at the beginning of combat on each opponent's turn, …" -- the
+  example in that module's own doc comment -- was failing for exactly the same reason.
+- **One new variant, `PassiveQuantifier::All(All)`**, appended last so no existing quantifier id
+  moves, plus the one rule that builds it. The variant rather than a reuse of
+  `PassiveQuantifier::Any`: "each player's upkeep" is every player's upkeep taken one at a time,
+  which is what `ActiveQuantifier::All` already means on the active side, and collapsing it into
+  "any" would throw that away in the one place the tree can still record it. The elided owner of
+  "the beginning of **the** end step" stays `Any` -- there the text names no set at all, which
+  is a different thing (D-074).
+- Why it is not narrower: the gap is in the quantifier, not in the instant. Spelling it inside
+  the possessive-instant rule instead would have hidden a general grammar fact in one wording,
+  and the corpus shows the same word doing passive duty elsewhere -- "each opponent's turn",
+  "each player's end step", "each player's draw step". Both readings of the token now exist side
+  by side, which gives "each <noun>" two derivations wherever both an active and a passive
+  quantifier fit; both reductions are total, so that is ambiguity, not a regression.
+- Evidence: "at the beginning of each player's upkeep, …", "… each opponent's upkeep, …",
+  "… each player's end step, …", "… each player's first main phase, …" and "at the beginning of
+  combat on each opponent's turn, …" all parse end to end and none did before; "destroy each
+  creature.", "at the beginning of each upkeep, …", "at the beginning of your upkeep, …" and
+  "whenever a creature dies, draw a card." still do. Corpus 10398 -> 10408 cards (+10), 29619 ->
+  29642 abilities (+23), and the parse frontier moved 6758 further than D-119 alone.
+- Iteration: 98

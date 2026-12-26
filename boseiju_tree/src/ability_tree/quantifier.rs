@@ -47,6 +47,12 @@ impl Default for ActiveQuantifier {
 pub enum PassiveQuantifier {
     Any(Any),
     Count(CountQuantifier),
+    /// "each", as in "at the beginning of each player's upkeep": a described set
+    /// taken one member at a time, which is the passive twin of
+    /// [`ActiveQuantifier::All`].
+    ///
+    /// Appended last so that no existing passive quantifier id moves.
+    All(All),
 }
 
 impl Quantifier for PassiveQuantifier {}

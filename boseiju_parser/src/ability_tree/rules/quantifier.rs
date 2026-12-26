@@ -1,4 +1,5 @@
 use super::ParserNode;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use idris::Idris;
@@ -210,6 +211,26 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: super::ParserRuleDeclarationLocation::here(),
+        },
+        /* "All" is a passive count specifier too, as in "at the beginning of each player's
+         * upkeep": there the set is described rather than acted upon, so the same word that
+         * reads as an active quantifier above has to have a passive reading as well. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::CountSpecifier(intermediate::CountSpecifier::All {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::QuantifierPassive { count } => {
+                Ok(ParserNode::QuantifierPassive {
+                    count: boseiju_tree::ability_tree::quantifier::PassiveQuantifier::All(
+                        boseiju_tree::ability_tree::quantifier::All {
+                            #[cfg(feature = "spanned_tree")]
+                            span: *span,
+                        },
+                    ),
+                })
+            }
         },
         /* "No" is the zero count passive quantifier, as in "you control no creatures" */
         super::ParserRule {
