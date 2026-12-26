@@ -326,6 +326,45 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "exile <active card>" is an active move card deed to exile, for a card that is not on
+         * the battlefield: "exile that card.", "exile target card from your hand.", "exile that
+         * creature card."
+         *
+         * The sibling rule above is written over a permanent and so can name `from` as the
+         * battlefield. A card can be anywhere, and where the text does say -- "target card from
+         * your hand" -- it says it as a zone specifier *inside* the card phrase, never as a
+         * clause of the deed. So `from` is `Anywhere`, the zone reference that already means
+         * "the text did not say" in the "put <active card> <preposition> <zone>" rule above,
+         * located empty at the verb the way an elided node is. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Exile {
+                    #[cfg(feature = "spanned_tree")]
+                    span: exile_span,
+                })),
+                ParserNode::CardActive { card },
+            ] => ParserNode::DeedMoveCardActive { deed } => {
+                Ok(ParserNode::DeedMoveCardActive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        card: card.clone(),
+                        from: boseiju_tree::ability_tree::zone::ZoneReference::Anywhere(
+                            boseiju_tree::ability_tree::zone::Anywhere {
+                                #[cfg(feature = "spanned_tree")]
+                                span: exile_span.empty_at_end(),
+                            },
+                        ),
+                        to: boseiju_tree::ability_tree::zone::ZoneReference::Exile(boseiju_tree::ability_tree::zone::Exile {
+                            #[cfg(feature = "spanned_tree")]
+                            span: *exile_span,
+                        }),
+                        controller: None,
+                        state: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: card.span().merge(exile_span),
+                    },
+                })
+            }
+        },
         /* "<active move card deed> under <player>'s control" says who controls the object once
          * it has moved: "return it to the battlefield under its owner's control.", "return that
          * card to the battlefield under that player's control."
