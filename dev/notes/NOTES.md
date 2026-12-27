@@ -7067,3 +7067,89 @@ What the reviewer said:
   - `ThatMany` 203 ("whenever you gain life, draw that many cards.") is still flat in wording and
     still reads like one node -- a number that refers back to the event's amount -- plus the deed
     rules that already exist. No iteration has taken it yet.
+
+## Iteration 110
+- **Took the handover's target and three more.** Four root causes, four commits, all four
+  verified on the corpus.
+  1. **"that targets <object>" is a spell specifier** (the handover's target, `Target` group).
+     `SpellSpecifier` gained a `Target(SpellTargetSpecifier)` variant and the new node is an enum
+     over the two things the clause names, `Permanent(PassivePermanent)` and
+     `Player(PassivePlayerReference)` -- both passive, because the ability reading the clause
+     targets the spell, not what the spell is aimed at. Two rules in
+     `rules/object_specifiers/spell_specifiers.rs`, `That , Target , <X>Passive ->
+     SpellSpecifier`. **D-137.** +64 cards.
+  2. **"that many" / "that much" is a number of its own** (`ThatMany` group, 203 abilities, which
+     no iteration had taken). It was a pure parser gap: the lexer already gives both spellings as
+     one token and nothing consumed it. `Number::ThatMany(ThatManyNumber)`, a childless node --
+     the amount it stands for is the triggering event's, not written again where the words appear
+     -- and **one** rule in the new `rules/number/that_many_numbers.rs`. Every deed that reads an
+     amount takes a `Number`, so one rule answered a group that was flat across a dozen verbs.
+     **D-138.** +110 cards.
+  3. **"lose <number> life" had no elided-subject rule**, while `gain_life.rs` has had one all
+     along. That one missing clause is why "you gain 2 life and draw a card." parsed and "you draw
+     two cards and lose 2 life." did not: the and-list of imperatives and the sharing of a subject
+     across it both already work, and only the second conjunct was unbuildable. Two rules added to
+     `rules/deed/lose_life.rs`, exact mirrors of `gain_life.rs`'s last two. No tree change, so no
+     D-entry. +27 cards (Night's Whisper, Sign in Blood, Mental Agony, Damnable Pact, Funeral
+     Rites and the whole "draws N cards and loses N life" family).
+  4. **"<object> loses <ability>" is the negative of "<object> has <ability>"** (the whole visible
+     remainder of the `Lose` group after fix 3). `ObjectMod` gained `LoseAbility` and
+     `LoseAllAbilities`; two rules in the new `rules/object_mods/object_loses_ab.rs`. **D-139.**
+     +28 cards.
+- Tried, didn't work: nothing was backed out.
+- Learned about the codebase:
+  - **`#[derive(Node)]`'s struct path works.** `ObjectLoseAbility` and `ObjectLoseAllAbilities`
+    are the first nodes in the tree built through it, and the guide's warning that it is
+    "supported but untested" can be downgraded: `children`, `display` and `Spanned` all come out
+    right, including the no-child case, which renders as its bare label the way `AnyNumber` does
+    by hand. **One gotcha: the derive appends the colon to `label` itself** (`format!("{label}:")`
+    in `boseiju_derive/src/lib.rs`), so write `label = "object loses ability"`, not
+    `"object loses ability:"`. A one-child struct renders one extra labelled level compared to the
+    hand-written siblings (`object loses ability:` then `ability:` then the child), which is a
+    cosmetic difference, not a wrong tree. Prefer the derive for new struct nodes.
+  - **`NodeKind` variants are appended at the end, not inserted alphabetically.** The tail of
+    `boseiju_tree/src/node_kind.rs` is a run of commented appendices for exactly this reason, and
+    `Number`'s own enum says it outright. I inserted `SpellTargetSpecifier` in the middle first
+    and moved it; do it the right way round.
+  - **"lose" and "loses" are one token** with no tense, `AmbiguousToken::Lose`, the same way
+    "target"/"targets" are one `CountSpecifier::Target`. So a rule over a plural subject and a
+    singular one is one rule, where the gaining side needs three ("have", "has", "gains" are three
+    tokens). Check the token before writing a tense loop.
+  - **Probe the neighbours before blaming the group.** The `Lose` group looked like one wall; two
+    minutes of `debug_many` on hand-written variants ("Lose 2 life." vs "You lose 2 life." vs
+    "You gain 2 life and draw a card.") split it into two unrelated causes and showed that the
+    expensive-looking one was a four-line omission in an existing file.
+- Corpus, against the baseline this session started from: **11589 -> 11818 cards (+229),
+  31257 -> 31560 abilities (+303), frontier 1915247 -> 1932270 (+17023)**. Both feature
+  configurations build; rule registration ok (still 30 unregistered modules).
+- Next iteration should: **take the player-count conditions in the `Have` group (478 abilities,
+  now the second-largest after `Where`)**. `--group Have` shows the group is heterogeneous, but
+  one sub-construction recurs and is a single shape: *a condition on a count a player has*.
+  - "{2}: draw a card if you have no cards in hand." (Idle Thoughts)
+  - "{2}, {t}: draw a card if you have seven or more cards in hand." (Scroll of Origins)
+  - "{2}, {t}: draw a card. activate only if you have no cards in hand." (Fool's Tome)
+  - "this creature gets +2/+1 as long as an opponent has 10 or less life." (Ruthless Cullblade)
+  - "if target player has exactly 10 life, ~ deals 10 damage to that player." (Hidetsugu's
+    Second Rite)
+  - "when you have 20 or more life, you lose the game." (Transcendence, from the prompt's list)
+  It is "<player> has <number> <cards in zone>" and "<player> has <number> life", and the number
+  is already bounded for you -- `OrMoreNumber`, `UpToNumber` and `MoreThanNumber` exist and
+  `rules/number/bounded_numbers.rs` builds them, so "seven or more" and "10 or less" need no new
+  number node. "no cards in hand" is the one that may: zero written as a determiner. Look first at
+  what the *condition* family already has -- `ConditionPermanentHasCounters` (D-entry in
+  DECISIONS.md) is the predicative "as long as it has a +1/+1 counter on it", i.e. exactly this
+  sentence over a permanent instead of a player, and is the model to copy and the place to find
+  out whether a player-side sibling already exists.
+  After that, in measured order, what this session's final `--nodes` run showed and what I did
+  not take:
+  - `Where` 603 (**P-006, waiting on the user -- do not take it and do not file it again**).
+  - `Dot` 489, still heterogeneous; `Pay` 412; `Be` 348.
+  - The compound sentences I left behind in the `Lose` group are **not** another `ObjectMod`
+    variant, they are the and-list: "this creature loses defender and gains flying." (Gargoyle
+    Sentinel), "until end of turn, target creature loses all abilities and has base power and
+    toughness 0/1." (Humble, Ovinize), "equipped creature gets +10/+10 and loses flying."
+    (Colossus Hammer). `creature_has_ab.rs` writes its two- and three-ability lists out by arity
+    rather than left-recursively "so that a list of a given length has exactly one derivation" --
+    a mixed list of *modifications* would want the same treatment, and that is a bigger job than
+    it looks.
+  - `Exile`'s player wordings: **P-007, read it first**; still open.
