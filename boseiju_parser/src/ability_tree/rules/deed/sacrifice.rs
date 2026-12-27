@@ -2,6 +2,7 @@ use crate::ability_tree::rules::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::intermediate;
 use idris::Idris;
 
@@ -217,6 +218,63 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<active player ref> sacrifice <passive permanent>" is an active sacrifice deed.
+         *
+         * The verb agrees with its subject, and "sacrifices" is only the third person
+         * singular: "that player sacrifices a creature" but "you sacrifice a creature" and
+         * "players sacrifice a creature". `rules/deed/discard.rs` reads both present forms
+         * for each subject for the same reason, and without this one "whenever you
+         * sacrifice a creature" has no event to be. */
+        rule! {
+            [
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(boseiju_lexer::Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Sacrifice,
+                        #[cfg(feature = "spanned_tree")]
+                        span: _sac_span,
+                    },
+                })),
+                ParserNode::PermanentPassive { permanent },
+            ] => ParserNode::DeedSacrificeActive { deed } => {
+                Ok(ParserNode::DeedSacrificeActive {
+                    deed: boseiju_tree::ability_tree::deed::sacrifice::Sacrifice {
+                        player: player.clone(),
+                        permanent: permanent.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&permanent.span()),
+                    },
+                })
+            }
+        },
+        /* "<passive player ref> sacrifice <passive permanent>" is a passive sacrifice deed.
+         *
+         * The base-form sibling of the "<passive player ref> sacrifices" rule above, and the
+         * one that makes "whenever you sacrifice a token, surveil 1." an event. */
+        rule! {
+            [
+                ParserNode::PlayerPassive { player },
+                ParserNode::LexerToken(boseiju_lexer::Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Sacrifice,
+                        #[cfg(feature = "spanned_tree")]
+                        span: _sac_span,
+                    },
+                })),
+                ParserNode::PermanentPassive { permanent },
+            ] => ParserNode::DeedSacrificePassive { deed } => {
+                Ok(ParserNode::DeedSacrificePassive {
+                    deed: boseiju_tree::ability_tree::deed::sacrifice::Sacrifice {
+                        player: player.clone(),
+                        permanent: permanent.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&permanent.span()),
+                    },
+                })
+            }
         },
     ]
     .into_iter()
