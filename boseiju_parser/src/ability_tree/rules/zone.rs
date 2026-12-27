@@ -143,6 +143,28 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     })
                 }
             },
+            /* "hand", "graveyard", "library" on their own: the zone is named and whose it is is
+             * left to the clause around it, which is how English writes it when the owner is the
+             * subject of that clause -- "you have no cards in hand" is your hand, "each opponent
+             * with no cards in hand" is theirs. Unlike "a graveyard" above there *is* an owner;
+             * it is simply not written here, which is what
+             * `zone::ZoneReference::ImplicitOwnerZone` says. */
+            rule! {
+                [
+                    ParserNode::LexerToken(Token::OwnableZone(zone))
+                        = ParserNode::LexerToken(Token::OwnableZone(zone)),
+                ] => ParserNode::ZoneReference { zone } => {
+                    Ok(ParserNode::ZoneReference {
+                        zone: boseiju_tree::ability_tree::zone::ZoneReference::ImplicitOwnerZone(
+                            boseiju_tree::ability_tree::zone::ImplicitOwnerZone {
+                                zone: zone.clone(),
+                                #[cfg(feature = "spanned_tree")]
+                                span: zone.span(),
+                            },
+                        ),
+                    })
+                }
+            },
             /* Otherwise, any player specifier is valid: "enchanted creature's controller graveyard" is valid */
             rule! {
                 [

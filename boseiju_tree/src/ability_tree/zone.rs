@@ -1,12 +1,14 @@
 mod any_owner_zone;
 mod anywhere;
 mod exile;
+mod implicit_owner_zone;
 mod owned_zone;
 mod the_battlefield;
 
 pub use any_owner_zone::AnyOwnerZone;
 pub use anywhere::Anywhere;
 pub use exile::Exile;
+pub use implicit_owner_zone::ImplicitOwnerZone;
 pub use owned_zone::OwnedZone;
 pub use the_battlefield::TheBattlefield;
 
@@ -28,6 +30,9 @@ pub enum ZoneReference {
     TheBattlefield(TheBattlefield),
     /* appended last so that no existing zone reference id moves */
     AnyOwnerZone(AnyOwnerZone),
+    /* The other way of not naming an owner: "cards in hand", whose owner the clause around it
+     * supplies. */
+    ImplicitOwnerZone(ImplicitOwnerZone),
 }
 
 impl ZoneReference {
@@ -39,6 +44,7 @@ impl ZoneReference {
             Self::OwnedZone(owned) => owned.display(out),
             Self::TheBattlefield(owned) => owned.display(out),
             Self::AnyOwnerZone(owned) => owned.display(out),
+            Self::ImplicitOwnerZone(owned) => owned.display(out),
         }
     }
 }

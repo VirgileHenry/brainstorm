@@ -6,6 +6,8 @@ mod object_is_of_kind;
 mod permanent_has_counters;
 mod permanent_has_state;
 mod player_controls_permanent;
+mod player_has_cards;
+mod player_has_life;
 mod stack_object_has_state;
 mod this_is_your_turn;
 
@@ -17,6 +19,8 @@ pub use object_is_of_kind::ConditionCreatureMatchSpecifier;
 pub use permanent_has_counters::ConditionPermanentHasCounters;
 pub use permanent_has_state::ConditionPermanentHasState;
 pub use player_controls_permanent::ConditionPlayerControlsPermanent;
+pub use player_has_cards::ConditionPlayerHasCards;
+pub use player_has_life::ConditionPlayerHasLife;
 pub use stack_object_has_state::ConditionStackObjectHasState;
 pub use this_is_your_turn::ConditionThisIsYourTurn;
 
@@ -162,6 +166,9 @@ pub enum Condition {
     /* appended last so that no existing variant id moves */
     PermanentHasCounters(ConditionPermanentHasCounters),
     CardIsOfKind(ConditionCardIsOfKind),
+    /* The two counts a player is said to "have": the cards somewhere and the life total. */
+    PlayerHasCards(ConditionPlayerHasCards),
+    PlayerHasLife(ConditionPlayerHasLife),
 }
 
 impl Default for Condition {

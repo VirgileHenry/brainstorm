@@ -372,6 +372,12 @@ pub enum NodeKind {
     ObjectLoseAbility,
     /* The same with every ability at once: "creatures lose all abilities". */
     ObjectLoseAllAbilities,
+    /* An ownable zone written bare, whose owner the clause around it supplies: "cards in hand". */
+    ZoneReferenceImplicitOwnerZone,
+    /* The two counts a player is said to "have": "if you have no cards in hand" and "as long as
+     * an opponent has 10 or less life". */
+    ConditionPlayerHasCards,
+    ConditionPlayerHasLife,
 }
 
 #[derive(idris_derive::Idris)]

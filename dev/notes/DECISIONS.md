@@ -5857,3 +5857,55 @@ still has to be named.
   +1/+1.", "flying, vigilance" and "whenever another creature enters, you gain 1 life." still do.
   Corpus: 11790 -> 11818 cards, 31527 -> 31560 abilities.
 - Iteration: 110
+
+## D-140 · "<player> has <count>" is two conditions, `Condition::PlayerHasCards` / `PlayerHasLife`, over a new `ZoneReference::ImplicitOwnerZone`
+
+- The wording. "{2}: draw a card if you have no cards in hand." (Idle Thoughts), "{2}, {t}: draw
+  a card if you have seven or more cards in hand." (Scroll of Origins), "this creature gets +1/+2
+  as long as you have one or fewer cards in hand." (Thresher Lizard), "this creature can't attack
+  or block unless a player has no cards in hand." (Lupine Prototype), "this creature gets +2/+1 as
+  long as an opponent has 10 or less life." (Ruthless Cullblade). The corpus writes "has/have
+  <count> cards in <zone>" about 140 times and "has/have <count> life" about 60.
+- **Why two conditions and not one.** They are the same sentence in English and two different
+  things in the game. Cards somewhere are a countable set of objects, so the count that qualifies
+  them is the noun phrase's own quantifier -- "no cards in hand" is the same phrase shape as "no
+  creatures" in "you control no creatures". A life total is a single number on the player
+  [CR 118.1] with no object to quantify, so there the amount has to be a child of its own.
+  Forcing them into one node would mean either giving life a fake card reference or stripping the
+  card reference down to a bare count and losing "four or more **creature** cards in your
+  graveyard".
+- **Why `ConditionPlayerHasCards` holds a whole `PassiveCard`** and no amount child. It is the
+  card sibling of `ConditionPlayerControlsPermanent`, which holds a `PassivePermanent` and reads
+  its count off the quantifier the same way. That is what makes the group one rule per tense
+  rather than one rule per count: "no cards", "seven or more cards", "one or fewer cards", "a
+  card", "four or more creature cards" and "no land cards" are all quantified card references the
+  grammar already builds, and `rules/number/bounded_numbers.rs` already turns "or more" / "or
+  fewer" into the bound.
+- **Why a new `ZoneReference::ImplicitOwnerZone`.** Four fifths of the card wordings write the
+  zone bare -- "cards in hand", not "cards in your hand" -- and nothing could read a bare
+  `OwnableZone` as a zone reference, which is the whole reason the group was stuck: "cards in your
+  hand" already reached the end of the ability and "cards in hand" died on the zone. `OwnedZone`
+  cannot hold it, because its owner is an `ActivePlayerReference` and there is no owner written to
+  put there. `AnyOwnerZone` is the wrong one even though its name fits: it means "a graveyard" /
+  "any graveyard", where *which* zone is left to the rules and there is no owner to recover,
+  whereas "in hand" has a definite owner that the clause around it supplies. So the honest shape
+  is a third way of writing an ownable zone, with the zone named and the owner deliberately
+  absent -- the same call `ThatManyNumber` (D-138) makes for an amount that is written elsewhere.
+  The rule sits in `rules/zone.rs` next to the "a graveyard" and "any graveyard" rules and is
+  generated over the same three zones.
+- One consequence worth noting: the bare-zone rule reaches every zone reference, not only the
+  ones under "in", so "hand" alone is now a zone reference anywhere a zone reference is expected.
+  That adds derivations but cannot add failures -- no reduction in the family can return `Err` --
+  and the corpus run shows a straight gain.
+- **Not covered, and left for later.** "exactly seven cards in hand" and "at least 10 life" need
+  `exactly` and `at least` as number tokens, which do not exist (3 and 8 abilities). "has more
+  cards in hand than" and "has the most life" are comparisons between two players, a different
+  node again (about 40 abilities). And "when you have 20 or more life, you lose the game."
+  (Transcendence) still fails, on "have": a bare condition is not yet a *trigger* condition, which
+  is the same wall "when you control no artifacts, sacrifice this creature." (Covetous Dragon)
+  hits in the `Artifact` group.
+- Evidence: error group `Have`. Idle Thoughts, Scroll of Origins, Ruthless Cullblade, Thresher
+  Lizard, Lupine Prototype and Fool's Tome all parse end to end and none did before; "{t}: add
+  {g}.", "whenever another creature enters, you gain 1 life." and "draw a card if you control no
+  creatures." still do. Corpus: 11818 -> 11896 cards, 31560 -> 31653 abilities.
+- Iteration: 111

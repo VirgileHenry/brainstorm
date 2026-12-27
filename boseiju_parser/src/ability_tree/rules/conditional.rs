@@ -6,6 +6,8 @@ mod event_occured;
 mod permanent_has_counters;
 mod permanent_has_state;
 mod player_control_permanent;
+mod player_has_cards;
+mod player_has_life;
 mod stack_object_has_state;
 
 use crate::ParserNode;
@@ -36,6 +38,18 @@ fn copula_ids() -> [usize; 2] {
     ]
 }
 
+/// The two present tenses "to have" is written in, agreeing with its subject: "you have no cards
+/// in hand" but "an opponent has 10 or less life".
+///
+/// The tense is part of the token's id, so the "<player> has <count>" rules are generated once
+/// per tense rather than matching an or-pattern.
+fn present_have_tenses() -> [boseiju_lexer::Tense; 2] {
+    [
+        boseiju_lexer::Tense::BaseForm,
+        boseiju_lexer::Tense::ThirdPersonSingularPresent,
+    ]
+}
+
 /// The past-tense copula "was", as in "if this spell was kicked".
 ///
 /// Kept apart from [`copula_ids`] on purpose: for a permanent state such as "tapped",
@@ -63,6 +77,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         permanent_has_counters::rules().collect::<Vec<_>>(),
         permanent_has_state::rules().collect::<Vec<_>>(),
         player_control_permanent::rules().collect::<Vec<_>>(),
+        player_has_cards::rules().collect::<Vec<_>>(),
+        player_has_life::rules().collect::<Vec<_>>(),
         stack_object_has_state::rules().collect::<Vec<_>>(),
     ]
     .into_iter()
