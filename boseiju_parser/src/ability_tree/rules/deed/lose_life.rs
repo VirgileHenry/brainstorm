@@ -252,6 +252,81 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "lose <number> life" is an active lose life deed with an implicit "you", the exact
+         * mirror of the elided-subject rule `gain_life.rs` already has.
+         *
+         * It is what every "... and lose 2 life." is made of: "you draw two cards and lose 2
+         * life." (Night's Whisper), "target player draws two cards and loses 2 life." (Sign in
+         * Blood), "you draw two cards, lose 2 life, and get {e}{e}." (Live Fast). The
+         * conjunction above supplies the subject, so the second clause names no player and
+         * every rule above -- all of which begin with a player reference -- cannot reach it.
+         * The and-list of imperatives and the sharing of a subject across it both already work;
+         * only this one clause was missing, which is why "you gain 2 life and draw a card."
+         * parsed and "you draw two cards and lose 2 life." did not. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Lose {
+                    #[cfg(feature = "spanned_tree")]
+                    span: lose_span,
+                })),
+                ParserNode::Number { number },
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Life {
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::DeedLoseLifeActive { deed } => {
+                Ok(ParserNode::DeedLoseLifeActive {
+                    deed: boseiju_tree::ability_tree::deed::lose_life::LoseLife {
+                        player: boseiju_tree::ability_tree::player::PlayerReference::You(
+                            boseiju_tree::ability_tree::player::You {
+                                #[cfg(feature = "spanned_tree")]
+                                span: lose_span.empty_at_start(),
+                            },
+                        ),
+                        amount: number.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: lose_span.merge(end_span),
+                    },
+                })
+            }
+        },
+        /* "lose life equal to <number>" is the same deed with the mirrored word order the
+         * expression amounts take, as in "draw a card and lose life equal to its mana value." */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Lose {
+                    #[cfg(feature = "spanned_tree")]
+                    span: lose_span,
+                })),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Life {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _life_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishComparison(intermediate::EnglishComparison::Equal {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _equal_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::To {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _to_span,
+                })),
+                ParserNode::Number { number },
+            ] => ParserNode::DeedLoseLifeActive { deed } => {
+                Ok(ParserNode::DeedLoseLifeActive {
+                    deed: boseiju_tree::ability_tree::deed::lose_life::LoseLife {
+                        player: boseiju_tree::ability_tree::player::PlayerReference::You(
+                            boseiju_tree::ability_tree::player::You {
+                                #[cfg(feature = "spanned_tree")]
+                                span: lose_span.empty_at_start(),
+                            },
+                        ),
+                        amount: number.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: lose_span.merge(&number.span()),
+                    },
+                })
+            }
+        },
     ]
     .into_iter()
 }
