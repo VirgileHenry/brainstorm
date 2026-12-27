@@ -7226,3 +7226,105 @@ What the reviewer said:
     something> instead." is the replacement effect, and `replacement_effect.rs` already exists in
     both crates -- worth ten minutes to find out what it covers before writing anything.
   - `Exile`'s player wordings: **P-007, read it first**; still open.
+
+## Iteration 112
+- **Took the handover's target, then two more.** Three root causes, three commits, each measured
+  on the corpus on its own.
+  1. **"when <condition>" is a state triggered ability** (the handover's target, CR 603.8).
+     `TriggerConditionKind` gained `State(Condition)` and `rules/triggered_condition.rs` gained one
+     `When` + `Condition` -> `TriggerCondition` rule next to the `When` + `Event` rule it mirrors;
+     the trailing comma stays with `rules/triggered_ability.rs`, which already supplies it for
+     every other trigger condition. **D-142.** +13 cards, +18 abilities. The handover's warning
+     about ambiguity was right and harmless: every "when <event>" now has a second derivation via
+     `event_happens.rs`, and the corpus run cost no measurable extra wall clock.
+  2. **"there is/are <card>" is an existential condition** (`There` group, 288 abilities). New
+     `Condition::CardExists` holding a whole `PassiveCard` and nothing else -- the count is the
+     reference's own quantifier and the place is its zone specifier, so one rule per copula reads
+     "no cards in your graveyard", "a mountain on the battlefield", "five or more islands on the
+     battlefield" and "seven or more cards in your graveyard" alike. Three copulas, because "there"
+     agrees in number with what follows: "there are", "there is", and "there's", which lexes as
+     `EnglishPronoun::There` + `AmbiguousToken::ApostropheS` and not as a verb. **D-143.**
+     +78 cards, +88 abilities -- the biggest of the three by a wide margin.
+  3. **"<player> sacrifice <permanent>" agrees with its subject** (`Sacrifice` group, 187
+     abilities). `rules/deed/sacrifice.rs` read only `ThirdPersonSingularPresent` after a player
+     reference, so "that player sacrifices a creature" parsed and "you sacrifice a creature" did
+     not -- which is why "whenever you sacrifice a creature, …" had no event to be. Two
+     base-form rules, one per voice, modelled on `rules/deed/discard.rs`, which has had both
+     present forms for each subject all along. +50 cards, +77 abilities. No tree change.
+- Tried, didn't work: nothing was backed out. I did spend ten minutes on `Would` (217 abilities)
+  as the handover suggested and concluded it is not a rule -- see "Next iteration should".
+- Learned about the codebase:
+  - **Subject-verb agreement is a whole class of gap, and it is invisible from the group name.**
+    The `Sacrifice` group did not look like a tense bug; what found it was running the *same
+    sentence* with each subject ("target player sacrifices a creature." ok, "whenever you
+    sacrifice a creature" dead) and then diffing `sacrifice.rs` against `discard.rs`. A sweep over
+    eleven verbs in one `debug_many` call showed `shuffle`, `untap`, `destroy` and `tap` have the
+    same hole; only `sacrifice`'s is worth paying for today (the corpus writes "you sacrifice"
+    146 times, "you destroy" 3, "you shuffle" 4), and `tap`/`untap` need "for mana" before a
+    subject rule buys anything.
+  - **Probe a condition by putting it after "if", not after "as long as".** "you gain 2 life as
+    long as <condition>" fails on `AsLongAs` for reasons that have nothing to do with the
+    condition, so it tells you nothing; "if <condition>, you gain 2 life." isolates the clause.
+    That is how I established, before writing any code, that "a mountain on the battlefield" and
+    "five or more islands on the battlefield" are already `CardPassive` and that `CardExists`
+    therefore needs no children of its own.
+  - **`rule!`'s `<pattern> = <expression>` wants a `ParserNode`, not an id.** The expression is
+    what the macro calls `.id()` on, so a helper that hands the generated rules a `usize` does not
+    compile; iterate over `Token` values and write `= ParserNode::LexerToken(copula)`.
+    `conditional/card_exists.rs` is the shortest example of the form.
+  - `python3` is not on the allow list, nor is `grep` over `mtg_cardbase/`. Corpus counts have to
+    go through `grep -o` on `mtg_cardbase/data/cards.jsonl`, which *is* allowed, and multi-file
+    edits have to go through the Edit tool one at a time.
+- Corpus, against the baseline this session started from: **11985 -> 12126 cards (+141),
+  31764 -> 31947 abilities (+183), frontier 1946055 -> 1964234 (+18179)**. Both feature
+  configurations build; rule registration ok (still 30 unregistered modules).
+- Next iteration should: **take "the sacrificed creature" and its siblings -- the anaphor that
+  names an object by what was just done to it.** `--group Sacrifice` after this session's fix is
+  almost nothing else, and the corpus writes the family about 450 times: "the exiled card" 161,
+  "the sacrificed creature" 106, "the exiled cards" 104, "the discarded card" 27, "the sacrificed
+  artifact" 15, "the sacrificed permanent" 12, plus "the exiled creature", "the sacrificed
+  enchantment" and "the sacrificed land".
+  - "{3}, {t}, sacrifice a creature: you gain life equal to the sacrificed creature's toughness."
+    (Fallen Angel's many cousins) -- dies at `sacrificed`.
+  - "~ deals damage equal to the sacrificed creature's power to any target." (Mogg Maniac's
+    cousins), "draw cards equal to the sacrificed creature's power."
+  - "{3}{r}, sacrifice an artifact: ~ deals damage equal to the sacrificed artifact's mana value
+    to any target."
+  **The shape, and the thing to check first**: the identical sentence with "that" instead --
+  "you gain life equal to **that** creature's toughness." -- parses today, and its tree is
+  `object's characteristic -> permanent -> previously mentionned`. So the referent already has a
+  node, `object::PreviouslyMentionned`, and every object family (`Permanent`, `Card`, `Creature`,
+  `Artifact`, `Land`, `Enchantment`, `Spell`) already has a `PreviouslyMentionned` variant and a
+  rule building it in `rules/object/<family>.rs`. What "the sacrificed creature" adds over "that
+  creature" is **which deed** the anaphor points back through, and that is the design call to make
+  before writing anything: either (a) an additive child on `PreviouslyMentionned` naming the
+  `mtg_data::KeywordAction`, which keeps it one node and one rule per family, or (b) a sibling
+  node. (a) is additive and allowed; note that `PreviouslyMentionned` is `Copy` and hand-writes
+  its `idris::Idris` impl, so adding a child means checking both.
+  The wording is uniform and mechanical: `The` + `KeywordAction` in `PastParticiple` tense +
+  `<card type>`. Check that "sacrificed", "exiled" and "discarded" all lex as
+  `Token::KeywordAction(Tensed { tense: PastParticiple, .. })` before you start -- "exiled" in
+  particular may come through `AmbiguousToken::Exile`, which carries no tense at all, exactly as
+  `Die` does.
+  After that, in measured order, what this session's final `--nodes` run showed and what I did not
+  take:
+  - `Where` 605 (**P-006, waiting on the user -- do not take it and do not file it again**).
+  - `Dot` 503, still heterogeneous; `Pay` 414; `Cast` 367; `Be` 353.
+  - **`Would` 217 is not a rule, do not budget an afternoon for it.** I checked what
+    `replacement_effect.rs` covers, as the last handover asked: only ETB ("this permanent enters
+    tapped"), nothing general. The blocker for "if this creature would die, exile it instead." is
+    one layer down and structural: every event rule is atomic over `<object> <verb>` -- see
+    `rules/event/creature_performs_action/creature_dies_action.rs`, which consumes
+    `CreaturePassive` and the `Die` token in a single reduction -- so there is nowhere for
+    `EnglishModalAuxiliary::Would` to be consumed, since it sits *between* the object and the
+    verb. Making it parse means either a `would`/mood marker threaded through every event rule or
+    an `Err`-free hack that swallows "would" into the object reference and loses the hypothetical.
+    Worth a P-entry from whoever takes it seriously; I did not file one because I did not get far
+    enough to propose a shape I believe in.
+  - `Attack` 199 splits in two, and the halves are unrelated: "whenever **this creature** attacks"
+    parses but "whenever **this land** attacks" does not, because
+    `creature_attacks_action.rs` takes a `CreaturePassive` and a manland reference is not one;
+    and "~ attacks each combat if able." is a requirement continuous effect, not an event at all.
+  - "a token" is not yet a `PermanentPassive`, which is why "whenever you sacrifice a token,
+    surveil 1." still fails one token past this session's fix.
+  - `Exile`'s player wordings: **P-007, read it first**; still open.
