@@ -5696,3 +5696,41 @@ still has to be named.
 - Evidence: Fury, Bearscape, Molt Tender, Vault Robber and Maestros Initiate parse end to end and
   none did before; Aeon Engine now fails on "reverse the game's turn order", past its cost.
 - Iteration: 108
+
+## D-136 · "other" inside a quantifier is carried by a parser-local node, `OtherActiveQuantifier`
+
+- No tree change: nothing was added to `boseiju_tree`. The decision is about where the parser
+  records a word that contributes to two different places in the tree at once.
+- The wording. "another target creature" (405 in the corpus) and "two other target creatures"
+  (~150) both say two things with one phrase: how many objects the sentence acts on, and that
+  the source of the ability is not one of them. The count belongs on the object *reference*
+  (`ActiveQuantifier::Target`) and the "other" belongs on the *noun* the reference wraps, as the
+  `AnotherObjectSpecifier` the bare word "other" already builds in "other creatures you control
+  get +1/+1."
+- Why neither existing level could hold it. The quantifier rules see the words but produce a
+  `QuantifierActive`, which has no room for a specifier. The object rules own the specifier list
+  but it sits in front of the noun, and both wordings put "other" *before* the count -- so a
+  specifier list can never reach it. The word order is the whole of the problem.
+- What was done. `ParserNode::QuantifierActiveOther` holds an `OtherActiveQuantifier`, a
+  parser-local pair of the active quantifier and the `Another` specifier. Two rules in
+  `rules/quantifier.rs` build it, one per wording -- "another <quantifier active>" and
+  "<number> other target" -- and one rule per object family consumes it and puts each half where
+  it goes. That is 2 + 7 rules for two wordings over seven families, rather than 14 rules each
+  repeating the same two decisions.
+- Why parser-local and not a tree node, which is the precedent `SameModeAllowance` and
+  `PlayerActionsInModal` set: both halves already have their place in the tree, and this node is
+  only the pair on its way there. Nothing in the finished tree distinguishes "another target
+  creature" from "one other target creature", which is right -- they are the same reference.
+- Why "another" with a written count keeps the written count. "another" is "an" plus "other", and
+  "target" is the only count the corpus writes after it; when the count is written the "an" has
+  nothing left to say, so the determiner contributes only the "other". The uncounted reading,
+  where "another" is the whole quantifier, is the older per-family rule and is untouched.
+- Evidence: error group `Another`, 205 abilities, nearly all "<verb> another target <kind>", plus
+  the "<n> other target" examples the `Target` group showed. "{t}: untap another target
+  permanent.", "{1}, {t}: untap another target artifact.", "{g}: regenerate another target elf.",
+  "untap two other target legendary creatures.", "destroy one other target creature." and
+  "when this creature dies, return another target creature card from your graveyard to your hand."
+  all parse end to end and none did before; "other creatures you control get +1/+1.",
+  "whenever another creature enters, you gain 1 life." and "untap two target creatures." still do.
+  Corpus: 11433 -> 11589 cards, 31048 -> 31257 abilities.
+- Iteration: 109
