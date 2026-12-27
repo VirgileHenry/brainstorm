@@ -309,3 +309,62 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   carrier, and it leaves the tree with two ways to say what X is.
 - Raised by: iteration 104, on behalf of iterations 96, 98, 99, 100, 101, 102 and 103, every one
   of which named this group as "a design problem, and nobody has filed the P-entry".
+
+## P-007 · open · `MoveCard<Q>`'s quantifier describes the moved card, so a *named mover* with a chosen card has no shape
+
+- Problem: iteration 108's handover sent this session at
+  "<active player> exiles <passive card>" -- "target opponent exiles a card from their hand." --
+  with the advice that the fix is one additive child, `player: Option<PlayerReference>` on
+  `MoveCard<Q>`. It is not, and the next session should not spend the half hour the handover
+  budgeted for it before reading this. The child is additive and allowed; the thing that blocks
+  the group is one layer down:
+  - `MoveCard<Q>` uses its quantifier parameter for the **card**: `card: Card<Q>`, so
+    `MoveCardActive.card` is `Card<ActiveQuantifier>` (target/all) and `MoveCardPassive.card` is
+    `Card<PassiveQuantifier>` (a/an/two/each).
+  - `PlayerAction::MoveCard` only accepts `MoveCardActive`, and `AtomicCost::MoveCard` only
+    accepts `MoveCardPassive` (D-135). So in an imperative the card must be actively quantified.
+  - But every wording in this group names a card the *mover chooses*, which is passively
+    quantified: "a card from their hand", "two cards from their hand", "an enchantment they
+    control", "the top card of their library". There is no `MoveCardActive` to build.
+  - Adding `player` changes none of that. It would fix only the wordings whose card happens to be
+    actively quantified -- "target player exiles all land cards from their graveyard." and its
+    few siblings -- and leave the other four fifths of the group failing in the same place.
+  - Every *other* deed with an actor uses `Q` for the **player**, not for the object:
+    `Discard<Q> { player: PlayerReference<Q>, amount }` and
+    `Sacrifice<Q> { player: PlayerReference<Q>, permanent: PassivePermanent }`. `Sacrifice` is the
+    exact shape this group needs and states the reason in its own doc comment: the sacrificed
+    permanent "can only ever be a passive reference", because the actor chooses it rather than
+    targeting it. That is why "target player sacrifices a creature." and "each opponent discards a
+    card." have somewhere to go and "target opponent exiles a card from their hand." does not.
+- Evidence: error group `Exile`, the remaining ~230 abilities after D-135 took the cost third.
+  The corpus writes "player exiles" 80 times and "opponent exiles" 59. Shortest cards, straight
+  from `--group Exile`, with the character the parse gives up at:
+  - @14 "Mudhole": "target player exiles all land cards from their graveyard."
+  - @16 "Strategic Betrayal": "target opponent exiles a creature they control and their graveyard."
+  - @43 "Skullcap Snail": "when this creature enters, target opponent exiles a card from their hand."
+  - @49 "Bane of Bala Ged": "whenever this creature attacks, defending player exiles two permanents they control."
+  - @26 "Ornate Kanzashi": "{2}, {t}: target opponent exiles the top card of their library. …"
+  - @38 "Fathom Feeder": "{3}{u}{b}: draw a card. each opponent exiles the top card of their library."
+  - @43 "Grip of Amnesia": "counter target spell unless its controller exiles all cards from their graveyard."
+  The same wall stands one step earlier even with no mover: "exile a card." and
+  "exile two cards from your graveyard." as plain imperatives die on the closing `Dot`, because
+  the only reading of a passively quantified card is the cost one. "exile that card." and
+  "exile target creature." parse. So this is not only about the subject.
+- Proposed change: make `MoveCard`'s quantifier parameter describe the **mover**, as
+  `Discard<Q>` and `Sacrifice<Q>` already do, and give the card its own voice:
+  - `player: PlayerReference<Q>` becomes a child, defaulting to an elided "you" the way
+    `discard.rs`'s implicit-"you" rules already build one, which is what every existing
+    `MoveCard` rule means today.
+  - `card` becomes `Card<PassiveQuantifier>` where the mover chooses it and stays
+    `Card<ActiveQuantifier>` where the text targets it -- the honest shape is two card fields or
+    a small enum over the two voices, since "exile target creature" and "exile a card from your
+    hand" are genuinely different readings and the tree should not flatten them.
+  This is subtractive: it changes the meaning of `MoveCard`'s existing type parameter and of its
+  `card` child, and `PlayerAction::MoveCard` / `AtomicCost::MoveCard` are keyed on the two
+  aliases, so it cannot be done additively. Hence this proposal rather than a D-entry.
+  The cheap alternative, if the user would rather not touch `MoveCard`: add a
+  `PlayerAction::MoveCardPassive(MoveCardPassive)` variant (additive) so a chosen-card move can
+  stand as an imperative, and hang the mover off a new `player: Option<...>` child. That parses
+  the group, but it leaves two ways to say the same deed and makes the active/passive split mean
+  "targeted or not" in one place and "cost or imperative" in another.
+- Raised by: iteration 109, which took the `Another` group instead and left this group untouched.
