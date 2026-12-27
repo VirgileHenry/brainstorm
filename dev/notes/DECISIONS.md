@@ -5815,3 +5815,45 @@ still has to be named.
   {c}." (Mana Seism) now gets past "that much" and fails on the mana symbol instead: an added
   amount of mana is not read as a `Number`.
 - Iteration: 110
+
+## D-139 · "<object> loses <ability>" is an object modification, `ObjectMod::LoseAbility` / `LoseAllAbilities`
+
+- The wording. "all creatures lose flying." (Gravity Sphere), "enchanted creature loses flying."
+  (Grounded), "{4}: ~ loses defender until end of turn." (Tidewater Minion), "target creature
+  loses protection from black until end of turn." (Cephalid Snitch), "creatures lose all
+  abilities." (Dress Down). The corpus writes "loses <keyword>" about 85 times and "lose(s) all
+  abilities" 86.
+- Why a modification and not a deed. Taking an ability away is a continuous effect over the
+  object in the same layer as granting one [CR 613.1f], so it belongs where granting already
+  lives: `ObjectModsEffect { object, modifications }`, whose `GainAbility` variant this mirrors.
+  Nothing else had to change -- the duration wrapper ("until end of turn"), the activated-ability
+  cost in front of it and the enchanted/target/all subjects were all already built by the rules
+  around `creature_has_ab.rs`, which is why one rule completes five different sentence shapes.
+- Why two variants and not one over a list. "loses all abilities" names no ability: it names the
+  whole set, including abilities the object is granted later while the effect is on it. A
+  `LoseAbility` holding an ability tree cannot say that, and a sentinel "empty list means all"
+  would read "loses flying" and "loses all abilities" as the same tree with different contents.
+  `ObjectLoseAllAbilities` therefore has no children, and `ObjectLoseAbility` carries the named
+  one exactly as `ObjectGainAbility` does.
+- Why two rules where `creature_has_ab.rs` needs three per shape. "lose" and "loses" are the same
+  token, `AmbiguousToken::Lose`, with no tense, so a plural subject and a singular one read one
+  rule. The gaining side needs one rule each for "have", "has" and "gains" because those are
+  three tokens.
+- Both new nodes are the first in the tree built through `#[derive(Node)]`'s **struct** path,
+  which the agent guide flags as supported but untested. It works: `ObjectLoseAbility` gets
+  `children`, `display` and `Spanned` from the declaration, and the no-child
+  `ObjectLoseAllAbilities` renders as its bare label the way `AnyNumber` does by hand. The one
+  thing to know is that the derive appends the colon to `label` itself, so the attribute must not
+  carry one.
+- Not covered, and left for later: the compound sentences in the same group mix a loss with
+  something else and need the and-list, not another variant -- "this creature loses defender and
+  gains flying." (Gargoyle Sentinel), "until end of turn, target creature loses all abilities and
+  has base power and toughness 0/1." (Humble, Ovinize), "equipped creature gets +10/+10 and loses
+  flying." (Colossus Hammer). "target creature loses all \"bands with other\" abilities"
+  (Shelkin Brownie) is a third complement again, a *named class* of abilities.
+- Evidence: error group `Lose`, whose whole visible remainder after this iteration's lose-life
+  fix was this one construction. Gravity Sphere, Dress Down, Grounded, Tidewater Minion, Canopy
+  Claws and Cephalid Snitch all parse end to end and none did before; "creatures you control get
+  +1/+1.", "flying, vigilance" and "whenever another creature enters, you gain 1 life." still do.
+  Corpus: 11790 -> 11818 cards, 31527 -> 31560 abilities.
+- Iteration: 110

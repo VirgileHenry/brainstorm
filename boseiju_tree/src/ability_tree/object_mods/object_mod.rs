@@ -19,6 +19,10 @@ pub enum ObjectMod {
     SetColors(ObjectSetColors),
     SetLandType(ObjectSetLandType),
     SetChosenCharacteristic(ObjectSetChosenCharacteristic),
+    /* "enchanted creature loses flying.", "this creature loses defender until end of turn." */
+    LoseAbility(ObjectLoseAbility),
+    /* "creatures lose all abilities.", "target creature loses all abilities." */
+    LoseAllAbilities(ObjectLoseAllAbilities),
 }
 
 impl Default for ObjectMod {
@@ -72,6 +76,58 @@ impl Default for ObjectGainAbility {
     fn default() -> Self {
         Self {
             ability: Default::default(),
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
+    }
+}
+
+/// An object modification that takes an ability away from that object.
+///
+/// The negative of [`ObjectGainAbility`], and the same shape: "enchanted creature loses flying."
+/// (Grounded), "{4}: this creature loses defender until end of turn." (Tidewater Minion),
+/// "target creature loses protection from black until end of turn." (Cephalid Snitch). Removing
+/// an ability is a continuous effect over the object in the same layer as granting one
+/// [CR 613.1f], so it is a modification of the object and not a deed done to it.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "object modification", label = "object loses ability")]
+pub struct ObjectLoseAbility {
+    pub ability: crate::AbilityTree,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+impl Default for ObjectLoseAbility {
+    fn default() -> Self {
+        Self {
+            ability: Default::default(),
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
+    }
+}
+
+/// An object modification that takes *every* ability away from that object.
+///
+/// "creatures lose all abilities." (Dress Down), "until end of turn, target creature loses all
+/// abilities and has base power and toughness 0/1." (Humble). The corpus writes it 86 times and
+/// it is not [`ObjectLoseAbility`] over a list: the effect names no ability at all, it names the
+/// whole set, including abilities the object has not been granted yet when the effect is created
+/// [CR 613.1f]. There is therefore nothing underneath to hold.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "object modification", label = "object loses all abilities")]
+pub struct ObjectLoseAllAbilities {
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+impl Default for ObjectLoseAllAbilities {
+    fn default() -> Self {
+        Self {
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }

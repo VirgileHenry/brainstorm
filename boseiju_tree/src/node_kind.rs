@@ -368,6 +368,10 @@ pub enum NodeKind {
     SpellTargetSpecifier,
     /* The amount an earlier clause of the same ability named: "draw that many cards". */
     NumberThatManyNumber,
+    /* The negative sibling of `ObjectGainAbility`: "enchanted creature loses flying". */
+    ObjectLoseAbility,
+    /* The same with every ability at once: "creatures lose all abilities". */
+    ObjectLoseAllAbilities,
 }
 
 #[derive(idris_derive::Idris)]
