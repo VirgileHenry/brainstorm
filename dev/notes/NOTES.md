@@ -7908,3 +7908,100 @@ What the reviewer said:
     opened it: five constructions, not one).
   - Read **P-008** before trusting any single `debug_many` verdict: repeat each wording three to
     five times in one invocation. I did that for every wording quoted above.
+
+## Iteration 119
+- **Took the handover's target and then two more from the same group.** Four commits, four root
+  causes, all of them "a statement is wanted where only an imperative list can go":
+  1. **"when you do" is a reflexive triggered ability** (`rules/statement/reflexive_trigger.rs`,
+     **D-153**). The handover offered a fourth field on `MayAbility` or
+     `PlayerAction::GenerateDelayedTriggeredAbility`; neither was right. The field conflates two
+     different effects — "if you do" is part of the same resolution, "when you do" puts a new
+     ability on the stack, which is why only the reflexive wording ever names a target ("when you
+     do, tap target creature.", and the corpus never writes "if you do, tap target creature."). The
+     delayed-trigger node is keyed on an `IncomingInstant`, a moment on the turn structure, and a
+     reflexive trigger waits for an *event*. So: `Statement::ReflexiveTrigger(ReflexiveTrigger
+     { action, effect })`, both halves plain `Statement`s.
+     - **Taking a whole `Statement` on the left is what made this two rules instead of a family.**
+       Two thirds of the 420 occurrences follow "you may <deed>", the rest follow a plain
+       imperative the player has just carried out ("{t}: add {c}. when you do, mill two cards.").
+       Both are `Statement`s, so one rule reads both, and `spell_ability.rs`'s
+       "<spell ability>. <statement>" puts the result back into a multi-sentence ability for free.
+     - **+50 cards, +74 abilities on its own** — the biggest single gain of the session.
+  2. **"as an additional cost to cast this spell, you may <cost>"** (`cost_modifications.rs`,
+     **D-154**). D-135's mandatory rule with "you may" inserted and a new
+     `CostModification::OptionalAdditionalCost` variant, because mandatory and optional differ in
+     whether the spell is castable at all when the cost cannot be paid. **+4 abilities, 0 cards**
+     — the head of a fragmented tail; see D-154 for what the other 70 occurrences need.
+  3. **"<spell ability>, then <statement>"** (`spell_ability.rs`, **D-155**). ", then" was read
+     only by `imperative_list.rs`, whose elements are `Imperative`s, so "mill three cards, then
+     draw a card." parsed and "mill three cards, then you may return …" died on `May`. In front
+     of "then" a comma means what the dot means, so this is the existing ". then <statement>" rule
+     with one token swapped. **+5 cards, +8 abilities.**
+  4. **"if <condition>, you may <deed>"** (`rules/statement/may_ability.rs`, **D-156**). 498
+     occurrences, the largest single wording behind `May`. `ConditionalImperative`'s clause fields
+     are `ImperativeList`s, so a condition can gate any number of deeds and no statement. Added
+     `MayAbility.condition: Option<Conditional>` (fifth child, appended last) and one rule keyed on
+     `May`. **+8 cards, +11 abilities.**
+     - **I did not add a general `Statement::ConditionalStatement`**, which would have covered
+       every statement kind: it would have given *every* "if <condition>, <imperative list>" in
+       the corpus a second derivation of the same shape, on one of the grammar's hottest paths,
+       for a reading that already parses. The general fix is to retype `ConditionalImperative`'s
+       clauses, which is subtractive — filed as **P-009**.
+- Tried, didn't work / didn't take:
+  - **The handover's reading of the `May` group was stale.** It said `May` 253 is "as an additional
+    cost to cast this spell, you may <deed>"; `--group May` says that family is not even in the 25
+    shortest. The real `May` group is three families: ", then you may" (142 occurrences),
+    "until <duration>, you may" (161) and "if <condition>, you may" (498). I took the first and
+    third; see below for the second.
+  - **"as an additional cost … sacrifice a creature." already parses** — 58 occurrences, and my
+    first `debug_many` run said it failed. That was P-008 noise. I nearly spent the session on a
+    rule that exists.
+- Learned about the codebase:
+  - **`#[derive(Node)]` on the *struct* shape works.** AGENT.md flags it as supported but never
+    exercised ("be the first carefully"); two nodes went through it this session
+    (`ReflexiveTrigger`, `CostModificationOptionalAdditionalCost`) and it generated `children`,
+    `display`, `node_tag` and `Spanned` correctly, including the `Box<T>` indirection and the
+    `#[cfg(feature = "spanned_tree")]` span field (rustc strips `#[cfg]` before the derive sees
+    it, so the feature-off build simply gets no `Spanned` impl). Only `Default` is hand-written.
+    `#[node(label = "…")]` on a field sets its branch label; the container label gets its `:`
+    added for you, so do not write one.
+  - **The real shape of the `May` group is "a `Statement` is wanted where an `ImperativeList`
+    sits".** Three of this session's four fixes are that same sentence in three places
+    (`imperative_list.rs`'s ", then", `ConditionalImperative`'s clauses, and — already fixed long
+    ago — `spell_ability.rs`'s sentence join, which is the one place that got it right). When a
+    wording fails on `May`, look for which node is holding an `ImperativeList`.
+  - **`debug_many --group <name> <n> > file` writes into the repo**, and `dev/` outside
+    `dev/notes/` is guarded: `rm` works but the guard rejects a *compound* command containing the
+    `rm`. Write the file, read it, then remove it in a command of its own, and do not `git add -A`
+    while it exists.
+  - `append_statement` in `spell_ability.rs` returns `Err` past 12 statements, so every sentence
+    join shares one bounded failure mode. Worth knowing before adding a fifth join rule.
+- Corpus, against the baseline this session started from: **12623 -> 12686 cards (+63),
+  32627 -> 32724 abilities (+97), frontier 2015804 -> 2030438 (+14634)**. Both feature
+  configurations build; rule registration ok (still 30 unregistered modules). Build warnings
+  unchanged at 93 — none introduced, none cleared.
+- Next iteration should: **take "until <duration>, <statement>" — the second of the three `May`
+  families, 161 occurrences, and the only one of the three still untouched.** It is *not* a `may`
+  problem: "until end of turn, draw a card." fails too, at `Draw`, so the whole duration-prefix
+  construction is missing rather than the statement kind after it. The cards are "exile the top
+  card of your library. until end of turn, you may play that card." (Abbot of Keral Keep, Act on
+  Impulse, Aerial Caravan, Chase Stein, Reckless Impulse, Wrenn's Resolve, Embrace the Unknown,
+  Commune with Lava — eight of the 25 shortest in `--group May`), and the two wordings are "until
+  end of turn," (≈) and "until the end of your next turn,". A trailing "until end of turn" on a
+  continuous effect already parses somewhere — find that rule first and see whether the fronted
+  form can reuse its duration node rather than inventing one; `grep -rn "EndOfTurn" rules/` and
+  `rules/continuous_effect/` are where to start. Expect the result to be a
+  `GenerateContinuousEffect`-shaped player action, not a bare statement, since "you may play that
+  card" for a duration is a continuous effect and not an instruction.
+  - Then, if you want a second: **`MayAbility.condition` has a sibling gap** — "unless
+    <condition>, you may …" and the "instead" form both still have nowhere to put a `may`. Read
+    **P-009** first; if the user has accepted it, do that instead and delete
+    `MayAbility.condition` as part of it.
+  - Do not take: `Where` 657 (**P-006, waiting on the user**); `Would` 217 (**iterations 112-117
+    all established it is not a rule**); `Exile`'s player wordings (**P-007** — and note that
+    ", then you may return a creature card from your graveyard to your hand" now dies there too,
+    so P-007 is worth more than its own group count says); "as an additional cost … you may pay
+    {2} any number of times" (needs a repeatable cost, not this rule).
+  - Read **P-008** before trusting any single `debug_many` verdict: repeat each wording three to
+    five times in one invocation. It cost me a target this session — "sacrifice a creature"
+    as an additional cost reads as broken one run in three and has worked all along.
