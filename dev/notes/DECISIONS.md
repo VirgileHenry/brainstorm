@@ -5978,3 +5978,36 @@ still has to be named.
   rather than being a group of its own. Covetous Dragon parses end to end and did not before.
   Corpus: 11985 -> 11998 cards, 31764 -> 31782 abilities.
 - Iteration: 112
+
+## D-143 · "there is/are <card>" is `Condition::CardExists`, the subject-less sibling of `PlayerHasCards`
+
+- The wording. "this creature can't attack unless there is a mountain on the battlefield."
+  (Glacial Crasher), "this creature gets +2/+2 as long as there are seven or more cards in your
+  graveyard." (every threshold card), "~ can't attack if there's another creature on the
+  battlefield." (Shauku, Endbringer), "when there are no cards in your graveyard, you lose the
+  game." (Immortal Coil). `--group There` shows the group is this one construction essentially all
+  the way down: of its first 24 abilities, every failing one is "there is/are <card reference>".
+- Why it holds a whole `PassiveCard` and nothing else. The count and the place both already belong
+  to the card reference -- the count is its quantifier ("no", "a", "five or more", "seven or more")
+  and the place is its zone specifier ("in your graveyard", "on the battlefield"). The corpus
+  confirms the reference is the same one the rest of the grammar reads: "if you have a mountain on
+  the battlefield", "if you have five or more islands on the battlefield" and "if you have no cards
+  in your graveyard" all already parse through `ConditionPlayerHasCards`, which is this node with a
+  player in front of it. So a count child or a zone child would duplicate what the child says, and
+  one rule per copula reads every wording in the group.
+- Why a new condition rather than `PlayerHasCards` with an elided player. "there" names nobody. A
+  mountain on the battlefield belongs to whoever controls it and the sentence does not care; faking
+  a `PlayerReference::You` would state a restriction the card does not make. Appended last on
+  `Condition` so no existing variant id moves.
+- Three copulas, not the two of `conditional.rs`'s `copula_ids`. "there" agrees in number with what
+  follows it, so the plural "there are" (`Be`/`BaseForm`) is needed alongside the singular "there
+  is" (`Be`/`ThirdPersonSingularPresent`) and the "there's" contraction, which lexes as
+  `EnglishPronoun::There` + `AmbiguousToken::ApostropheS` and not as a verb at all.
+- What it does not cover, and why that is a different fix: "there is no monarch" (The Spear of
+  Bashenga) -- the monarch is not a card and has no reference to quantify; "there are seven or more
+  cards in exile" (Ketramose) -- "in exile" is not yet a zone specifier on a card reference, which
+  fails one token earlier and independently of this rule; "a lesson card in your graveyard" -- a
+  subtype-restricted card reference, which fails on the subtype.
+- Evidence: Glacial Crasher, Shauku and the threshold cards parse end to end and none did before.
+  Corpus: 11998 -> 12076 cards, 31782 -> 31870 abilities.
+- Iteration: 112
