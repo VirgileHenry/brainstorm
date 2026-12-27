@@ -159,38 +159,28 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
-        /* "another <quantifier active> <specified enchantment>" is the "other" half of "another"
-         * in front of a quantifier the text spells out: "destroy another target enchantment."
+        /* "<quantifier active with an other> <specified enchantment>" is the counted "other"
+         * reading: "destroy another target enchantment.", "destroy one other target
+         * enchantment."
          *
-         * "another" is "an" plus "other". The rule below is the reading where the count is
-         * written as well -- "target" carries it -- so only the "other" half is left for the
-         * determiner and the quantifier the text wrote is kept as it stands; the sibling rule
-         * underneath is the reading where the determiner carries both. The specifier is the same
-         * `Another` specifier the bare word "other" already builds in front of a noun; what needs
-         * a rule of its own is only that the corpus writes the determiner *before* the
-         * quantifier, where a specifier list cannot reach. */
+         * The quantifier rules read the count and the `Another` specifier off whichever of the
+         * two wordings the text used and hand both over together; all that is left here is to
+         * put each where it goes -- the count on the reference, the specifier on the noun. The
+         * sibling rule underneath is the uncounted reading, where "another" is the whole
+         * quantifier. */
         rule! {
             [
-                ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Another {
-                    #[cfg(feature = "spanned_tree")]
-                    span: another_span,
-                })),
-                ParserNode::QuantifierActive { count },
+                ParserNode::QuantifierActiveOther { count },
                 ParserNode::SpecifiedEnchantment { enchantment },
             ] => ParserNode::EnchantmentActive { enchantment } => {
                 Ok(ParserNode::EnchantmentActive {
                     enchantment: object::Enchantment::Reference(object::reference::EnchantmentReference {
-                        quantifier: count.clone(),
+                        quantifier: count.count.clone(),
                         enchantment: enchantment.add_factor_specifier(
-                            object::specified_object::EnchantmentSpecifier::Another(
-                                object::specified_object::AnotherObjectSpecifier {
-                                    #[cfg(feature = "spanned_tree")]
-                                    span: *another_span,
-                                },
-                            ),
+                            object::specified_object::EnchantmentSpecifier::Another(count.another.clone()),
                         ),
                         #[cfg(feature = "spanned_tree")]
-                        span: enchantment.span().merge(another_span),
+                        span: count.span.merge(&enchantment.span()),
                     }),
                 })
             }

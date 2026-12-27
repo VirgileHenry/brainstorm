@@ -545,6 +545,16 @@ pub enum ParserNode {
     PlayerActionsInModal {
         modes: PlayerActionsInModal,
     },
+    /// An active quantifier the text wrote an "other" into: "another target creature",
+    /// "two other target creatures".
+    ///
+    /// The word contributes a count and an [`AnotherObjectSpecifier`] at once, and the
+    /// two land in different places -- the count on the reference, the specifier on the
+    /// noun inside it -- so this node carries them together from the quantifier rules,
+    /// which know the wording, to the object rules, which know the noun.
+    QuantifierActiveOther {
+        count: OtherActiveQuantifier,
+    },
     PlayerActive {
         player: ActivePlayerReference,
     },
@@ -738,6 +748,37 @@ impl Default for MultipleKeywordAbilities {
 pub struct SameModeAllowance {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
+}
+
+/// An active quantifier together with the "other" the text wrote into it.
+///
+/// "another target creature" and "two other target creatures" both say two things with one
+/// phrase: how many objects the sentence acts on, and that the source of the ability is not
+/// one of them. The count belongs on the reference and the `Another` specifier belongs on the
+/// noun the reference wraps, so neither the quantifier rules nor the object rules can record
+/// both on their own; this node is what carries them from the first to the second. It is not a
+/// tree node for the same reason [`SameModeAllowance`] is not: both halves already have their
+/// place in the tree, and this is only the pair on its way there.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OtherActiveQuantifier {
+    pub count: ActiveQuantifier,
+    pub another: AnotherObjectSpecifier,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+impl Default for OtherActiveQuantifier {
+    fn default() -> Self {
+        Self {
+            count: Default::default(),
+            another: AnotherObjectSpecifier {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
+    }
 }
 
 /// The modes of a modal action, accumulated as the parser reads one bulleted mode

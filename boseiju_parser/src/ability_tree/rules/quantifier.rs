@@ -232,6 +232,76 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "another <quantifier active>" is an active quantifier with an "other" in it:
+         * "another target creature", "another target permanent", "another target artifact".
+         *
+         * "another" is "an" plus "other". When the count is written as well -- and "target" is
+         * the only count the corpus writes after it -- the "an" has nothing left to say, so the
+         * quantifier the text wrote is kept as it stands and the word contributes only the
+         * "other". That half is the same `Another` specifier the bare word "other" already
+         * builds in front of a noun ("other creatures you control get +1/+1."); what needs a
+         * rule is that the corpus writes it *before* the count, where a specifier list cannot
+         * reach. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Another {
+                    #[cfg(feature = "spanned_tree")]
+                    span: another_span,
+                })),
+                ParserNode::QuantifierActive { count },
+            ] => ParserNode::QuantifierActiveOther { count } => {
+                Ok(ParserNode::QuantifierActiveOther {
+                    count: crate::ability_tree::node::OtherActiveQuantifier {
+                        count: count.clone(),
+                        another: boseiju_tree::ability_tree::object::specified_object::AnotherObjectSpecifier {
+                            #[cfg(feature = "spanned_tree")]
+                            span: *another_span,
+                        },
+                        #[cfg(feature = "spanned_tree")]
+                        span: another_span.merge(&count.span()),
+                    },
+                })
+            }
+        },
+        /* "<number> other target" is the same quantifier with the count spelled out separately:
+         * "untap two other target legendary creatures.", "exile up to one other target
+         * creature.", "destroy one other target creature."
+         *
+         * Here the two halves of "another" are two words with the count in between, so the
+         * count cannot be read off a finished active quantifier -- "two other target" is not
+         * "two target" with a word in front of it. The rule rebuilds the target quantifier from
+         * the number the way "<number> target" above does, and takes the specifier off "other". */
+        rule! {
+            [
+                ParserNode::Number { number },
+                ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Other {
+                    #[cfg(feature = "spanned_tree")]
+                    span: other_span,
+                })),
+                ParserNode::LexerToken(Token::CountSpecifier(intermediate::CountSpecifier::Target {
+                    #[cfg(feature = "spanned_tree")]
+                    span: target_span,
+                })),
+            ] => ParserNode::QuantifierActiveOther { count } => {
+                Ok(ParserNode::QuantifierActiveOther {
+                    count: crate::ability_tree::node::OtherActiveQuantifier {
+                        count: boseiju_tree::ability_tree::quantifier::ActiveQuantifier::Target(
+                            boseiju_tree::ability_tree::quantifier::TargetQuantifier {
+                                number: number.clone(),
+                                #[cfg(feature = "spanned_tree")]
+                                span: number.span(),
+                            },
+                        ),
+                        another: boseiju_tree::ability_tree::object::specified_object::AnotherObjectSpecifier {
+                            #[cfg(feature = "spanned_tree")]
+                            span: *other_span,
+                        },
+                        #[cfg(feature = "spanned_tree")]
+                        span: number.span().merge(target_span),
+                    },
+                })
+            }
+        },
         /* "No" is the zero count passive quantifier, as in "you control no creatures" */
         super::ParserRule {
             expanded: super::RuleLhs::new(&[

@@ -138,36 +138,27 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
-        /* "another <quantifier active> <specified spell>" is the "other" half of "another" in
-         * front of a quantifier the text spells out: "counter another target spell."
+        /* "<quantifier active with an other> <specified spell>" is the counted "other" reading:
+         * "counter another target spell."
          *
-         * "another" is "an" plus "other". The rule below is the reading where the count is
-         * written as well -- "target" carries it -- so only the "other" half is left for the
-         * determiner and the quantifier the text wrote is kept as it stands; the sibling rule
-         * underneath is the reading where the determiner carries both. The specifier is the same
-         * `Another` specifier the bare word "other" already builds in front of a noun; what needs
-         * a rule of its own is only that the corpus writes the determiner *before* the
-         * quantifier, where a specifier list cannot reach. */
+         * The quantifier rules read the count and the `Another` specifier off whichever of the
+         * two wordings the text used and hand both over together; all that is left here is to
+         * put each where it goes -- the count on the reference, the specifier on the noun. The
+         * sibling rule underneath is the uncounted reading, where "another" is the whole
+         * quantifier. */
         rule! {
             [
-                ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Another {
-                    #[cfg(feature = "spanned_tree")]
-                    span: another_span,
-                })),
-                ParserNode::QuantifierActive { count },
+                ParserNode::QuantifierActiveOther { count },
                 ParserNode::SpecifiedSpell { spell },
             ] => ParserNode::SpellActive { spell } => {
                 Ok(ParserNode::SpellActive {
                     spell: object::Spell::Reference(object::reference::SpellReference {
-                        quantifier: count.clone(),
+                        quantifier: count.count.clone(),
                         spell: spell.add_factor_specifier(object::specified_object::SpellSpecifier::Another(
-                            object::specified_object::AnotherObjectSpecifier {
-                                #[cfg(feature = "spanned_tree")]
-                                span: *another_span,
-                            },
+                            count.another.clone(),
                         )),
                         #[cfg(feature = "spanned_tree")]
-                        span: spell.span().merge(another_span),
+                        span: count.span.merge(&spell.span()),
                     }),
                 })
             }
