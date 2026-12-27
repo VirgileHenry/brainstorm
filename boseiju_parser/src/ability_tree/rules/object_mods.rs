@@ -3,6 +3,7 @@ mod creature_get_p_t;
 mod creature_get_p_t_and_has_ab;
 mod creature_has_ab;
 mod object_loses_ab;
+mod object_mod_clauses;
 mod object_set_chosen_characteristic;
 mod object_set_colors;
 mod object_set_land_type;
@@ -75,6 +76,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         creature_get_p_t_and_has_ab::rules().collect::<Vec<_>>(),
         creature_has_ab::rules().collect::<Vec<_>>(),
         object_loses_ab::rules().collect::<Vec<_>>(),
+        object_mod_clauses::rules().collect::<Vec<_>>(),
         object_set_chosen_characteristic::rules().collect::<Vec<_>>(),
         object_set_colors::rules().collect::<Vec<_>>(),
         object_set_land_type::rules().collect::<Vec<_>>(),

@@ -503,6 +503,29 @@ pub enum ParserNode {
     Number {
         number: Number,
     },
+    /// One subject-less modification clause: the "gets +3/-1", "is black" or "loses
+    /// flying" of a sentence whose subject is spelled out once and then shared.
+    ///
+    /// Every family under `rules/object_mods/` can also read its clause with the subject
+    /// attached, which is what the single-clause wordings keep doing; this node exists so
+    /// that a *second* conjunct has something to be, since "enchanted creature gets +3/-1
+    /// and is black." names two modifications of one effect and the direct rules have
+    /// nowhere to put the second.
+    ObjectModClause {
+        modification: boseiju_tree::ability_tree::object_mods::object_mod::ObjectMod,
+    },
+    /// Two or more [`Self::ObjectModClause`]s joined by "and", waiting for the subject
+    /// they all modify.
+    ///
+    /// Deliberately never built from a single clause: the one-clause sentence already has
+    /// a derivation through the direct rules of each family, and keeping this node to the
+    /// conjoined readings keeps the two from competing over the same span.
+    ObjectModClauses {
+        modifications: boseiju_tree::HeapArrayVec<
+            boseiju_tree::ability_tree::object_mods::object_mod::ObjectMod,
+            { boseiju_tree::ability_tree::object_mods::MAX_OBJECT_MODIFICATIONS },
+        >,
+    },
     ObjectModsEffect {
         effect: ObjectModsEffect,
     },

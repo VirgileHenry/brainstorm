@@ -34,7 +34,7 @@ use boseiju_span::Spanned;
 /// effect takes "gains". All three take the same objects and the same ability
 /// lists, so the multi ability shapes below are written once and generated for
 /// each of them.
-fn ability_gaining_verbs() -> [Token; 3] {
+pub(super) fn ability_gaining_verbs() -> [Token; 3] {
     [
         Token::EnglishVerb(intermediate::TensedEnglishVerb {
             token: intermediate::EnglishVerb::Have {

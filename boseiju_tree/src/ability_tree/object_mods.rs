@@ -3,7 +3,11 @@ pub mod object_mod;
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
 
-const MAX_OBJECT_MODIFICATIONS: usize = MAX_CHILDREN_PER_NODE - 1;
+/// How many modifications one [`ObjectModsEffect`] can carry: every child but the object itself.
+///
+/// Public because the parser builds the list of modifications before it has the object to hang
+/// them on, so the node that carries the list on the way there needs the same bound.
+pub const MAX_OBJECT_MODIFICATIONS: usize = MAX_CHILDREN_PER_NODE - 1;
 
 /// A continuous effect that grants abilities to objects.
 #[derive(serde::Serialize, serde::Deserialize)]

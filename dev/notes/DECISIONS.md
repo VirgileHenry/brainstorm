@@ -6206,3 +6206,54 @@ abilities) and the token half of the `Dot` group.
     rather than "a token that enters tapped".
   - `TappedToken.token` is boxed, because the description it wraps is a whole `CreatedTokenKind`
     and this struct is a variant of it. `NodeKind::TappedToken` is the new kind.
+
+## D-149 · an object modification clause is a node of its own, so conjuncts have somewhere to attach
+
+`ObjectModsEffect.modifications` has always been a list, but nothing could build a list longer
+than one: each of the six families under `rules/object_mods/` reads
+`<subject> <verb> <complement>` straight into a whole effect with a one-element list, so a second
+conjunct has nowhere to go. "enchanted creature gets +3/-1 and is black." (Grave Servitude,
+Sinister Strength), "equipped creature gets +3/+0 and is every creature type." (Amorphous Axe,
+Runed Stalactite), "enchanted creature loses all abilities and becomes a Swamp.",
+"enchanted creature gets +1/+1, is black, and has flying." all failed on the second verb. The one
+pair that worked, "gets +n/+n and has <ability>", works because
+`creature_get_p_t_and_has_ab.rs` spells that single pair out over four verb pairs -- and writing
+the other fifteen pairs out that way is fifteen files of the same shape, which is what this entry
+is instead of.
+
+- **Two new `ParserNode` variants, both parser-local.** `ObjectModClause { modification }` is one
+  subject-less `<verb> <complement>`, reduced to the same `object_mod::ObjectMod` its family's
+  direct rule builds. `ObjectModClauses { modifications }` is two or more of them, waiting for a
+  subject. Nothing in `boseiju_tree` changed: the effect node already holds a list, so the tree a
+  conjoined sentence builds is the tree a hand-written pair rule would have built.
+- **The clause node's bound is the effect's bound.** `MAX_OBJECT_MODIFICATIONS` went `pub` in
+  `boseiju_tree::ability_tree::object_mods` so the carrier can declare the same capacity as the
+  destination. The joiner pushes with `try_push` and returns `Err` when full rather than letting
+  `collect` panic; no sentence conjoins eleven clauses, so that arm is a backstop, not a path.
+- **A single clause never becomes `ObjectModClauses`.** The one-clause sentences already have a
+  derivation through each family's direct rule, and the grammar is ambiguous enough already: the
+  joiners take a clause on each side, so the shortest thing this file can produce is a pair. The
+  direct rules therefore keep every wording they had and gain no competitor, and the only
+  overlap this file introduces is with `creature_get_p_t_and_has_ab.rs`, over the one pair that
+  file already covers.
+- **The subject is `PermanentActive`, not `CreatureActive`.** That is the subject every family
+  but the power-and-toughness one already takes, for the reason `creature_has_ab.rs` documents:
+  the sentence is the same whatever the subject is a permanent of, and
+  `rules/object/permanent.rs` lifts a `CreatureActive` with the same `to_permanent()` the direct
+  power-and-toughness rules call. So "creatures you control get +1/+1 and are black." reads the
+  same subject as "all artifacts have shroud.".
+- **Four joiners, and why the list is unambiguous.** `<clause> and <clause>`,
+  `<clauses> and <clause>`, `<clause>, <clause>` / `<clauses>, <clause>` for the non-final items
+  of a serial list, and `<clause>, and <clause>` / `<clauses>, and <clause>` for its last. Only
+  the final comma may be followed by "and", and every rule takes a single clause on its right, so
+  a list of a given length has exactly one derivation -- the same reasoning `creature_has_ab.rs`
+  gives for writing its ability arities out one by one.
+- **"has <ability> and <ability>" stays one clause.** An ability list is not an ability, so the
+  two-ability shape is a clause rule of its own: "has flying and vigilance, and is black."
+  coordinates two *abilities* inside the first conjunct and two *clauses* around the comma, and
+  only the second of those is a clause conjunction.
+- What this does not reach, and knowingly: a conjunct that is not an object modification at all.
+  "gets +2/+2, has flying, and attacks each combat if able" and "has menace, and is a Pirate in
+  addition to its other creature types" cross into other `ContinuousEffectKind`s or into a
+  creature-subtype change, neither of which is an `ObjectMod` today. They are the bulk of what is
+  left in the serial-comma wordings.
