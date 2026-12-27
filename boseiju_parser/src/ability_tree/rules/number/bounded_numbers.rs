@@ -118,6 +118,30 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<number> or both" is the same lower bound as "<number> or more": "choose one or both".
+         * The upper bound the word "both" names is how many options there are, which the node
+         * that owns those options already states in its own children, so nothing here needs it. */
+        rule! {
+            [
+                ParserNode::Number { number },
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::Or {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _or_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::Both {
+                    #[cfg(feature = "spanned_tree")]
+                    span: both_span,
+                })),
+            ] => ParserNode::Number { number } => {
+                Ok(ParserNode::Number {
+                    number: number::Number::OrMore(number::OrMoreNumber {
+                        #[cfg(feature = "spanned_tree")]
+                        span: number.span().merge(both_span),
+                        minimum: Box::new(number.clone()),
+                    }),
+                })
+            }
+        },
         /* "more than <number>" is a number bounded from below, the bound excluded:
          * "can't be blocked by more than one creature" */
         rule! {
