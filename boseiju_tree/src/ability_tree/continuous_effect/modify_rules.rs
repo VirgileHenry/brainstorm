@@ -1,6 +1,7 @@
 mod creature_cant_do_action;
 mod creature_must_do_action;
 pub mod deed_cant_happen;
+pub mod deed_may_happen;
 mod deed_must_happen;
 pub mod maximum_hand_size;
 pub mod stack_object_cant_be_state;
@@ -8,6 +9,7 @@ pub mod stack_object_cant_be_state;
 pub use creature_cant_do_action::CreatureCantDoAction;
 pub use creature_must_do_action::CreatureMustDoAction;
 pub use deed_cant_happen::DeedCantHappenEffect;
+pub use deed_may_happen::DeedMayHappenEffect;
 pub use deed_must_happen::DeedMustHappenEffect;
 pub use maximum_hand_size::MaximumHandSizeEffect;
 pub use stack_object_cant_be_state::StackObjectCantBeStateEffect;
@@ -25,6 +27,7 @@ pub enum ModifyRuleEffect {
     /* Appended last so that no existing variant id moves. */
     CreatureMustDoAction(CreatureMustDoAction),
     DeedMustHappen(DeedMustHappenEffect),
+    DeedMayHappen(DeedMayHappenEffect),
 }
 
 impl Default for ModifyRuleEffect {

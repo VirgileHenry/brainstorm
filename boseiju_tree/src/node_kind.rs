@@ -408,6 +408,9 @@ pub enum NodeKind {
     /* "as an additional cost to cast this spell, you may sacrifice any number of creatures." --
      * the offered sibling of `CostModificationAdditionalCost`. */
     CostModificationOptionalAdditionalCost,
+    /* "you may play lands from your graveyard." -- the permission twin of
+     * `DeedCantHappenEffect`, granting a deed the rules would otherwise forbid. */
+    DeedMayHappenEffect,
 }
 
 #[derive(idris_derive::Idris)]
@@ -448,6 +451,7 @@ pub enum DeedNodeKind {
     IsDealtDamages,
     Choose,
     LeavesTheBattlefield,
+    Play,
 }
 
 #[derive(idris_derive::Idris)]

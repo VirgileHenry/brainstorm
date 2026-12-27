@@ -25,6 +25,7 @@ pub mod mill;
 pub mod move_card;
 pub mod pay_life;
 pub mod pay_mana;
+pub mod play;
 pub mod put_counters;
 pub mod recruit;
 pub mod regenerate;
@@ -96,6 +97,7 @@ where
     Regenerate(regenerate::Regenerate<F::Quantifier>),
     IsDealtDamages(deal_damages::IsDealtDamages<F::Quantifier>),
     Choose(choose::Choose<F::Quantifier>),
+    Play(play::Play<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -149,6 +151,7 @@ where
             Self::Regenerate(child) => children.push(child as &dyn Node),
             Self::IsDealtDamages(child) => children.push(child as &dyn Node),
             Self::Choose(child) => children.push(child as &dyn Node),
+            Self::Play(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -198,6 +201,7 @@ where
             Self::Regenerate(child) => child.display(out)?,
             Self::IsDealtDamages(child) => child.display(out)?,
             Self::Choose(child) => child.display(out)?,
+            Self::Play(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -255,6 +259,7 @@ where
             Self::Regenerate(child) => child.span(),
             Self::IsDealtDamages(child) => child.span(),
             Self::Choose(child) => child.span(),
+            Self::Play(child) => child.span(),
         }
     }
 }

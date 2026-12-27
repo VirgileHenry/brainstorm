@@ -577,6 +577,14 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<active play deed>" is an active deed */
+        rule! {
+            [ParserNode::DeedPlayActive { deed }] => ParserNode::DeedActiveForm { deed } => {
+                Ok(ParserNode::DeedActiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::Play(deed.clone()),
+                })
+            }
+        },
     ]
     .into_iter()
 }

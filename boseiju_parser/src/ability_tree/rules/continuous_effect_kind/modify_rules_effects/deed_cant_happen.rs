@@ -251,6 +251,36 @@ fn rules_for_auxiliary(aux: Token) -> impl Iterator<Item = ParserRule> {
                 })
             }
         },
+        /* "<active player> can't play <passive card>" is a forbidden deed, as in "you can't
+         * play lands." and "target player can't play lands this turn."
+         *
+         * The same shape as "can't cast" above, over the play deed `deed/play.rs` builds: the
+         * auxiliary sits between the subject and the verb, so the clause is read whole rather
+         * than built as a deed and then negated. */
+        rule! {
+            [
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone()),
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Play,
+                        #[cfg(feature = "spanned_tree")]
+                        span: _play_span,
+                    },
+                })),
+                ParserNode::CardPassive { card },
+            ] => ParserNode::DeedCantHappen { deed } => {
+                Ok(ParserNode::DeedCantHappen {
+                    deed: deed::Deed::Play(deed::play::Play {
+                        player: player.clone(),
+                        card: card.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&card.span()),
+                    }),
+                })
+            }
+        },
         /* "<active player> can't gain life" is a forbidden deed.
          *
          * No amount is named -- it is every gain that is forbidden, whatever its size -- so

@@ -6506,3 +6506,70 @@ Three shapes were on the table. The condition went on `MayAbility` as a fifth ch
   It is written down here so that the next reader does not have to work out which of the two is
   the general one.
 - Measured on top of D-153/D-154/D-155: 12678 -> 12686 cards, 32713 -> 32724 abilities.
+
+## D-157 · "play" is a deed of its own, over a card, not the cast deed renamed
+
+Error group `Play` (203 abilities before this change) is one missing verb. "Play" lexes already --
+`mtg_data::KeywordAction::Play`, every tense -- and nothing in `rules/deed/` reads it, so every
+wording built on it failed at the verb: "you can't play lands." (Aggressive Mining), "players can't
+play lands." (Worms of the Earth), "whenever you play a card, draw a card." (Null Profusion),
+"whenever a player plays a land, that player draws a card." (Horn of Greed), "target player can't
+play lands this turn." (Turf Wound, Pardic Miner).
+
+- **A new `Deed::Play` rather than a reading of `Deed::Cast`.** Playing is the game action that
+  covers both halves of what a player may do with a card in hand -- casting it, or putting a land
+  onto the battlefield -- and the corpus keeps the two apart wherever it means only one of them
+  ("you may cast that card", "put that card onto the battlefield"). Folding "play" into `Cast`
+  would make "you can't play lands." say that lands are cast, which is the one thing the rules are
+  explicit that they are not.
+- **The played object is a `PassiveCard`, not a land and not a spell.** What is played is always a
+  card, and the corpus names it as one whether it writes "that card", "a card", "lands" or "a land
+  card": "lands" reaches `CardKind::Permanent` through the specified permanent, which
+  `object_kind/card_kind.rs` already lifts with no "card" word required. One field reads every
+  wording, and "you can't play lands from your graveyard." comes for free because the zone
+  specifier attaches to the card.
+- **Four rules, both agreements and both quantifier forms**, as `deed/cast.rs` and `deed/draw.rs`
+  write them: only the verb ending tells the finite clause of a trigger ("whenever a player *plays*
+  a land") from the base form a plural or second-person subject takes ("whenever you *play* a
+  card"), and the active and passive subject forms are different nodes.
+- **No simple-past rule.** "If you played a land this turn" wants a past deed in a condition, and
+  nothing in the grammar reads one -- "if you drew a card this turn" fails the same way -- so that
+  is a separate gap and not this one.
+- **"<player> can't play <card>" is one more rule in `deed_cant_happen.rs`**, not a negation of the
+  deed: the auxiliary sits between the subject and the verb, so the clause is read whole (D-117).
+  The "during <instant>" and "this turn" tails on that module then apply to it for free, which is
+  what makes "target player can't play lands this turn." parse without another rule.
+- `NodeKind::DeedKind(DeedNodeKind::Play)` and the `Deed::Play` variant are both appended last so
+  no existing id moves.
+
+## D-158 · a permission is a continuous effect, the third member of the can't/must family
+
+"You may play lands from your graveyard." (Crucible of Worlds, Ramunap Excavator, Perennial
+Behemoth) and "until end of turn, you may play that card." (Abbot of Keral Keep, Act on Impulse,
+Reckless Impulse, Wrenn's Resolve, Commune with Lava and five more) are not instructions to
+anybody. Nothing is asked of the player, and a permission that is never used has had no effect --
+which is exactly what tells them apart from the "you may <deed>" of `MayAbility`, where declining
+the choice is a step in the resolution of a spell or ability.
+
+- **So `ModifyRuleEffect::DeedMayHappen(DeedMayHappenEffect)`**, beside `DeedCantHappen` and
+  `DeedMustHappen`. It changes nothing *about* the land or the card: it is the game that is now
+  allowed to let the deed happen, the same reading `DeedCantHappenEffect`'s doc comment gives for
+  the negative. It holds a whole `Box<ActiveFormDeed>` for the same reason its two siblings do.
+- **It carries no duration**, where `DeedMustHappenEffect` does. "Until end of turn, you may play
+  that card." writes the duration in front of the whole clause and "you may play lands from your
+  graveyard." writes none, so both readings are closed by the `GenerateContinuousEffect` that
+  wraps the effect -- the fronted-duration rule and the bare-effect rule in
+  `player_action/generate_continuous_effect.rs` were both already there. `DeedMustHappen` needs its
+  own field only because nothing sits between its verb and "if able".
+- **This is what makes the fronted-duration family parse**, which iteration 119's handover set as
+  this session's target: "until end of turn, you may play that card." needed no duration rule at
+  all, only a continuous effect for the clause after the comma. The duration prefix has worked
+  since the `ForwardDuration, Comma, ContinuousEffect` rule was written; what was missing was a
+  statement kind it could close over.
+- **The clause is read whole**, subject, "may" and verb phrase, for the same reason every rule in
+  `deed_cant_happen.rs` is (D-117). There is no `DeedMayHappen` parser node to hang an "or" chain
+  or a "during" tail off, because the corpus writes neither on a permission.
+- One rule so far, "<active player> may play <passive card>". "You may cast that card from exile."
+  (Misthollow Griffin) is the obvious sibling and is *not* included: `Cast` holds a `PassiveSpell`
+  and "that card" is a card, so that wording needs a cast deed over a card first.
+- Measured with D-157: 12686 -> 12744 cards, 32724 -> 32818 abilities, frontier +4907.

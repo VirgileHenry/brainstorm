@@ -1,0 +1,85 @@
+use crate::ability_tree::rules::ParserNode;
+use crate::ability_tree::rules::ParserRule;
+use boseiju_derive::rule;
+use boseiju_lexer::Token;
+use boseiju_lexer::intermediate;
+use boseiju_tree::ability_tree::continuous_effect;
+use boseiju_tree::ability_tree::deed;
+
+#[cfg(feature = "spanned_tree")]
+use boseiju_span::Spanned;
+
+/// Wraps an active-form deed into the continuous effect that permits it.
+///
+/// Every "<active subject> may <deed>" wording produces the same shape, only
+/// the deed differs, so the span of the effect is the span of the whole clause
+/// the rule read.
+fn deed_may_happen(
+    deed: deed::ActiveFormDeed,
+    #[cfg(feature = "spanned_tree")] span: boseiju_span::Span,
+) -> ParserNode {
+    ParserNode::ContinuousEffectKind {
+        kind: continuous_effect::ContinuousEffectKind::ModifyRule(
+            continuous_effect::modify_rules::ModifyRuleEffect::DeedMayHappen(
+                continuous_effect::modify_rules::DeedMayHappenEffect {
+                    deed: Box::new(deed),
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                },
+            ),
+        ),
+    }
+}
+
+/// "<active subject> may <deed>" is the permission sibling of `deed_cant_happen`.
+///
+/// The modal auxiliary sits between the subject and the verb exactly as "can't"
+/// does, so the clause can never be built as a deed and then permitted: each
+/// rule reads the subject, "may" and the verb phrase in one go (D-117). That is
+/// also why there is no `DeedMayHappen` node of its own to hang an "or" chain
+/// or a "during" tail off -- the corpus writes neither on a permission.
+///
+/// No duration is read here. "You may play lands from your graveyard." names
+/// none and "until end of turn, you may play that card." writes it in front of
+/// the whole clause, where the fronted-duration rule in
+/// `player_action/generate_continuous_effect.rs` already takes it; a permission
+/// with no duration written is permanent, which is what the bare-effect rule
+/// beside it says.
+pub fn rules() -> impl Iterator<Item = ParserRule> {
+    [
+        /* "<active player> may play <passive card>" is a permitted deed, as in "you may play
+         * lands from your graveyard." and "you may play that card."
+         *
+         * It is the play deed `deed/play.rs` builds, read whole because of the auxiliary. */
+        rule! {
+            [
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::May {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _may_span,
+                })),
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Play,
+                        #[cfg(feature = "spanned_tree")]
+                        span: _play_span,
+                    },
+                })),
+                ParserNode::CardPassive { card },
+            ] => ParserNode::ContinuousEffectKind { kind } => {
+                Ok(deed_may_happen(
+                    deed::Deed::Play(deed::play::Play {
+                        player: player.clone(),
+                        card: card.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&card.span()),
+                    }),
+                    #[cfg(feature = "spanned_tree")]
+                    player.span().merge(&card.span()),
+                ))
+            }
+        },
+    ]
+    .into_iter()
+}

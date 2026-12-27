@@ -361,6 +361,12 @@ pub enum ParserNode {
     DeedPayManaPassive {
         deed: deed::pay_mana::PayMana,
     },
+    DeedPlayActive {
+        deed: deed::play::PlayActive,
+    },
+    DeedPlayPassive {
+        deed: deed::play::PlayPassive,
+    },
     DeedPutCountersActive {
         deed: deed::put_counters::PutCountersActive,
     },
