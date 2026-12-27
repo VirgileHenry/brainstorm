@@ -2,6 +2,7 @@ use crate::ability_tree::rules::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::intermediate;
 use idris::Idris;
 
@@ -159,6 +160,52 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<active permanent> attacks" is an active permanent attack deed.
+         *
+         * Only creatures attack, but the text does not always name the attacker as one: a
+         * crewed Vehicle, an animated land and a token are each referred to by the type they
+         * are printed with ("whenever this Vehicle attacks", "whenever this land attacks"),
+         * and none of those references is a creature reference. */
+        rule! {
+            [
+                ParserNode::PermanentActive { permanent },
+                ParserNode::LexerToken(boseiju_lexer::Token::AmbiguousToken(intermediate::AmbiguousToken::Attack {
+                    #[cfg(feature = "spanned_tree")]
+                    span: attack_span,
+                })),
+            ] => ParserNode::DeedAttackActive { deed } => {
+                Ok(ParserNode::DeedAttackActive {
+                    deed: boseiju_tree::ability_tree::deed::attack::Attack::PermanentAttack(
+                        boseiju_tree::ability_tree::deed::attack::PermanentAttack {
+                            permanent: permanent.clone(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: permanent.span().merge(attack_span),
+                        },
+                    ),
+                })
+            }
+        },
+        /* "<passive permanent> attacks" is a passive permanent attack deed, which is the form
+         * every "whenever this Vehicle attacks" trigger condition reads. */
+        rule! {
+            [
+                ParserNode::PermanentPassive { permanent },
+                ParserNode::LexerToken(boseiju_lexer::Token::AmbiguousToken(intermediate::AmbiguousToken::Attack {
+                    #[cfg(feature = "spanned_tree")]
+                    span: attack_span,
+                })),
+            ] => ParserNode::DeedAttackPassive { deed } => {
+                Ok(ParserNode::DeedAttackPassive {
+                    deed: boseiju_tree::ability_tree::deed::attack::Attack::PermanentAttack(
+                        boseiju_tree::ability_tree::deed::attack::PermanentAttack {
+                            permanent: permanent.clone(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: permanent.span().merge(attack_span),
+                        },
+                    ),
+                })
+            }
         },
     ]
     .into_iter()

@@ -391,6 +391,9 @@ pub enum NodeKind {
     /* The requirement twin of `DeedCantHappenEffect`, for the active subjects `CreatureAction`
      * cannot hold: "target creature attacks this turn if able." */
     DeedMustHappenEffect,
+    /* An attacker the text names by a type that is not Creature: "whenever this Vehicle
+     * attacks". */
+    PermanentAttackDeed,
 }
 
 #[derive(idris_derive::Idris)]

@@ -11,6 +11,8 @@ where
 {
     CreatureAttack(CreatureAttack<Q>),
     PlayerAttack(PlayerAttack<Q>),
+    /* Appended last so that no existing variant id moves. */
+    PermanentAttack(PermanentAttack<Q>),
 }
 
 impl<Q> Node for Attack<Q>
@@ -26,6 +28,7 @@ where
         match self {
             Self::CreatureAttack(child) => children.push(child as &dyn Node),
             Self::PlayerAttack(child) => children.push(child as &dyn Node),
+            Self::PermanentAttack(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -37,6 +40,7 @@ where
         match self {
             Self::CreatureAttack(child) => child.display(out)?,
             Self::PlayerAttack(child) => child.display(out)?,
+            Self::PermanentAttack(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -56,6 +60,7 @@ where
         match self {
             Self::CreatureAttack(child) => child.span(),
             Self::PlayerAttack(child) => child.span(),
+            Self::PermanentAttack(child) => child.span(),
         }
     }
 }
@@ -208,6 +213,85 @@ where
 {
     fn span(&self) -> boseiju_span::Span {
         self.span
+    }
+}
+
+/// Deed for a permanent attacking.
+///
+/// Only creatures attack, but the text does not always name the attacker as
+/// one. "Whenever this Vehicle attacks", "whenever this land attacks" and
+/// "whenever this token attacks" each refer to the object by the type it is
+/// printed with -- the Vehicle was crewed, the land animated -- and
+/// [`Creature<Q>`](crate::ability_tree::object::Creature) cannot hold any of
+/// those references, so `CreatureAttack` has nowhere to put them.
+///
+/// It is a third participant beside `CreatureAttack` and `PlayerAttack` rather
+/// than a widening of the first because the three are read off three different
+/// object families, exactly as "<permanent> enters" and "<creature> enters" are
+/// two readings of the same deed.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PermanentAttack<Q>
+where
+    Q: crate::ability_tree::quantifier::Quantifier,
+{
+    pub permanent: crate::ability_tree::object::Permanent<Q>,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+impl<Q> crate::Node for PermanentAttack<Q>
+where
+    Q: crate::ability_tree::quantifier::Quantifier,
+{
+    fn node_id(&self) -> crate::NodeKind {
+        crate::NodeKind::PermanentAttackDeed
+    }
+
+    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
+        let mut children = arrayvec::ArrayVec::new_const();
+        children.push(&self.permanent as &dyn Node);
+        children
+    }
+
+    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+        use std::io::Write;
+        write!(out, "permanent attacks:")?;
+        out.push_final_branch()?;
+        write!(out, "permanent:")?;
+        out.push_final_branch()?;
+        self.permanent.display(out)?;
+        out.pop_branch();
+        out.pop_branch();
+        Ok(())
+    }
+
+    fn node_tag(&self) -> &'static str {
+        "permanent attacks"
+    }
+}
+
+#[cfg(feature = "spanned_tree")]
+impl<Q> boseiju_span::Spanned for PermanentAttack<Q>
+where
+    Q: crate::ability_tree::quantifier::Quantifier,
+{
+    fn span(&self) -> boseiju_span::Span {
+        self.span
+    }
+}
+
+impl<Q> Default for PermanentAttack<Q>
+where
+    Q: crate::ability_tree::quantifier::Quantifier,
+    Q: Default,
+{
+    fn default() -> Self {
+        Self {
+            permanent: Default::default(),
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
     }
 }
 
