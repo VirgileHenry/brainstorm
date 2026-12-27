@@ -1,3 +1,4 @@
+mod card_is_of_kind;
 mod creature_has_state;
 mod creature_match_specifier;
 mod event_happens;
@@ -54,6 +55,7 @@ fn past_copula_id() -> usize {
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
+        card_is_of_kind::rules().collect::<Vec<_>>(),
         creature_has_state::rules().collect::<Vec<_>>(),
         creature_match_specifier::rules().collect::<Vec<_>>(),
         event_happens::rules().collect::<Vec<_>>(),

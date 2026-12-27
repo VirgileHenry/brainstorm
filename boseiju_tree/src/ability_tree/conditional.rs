@@ -1,3 +1,4 @@
+mod card_is_of_kind;
 mod creature_has_state;
 mod event_happens;
 mod event_occured;
@@ -8,6 +9,7 @@ mod player_controls_permanent;
 mod stack_object_has_state;
 mod this_is_your_turn;
 
+pub use card_is_of_kind::ConditionCardIsOfKind;
 pub use creature_has_state::ConditionCreatureHasState;
 pub use event_happens::ConditionEventHappens;
 pub use event_occured::ConditionEventOccured;
@@ -159,6 +161,7 @@ pub enum Condition {
     ThisIsYourTurn(ConditionThisIsYourTurn),
     /* appended last so that no existing variant id moves */
     PermanentHasCounters(ConditionPermanentHasCounters),
+    CardIsOfKind(ConditionCardIsOfKind),
 }
 
 impl Default for Condition {

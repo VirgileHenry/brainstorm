@@ -360,6 +360,8 @@ pub enum NodeKind {
     ConditionPermanentHasCounters,
     /* The open-bounded sibling of `NumberOrMoreNumber`: "more than one creature". */
     NumberMoreThanNumber,
+    /* The card-level sibling of `ConditionCreatureMatchSpecifier`: "if it's a land card". */
+    ConditionCardIsOfKind,
 }
 
 #[derive(idris_derive::Idris)]

@@ -5588,3 +5588,39 @@ still has to be named.
   top of D-130 and D-131: 10937 -> 10996 cards, 30458 -> 30534 abilities, frontier
   1835744 -> 1842164 -- the largest of the three fixes this session.
 - Iteration: 104
+
+## D-133 · "it's a land card" is a condition of its own, `ConditionCardIsOfKind`
+
+- Additive tree change: a new `Condition` variant (appended last), a new `NodeKind`, and the
+  node behind them, `conditional::ConditionCardIsOfKind { card: PassiveCard, kind: SpecifiedCard }`.
+- The sentence is the one that follows every "reveal the top card of your library": "if it's a
+  land card, put it onto the battlefield" (Explorer's Scope), "if it's a creature card, put it
+  onto the battlefield" (Call of the Wild, Zoologist), "if it's a nonland card, you may pay 2
+  life" (Wand of Denial). **55 abilities of the `Comma` group** are that wording and none of
+  them had any parse: the parse died on the comma that closes the conditional clause, because
+  the clause itself had no rule.
+- Why not the existing `ConditionCreatureMatchSpecifier`, which reads the same words: that node
+  tests a `PassiveCreature` against a bare `CreatureSpecifier`, and it has to -- "if it's a
+  Goblin" writes its predicate with no noun at all, so the only thing the grammar can build
+  there is the subtype specifier. A card predicate always names a type ("a **land** card", "a
+  **nonland** card", "a **creature** card"), which is a whole `SpecifiedCard`: kind and
+  specifiers together, and the same noun phrase the sentence writes. Squeezing it into the
+  creature node would have meant either widening `CreatureSpecifier` or losing the kind, and
+  the two conditions say different things about different objects.
+- The rule consumes the article itself rather than leaving it to the quantifier rules. "a land
+  card" on its own already reduces to a counted `CardPassive`, so reading the predicate that way
+  would have made the condition "<card> is <one card>" -- a comparison of two card references
+  rather than a test of kind. Both articles are generated over ("a land card" but "an artifact
+  card") and both copulas ("is" and the "'s" contraction oracle text actually uses), which is
+  four rules in `rules/conditional/card_is_of_kind.rs`.
+- Not done, and the next thing in the same sentences: **"otherwise, ..."**. 12 of the 55 are
+  "reveal the top card of your library. if it's a land card, put it onto the battlefield.
+  otherwise, put it into your graveyard." -- one ability, three sentences -- and the third has
+  no rule, so those twelve still fail, now on `Otherwise` instead of `Comma`. The other 43 are
+  reachable.
+- Evidence: "reveal the top card of your library. if it's a land card, put it onto the
+  battlefield.", "if it's a creature card, you gain 1 life.", "if it's an artifact card, ...",
+  "if it is a nonland card, ..." and "if that card is a land card, ..." all parse and none did
+  before; "destroy target creature. if it's a goblin, you gain 1 life." still parses through the
+  creature condition. Corpus: see the NOTES entry for iteration 105.
+- Iteration: 105
