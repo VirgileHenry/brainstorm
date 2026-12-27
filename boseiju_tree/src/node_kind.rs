@@ -196,6 +196,7 @@ pub enum NodeKind {
     PermanentReference,
     PermanentSpecifier,
     PermanentState,
+    PermanentSubtypeSpecifier,
     PermanentTappedState,
     PermanentTargetedState,
     PermanentUntappedState,

@@ -9,6 +9,7 @@ mod enchantment_specifiers;
 mod land_specifiers;
 mod non_specifiers;
 mod permanent_specifiers;
+mod permanent_subtype_specifiers;
 /* Not a rule module: it declares no `rules()` of its own, it only hands out the left-hand side
  * of the "that's ..." clause so that each family's module can write the rule that produces its
  * own specifiers node. */
@@ -31,6 +32,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         land_specifiers::rules().collect::<Vec<_>>(),
         non_specifiers::rules().collect::<Vec<_>>(),
         permanent_specifiers::rules().collect::<Vec<_>>(),
+        permanent_subtype_specifiers::rules().collect::<Vec<_>>(),
         spell_specifiers::rules().collect::<Vec<_>>(),
         state_specifiers::rules().collect::<Vec<_>>(),
         supertype_specifiers::rules().collect::<Vec<_>>(),

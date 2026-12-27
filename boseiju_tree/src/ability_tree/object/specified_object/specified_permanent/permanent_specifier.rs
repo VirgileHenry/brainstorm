@@ -31,6 +31,9 @@ pub enum PermanentSpecifier {
     Owner(OwnerSpecifier),
     /* "tapped permanent", "untapped permanent". */
     State(StateSpecifier),
+    /* "Mercenary permanent", "Aura permanent" -- a subtype names the card type it belongs to as
+     * well as itself, so it is a specifier of its own rather than a [`TypeSpecifier`]. */
+    Subtype(crate::ability_tree::object::specified_object::PermanentSubtypeSpecifier),
     /* "legendary permanent", "snow permanent". */
     Supertype(SupertypeSpecifier),
     /* "artifact permanent", "enchantment permanent". */

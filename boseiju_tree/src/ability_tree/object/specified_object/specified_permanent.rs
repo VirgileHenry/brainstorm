@@ -1,6 +1,8 @@
 mod permanent_specifier;
+mod permanent_subtype_specifier;
 
 pub use permanent_specifier::PermanentSpecifier;
+pub use permanent_subtype_specifier::PermanentSubtypeSpecifier;
 
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
