@@ -7623,3 +7623,106 @@ What the reviewer said:
     over any `Node`, so no new node type -- and a rule for the floating "each" that sits between
     the coordinated subject and a base-form verb. I did not look at how "each" lexes there.
   - `Exile`'s player wordings: **P-007, read it first**; still open.
+
+## Iteration 116
+- **Took the handover's target and then two more in the same family.** Three commits, three root
+  causes:
+  1. **"and/or" coordinates object specifiers, as "or" does.** The direct continuation of
+     iteration 115's commit 3 and of D-147: the kind level had the rule, the specifier level did
+     not, so every colour coordination died -- "~ deals 1 damage to each white and/or blue
+     creature." (Evaporate), "this creature can't be blocked by black and/or red creatures."
+     (Sacred Knight), "you gain 2 life for each black and/or red permanent target opponent
+     controls." (Kithkin Zealot). One rule in each of the seven `object_specifiers/*` modules
+     that already carry an "or" joiner, building the same `Specifiers::Or(SpecifierOrList)`.
+     D-147's reasoning applies verbatim one level down, so no new decision entry; the rule in
+     `creature_specifiers.rs` carries the argument and the other six point at it.
+     **Only the bare form, not ", and/or":** unlike the kind level, no specifier family has a
+     ", or" closer either, because the comma between two specifiers already reduces to an
+     *and* list, so a three-way specifier or-list cannot be built at all today. Adding the serial
+     form alone would have been half a rule.
+  2. **A created token's type line may carry a second card type.** `token_type_line.rs` only had
+     `<creature subtype> creature token`, so the whole "artifact creature token" family died on
+     `artifact` -- that *is* the `Artifact` group (220 abilities), and the shortest members are
+     whole cards: "{4}, {t}: create a 1/1 colorless thopter artifact creature token with flying."
+     (Whirlermaker), "create two 1/1 colorless myr artifact creature tokens." (Master's Call).
+     Generated over every card type but Creature, which also picks up "create a 1/1 white spirit
+     enchantment creature token." It still produces a `CreatureTokenTypeLine`, so `custom_tokens`
+     above it -- including the "with <ability>" form -- needed no change at all. See **D-148**.
+  3. **"tapped <token>" is a created token that enters tapped**, a new `CreatedTokenKind::Tapped`
+     wrapper. "create a tapped powerstone token." and friends were a large, visible slice of the
+     `Dot` group, and most are the card's only ability. Wrapping the whole description rather
+     than adding a field means one rule reaches predefined, spelled-out and copied tokens alike,
+     and -- because it sits below the amount -- "create two tapped treasure tokens" and "create
+     that many tapped treasure tokens" come free. Also **D-148**.
+- Tried, didn't work / didn't take:
+  - **The rest of the `AndOr` group is not the specifier level.** After commit 1 the group is
+    ~130 abilities and 44 of them are one wording: "search your library and/or graveyard for a
+    card named <planeswalker>, reveal it, and put it into your hand." (Niambi, Faithful Healer and
+    a dozen siblings). That is a **zone** coordination, and `ZoneReference` has no "or" joiner
+    either -- "search your library or graveyard for ..." fails identically. I left it because the
+    whole family fails again two tokens later: "search your library for a card named X, reveal it,
+    and put it into your hand." dies at `Card`/`Name` with a *single* zone, so the and/or rule
+    would buy 20 characters of frontier on 44 abilities and complete nothing.
+- Learned about the codebase:
+  - **Parse success is nondeterministic per parse, not just per process, and `debug_many`'s
+    verdict for a single wording is therefore unreliable.** Measured: "create a treasure token."
+    passed 19 times out of 20 identical copies in *one* `debug_many` invocation, failing once with
+    a hard `parse @9 Treasure` -- and `cargo run --bin debug` on the same text printed a full
+    tree. The same wording failed in one 6-item run and passed in the next 3-item run. I checked
+    out the session's base commit and rebuilt: **identical behaviour there, so this predates my
+    change.** PROMPT_WORKER's "whether a card *parses* is not affected" is wrong as stated; what
+    is true is that the corpus is large enough for the aggregate to be stable to within a few
+    cards. Consequences for whoever reads this next:
+    - A `--group` listing contains abilities that mostly parse. Before building a rule for a
+      wording, run it **at least five times** (repeat the pair in one `debug_many` call -- cheap,
+      one turn); a single `ok` or a single failure means nothing.
+    - Do not conclude a rule "didn't fire" from one failing run.
+    - `check.sh`'s card count carries a few cards of noise in it, so a +3 is not a result.
+    See **P-008**.
+  - The flaky verdict is *not* an `AmbiguousCandidates` report: it comes back as an ordinary
+    "unexpected token" at the position where the ambiguous reduction would have happened. So it
+    looks exactly like a missing rule, which is how it wastes your time.
+  - `#[derive(Node)]` rejects `Box<T>` in an **enum variant** (`Tapped(Box<TappedToken>)` fails
+    the `Node` bound) but accepts it in a **struct field**. So a recursive node is written as
+    `Variant(Struct)` with the box inside the struct, which is what `TappedToken.token` does.
+  - Writing a scratch file anywhere under `dev/` other than `dev/notes/` trips the path guard on
+    the *next* command that mentions `dev/harness`, and the file itself is a gate violation.
+    `/tmp` is blocked for writes too. Keep corpus dumps in the pipe.
+- Corpus, against the baseline this session started from: **12289 -> 12417 cards (+128),
+  32187 -> 32366 abilities (+179), frontier 1981290 -> 1991277 (+9987)**. Both feature
+  configurations build; rule registration ok (still 30 unregistered modules).
+- Next iteration should: **take the `ObjectMod` clause refactor**, which iteration 115 designed
+  and which is still the best-specified piece of work on the list. Verbatim from its handover,
+  because I did not touch it:
+  - "<object> <verb> <complement> and <verb> <complement>" as a general conjunction of object
+    modifications. "enchanted creature gets +3/-1 and is black." (Grave Servitude, Sinister
+    Strength), "equipped creature gets +3/+0 and is every creature type." (Amorphous Axe, Runed
+    Stalactite), "enchanted creature is black and has flying." Each of the six families under
+    `rules/object_mods/` goes straight from `<subject> <verb> <complement>` to a whole
+    `ObjectModsEffect` with a one-element `modifications` list, so there is nowhere for a second
+    conjunct to attach; the one pair that works ("gets +N/+N and has <ability>") works because
+    `creature_get_p_t_and_has_ab.rs` spells that one pair out over four verb pairs. Writing the
+    other fifteen out is not the fix. Add a `ParserNode` variant for the subject-less clause --
+    `ObjectModClauses { modifications: HeapArrayVec<ObjectMod, 11> }` -- with one clause rule per
+    family (`<verb> <complement>` -> one modification), one joiner (`<clauses> and <clauses>`,
+    plus the ", and" closer), and one rule `<CreatureActive|PermanentActive> <clauses>` ->
+    `ObjectModsEffect`. The existing direct rules stay and become redundant-but-harmless
+    derivations. `ObjectModsEffect.modifications` is *already* a `HeapArrayVec`, so the tree needs
+    no change -- only `ParserNode` grows a variant, which is parser-local. Iteration 115 counted
+    the wording at ~60-80 abilities, not the ~300 an earlier handover claimed; **count it again
+    yourself with five repeats per wording before budgeting** (see the nondeterminism note above).
+  - Cheaper things, if you want a second fix after it:
+    - **`ZoneReference` has no coordination at all.** "search your library and/or graveyard",
+      "search your library or graveyard", "from your hand and/or graveyard" -- an `Or`/`AllOf`
+      joiner over two zone references, modelled on `object_kind/permanent_kind.rs`. ~50 abilities
+      of frontier, 0 cards on its own, because the "for a card named X, reveal it, and put it
+      into your hand" tail fails too. Worth taking *together with* that tail, not alone.
+    - **`Or` 196 is still one construction and still unexamined after four handovers named it:**
+      "equip {2} or {b}", "ward—discard a card or pay {2}", "reconfigure—pay {2} or {e}{e}{e}" --
+      an alternative *cost*. The ten-minute question is whether `Cost` has a variant that can hold
+      two alternatives. Somebody please just open `rules/cost.rs`.
+  - Do not take: `Where` 610 (**P-006, waiting on the user**); `Would` 217 (**iterations 112-115
+    all established it is not a rule; it wants a P-entry from whoever means it**); `Exile`'s
+    player wordings (**P-007**).
+  - Group sizes after this session's three commits are in the list the harness hands you; the ones
+    I saw unchanged are `Dot`, `Pay` 422, `Cast` 371, `Be` 369, `They` 171.
