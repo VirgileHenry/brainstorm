@@ -223,4 +223,270 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
+    .chain(comma_rules())
+}
+
+/// "<reference>, <reference>" and "<reference>, and <reference>", the longer form of the
+/// coordination above.
+///
+/// A coordination of three or more members is written as a comma list closed by "and" --
+/// "destroy all artifacts, creatures, and enchantments.", "artifacts, creatures, and lands your
+/// opponents control enter tapped.", "destroy target artifact, target creature, target
+/// enchantment, and target land." -- with Oracle text keeping the serial comma, so the last
+/// member arrives as ", and <reference>" where the ones before it took a bare comma. Both
+/// joiners splice through the same `all_of`, so one enumeration stays one flat list however it
+/// is punctuated.
+///
+/// This is the "and" twin of what `object_kind/permanent_kind.rs` already does for the
+/// alternative reading, and it is written at the reference level rather than the kind level
+/// because that is where [`object::AllOf`] lives: the kind enums carry an
+/// [`object::OneAmong`] and nothing else, so a comma list read there can only ever come out as
+/// a choice. "all artifacts, creatures" does reduce today, through that kind level comma rule,
+/// and as a choice between an artifact and a creature -- the reading these rules add is the
+/// union the sentence actually means. Both derivations stay, which costs nothing: they merge
+/// into the same reference node above, so the ability still completes exactly once.
+fn comma_rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
+    [
+        /* "<active permanent>, <active permanent>" */
+        rule! {
+            [
+                ParserNode::PermanentActive { permanent: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::PermanentActive { permanent: right },
+            ] => ParserNode::PermanentActive { permanent } => {
+                Ok(ParserNode::PermanentActive { permanent: all_of(left, right)? })
+            }
+        },
+        /* "<active permanent>, and <active permanent>" */
+        rule! {
+            [
+                ParserNode::PermanentActive { permanent: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_span,
+                })),
+                ParserNode::PermanentActive { permanent: right },
+            ] => ParserNode::PermanentActive { permanent } => {
+                Ok(ParserNode::PermanentActive { permanent: all_of(left, right)? })
+            }
+        },
+        /* "<passive permanent>, <passive permanent>" */
+        rule! {
+            [
+                ParserNode::PermanentPassive { permanent: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::PermanentPassive { permanent: right },
+            ] => ParserNode::PermanentPassive { permanent } => {
+                Ok(ParserNode::PermanentPassive { permanent: all_of(left, right)? })
+            }
+        },
+        /* "<passive permanent>, and <passive permanent>" */
+        rule! {
+            [
+                ParserNode::PermanentPassive { permanent: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_span,
+                })),
+                ParserNode::PermanentPassive { permanent: right },
+            ] => ParserNode::PermanentPassive { permanent } => {
+                Ok(ParserNode::PermanentPassive { permanent: all_of(left, right)? })
+            }
+        },
+        /* "<active creature>, <active creature>" */
+        rule! {
+            [
+                ParserNode::CreatureActive { creature: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::CreatureActive { creature: right },
+            ] => ParserNode::CreatureActive { creature } => {
+                Ok(ParserNode::CreatureActive { creature: all_of(left, right)? })
+            }
+        },
+        /* "<active creature>, and <active creature>" */
+        rule! {
+            [
+                ParserNode::CreatureActive { creature: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_span,
+                })),
+                ParserNode::CreatureActive { creature: right },
+            ] => ParserNode::CreatureActive { creature } => {
+                Ok(ParserNode::CreatureActive { creature: all_of(left, right)? })
+            }
+        },
+        /* "<passive creature>, <passive creature>" */
+        rule! {
+            [
+                ParserNode::CreaturePassive { creature: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::CreaturePassive { creature: right },
+            ] => ParserNode::CreaturePassive { creature } => {
+                Ok(ParserNode::CreaturePassive { creature: all_of(left, right)? })
+            }
+        },
+        /* "<passive creature>, and <passive creature>" */
+        rule! {
+            [
+                ParserNode::CreaturePassive { creature: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_span,
+                })),
+                ParserNode::CreaturePassive { creature: right },
+            ] => ParserNode::CreaturePassive { creature } => {
+                Ok(ParserNode::CreaturePassive { creature: all_of(left, right)? })
+            }
+        },
+        /* "<active card>, <active card>" */
+        rule! {
+            [
+                ParserNode::CardActive { card: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::CardActive { card: right },
+            ] => ParserNode::CardActive { card } => {
+                Ok(ParserNode::CardActive { card: all_of(left, right)? })
+            }
+        },
+        /* "<active card>, and <active card>" */
+        rule! {
+            [
+                ParserNode::CardActive { card: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_span,
+                })),
+                ParserNode::CardActive { card: right },
+            ] => ParserNode::CardActive { card } => {
+                Ok(ParserNode::CardActive { card: all_of(left, right)? })
+            }
+        },
+        /* "<passive card>, <passive card>" */
+        rule! {
+            [
+                ParserNode::CardPassive { card: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::CardPassive { card: right },
+            ] => ParserNode::CardPassive { card } => {
+                Ok(ParserNode::CardPassive { card: all_of(left, right)? })
+            }
+        },
+        /* "<passive card>, and <passive card>" */
+        rule! {
+            [
+                ParserNode::CardPassive { card: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_span,
+                })),
+                ParserNode::CardPassive { card: right },
+            ] => ParserNode::CardPassive { card } => {
+                Ok(ParserNode::CardPassive { card: all_of(left, right)? })
+            }
+        },
+        /* "<active spell>, <active spell>" */
+        rule! {
+            [
+                ParserNode::SpellActive { spell: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::SpellActive { spell: right },
+            ] => ParserNode::SpellActive { spell } => {
+                Ok(ParserNode::SpellActive { spell: all_of(left, right)? })
+            }
+        },
+        /* "<active spell>, and <active spell>" */
+        rule! {
+            [
+                ParserNode::SpellActive { spell: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_span,
+                })),
+                ParserNode::SpellActive { spell: right },
+            ] => ParserNode::SpellActive { spell } => {
+                Ok(ParserNode::SpellActive { spell: all_of(left, right)? })
+            }
+        },
+        /* "<passive spell>, <passive spell>" */
+        rule! {
+            [
+                ParserNode::SpellPassive { spell: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::SpellPassive { spell: right },
+            ] => ParserNode::SpellPassive { spell } => {
+                Ok(ParserNode::SpellPassive { spell: all_of(left, right)? })
+            }
+        },
+        /* "<passive spell>, and <passive spell>" */
+        rule! {
+            [
+                ParserNode::SpellPassive { spell: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_span,
+                })),
+                ParserNode::SpellPassive { spell: right },
+            ] => ParserNode::SpellPassive { spell } => {
+                Ok(ParserNode::SpellPassive { spell: all_of(left, right)? })
+            }
+        },
+    ]
+    .into_iter()
 }
