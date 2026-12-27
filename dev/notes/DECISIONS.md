@@ -5624,3 +5624,44 @@ still has to be named.
   before; "destroy target creature. if it's a goblin, you gain 1 life." still parses through the
   creature condition. Corpus: see the NOTES entry for iteration 105.
 - Iteration: 105
+
+## D-134 · a subtype in front of "permanent" is a specifier, `PermanentSubtypeSpecifier`
+
+- Additive tree change: a new node type,
+  `object::specified_object::PermanentSubtypeSpecifier`, a new `NodeKind` variant for it, and a
+  new `PermanentSpecifier::Subtype(..)` variant that holds it. Nothing was removed or reordered
+  beyond the alphabetical insert in `NodeKind`, whose ids are computed and never written down.
+- The wording is the one every Mercenary and Rebel tutor uses: "search your library for a
+  **Mercenary permanent card** with mana value 2 or less, put it onto the battlefield, then
+  shuffle." (ten Cateran/Mercenary cards, ten Ramosian/Rebel cards, plus "dragon permanent card",
+  "spirit permanent card", "merfolk/goblin/elf/snow permanent card" and "aura permanent"). The
+  same sentence with "artifact permanent card" parses end to end, and has for a long time:
+  `PermanentSpecifier` has `Supertype` ("legendary permanent"), `Color` ("red permanent") and
+  `Type` ("artifact permanent"), and had no subtype variant at all. That one missing variant was
+  the whole gap -- **26 abilities**, nearly all of them whole abilities that complete once it is
+  there.
+- Why a specifier and not a kind. "destroy target Mercenary" reads the subtype *as* the noun:
+  `specified_creature::creature_specifiers` turns the bare subtype token into a
+  `SpecifiedCreature` with an elided "creature" kind. That reading cannot be reused here, because
+  "Mercenary permanent" already has its noun -- "permanent" -- and a reference carries one kind.
+  So the subtype has to attach as a specifier, in exactly the position English puts it: in front
+  of the noun, where the existing "<specifiers> <kind>" rules already look for one.
+- Why the new node keeps the family rather than flattening. A subtype belongs to exactly one card
+  type, so naming one says two things at once: this permanent has that subtype, and therefore it
+  also has that card type. Which of the five families the word came from is what carries the
+  second half, so `PermanentSubtypeSpecifier` is an enum over the five per-family structs the rest
+  of the tree already uses (`ArtifactSubtypeSpecifier`, `CreatureSubtypeSpecifier`,
+  `EnchantmentSubtypeSpecifier`, `LandSubtypeSpecifier`, `PlaneswalkerSubtypeSpecifier`) -- one
+  unnamed child each, so `#[derive(Node)]` takes it with no hand-written `children` or `display`.
+- Cost, measured because the previous handover asked for it: the rules are generated one per
+  subtype per family, because the id a rule is keyed on is the id of the *value* in the token and
+  not of the token family -- about 400 new rules in
+  `rules/object_specifiers/permanent_subtype_specifiers.rs`, the same shape `type_specifiers.rs`
+  uses for card types. **It does not cost corpus time.** `dev/harness/check.sh` takes 4m45s with
+  these rules and 4m51s with the commit reverted out of the working tree, measured back to back
+  on the same machine; AGENT.md's "~1 minute" is simply not what the harness costs here.
+- Evidence: "destroy target Mercenary permanent.", "destroy target Aura permanent.", "destroy
+  target Equipment permanent." and the whole Cateran Overlord ability parse end to end and none
+  did before; "destroy target artifact permanent." and "search your library for a legendary
+  permanent card, ..." still parse. Corpus: 11059 -> 11084 cards, 30620 -> 30649 abilities.
+- Iteration: 106
