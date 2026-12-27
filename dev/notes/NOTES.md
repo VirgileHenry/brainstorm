@@ -7328,3 +7328,100 @@ What the reviewer said:
   - "a token" is not yet a `PermanentPassive`, which is why "whenever you sacrifice a token,
     surveil 1." still fails one token past this session's fix.
   - `Exile`'s player wordings: **P-007, read it first**; still open.
+
+## Iteration 113
+- **Took the handover's target.** One root cause, one commit.
+  **"the sacrificed creature" is `object::AffectedByDeed`, the anaphor that names an object by the
+  deed just done to it.** New struct node under `object/`, holding one `mtg_data::KeywordAction`
+  and nothing else, appended last as a variant on `Creature`, `Artifact`, `Permanent` and `Card`
+  with a `to_permanent`/`to_card` arm each, plus one rules module
+  `rules/object/affected_by_deed.rs` generating eight rules (four families x active/passive) per
+  participle over a list of five participle tokens. **D-144.** +26 cards, +33 abilities.
+  - I went with the handover's option (b), a sibling node, not (a), a child on
+    `PreviouslyMentionned`. (a) looks cheaper until you count: `PreviouslyMentionned` is
+    constructed at **67 sites** across `rules/`, every one of them a struct literal that stops
+    compiling the moment a field is added, and there is no `sed` on the allow list. A sibling node
+    touches none of them. The design reason is in D-144: the two anaphors pick *different*
+    creatures on "sacrifice a goblin creature: this creature deals damage equal to the sacrificed
+    creature's power", so flattening the participle onto `PreviouslyMentionned` would lose the
+    only fact that tells them apart.
+- Tried, didn't work: nothing was backed out.
+- Learned about the codebase:
+  - **The handover's warning was right and the answer is "both".** "sacrificed", "discarded" and
+    "milled" lex as `Token::KeywordAction(Tensed { tense: SimplePast, .. })` -- all the `-ed` arms
+    in `intermediate/keyword_action.rs` are `Tensed::simple_past`, never `PastParticiple`, so
+    match on `SimplePast`. "exiled" and "revealed" do not lex as verbs at all: they are
+    `intermediate::CardState::Exiled` / `::Revealed`, carrying no tense. A rule family over
+    participles therefore has to be generated over whole `Token` values, with a small
+    `named_deed(&Token) -> KeywordAction` mapping the second family back.
+  - **Plural nouns collapse in the lexer**, which makes this family cheaper than it looks:
+    "cards" is `GameTerm::Card` and "creatures" is `CardType { card_type: Creature }`, the same
+    tokens as the singulars. "the exiled card" and "the exiled cards" (264 together) are one rule.
+  - **`debug_many` preprocesses with the card name you give it, so a placeholder name eats your
+    text.** I spent two runs believing the artifact and permanent rules had not fired: I had
+    passed `"Artifact"` and `"Permanent"` as card names, and `preprocess` dutifully replaced them
+    with `~`, so the sentence under test was "the sacrificed ~". The give-away is
+    `CardOwnName` turning up in the "expecting one of" hint. Use a name that cannot occur in the
+    text -- I used "Zzz One".
+  - `NodeKind` reads alphabetical but is not: everything since about D-120 is in an append-only
+    tail block at the bottom, each entry with a `/* ... */` comment. Append there.
+  - The `rule!` element form `<pattern> = <expression>` takes a bare binding as its pattern
+    (`ParserNode::LexerToken(deed_token) = ParserNode::LexerToken(deed.clone())`), which is what
+    lets one `rule!` body serve every deed in the list. `?` works in the body: it returns
+    `Result<ParserNode, &'static str>`.
+- Corpus, against the baseline this session started from: **12126 -> 12152 cards (+26),
+  31947 -> 31980 abilities (+33), frontier 1964234 -> 1966475 (+2241)**. Both feature
+  configurations build; rule registration ok (still 30 unregistered modules).
+- Next iteration should: **take "<creature> attacks each combat if able" -- the requirement
+  continuous effect, the positive twin of the prohibition that already works.** This is the second
+  half of the `Attack` group (199 abilities) and `--group Attack` shows it is almost all of what
+  is left there: 14 of the first 14 cards fail on it and on nothing else. The corpus writes it
+  **198 times**: "attacks each combat if able" 132, "attack each combat if able" 35, "attacks this
+  turn if able" 21, "attack this turn if able" 10.
+  - "this creature attacks each combat if able." (Ashen Monstrosity, Flameborn Hellion, Valley
+    Dasher, Reckless Brute, Urborg Drake, Utvara Scalper -- each a two-ability card whose other
+    ability is a bare keyword that already parses, so these are **whole cards**, not just
+    abilities), "~ attacks each combat if able." (Amarant Coral), "all creatures attack each
+    combat if able." (Grand Melee), "target creature attacks this turn if able." (Into the Fray).
+  **The shape, and why it is a short job.** "this creature can't attack." parses today and its
+  tree is
+  `continuous effect kind -> modify rule effect -> creature can't do action -> action -> creature
+  action -> creature attacks action -> creature/any player`.
+  So the subject and the verb are already one finished node, `CreatureAction`, and
+  `ModifyRuleEffect` (`boseiju_tree/src/ability_tree/continuous_effect/modify_rules.rs`, four
+  variants) is missing only the requirement next to `CreatureCantDoAction`. That node is
+  `CreatureCantDoAction { action: CreatureAction, span }` and nothing else -- 11 lines in
+  `modify_rules/creature_cant_do_action.rs` -- so a `CreatureMustDoAction` beside it is additive
+  and mechanical: new file, new `ModifyRuleEffect` variant appended last, new `NodeKind` in the
+  tail block, one D-entry.
+  **Two things to settle before writing it.**
+  (1) *The frequency is not a duration.* "each combat" and "this turn" are the two tails, and they
+  are different animals -- "this turn" is the usual one-shot duration (`ForwardDuration`?), "each
+  combat" is a recurrence. Check whether `RecurrentInstant` already reads "each combat" (it reads
+  "at the beginning of each combat", so the noun is probably there) before inventing anything; if
+  the node has to carry the two, one `Option<...>` child or a two-variant enum on the new node is
+  the additive way, and 21+10=31 of the 198 are the "this turn" form so the "each combat" one
+  alone is already worth the trip.
+  (2) *Subject-verb agreement, again* -- exactly the trap D-112 (iteration 112, `sacrifice`)
+  walked into. "all creatures **attack**" is base form and "this creature **attacks**" is
+  `ThirdPersonSingularPresent`, 35+10=45 of the 198 being the base form. Whatever rule reduces
+  `<creature passive> <attack verb>` into a `CreatureAttacksAction` today may well accept only
+  one of the two; run the same sentence with both subjects before you write the requirement rule,
+  or you will fix 153 and wonder where the other 45 went.
+  After that, in measured order, what this session's final `--nodes` run showed and what I did not
+  take:
+  - `Where` 606 (**P-006, waiting on the user -- do not take it and do not file it again**).
+  - `Dot` 508, still heterogeneous; `Pay` 420; `Cast` 367; `Be` 355; `And` 307.
+  - **`Would` 217 is not a rule** -- iteration 112 established why (every event rule is atomic
+    over `<object> <verb>`, so there is nowhere to consume the modal that sits between them).
+    Do not budget an afternoon for it; it wants a P-entry from whoever means it.
+  - `Or` 191 is one construction and looks like the next-best uniform family after `Attack`:
+    "equip {2} or {b}", "ward—discard a card or pay {2}", "equip—pay {3} or discard a card",
+    "reconfigure—pay {2} or {e}{e}{e}" -- an alternative *cost*, `<cost> or <cost>`. I did not
+    check whether `Cost` has a variant that can hold two alternatives; that is the ten-minute
+    question to answer first.
+  - The other half of `Attack`: "whenever **this land** attacks" fails because
+    `creature_attacks_action.rs` wants a `CreaturePassive` and a manland reference is not one.
+    Unrelated to the requirement fix above, and smaller.
+  - "a token" is still not a `PermanentPassive` ("whenever you sacrifice a token, surveil 1.").
+  - `Exile`'s player wordings: **P-007, read it first**; still open.
