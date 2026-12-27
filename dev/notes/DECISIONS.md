@@ -5946,3 +5946,35 @@ still has to be named.
   parse end to end and none did before; "{t}: add {g}." still does. Corpus: 11896 -> 11985 cards,
   31653 -> 31764 abilities.
 - Iteration: 111
+
+## D-142 · "when <condition>" is a state triggered ability, `TriggerConditionKind::State`
+
+- The wording. "when you control no artifacts, sacrifice this creature." (Covetous Dragon), "when
+  there are no cards in your graveyard, you lose the game." (Immortal Coil), "when this creature
+  has flying, sacrifice it." (Floodgate), "when you have 20 or more life, you lose the game."
+  (Transcendence), "when there is no monarch, you become the monarch." (The Spear of Bashenga).
+  The clause after "when" is a *state* of the game, not something that happens.
+- Why a new variant rather than an `Event`. CR 603.8 calls these state triggered abilities and
+  gives them their own firing rule: the ability triggers as soon as the condition is true and does
+  **not** trigger again until the condition has been false in between. An event fires once per
+  occurrence. Flattening a state into `TriggerConditionKind::Event` would record the two as the
+  same thing and lose the only fact a consumer needs to schedule them, so `State(Condition)` is
+  its own variant, appended last so no existing variant id moves, with the rule quoted in its doc
+  comment.
+- Why it reuses `Condition` whole. Every one of these clauses is a sentence the conditional family
+  already builds after "if": `ConditionPlayerControlsPermanent`, `ConditionPlayerHasLife`,
+  `ConditionCreatureHasState` and the rest. The only thing missing was the reading of "when" in
+  front of one, so the rule is a single `When` + `Condition` -> `TriggerCondition` in
+  `rules/triggered_condition.rs`, next to the `When` + `Event` rule it mirrors, and the trailing
+  comma is left to `rules/triggered_ability.rs` as it already is for every other trigger
+  condition.
+- The ambiguity it introduces, and why it is harmless. `rules/conditional/event_happens.rs`
+  reduces a bare `Event` to a `Condition`, so every ordinary "when <event>, …" now has a second
+  derivation of its trigger condition as a state. No reduction in either family can return `Err`,
+  so this changes only which of two valid trees is rebuilt; the corpus run cost no measurable
+  extra wall clock. Narrowing the rule to the condition kinds unreachable from `Event` would take
+  one rule per kind and was not worth it.
+- Evidence: the construction is spread across the `Artifact`, `There`, `Have` and `Dot` groups
+  rather than being a group of its own. Covetous Dragon parses end to end and did not before.
+  Corpus: 11985 -> 11998 cards, 31764 -> 31782 abilities.
+- Iteration: 112
