@@ -45,6 +45,18 @@ pub enum PlayerAction {
     Shuffle(crate::ability_tree::deed::shuffle::ShuffleActive),
     Regenerate(crate::ability_tree::deed::regenerate::RegenerateActive),
     Choose(crate::ability_tree::deed::choose::ChooseActive),
+    /* Appended last so that no already-exported node kind id moves.
+     *
+     * "you may pay {3}. if you do, proliferate twice." (Ezuri, Stalker of Spheres),
+     * "as ~ enters, you may pay 3 life." Paying is normally what a *cost* is made of, and
+     * `rules/cost/` builds it there; these two variants are the other place Oracle text puts it,
+     * as an instruction the effect gives the player. The deed nodes are the very same
+     * [`crate::ability_tree::deed::pay_mana::PayMana`] and
+     * [`crate::ability_tree::deed::pay_life::PayLife`] the cost position builds, because neither
+     * is parameterised by the deed form: a payment names its payer with a bare noun phrase in
+     * both positions, and in the imperative it names none at all. */
+    PayMana(crate::ability_tree::deed::pay_mana::PayMana),
+    PayLife(crate::ability_tree::deed::pay_life::PayLife),
 }
 
 impl Default for PlayerAction {

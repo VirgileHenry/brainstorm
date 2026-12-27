@@ -510,6 +510,26 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<active pay mana deed>" is a player action: "you may pay {3}." */
+        rule! {
+            [
+                ParserNode::DeedPayManaActive { deed },
+            ] => ParserNode::PlayerAction { action } => {
+                Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::PayMana(deed.clone()),
+                })
+            }
+        },
+        /* "<active pay life deed>" is a player action: "you may pay 3 life." */
+        rule! {
+            [
+                ParserNode::DeedPayLifeActive { deed },
+            ] => ParserNode::PlayerAction { action } => {
+                Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::PayLife(deed.clone()),
+                })
+            }
+        },
     ]
     .into_iter()
     .chain(for_each::rules())

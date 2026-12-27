@@ -346,6 +346,18 @@ pub enum ParserNode {
     DeedMoveCardPassive {
         deed: deed::move_card::MoveCardPassive,
     },
+    /// "pay 3 life" said as an instruction rather than as a cost: the imperative twin of
+    /// [`Self::PayLife`], which is the same deed read in cost position.
+    DeedPayLifeActive {
+        deed: deed::pay_life::PayLife,
+    },
+    /// "pay {3}" said as an instruction rather than as a cost, the imperative twin of
+    /// [`Self::PayMana`]. A node of its own rather than a lift of `PayMana`, because that one
+    /// is also built from a bare mana cost with no verb at all -- the "{2}{W}" of an activation
+    /// cost -- and a bare mana cost is not an instruction to anyone.
+    DeedPayManaActive {
+        deed: deed::pay_mana::PayMana,
+    },
     DeedPayManaPassive {
         deed: deed::pay_mana::PayMana,
     },

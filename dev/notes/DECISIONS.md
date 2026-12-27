@@ -6330,3 +6330,39 @@ to their other types." (Mycosynth Lattice).
   files ("those creatures are Vampires in addition to their other types", ~20 occurrences), whose
   complements are frequently two words ("Rat Slivers", "Treefolk creatures", "Kindred Goblins")
   and so need more than dropping the article.
+
+## D-152 · "you may pay {3}." — paying is a player action, not only a cost
+
+The `Pay` group is 418 cards, and `--group Pay` says it is overwhelmingly one wording:
+"you may pay {1}. if you do, draw a card." (Soul Net, Mind's Eye, Lunar Mystic, Merfolk Seer,
+Lazotep Chancellor, Descendant of Storms …) and its life twin "as this land enters, you may pay
+2 life. if you don't, it enters tapped." — the ten Ravnica shocklands verbatim. Every piece of
+that sentence already existed: `statement/may_ability.rs` reads "you may <imperative list>" and
+"you may <imperative list>. if you do, <statement>", and `rules/cost/mana_cost.rs` and
+`rules/cost/life_cost.rs` read "pay {3}" and "pay 2 life". What was missing is the step between
+them — a payment could be a *cost* and nothing else, so it could never be an imperative.
+
+- **Two new `PlayerAction` variants**, `PayMana` and `PayLife`, appended last so no exported node
+  kind id moves. `PlayerAction` is the tree's "barrier to prevent any deed from being a player
+  action" (its own doc comment), so this is exactly the list a new imperative has to join.
+- **They carry the existing `deed::pay_mana::PayMana` and `deed::pay_life::PayLife`**, not a new
+  `…Active` node like every other variant does. Neither deed is parameterised by the deed form,
+  because a payment names its payer with a bare noun phrase in every position it appears in and
+  names none at all in the imperative: "you may" names the payer, so `PayMana.player` is `None`
+  and `PayLife` has no player child to fill. Inventing `PayManaActive` would have been a second
+  node with the same fields.
+- **The mana imperative is a new rule, the life imperative is a lift.** `ParserNode::PayMana` is
+  built both from "pay {3}" *and* from a bare mana cost with no verb — the "{2}{W}" an activation
+  cost opens with — so lifting it to an imperative would make every activation cost an instruction
+  to somebody. `deed/pay_mana.rs` therefore writes the two-token rule again against a new
+  `DeedPayManaActive` node. `ParserNode::PayLife` has no such verbless reading, so
+  `deed/pay_life.rs` lifts it directly and the three tokens are spelled out once.
+- **Not wired into `deed/active_deeds.rs`.** `DeedActiveForm` is what a trigger condition matches
+  on ("whenever you draw a card"), and no card triggers on a payment. Adding the lift would be one
+  more derivation for nothing; the two nodes go to `PlayerAction` and stop there.
+- Measured: Soul Net, Merfolk Seer, Mind's Eye, Lunar Mystic and Blood Crypt parse whole after
+  this, five of the six shortest cards in the group; the sixth (Chaos Spewer) now fails on
+  `Blight` instead. Still out of reach in the same group: "pay any amount of life." (Minion of the
+  Wastes, Phyrexian Processor), which dies on `Any` because `Number` has no unbounded-amount
+  reading, and "you may pay {1}{B} rather than pay this spell's mana cost." (the Mastery cycle),
+  which is an alternative cost and not an imperative at all.
