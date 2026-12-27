@@ -201,6 +201,27 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<enchantment specifier>, <enchantment specifier>" is the same and list written with the
+         * comma oracle text sometimes puts between two factors of one noun phrase, as in
+         * "noncreature, nonland enchantments". */
+        rule! {
+            [
+                ParserNode::EnchantmentSpecifier { specifier: s1 },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::EnchantmentSpecifier { specifier: s2 },
+            ] => ParserNode::EnchantmentSpecifiers { specifiers } => {
+                Ok(ParserNode::EnchantmentSpecifiers {
+                    specifiers: object::specified_object::Specifiers::And(object::specified_object::SpecifierAndList {
+                        specifiers: [s1.clone(), s2.clone()].into_iter().collect(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: s1.span().merge(&s2.span()),
+                    }),
+                })
+            }
+        },
         /* "<enchantment specifier> or <enchantment specifier>" -> or list */
         ParserRule {
             expanded: RuleLhs::new(&[

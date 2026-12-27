@@ -176,6 +176,28 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<permanent specifier>, <permanent specifier>" is the same and list written with the
+         * comma oracle text sometimes puts between two factors of one noun phrase: "return all
+         * noncreature, nonland permanents to their owners' hands." says exactly what the
+         * juxtaposed "noncreature nonland permanents" says. */
+        rule! {
+            [
+                ParserNode::PermanentSpecifier { specifier: s1 },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::PermanentSpecifier { specifier: s2 },
+            ] => ParserNode::PermanentSpecifiers { specifiers } => {
+                Ok(ParserNode::PermanentSpecifiers {
+                    specifiers: object::specified_object::Specifiers::And(object::specified_object::SpecifierAndList {
+                        specifiers: [s1.clone(), s2.clone()].into_iter().collect(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: s1.span().merge(&s2.span()),
+                    }),
+                })
+            }
+        },
         /* "<permanent specifier> or <permanent specifier>" -> or list */
         ParserRule {
             expanded: RuleLhs::new(&[

@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::object;
@@ -186,6 +187,27 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<card specifier>, <card specifier>" is the same and list written with the comma oracle
+         * text sometimes puts between two factors of one noun phrase: "for each noncreature,
+         * nonland card in your graveyard" says exactly what the juxtaposed form says. */
+        rule! {
+            [
+                ParserNode::CardSpecifier { specifier: s1 },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::CardSpecifier { specifier: s2 },
+            ] => ParserNode::CardSpecifiers { specifiers } => {
+                Ok(ParserNode::CardSpecifiers {
+                    specifiers: object::specified_object::Specifiers::And(object::specified_object::SpecifierAndList {
+                        specifiers: [s1.clone(), s2.clone()].into_iter().collect(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: s1.span().merge(&s2.span()),
+                    }),
+                })
+            }
         },
         /* "<card specifier> or <card specifier>" -> or list */
         ParserRule {

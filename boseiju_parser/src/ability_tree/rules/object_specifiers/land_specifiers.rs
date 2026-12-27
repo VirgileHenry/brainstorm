@@ -135,6 +135,27 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<land specifier>, <land specifier>" is the same and list written with the comma oracle
+         * text sometimes puts between two factors of one noun phrase, as in "nonbasic, nonsnow
+         * lands". */
+        rule! {
+            [
+                ParserNode::LandSpecifier { specifier: s1 },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::LandSpecifier { specifier: s2 },
+            ] => ParserNode::LandSpecifiers { specifiers } => {
+                Ok(ParserNode::LandSpecifiers {
+                    specifiers: object::specified_object::Specifiers::And(object::specified_object::SpecifierAndList {
+                        specifiers: [s1.clone(), s2.clone()].into_iter().collect(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: s1.span().merge(&s2.span()),
+                    }),
+                })
+            }
+        },
         /* "<land specifier> or <land specifier>" -> or list */
         ParserRule {
             expanded: RuleLhs::new(&[

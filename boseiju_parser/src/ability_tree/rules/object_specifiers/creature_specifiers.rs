@@ -289,6 +289,27 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<creature specifier>, <creature specifier>" is the same and list written with the
+         * comma oracle text sometimes puts between two factors of one noun phrase: "each
+         * nonartifact, nonblack creature" says exactly what the juxtaposed form says. */
+        rule! {
+            [
+                ParserNode::CreatureSpecifier { specifier: s1 },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::CreatureSpecifier { specifier: s2 },
+            ] => ParserNode::CreatureSpecifiers { specifiers } => {
+                Ok(ParserNode::CreatureSpecifiers {
+                    specifiers: object::specified_object::Specifiers::And(object::specified_object::SpecifierAndList {
+                        specifiers: [s1.clone(), s2.clone()].into_iter().collect(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: s1.span().merge(&s2.span()),
+                    }),
+                })
+            }
+        },
         /* "<creature specifier> or <creature specifier>" -> or list */
         ParserRule {
             expanded: RuleLhs::new(&[
