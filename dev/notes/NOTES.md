@@ -7153,3 +7153,76 @@ What the reviewer said:
     a mixed list of *modifications* would want the same treatment, and that is a bigger job than
     it looks.
   - `Exile`'s player wordings: **P-007, read it first**; still open.
+
+## Iteration 111
+- **Took the handover's target, then one more.** Two root causes, two commits, both verified on
+  the corpus.
+  1. **"<player> has <count>" is two conditions** (the handover's target, `Have` group, 478
+     abilities). `Condition` gained `PlayerHasCards` and `PlayerHasLife`, and the thing that was
+     actually blocking the group was one layer below them: a bare ownable zone had no reading, so
+     "cards in **your** hand" already reached the end of the ability and "cards in hand" -- four
+     fifths of the wordings -- died on the word "hand". New `ZoneReference::ImplicitOwnerZone` and
+     one rule in `rules/zone.rs` fixed that, after which `ConditionPlayerHasCards` needs no amount
+     child at all: it holds a whole `PassiveCard` and reads the count off the card's own
+     quantifier, exactly as `ConditionPlayerControlsPermanent` does for "you control no
+     creatures". That is why "no cards in hand", "seven or more cards in hand", "one or fewer
+     cards in hand" and "four or more creature cards in your graveyard" are **one** rule per
+     tense. Life needed a second node because a life total is a number on the player with no
+     object to quantify. **D-140.** +78 cards, +93 abilities.
+  2. **"of their choice" names the chooser** (`Their` group, 189 abilities). New `ChoiceSpecifier`
+     holding a `PassivePlayerReference`, built once in `common_specifiers.rs` and mapped into six
+     specifier families the way `ZoneSpecifier` already is. **D-141.** +89 cards, +111 abilities.
+- Tried, didn't work: nothing was backed out.
+- Learned about the codebase:
+  - **`--group <name>` is worth running before you design, not just before you read.** The `Have`
+    group looked heterogeneous from the prompt's five examples and is; the `Their` group looked
+    like five sacrifice cards and turned out to be 100% one construction for 24 abilities
+    straight. Two minutes of `--group` picked the second fix and sized it honestly. Note it is
+    slow enough on a big group to exceed a 120s Bash timeout -- give it `timeout 300`.
+  - **`#[derive(Node)]`'s struct path is fine now, with one catch**: a node whose enum parent
+    derives `idris_derive::Idris` still needs a hand-written `idris::Idris` impl (COUNT = 1, id 0)
+    -- `ZoneReference` derives it, so `ImplicitOwnerZone` has one, while the specifier enums do
+    not derive it and `ChoiceSpecifier` needed none. Check the parent enum's derives first.
+  - **Adding a reading at the bottom of the grammar is what moves a group**, not the node at the
+    top. Both of this iteration's fixes are a new *leaf* reading (a bare zone; a trailing
+    "of their choice") plus a thin node above it; the deeds, durations, costs and and-lists around
+    them were all already built.
+  - A new reading cannot regress the corpus unless its reduction can return `Err`: ambiguity only
+    changes which of several equally valid trees is rebuilt. The bare-zone rule reaches every zone
+    reference and still gained 78 cards net.
+- Corpus, against the baseline this session started from: **11818 -> 11985 cards (+167),
+  31560 -> 31764 abilities (+204), frontier 1932270 -> 1946055 (+13785)**. Both feature
+  configurations build; rule registration ok (still 30 unregistered modules).
+- Next iteration should: **take the state-trigger abilities -- "when <condition>, <imperative>"**.
+  They are not a group of their own; they are spread across several of the groups below and every
+  one of them now dies one token after a condition this parser can already build, which is why
+  this is the cheapest remaining fix I found and why I did not take it only because the budget
+  notice arrived.
+  - "when you have 20 or more life, you lose the game." (Transcendence) -- fails at `have`, and
+    the identical sentence after "if" instead of "when" now parses.
+  - "when you control no artifacts, sacrifice this creature." (Covetous Dragon, `Artifact` group)
+  - "when there are no cards in your graveyard, you lose the game." (Immortal Coil, `There` group)
+  - "when this creature has flying, sacrifice it." (Floodgate, `Have` group)
+  - "when there is no monarch, you become the monarch." (The Spear of Bashenga)
+  The shape is one additive variant, `TriggerConditionKind::State(Condition)` in
+  `boseiju_tree/src/ability_tree/ability/triggered/trigger_condition.rs` (it has only `Event` and
+  `AtInstant` today), plus one rule `When , Condition , Comma -> TriggerCondition` in
+  `rules/triggered_condition.rs`, whose "<when> <event>" rule at line 145 is the model. This is
+  CR 603.8, a state triggered ability, and the node needs a doc comment saying so -- a state
+  trigger fires whenever the condition is *true* and not again until it has been false, which is a
+  different thing from an event and is why it deserves its own variant rather than being squeezed
+  into `Event`.
+  **The one thing to check first**: `rules/conditional/event_happens.rs` reduces a bare `Event`
+  straight to a `Condition`, so `When , Condition` will give every ordinary "when <event>" trigger
+  a second derivation. That is ambiguity, not failure -- no reduction in the family returns
+  `Err` -- but it doubles the table work on a very common construction, so run `check.sh` and look
+  at the wall-clock of the corpus line, not only the counts. If it is too costly, the narrower
+  rule is `When` + the condition kinds that are *not* reachable from `Event`.
+  After that, in measured order, what this session's final `--nodes` run showed and what I did not
+  take:
+  - `Where` 603 (**P-006, waiting on the user -- do not take it and do not file it again**).
+  - `Dot` 501, still heterogeneous; `Pay` 413; `Cast` 367.
+  - `Would` 217 is uniform and reads like one construction: "if <object> would <event>, <do
+    something> instead." is the replacement effect, and `replacement_effect.rs` already exists in
+    both crates -- worth ten minutes to find out what it covers before writing anything.
+  - `Exile`'s player wordings: **P-007, read it first**; still open.
