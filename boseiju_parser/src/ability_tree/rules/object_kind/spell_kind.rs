@@ -11,6 +11,37 @@ use idris::Idris;
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
 
+/// Conjoin two spell kinds into the one among kind a disjunction names.
+///
+/// This is `permanent_kind::one_among_permanent_kinds` over the spell enum, and for the same
+/// reason: a three-way disjunction is parsed left to right, so by the time the last alternative
+/// arrives the left side is already a `OneAmong` and the new alternative belongs *in* it. Pushing
+/// both sides into a fresh list instead would make "instant, sorcery, or creature spell" a two-way
+/// choice whose left branch is a two-way choice, which is not what the sentence says.
+fn one_among_spell_kinds(
+    left: &object::kind::SpellKind,
+    right: &object::kind::SpellKind,
+) -> Result<object::kind::SpellKind, &'static str> {
+    const TOO_MANY: &str = "Too many alternatives for a single one among reference";
+
+    let mut references = boseiju_tree::HeapArrayVec::new();
+    match left {
+        object::kind::SpellKind::OneAmong(alternatives) => {
+            for alternative in alternatives.references.iter() {
+                references.try_push(alternative.clone()).map_err(|_| TOO_MANY)?;
+            }
+        }
+        left => references.try_push(left.clone()).map_err(|_| TOO_MANY)?,
+    }
+    references.try_push(right.clone()).map_err(|_| TOO_MANY)?;
+
+    Ok(object::kind::SpellKind::OneAmong(object::OneAmong {
+        references,
+        #[cfg(feature = "spanned_tree")]
+        span: left.span().merge(&right.span()),
+    }))
+}
+
 /// "instant" and "sorcery" are spell kinds in their own right, as in "counter target instant
 /// spell" or, through the "<spell kind> or <spell kind>" rule below, "whenever you cast an
 /// instant or sorcery spell".
@@ -113,20 +144,49 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::Or { .. })),
                     ParserNode::SpellKind { spell: c2 },
                 ] => Ok(ParserNode::SpellKind {
-                    spell: object::kind::SpellKind::OneAmong(object::OneAmong {
-                        references: {
-                            let mut references = boseiju_tree::HeapArrayVec::new();
-                            references.push(c1.clone());
-                            references.push(c2.clone());
-                            references
-                        },
-                        #[cfg(feature = "spanned_tree")]
-                        span: c1.span().merge(&c2.span()),
-                    }),
+                    spell: one_among_spell_kinds(c1, c2)?,
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<spell kind>, <spell kind>" is the same one among kind written with the comma oracle
+         * text separates the alternatives of a longer list with: "counter target instant,
+         * sorcery, or creature spell." is the "or" rule above over a list of three. */
+        rule! {
+            [
+                ParserNode::SpellKind { spell: c1 },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::SpellKind { spell: c2 },
+            ] => ParserNode::SpellKind { spell } => {
+                Ok(ParserNode::SpellKind {
+                    spell: one_among_spell_kinds(c1, c2)?,
+                })
+            }
+        },
+        /* "<spell kind>, or <spell kind>" closes that list: oracle text keeps the serial comma,
+         * so the last alternative of a three-way choice is written ", or creature" and the comma
+         * there is glue on the conjunction rather than a separator of its own. */
+        rule! {
+            [
+                ParserNode::SpellKind { spell: c1 },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::Or {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _or_span,
+                })),
+                ParserNode::SpellKind { spell: c2 },
+            ] => ParserNode::SpellKind { spell } => {
+                Ok(ParserNode::SpellKind {
+                    spell: one_among_spell_kinds(c1, c2)?,
+                })
+            }
         },
     ]
     .into_iter()
