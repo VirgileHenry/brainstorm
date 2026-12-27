@@ -128,6 +128,28 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<card kind> and/or <card kind>" is the same one among kind, for the reason stated on
+         * `permanent_kind`'s "and/or" rule: the wording says what a card may be, and the count
+         * that tells it from a plain "or" sits above the kind. "return up to x target instant
+         * and/or sorcery cards from your graveyard to your hand." */
+        rule! {
+            [
+                ParserNode::CardKind { card: c1 },
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::AndOr {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_or_span,
+                })),
+                ParserNode::CardKind { card: c2 },
+            ] => ParserNode::CardKind { card } => {
+                Ok(ParserNode::CardKind {
+                    card: object::kind::CardKind::OneAmong(object::OneAmong {
+                        references: [c1.clone(), c2.clone()].into_iter().collect(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: c1.span().merge(&c2.span()),
+                    }),
+                })
+            }
+        },
     ]
     .into_iter()
     .chain(non_permanent_rules())

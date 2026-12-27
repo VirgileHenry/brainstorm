@@ -6136,3 +6136,36 @@ still has to be named.
 - Evidence: Restless Spire and Untethered Express parse end to end and neither did before. Corpus:
   12223 -> 12237 cards, 32078 -> 32106 abilities.
 - Iteration: 114
+
+## D-147 · "and/or" coordinates object *kinds*, as the same `OneAmong` that "or" builds
+
+- The wording. `EnglishConjunction::AndOr` lexed but had no rule at all: 176 abilities, and
+  almost all of them coordinate what an object may *be* -- "exile up to two target artifacts
+  and/or enchantments." (Sylvan Reclamation, Angel of the Ruins), "gain control of x target
+  creatures and/or planeswalkers." (Mass Manipulation), "tap x target artifacts, creatures,
+  and/or lands." (Malicious Advice), "untap up to four target artifacts and/or creatures."
+  (Katara's Reversal), "return up to x target instant and/or sorcery cards from your graveyard to
+  your hand." (Divergent Equation).
+- Why the kind level and not a new node. "and/or" and "or" say the same thing about what a single
+  object may be: "up to two target artifacts and/or enchantments" draws each of its two targets
+  from the artifacts and the enchantments alike, exactly as "target artifact or enchantment" draws
+  its one. What tells the two wordings apart in English is the *count* above the kind -- WotC
+  writes "and/or" precisely when the count is plural, to deny the "one of each" reading -- and
+  that count is already a node of its own, `PermanentReference::quantifier`. So the alternative
+  goes where the "or" alternative already goes, `object::kind::*Kind::OneAmong`, and nothing has
+  to re-state the count.
+- Why not `object::AllOf`. That is the other coordination, built at the *reference* level by
+  `rules/object/all_of.rs`, and it affects every member at once -- "destroy target artifact,
+  target creature, target enchantment, and target land." is four targets, one per kind. That
+  reading is what "and/or" exists to deny, so the two must not collapse. An `AnyOf` node between
+  the two was considered and is not needed: a count over a `OneAmong` kind already is "any n of
+  these".
+- Scope. Four modules, two rules each (the bare "and/or" and its serial comma form
+  ", and/or"): `permanent_kind`, `spell_kind`, `damage_receiver_kind` and `card_kind` -- the four
+  that already carry an "or" joiner at the kind level. `card_kind` gets only the bare form,
+  because its "or" rule nests rather than splices and there is no helper there to splice with.
+- Not covered, and left for later: the *specifier* level, where the alternation is over a colour
+  rather than a kind -- "~ deals 1 damage to each white and/or blue creature." (Evaporate), "this
+  creature can't be blocked by black and/or red creatures." (Sacred Knight). The seven
+  `object_specifiers/*` modules each carry their own "or" joiner over a `SpecifierOrList` and the
+  same two rules would go in each.

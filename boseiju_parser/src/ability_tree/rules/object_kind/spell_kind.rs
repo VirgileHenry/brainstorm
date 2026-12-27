@@ -188,6 +188,43 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<spell kind> and/or <spell kind>" is the same one among kind, for the reason stated on
+         * `permanent_kind`'s "and/or" rule: the wording says what an object may be, and the count
+         * that tells it from a plain "or" sits above the kind. "counter up to four target spells
+         * and/or abilities." */
+        rule! {
+            [
+                ParserNode::SpellKind { spell: c1 },
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::AndOr {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_or_span,
+                })),
+                ParserNode::SpellKind { spell: c2 },
+            ] => ParserNode::SpellKind { spell } => {
+                Ok(ParserNode::SpellKind {
+                    spell: one_among_spell_kinds(c1, c2)?,
+                })
+            }
+        },
+        /* "<spell kind>, and/or <spell kind>" closes a longer such list */
+        rule! {
+            [
+                ParserNode::SpellKind { spell: c1 },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::AndOr {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_or_span,
+                })),
+                ParserNode::SpellKind { spell: c2 },
+            ] => ParserNode::SpellKind { spell } => {
+                Ok(ParserNode::SpellKind {
+                    spell: one_among_spell_kinds(c1, c2)?,
+                })
+            }
+        },
     ]
     .into_iter()
     .chain(non_permanent_rules())

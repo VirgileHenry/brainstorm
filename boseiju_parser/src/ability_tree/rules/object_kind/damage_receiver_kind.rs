@@ -142,6 +142,41 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<damage receiver kind> and/or <damage receiver kind>" is the same one among kind, for
+         * the reason stated on `permanent_kind`'s "and/or" rule. */
+        rule! {
+            [
+                ParserNode::DamageReceiverKind { receiver: left },
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::AndOr {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_or_span,
+                })),
+                ParserNode::DamageReceiverKind { receiver: right },
+            ] => ParserNode::DamageReceiverKind { receiver } => {
+                Ok(ParserNode::DamageReceiverKind {
+                    receiver: one_among_receiver_kinds(left, right)?,
+                })
+            }
+        },
+        /* "<damage receiver kind>, and/or <damage receiver kind>" closes a longer such list */
+        rule! {
+            [
+                ParserNode::DamageReceiverKind { receiver: left },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::AndOr {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_or_span,
+                })),
+                ParserNode::DamageReceiverKind { receiver: right },
+            ] => ParserNode::DamageReceiverKind { receiver } => {
+                Ok(ParserNode::DamageReceiverKind {
+                    receiver: one_among_receiver_kinds(left, right)?,
+                })
+            }
+        },
     ]
     .into_iter()
 }

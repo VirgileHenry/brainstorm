@@ -235,6 +235,50 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<permanent kind> and/or <permanent kind>" is the same one among kind. "and/or" and
+         * "or" say the same thing about what an object may *be* -- "up to two target artifacts
+         * and/or enchantments" draws each of its two targets from the artifacts and the
+         * enchantments alike, exactly as "target artifact or enchantment" draws its one -- and
+         * what tells the two wordings apart in English is the count above the kind, which is a
+         * node of its own. So the alternative belongs here rather than in a node that would have
+         * to re-state the count. "and/or" is never the object level coordination
+         * `rules/object/all_of.rs` builds: that one affects every member at once ("destroy
+         * target artifact, target creature, target enchantment, and target land"), which is what
+         * the wording exists to deny. */
+        rule! {
+            [
+                ParserNode::PermanentKind { permanent: c1 },
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::AndOr {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_or_span,
+                })),
+                ParserNode::PermanentKind { permanent: c2 },
+            ] => ParserNode::PermanentKind { permanent } => {
+                Ok(ParserNode::PermanentKind {
+                    permanent: one_among_permanent_kinds(c1, c2)?,
+                })
+            }
+        },
+        /* "<permanent kind>, and/or <permanent kind>" closes a longer such list, the serial comma
+         * form of the rule above: "tap x target artifacts, creatures, and/or lands." */
+        rule! {
+            [
+                ParserNode::PermanentKind { permanent: c1 },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::AndOr {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_or_span,
+                })),
+                ParserNode::PermanentKind { permanent: c2 },
+            ] => ParserNode::PermanentKind { permanent } => {
+                Ok(ParserNode::PermanentKind {
+                    permanent: one_among_permanent_kinds(c1, c2)?,
+                })
+            }
+        },
     ]
     .into_iter()
 }
