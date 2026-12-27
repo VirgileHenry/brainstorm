@@ -5734,3 +5734,45 @@ still has to be named.
   "whenever another creature enters, you gain 1 life." and "untap two target creatures." still do.
   Corpus: 11433 -> 11589 cards, 31048 -> 31257 abilities.
 - Iteration: 109
+
+## D-137 · "that targets <object>" is a spell specifier, `SpellSpecifier::Target(SpellTargetSpecifier)`
+
+- The wording. Magic describes a spell by what it is aimed at with a relative clause behind the
+  noun: "counter target spell that targets a creature." (Intervene, Confound), "counter target
+  spell that targets a permanent you control." (Turn Aside, Rebuff the Wicked, Keep Safe),
+  "whenever you cast a spell that targets ~, draw a card." (Gnarlback Rhino, Triton Fortune
+  Hunter), "spells that target ~ cost {2} less to cast." (Spellwild Ouphe). The corpus writes
+  "that targets"/"that target" about 110 times.
+- Why a new specifier and not a reuse. Every other `SpellSpecifier` names a *characteristic* of
+  the spell -- its colour, its mana value, its caster, its controller, a type it is not. What a
+  spell targets is none of those: it is a relation to another object, and the only node that
+  could have carried it, `CasterSpecifier`, holds a player and means the opposite relation.
+  Squeezing "targets a creature" into `Caster` would say Intervene counters a spell *cast by* a
+  creature.
+- Why the specifier holds an enum over two references rather than one. The clause names either a
+  permanent ("this creature" 53 in the corpus, "a creature" 18, "a creature you control" 8,
+  "a permanent you control" 7) or a player ("you", "a player", 5 between them), and nothing else.
+  `SpellTargetSpecifier` is an enum with one unnamed child per alternative -- `Permanent` and
+  `Player` -- which is the shape `#[derive(Node)]` takes as is, so there is no hand-written
+  `children`, `display` or `Spanned`.
+- Why both alternatives are *passive* references. The object the clause names is only mentioned;
+  the ability that reads the clause does not target it. Intervene targets the spell, not the
+  creature the spell targets. `PermanentPassive` already subsumes the creature and artifact
+  families (`rules/object/permanent.rs`), so one rule reads "this creature", "a creature",
+  "a creature you control" and "a permanent you control" alike.
+- Why two rules and not four. The lexer gives "target" and "targets" as the same token,
+  `CountSpecifier(Target { span })`, with no tense and no plural marker. So "a spell that targets
+  this creature" and "spells that target this creature" are token for token the same clause, and
+  one rule per alternative covers the singular and the plural at once.
+- Where the span comes from. The specifier takes its span from the reference it holds; "that
+  targets" is scaffolding with nothing of its own to record, which is the same choice
+  `rules/object_specifiers/relative_clause.rs` states for "that's <specifiers>".
+- Evidence: error group `Target`, of which `--group Target` showed twelve of the first fourteen
+  abilities were this one construction. Intervene, Outwit, Mistfolk, Turn Aside, Spellwild Ouphe
+  and Gnarlback Rhino all parse end to end and none did before; "destroy target artifact or
+  enchantment.", "whenever another creature enters, you gain 1 life." and "{t}: add {g}." still
+  do. Corpus: 11589 -> 11653 cards, 31257 -> 31338 abilities.
+- Not covered, and left for later: "counter target spell that targets you or a permanent you
+  control." (Hindering Light) puts an or-list *across families* -- a player and a permanent --
+  inside the clause, which no node in the specifier family can hold today.
+- Iteration: 110

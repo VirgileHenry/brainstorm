@@ -256,6 +256,7 @@ pub enum NodeKind {
     SpellKind,
     SpellReference,
     SpellSpecifier,
+    SpellTargetSpecifier,
     StackObjectState,
     StackObjectStateCountered,
     StackObjectStateKicked,

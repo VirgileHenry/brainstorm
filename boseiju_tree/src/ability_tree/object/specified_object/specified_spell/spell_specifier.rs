@@ -24,6 +24,25 @@ pub enum SpellSpecifier {
     ManaValue(CardManaValueSpecifier),
     /* "noncreature spell", "nonartifact spell". */
     Non(NonSpecifier),
+    /* "spell that targets a creature", "spells that target this creature". */
+    Target(SpellTargetSpecifier),
+}
+
+/// What the relative clause "that targets <object>" names as the spell's target.
+///
+/// The clause describes the spell by what it is aimed at, so the thing it names is never
+/// targeted by the ability that reads the clause -- it is only mentioned. Both alternatives
+/// are therefore passive references.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "spell target specifier", label = "targets:")]
+pub enum SpellTargetSpecifier {
+    /* "that targets a creature", "that targets this creature", "that targets a permanent you
+     * control". */
+    Permanent(crate::ability_tree::object::PassivePermanent),
+    /* "that targets a player", "that targets you". */
+    Player(crate::ability_tree::player::PassivePlayerReference),
 }
 
 impl Specifier for SpellSpecifier {}

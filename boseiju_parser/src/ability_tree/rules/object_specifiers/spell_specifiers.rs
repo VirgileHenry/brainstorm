@@ -286,12 +286,68 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         })
         .collect::<Vec<_>>();
 
+    /* "that targets <object>" describes a spell by what it is aimed at: "counter target spell
+     * that targets a creature", "spells that target this creature cost {2} less to cast".
+     *
+     * The lexer gives "target" and "targets" as one token with no tense, so the singular
+     * relative clause ("a spell that targets ...") and the plural one ("spells that target ...")
+     * are token for token the same and both of these rules read both.
+     *
+     * The object the clause names is only mentioned, never targeted by the ability that reads
+     * the clause, so it is a passive reference on either alternative. */
+    let target_specifiers = vec![
+        /* "that targets <passive permanent>". `PermanentPassive` already subsumes the creature
+         * and artifact families, so this one rule reads "this creature", "a creature",
+         * "a creature you control" and "a permanent you control" alike. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _that_span,
+                })),
+                ParserNode::LexerToken(Token::CountSpecifier(intermediate::CountSpecifier::Target {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _targets_span,
+                })),
+                ParserNode::PermanentPassive { permanent },
+            ] => ParserNode::SpellSpecifier { specifier } => {
+                Ok(ParserNode::SpellSpecifier {
+                    specifier: object::specified_object::SpellSpecifier::Target(
+                        object::specified_object::SpellTargetSpecifier::Permanent(permanent.clone()),
+                    ),
+                })
+            }
+        },
+        /* "that targets <passive player>", as in "counter target spell that targets a player"
+         * and "counter target spell that targets you". */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _that_span,
+                })),
+                ParserNode::LexerToken(Token::CountSpecifier(intermediate::CountSpecifier::Target {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _targets_span,
+                })),
+                ParserNode::PlayerPassive { player },
+            ] => ParserNode::SpellSpecifier { specifier } => {
+                Ok(ParserNode::SpellSpecifier {
+                    specifier: object::specified_object::SpellSpecifier::Target(
+                        object::specified_object::SpellTargetSpecifier::Player(player.clone()),
+                    ),
+                })
+            }
+        },
+    ];
+
     [
         caster_specifier,
         characteristic_specifiers,
         common_specifiers,
         merging_specifiers,
         relative_clause_specifiers,
+        target_specifiers,
     ]
     .into_iter()
     .flatten()
