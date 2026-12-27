@@ -259,6 +259,28 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<spell specifier> and/or <spell specifier>" is the same or list: at the specifier
+         * level "and/or" says what "or" says, because a specifier narrows one object rather than
+         * picking between objects. See the same rule in `creature_specifiers` for why, and D-147
+         * for the kind level above it. */
+        rule! {
+            [
+                ParserNode::SpellSpecifier { specifier: s1 },
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::AndOr {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_or_span,
+                })),
+                ParserNode::SpellSpecifier { specifier: s2 },
+            ] => ParserNode::SpellSpecifiers { specifiers } => {
+                Ok(ParserNode::SpellSpecifiers {
+                    specifiers: object::specified_object::Specifiers::Or(object::specified_object::SpecifierOrList {
+                        specifiers: [s1.clone(), s2.clone()].into_iter().collect(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: s1.span().merge(&s2.span()),
+                    }),
+                })
+            }
+        },
     ];
 
     /* "that's <specifiers>" is the same specifiers written as a contracted relative clause,

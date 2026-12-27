@@ -358,6 +358,30 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<creature specifier> and/or <creature specifier>" is the same or list the rule above
+         * builds. A specifier narrows what one object may *be*, so "and/or" and "or" say the same
+         * thing here: "~ deals 1 damage to each white and/or blue creature." hits the white ones,
+         * the blue ones and the white-and-blue ones alike, exactly as "each white or blue
+         * creature" would, and the wording exists only to deny the reading where the two factors
+         * have to hold at once. That is the D-147 argument one level down from the kind. */
+        rule! {
+            [
+                ParserNode::CreatureSpecifier { specifier: s1 },
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::AndOr {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_or_span,
+                })),
+                ParserNode::CreatureSpecifier { specifier: s2 },
+            ] => ParserNode::CreatureSpecifiers { specifiers } => {
+                Ok(ParserNode::CreatureSpecifiers {
+                    specifiers: object::specified_object::Specifiers::Or(object::specified_object::SpecifierOrList {
+                        specifiers: [s1.clone(), s2.clone()].into_iter().collect(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: s1.span().merge(&s2.span()),
+                    }),
+                })
+            }
+        },
     ];
 
     let relative_clause_specifiers = super::relative_clause::openers()
