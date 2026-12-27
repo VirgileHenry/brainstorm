@@ -134,6 +134,66 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<passive player reference> surveil" names no amount, as in "whenever you surveil,
+         * ...": the event is the surveilling, whatever the amount was, so the amount is the "any
+         * number" the amountless "gain life" already uses, spanning nothing at the end of the
+         * verb. */
+        rule! {
+            [
+                ParserNode::PlayerPassive { player },
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Surveil,
+                        #[cfg(feature = "spanned_tree")]
+                        span: surveil_span,
+                    },
+                })),
+            ] => ParserNode::DeedSurveilPassive { deed } => {
+                Ok(ParserNode::DeedSurveilPassive {
+                    deed: boseiju_tree::ability_tree::deed::surveil::SurveilPassive {
+                        player: player.clone(),
+                        amount: boseiju_tree::ability_tree::number::Number::AnyNumber(
+                            boseiju_tree::ability_tree::number::AnyNumber {
+                                #[cfg(feature = "spanned_tree")]
+                                span: surveil_span.empty_at_end(),
+                            },
+                        ),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(surveil_span),
+                    },
+                })
+            }
+        },
+        /* "<passive player reference> surveils" is the same amountless event in the third
+         * person, as in "whenever a player surveils, ...". */
+        rule! {
+            [
+                ParserNode::PlayerPassive { player },
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Surveil,
+                        #[cfg(feature = "spanned_tree")]
+                        span: surveil_span,
+                    },
+                })),
+            ] => ParserNode::DeedSurveilPassive { deed } => {
+                Ok(ParserNode::DeedSurveilPassive {
+                    deed: boseiju_tree::ability_tree::deed::surveil::SurveilPassive {
+                        player: player.clone(),
+                        amount: boseiju_tree::ability_tree::number::Number::AnyNumber(
+                            boseiju_tree::ability_tree::number::AnyNumber {
+                                #[cfg(feature = "spanned_tree")]
+                                span: surveil_span.empty_at_end(),
+                            },
+                        ),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(surveil_span),
+                    },
+                })
+            }
+        },
     ]
     .into_iter()
 }

@@ -134,6 +134,65 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<passive player reference> scry" names no amount, as in "whenever you scry, ...": the
+         * event is the scrying, whatever the amount was, so the amount is the "any number" the
+         * amountless "gain life" already uses, spanning nothing at the end of the verb. */
+        rule! {
+            [
+                ParserNode::PlayerPassive { player },
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Scry,
+                        #[cfg(feature = "spanned_tree")]
+                        span: scry_span,
+                    },
+                })),
+            ] => ParserNode::DeedScryPassive { deed } => {
+                Ok(ParserNode::DeedScryPassive {
+                    deed: boseiju_tree::ability_tree::deed::scry::ScryPassive {
+                        player: player.clone(),
+                        amount: boseiju_tree::ability_tree::number::Number::AnyNumber(
+                            boseiju_tree::ability_tree::number::AnyNumber {
+                                #[cfg(feature = "spanned_tree")]
+                                span: scry_span.empty_at_end(),
+                            },
+                        ),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(scry_span),
+                    },
+                })
+            }
+        },
+        /* "<passive player reference> scries" is the same amountless event in the third person,
+         * as in "whenever a player scries, ...". */
+        rule! {
+            [
+                ParserNode::PlayerPassive { player },
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Scry,
+                        #[cfg(feature = "spanned_tree")]
+                        span: scry_span,
+                    },
+                })),
+            ] => ParserNode::DeedScryPassive { deed } => {
+                Ok(ParserNode::DeedScryPassive {
+                    deed: boseiju_tree::ability_tree::deed::scry::ScryPassive {
+                        player: player.clone(),
+                        amount: boseiju_tree::ability_tree::number::Number::AnyNumber(
+                            boseiju_tree::ability_tree::number::AnyNumber {
+                                #[cfg(feature = "spanned_tree")]
+                                span: scry_span.empty_at_end(),
+                            },
+                        ),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(scry_span),
+                    },
+                })
+            }
+        },
     ]
     .into_iter()
 }
