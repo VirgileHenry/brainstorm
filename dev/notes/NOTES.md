@@ -8005,3 +8005,102 @@ What the reviewer said:
   - Read **P-008** before trusting any single `debug_many` verdict: repeat each wording three to
     five times in one invocation. It cost me a target this session — "sacrifice a creature"
     as an additional cost reads as broken one run in three and has worked all along.
+
+## Iteration 120
+- **Took the `Play` group (203 abilities) rather than the handover's target, and the handover's
+  target fell out of it for free.** Two commits, two root causes:
+  1. **"play" is a deed** (`rules/deed/play.rs`, `boseiju_tree/.../deed/play.rs`, **D-157**).
+     `mtg_data::KeywordAction::Play` lexes in every tense and *no rule in the grammar read it*, so
+     every wording built on the verb failed at the verb. A `Deed::Play` of its own, not a reading of
+     `Deed::Cast`: playing covers both casting a card and putting a land onto the battlefield, and
+     the corpus keeps the two apart wherever it means only one.
+     - **The played object is a `PassiveCard`.** That one choice is what makes the rule general:
+       "that card", "a card", "lands" and "a land card" are all `CardPassive`, because
+       `object_kind/card_kind.rs` lifts a bare `SpecifiedPermanent` to a `CardKind` with no "card"
+       word required. "you can't play lands from your graveyard." then parses with no extra rule,
+       since the zone specifier attaches to the card.
+     - Four rules, both verb agreements × both quantifier forms, as `deed/cast.rs` writes them,
+       plus the lifts into `DeedActiveForm`/`DeedPassiveForm`.
+     - **One more rule in `deed_cant_happen.rs` covers "<player> can't play <card>"**, and brings
+       the module's "this turn" / "during <instant>" tails with it: "target player can't play lands
+       this turn." parses without a second rule. ("this turn" is read as a `ForwardDuration` by
+       `rules/time.rs` and closed by `generate_continuous_effect.rs`'s trailing-duration rule —
+       worth knowing, it closes a lot of clauses for free.)
+  2. **A permission is a continuous effect** (`modify_rules_effects/deed_may_happen.rs`,
+     **D-158**). New `ModifyRuleEffect::DeedMayHappen(DeedMayHappenEffect)`, the third member of the
+     family `DeedCantHappen` and `DeedMustHappen` already form. "you may play lands from your
+     graveyard." asks nothing of the player — a permission never used has had no effect — which is
+     what tells it apart from `MayAbility`, where declining is a step in a resolution.
+     - **It carries no duration, and that is the point.** "until end of turn, you may play that
+       card." needed *no duration rule at all*: `generate_continuous_effect.rs` has had
+       "<forward duration>, <continuous effect>" the whole time, and what was missing was a
+       continuous effect for the clause after the comma. So **the handover's target
+       ("until <duration>, <statement>", 161 occurrences) is done** — Abbot of Keral Keep, Act on
+       Impulse, Reckless Impulse, Wrenn's Resolve, Commune with Lava and the rest now parse.
+       Anyone reading that handover: do not go looking for a duration-prefix rule, it exists.
+     - A second commit added the cast sibling, "<active player> may cast <passive spell>".
+- Tried, didn't work / didn't take:
+  - **"cast this spell only <restriction>"** (the `@0` half of the `Cast` group, Seedtime, Angelic
+    Favor, Illusory Angel, Hewed Stone Retainers, Jabari's Influence). Looks like the twin of
+    `activation_restriction.rs`, and is — but the restrictions themselves are the gap, not the
+    "cast" frame: "activate only during combat.", "activate only after combat." and "activate only
+    if you've cast another spell this turn." all fail *for `activate` too*. Only "only during your
+    turn" parses. Fix the restrictions first and both families come at once.
+  - **Simple-past deeds.** "if you played a land this turn" has nowhere to go; "if you drew a card
+    this turn" fails identically, so it is a missing *tense* in the conditional frame, not a
+    missing verb. I wrote no `SimplePast` play rule for that reason.
+  - **"you may cast that card from exile."** (Misthollow Griffin, Squee) — `Cast` holds a
+    `PassiveSpell` and "that card" is a `CardPassive`, so this needs a cast deed over a card before
+    the permission rule can reach it. Confirmed: "you can't cast that card." fails too.
+- Learned about the codebase:
+  - **A new deed is seven edit sites and no surprises**: the tree node (`deed/<verb>.rs`, generic
+    over `Q`, hand-written — the derive does not take the `where Q: Quantifier` bound), the `Deed`
+    enum (variant + `children` + `display` + `Spanned` arms), `DeedNodeKind`, two `ParserNode`
+    variants, the rules module and its two `mod`/`chain` registrations, and the two lifts in
+    `deed/active_deeds.rs` / `deed/passive_deeds.rs`. Forgetting the lifts is the silent failure:
+    the deed builds and nothing can use it.
+  - **`#[derive(Node)]` on a non-generic struct keeps working** (second session in a row);
+    `DeedMayHappenEffect` needed only `#[node(tag, label)]` and a `#[node(label)]` per field.
+  - **`ParserNode` ids are not exported anywhere** — only `NodeKind` is — so a new `ParserNode`
+    variant can go in alphabetical order rather than being appended last. Tree enums still have to
+    be appended.
+  - `git reset` and `python3` are both refused by the harness, so an over-eager `git add -A`
+    cannot be unstaged: stage selectively from the start if you want one commit per root cause.
+- Corpus, against the baseline this session started from: **12686 -> 12745 cards (+59),
+  32724 -> 32820 abilities (+96), frontier 2030438 -> 2040562 (+10124)**. Both feature
+  configurations build; rule registration ok (still 30 unregistered modules). Build warnings
+  unchanged at 93 — none introduced, none cleared.
+- Next iteration should: **take the three tails on "you may cast <spell>", which is now the whole
+  of the `Cast` group's largest family (436 abilities, grown because the verb itself reduces now
+  and the parse dies further right).** The rule is in place; what is missing is what follows the
+  spell. In corpus order of weight:
+  1. **"without paying its/their mana cost(s)"** — ~290 occurrences, by far the biggest, and it is
+     not only a `may cast` tail: "you may cast it without paying its mana cost." appears after
+     exile clauses all over the corpus ("exile the top card of your library. you may play that
+     card." is the sibling that now works). `CostModification` already models alternative and
+     additional costs — read `rules/cost_modifications.rs` and D-135/D-154 first and see whether
+     a `CostModification::WithoutPayingManaCost` variant fits, or whether this belongs on the
+     permission effect as a cost it waives.
+  2. **"as though they had flash" / "as though it had flash"** — Vedalken Orrery, Shimmer Myr,
+     Hypersonic Dragon, Raff Capashen, Yeva, High Fae Trickster, ~25 cards. "as though" lexes
+     (`AsThough`); it introduces a counterfactual the rules pretend is true, and the corpus writes
+     only a handful of them ("as though it had haste", "as though it weren't a creature").
+  3. **"from exile" / "from your graveyard"** on a *card*, which is the Misthollow Griffin /
+     Squee reading and needs `Cast` over a `CardPassive` first — the smallest of the three and the
+     one that wants a tree change (either a second spell-or-card field on `Cast`, or a rule that
+     lifts a card to a spell where a spell is wanted).
+  - A good second, if you want one: **"you may play <number> additional land(s)"**, 45 cards
+    (Explore, Summer Bloom, Exploration, Azusa, Urban Evolution, Burgeoning, Oracle of Mul Daya,
+    Dryad of the Ilysian Grove, Rites of Flourishing...). The tokens are
+    `An | <number>` + `AdverbialAdditive::Additional` + `CardType(Land)`, the trailing "this turn"
+    already closes itself, and "on each of your turns" is the other half of the family. Do **not**
+    reach for a `CardSpecifier::Additional` — "additional" modifies the land *play*, not the land,
+    and CR 305.2 makes this an effect that raises the land-play limit. A
+    `ModifyRuleEffect::AdditionalLandPlays { player, count }` beside `DeedMayHappen` is the honest
+    node, and `Number` already reads "two" and "up to three".
+  - Do not take: `Where` 675 (**P-006, waiting on the user**); `Would` 217 (**iterations 112-117 all
+    established it is not a rule**); `Exile`'s player wordings (**P-007**); "cast this spell only
+    <restriction>" (the restrictions are the gap — see "Tried, didn't work" above); `MayAbility`'s
+    sibling conditions (**P-009**, still open).
+  - Read **P-008** before trusting any single `debug_many` verdict: repeat each wording three to
+    five times in one invocation. It bit me twice this session on two-ability probes.
