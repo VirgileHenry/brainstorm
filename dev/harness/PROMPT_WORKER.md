@@ -29,7 +29,9 @@ fix everything.
    `cargo run --release --bin debug_many -- "<name>" "<text>" ...` to confirm the
    fix does what you think. Use `cargo run --bin debug` on one card when you need
    the tokens and the tree.
-5. Take the next group only if you still have clear room (see "Budget").
+5. Take the next group only if you still have clear room (see "Budget"). If you
+   have some room but not a group's worth, clear a few of the build's warnings
+   instead (see "The build's warnings").
 6. Commit once per root cause: `fix(<area>): <the rule you implemented>`.
 7. Run `dev/harness/check.sh` before you stop. It is one command and a minute,
    and it is the only thing that tells you whether the rule is reached and
@@ -87,6 +89,39 @@ existing node's children, touching the `Node` trait. Add those to
 the current design blocks the fix — then make the best clean local fix, or skip
 the group. The user reviews proposals; they survive a rejected iteration, so
 check whether yours is already filed before writing it again.
+
+## The build's warnings
+The workspace builds clean of errors and noisy with warnings: **93 of them as of
+iteration 118** -- 75 unused variables and 18 unused imports, every one in
+`boseiju_parser`. They have accumulated across the run, and the cost is not the
+warnings themselves but that they hide the next one: a warning your change
+introduces arrives in a list nobody can scan. Treat that number as a dated
+measurement, not a fact about the tree you have -- run the build and count.
+
+Please clear some as you go, and leave none behind that you introduced yourself.
+
+This is a request, not a requirement. The gate does not count warnings and will
+not reject you for any number of them, so do not trade your fix for them: if the
+rule and the cleanup both want the same turns, the rule wins. But if you have
+room at the end, spend it here rather than on a second error group. **Clearing
+warnings and nothing else is a perfectly good iteration** -- if the handover
+points you here, or you open the build and judge the list is the most useful
+thing you can fix, take it. Say so in your notes, and expect all three counters
+to read zero; that is the expected result, not a stall.
+
+Two practical notes:
+
+- `check.sh` will not show them to you. It builds with `--quiet` and captures
+  stderr, printing it only when the build *fails*. Run `cargo build --release`
+  directly to see the list. Everything warning-bearing is in one crate, so any
+  edit under `boseiju_parser/` makes the next build re-emit all of them.
+- Fix the binding, not the diagnostic. Most of these are unused pattern bindings
+  in a `rule!` left-hand side, like `span: mana_value_span` where the body merges
+  a different span. The field still has to be matched, so rename the binding to
+  `_mana_value_span` or match it as `span: _`. Do **not** reach for `#[allow]`,
+  and do **not** delete the `#[cfg(feature = "spanned_tree")]` block to make the
+  warning go away -- that drops the field from the spanned build and the reviewer
+  rejects it. An unused *import* is the one case where deleting is right.
 
 ## Rules
 - Leaving errors unfixed is fine. Leaving code broken or half-changed is not.

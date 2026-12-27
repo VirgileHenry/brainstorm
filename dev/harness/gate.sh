@@ -135,7 +135,11 @@ if [[ $(git rev-parse HEAD) != "$base" ]]; then
 
     # The retry is the same job with the budget spelled out and the cheapest
     # path to an answer named. The first attempt is left unhinted on purpose:
-    # reading the tree is how the reviewer catches an unregistered rule module.
+    # reading the tree is how the reviewer catches what the diff alone does not
+    # show -- a rule that only fits the example cards, or a node used in a way
+    # its definition does not support. (It used to be how an unregistered rule
+    # module was caught; rule_registration.sh does that now and the gate rejects
+    # on it, so that bullet is no longer the reviewer's to check.)
     retry_note=
     if (( attempt > 1 )); then
       retry_note="Your previous attempt at this review ran out of turns before it answered, and an unanswered review costs the iteration. You have $REVIEWER_TURNS turns. Work from the diff: 'git diff --stat $base..HEAD' then 'git diff $base..HEAD', which is usually the whole case. Open a file only to settle one specific check you cannot settle from the diff, and if you are running short, answer on what you have rather than not answering."

@@ -73,5 +73,13 @@ export WORKER_TURNS=${WORKER_TURNS:-140}
 # rejection either, but the budget was genuinely short.
 REVIEWER_TURNS=${REVIEWER_TURNS:-60}
 
-SESSION_TIMEOUT=${SESSION_TIMEOUT:-60m}
+# Wall-clock ceiling per worker session. 60m was too close: sessions used to run
+# 7-13 minutes, but once WORKER_TURNS went to 140 they settled at 43-58 (iteration
+# 101 took 58 minutes, 105 took 57). A session killed by `timeout` gets no final
+# turn, so it never reaches the Stop hook and writes no handover -- the same loss
+# the turn ceiling used to cause, for the same reason. 90m restores the headroom.
+#
+# Note that this timer does not advance while the host is suspended: iteration 102
+# spanned 4h34 of wall clock across an s2idle suspend and was not killed.
+SESSION_TIMEOUT=${SESSION_TIMEOUT:-90m}
 REVIEW_TIMEOUT=${REVIEW_TIMEOUT:-20m}
