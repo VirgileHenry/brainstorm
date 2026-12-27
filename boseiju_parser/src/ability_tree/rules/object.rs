@@ -1,3 +1,4 @@
+mod affected_by_deed;
 mod all_of;
 mod artifact;
 mod card;
@@ -10,6 +11,7 @@ mod spell;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
+        affected_by_deed::rules().collect::<Vec<_>>(),
         all_of::rules().collect::<Vec<_>>(),
         artifact::rules().collect::<Vec<_>>(),
         card::rules().collect::<Vec<_>>(),

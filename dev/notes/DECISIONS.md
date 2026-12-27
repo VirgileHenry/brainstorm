@@ -6011,3 +6011,55 @@ still has to be named.
 - Evidence: Glacial Crasher, Shauku and the threshold cards parse end to end and none did before.
   Corpus: 11998 -> 12076 cards, 31782 -> 31870 abilities.
 - Iteration: 112
+
+## D-144 · "the sacrificed creature" is `object::AffectedByDeed`, the anaphor that names an object by what was just done to it
+
+- The wording. "{3}, {t}, sacrifice a creature: you gain life equal to the sacrificed creature's
+  toughness." (Worthy Cause and Fallen Angel's many cousins), "~ deals damage equal to the
+  sacrificed creature's power to any target." (Fling, Thud, Barrage Tyrant, Brion Stoutarm),
+  "{3}{r}, sacrifice an artifact: ~ deals damage equal to the sacrificed artifact's mana value to
+  any target.", "you may play the exiled card", "put the milled cards into your hand". The corpus
+  writes the family about 550 times: "the exiled card" 160 and "the exiled cards" 104, "the
+  sacrificed creature" 106, "the revealed cards" 41 and "the revealed card" 18, "the discarded
+  card" 27, "the milled cards" 17 and "the milled card" 10, "the sacrificed artifact" 15, "the
+  sacrificed permanent" 12, "the exiled creature" 8.
+- Why a new node and not `PreviouslyMentionned`. The identical sentence with "that" instead --
+  "you gain life equal to that creature's toughness." -- already parses to
+  `object's characteristic -> permanent -> previously mentionned`, so the *referent* has a node.
+  What the participle adds is **which clause the anaphor points back through**, and that is not
+  decoration: on "{1}{r}, sacrifice a goblin creature: this creature deals damage equal to the
+  sacrificed creature's power to any target." the two readings pick different creatures -- "that
+  creature" would be read as the one the ability is on, "the sacrificed creature" is the one the
+  cost ate. Reducing the participle to `PreviouslyMentionned` would record the two as the same
+  reference and lose the only fact that tells them apart.
+- Why it carries a `mtg_data::KeywordAction` rather than one variant per deed. The node is a
+  struct with a single `deed` field, so one rule generated over a list of participle tokens reads
+  every deed the corpus writes this way, and a sixth deed is one entry in that list rather than a
+  new variant plus five match arms. It is the `CounterKind`-style enum of span-only variants
+  turned inside out, and the reason to turn it inside out is that the deed vocabulary is
+  `mtg_data`'s, not ours (D-045).
+- Why per-family variants rather than a child naming the noun. `PreviouslyMentionned` records the
+  noun the same way -- "that creature" and "that permanent" are both bare `PreviouslyMentionned`,
+  distinguished only by the object family they sit in -- so `AffectedByDeed` is appended last on
+  `Creature`, `Artifact`, `Permanent` and `Card`, which are the four the corpus writes the anaphor
+  on, plus a `to_permanent`/`to_card` arm each so the existing upscale rules carry it. "the
+  sacrificed land" (2) and "the sacrificed enchantment" (3) are the two families left out: they
+  are five abilities between them and two more rules each whenever they are wanted.
+- Two token families spell one thing, which is why the generated list is a list of whole `Token`s.
+  "sacrificed", "discarded" and "milled" lex as the keyword action in `Tense::SimplePast`;
+  "exiled" and "revealed", which the rules also use as adjectives of a card, lex as
+  `intermediate::CardState` and carry no tense at all. `named_deed` maps the second family onto
+  `KeywordAction::Exile` and `::Reveal`; its fallback is as unreachable as the `_ => Err(...)`
+  arm every reduction ends on, because `expanded` is keyed on one of the listed tokens.
+- Both voices, as every other anaphor module writes them: the active one for
+  "<object>'s <characteristic>" and "exile the sacrificed creature", the passive one for "if the
+  sacrificed creature was red".
+- What it does not reach, and why that is a different fix: "destroy the exiled card." still dies
+  on the closing `Dot` because `destroy` wants a permanent; "if a saproling was sacrificed this
+  way" is a condition over a *kind*, not an anaphor; "the encoded card" (15) is cipher's own
+  vocabulary and "the amassed Army" (4) names a token, neither of which is a past participle the
+  lexer tenses.
+- Evidence: Worthy Cause, Fling, Thud, Barrage Tyrant and Brion Stoutarm parse end to end and none
+  did before. Corpus: 12126 -> 12152 cards, 31947 -> 31980 abilities, frontier
+  1964234 -> 1966475.
+- Iteration: 113

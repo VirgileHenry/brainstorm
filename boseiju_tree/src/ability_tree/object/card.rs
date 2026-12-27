@@ -4,6 +4,7 @@ pub use top_cards_of_libary::TopCardsOfLibrary;
 
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
+use crate::ability_tree::object::AffectedByDeed;
 use crate::ability_tree::object::AllOf;
 use crate::ability_tree::object::AttachedObject;
 use crate::ability_tree::object::OneAmong;
@@ -29,6 +30,8 @@ where
     SelfReferencing(SelfReferencing),
     Reference(CardReference<Q>),
     TopCardsOfLibrary(TopCardsOfLibrary),
+    /// "the exiled card", appended last so that no existing variant moves.
+    AffectedByDeed(AffectedByDeed),
 }
 
 impl<Q> crate::Node for Card<Q>
@@ -42,6 +45,7 @@ where
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
         let mut children = arrayvec::ArrayVec::new_const();
         match self {
+            Self::AffectedByDeed(child) => children.push(child as &dyn Node),
             Self::AllOf(child) => children.push(child as &dyn Node),
             Self::Attached(child) => children.push(child as &dyn Node),
             Self::OneAmong(child) => children.push(child as &dyn Node),
@@ -58,6 +62,7 @@ where
         write!(out, "card:")?;
         out.push_final_branch()?;
         match self {
+            Self::AffectedByDeed(child) => child.display(out)?,
             Self::AllOf(child) => child.display(out)?,
             Self::Attached(child) => child.display(out)?,
             Self::OneAmong(child) => child.display(out)?,
@@ -82,6 +87,7 @@ where
 {
     fn span(&self) -> boseiju_span::Span {
         match self {
+            Self::AffectedByDeed(child) => child.span(),
             Self::AllOf(child) => child.span(),
             Self::Attached(child) => child.span(),
             Self::OneAmong(child) => child.span(),

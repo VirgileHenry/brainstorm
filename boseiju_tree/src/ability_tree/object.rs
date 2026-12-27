@@ -1,3 +1,4 @@
+mod affected_by_deed;
 mod all_of;
 mod artifact;
 mod attached_object;
@@ -16,6 +17,7 @@ pub mod kind;
 pub mod reference;
 pub mod specified_object;
 
+pub use affected_by_deed::AffectedByDeed;
 pub use all_of::AllOf;
 pub use artifact::Artifact;
 pub use attached_object::AttachedObject;

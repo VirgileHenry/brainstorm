@@ -1,5 +1,6 @@
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
+use crate::ability_tree::object::AffectedByDeed;
 use crate::ability_tree::object::AttachedObject;
 use crate::ability_tree::object::OneAmong;
 use crate::ability_tree::object::PreviouslyMentionned;
@@ -22,6 +23,8 @@ where
     PreviouslyMentionned(PreviouslyMentionned),
     SelfReferencing(SelfReferencing),
     Reference(ArtifactReference<Q>),
+    /// "the sacrificed artifact", appended last so that no existing variant moves.
+    AffectedByDeed(AffectedByDeed),
 }
 
 impl<Q> Artifact<Q>
@@ -38,6 +41,7 @@ where
 
         match self {
             Self::Attached(attached) => Permanent::Attached(attached.clone()),
+            Self::AffectedByDeed(affected) => Permanent::AffectedByDeed(*affected),
             Self::PreviouslyMentionned(attached) => Permanent::PreviouslyMentionned(attached.clone()),
             Self::SelfReferencing(attached) => Permanent::SelfReferencing(attached.clone()),
             Self::OneAmong(one_among) => Permanent::OneAmong(OneAmong {
@@ -75,6 +79,7 @@ where
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
         let mut children = arrayvec::ArrayVec::new_const();
         match self {
+            Self::AffectedByDeed(child) => children.push(child as &dyn Node),
             Self::Attached(child) => children.push(child as &dyn Node),
             Self::OneAmong(child) => children.push(child as &dyn Node),
             Self::PreviouslyMentionned(child) => children.push(child as &dyn Node),
@@ -89,6 +94,7 @@ where
         write!(out, "artifact:")?;
         out.push_final_branch()?;
         match self {
+            Self::AffectedByDeed(child) => child.display(out)?,
             Self::Attached(child) => child.display(out)?,
             Self::OneAmong(child) => child.display(out)?,
             Self::PreviouslyMentionned(child) => child.display(out)?,
@@ -111,6 +117,7 @@ where
 {
     fn span(&self) -> boseiju_span::Span {
         match self {
+            Self::AffectedByDeed(child) => child.span(),
             Self::Attached(child) => child.span(),
             Self::OneAmong(child) => child.span(),
             Self::PreviouslyMentionned(child) => child.span(),

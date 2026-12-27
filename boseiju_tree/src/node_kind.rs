@@ -382,6 +382,9 @@ pub enum NodeKind {
     ChoiceSpecifier,
     /* The existential "there is a mountain on the battlefield". */
     ConditionCardExists,
+    /* The anaphor that names an object by the deed just done to it: "the sacrificed creature",
+     * "the exiled card". */
+    AffectedByDeed,
 }
 
 #[derive(idris_derive::Idris)]
