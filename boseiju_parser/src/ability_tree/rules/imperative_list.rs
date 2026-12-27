@@ -1,6 +1,7 @@
 use super::ParserRule;
 use super::ParserRuleDeclarationLocation;
 use crate::ParserNode;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use idris::Idris;
@@ -186,5 +187,58 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ];
 
-    [imperative_lists].into_iter().flatten()
+    /* The closing clause of an enumeration of three or more: Oracle text writes the serial comma,
+     * so the last clause of "you draw two cards, lose 2 life, and get {e}{e}." is joined with
+     * ", and" where the ones before it took a bare comma. Written as left recursion over the list
+     * for the same reason the bare comma joiner is: the enumeration can be any length.
+     *
+     * No ambiguity against the bare comma joiner above, which needs an imperative immediately
+     * after the comma and so cannot swallow the "and". */
+    let serial_comma = [
+        /* "<imperative list>, and <imperative>" closes an enumeration */
+        rule! {
+            [
+                ParserNode::ImperativeList { imperatives: list },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: comma_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                    #[cfg(feature = "spanned_tree")]
+                    span: and_span,
+                })),
+                ParserNode::Imperative { imperative },
+            ] => ParserNode::ImperativeList { imperatives } => {
+                Ok(ParserNode::ImperativeList {
+                    imperatives: append_imperative(list, imperative)?,
+                })
+            }
+        },
+        /* "<imperative list>, and then <imperative>" closes an enumeration whose last clause
+         * happens after the ones before it */
+        rule! {
+            [
+                ParserNode::ImperativeList { imperatives: list },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: comma_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                    #[cfg(feature = "spanned_tree")]
+                    span: and_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Then {
+                    #[cfg(feature = "spanned_tree")]
+                    span: then_span,
+                })),
+                ParserNode::Imperative { imperative },
+            ] => ParserNode::ImperativeList { imperatives } => {
+                Ok(ParserNode::ImperativeList {
+                    imperatives: append_imperative(list, imperative)?,
+                })
+            }
+        },
+    ];
+
+    [imperative_lists].into_iter().flatten().chain(serial_comma)
 }
