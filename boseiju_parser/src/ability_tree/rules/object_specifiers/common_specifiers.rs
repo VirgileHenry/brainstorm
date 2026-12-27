@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_lexer::terminal;
@@ -304,5 +305,72 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     })
     .collect::<Vec<_>>();
 
-    [color_to_specifier, control_specifier, zone_specifier].into_iter().flatten()
+    /* "of their choice" and "of your choice" name the player the passive quantifier in front of
+     * the noun leaves the pick to: "each player sacrifices a creature of their choice", "put a
+     * +1/+1 counter on a creature of your choice". The two possessives are the same two anaphors
+     * the zone rules read, so they build the same player references and differ only in which. */
+    let choice_specifier = vec![
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                    #[cfg(feature = "spanned_tree")]
+                    span: of_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishPossessive(intermediate::EnglishPossessive::Their {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _chooser_span,
+                })),
+                ParserNode::LexerToken(Token::Mode(intermediate::Mode::Choice {
+                    #[cfg(feature = "spanned_tree")]
+                    span: choice_span,
+                })),
+            ] => ParserNode::ChoiceSpecifier { specifier } => {
+                Ok(ParserNode::ChoiceSpecifier {
+                    specifier: boseiju_tree::ability_tree::object::specified_object::ChoiceSpecifier {
+                        chooser: boseiju_tree::ability_tree::player::PlayerReference::Them(
+                            boseiju_tree::ability_tree::player::Them {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *_chooser_span,
+                            },
+                        ),
+                        #[cfg(feature = "spanned_tree")]
+                        span: of_span.merge(choice_span),
+                    },
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                    #[cfg(feature = "spanned_tree")]
+                    span: of_span,
+                })),
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Your {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _chooser_span,
+                })),
+                ParserNode::LexerToken(Token::Mode(intermediate::Mode::Choice {
+                    #[cfg(feature = "spanned_tree")]
+                    span: choice_span,
+                })),
+            ] => ParserNode::ChoiceSpecifier { specifier } => {
+                Ok(ParserNode::ChoiceSpecifier {
+                    specifier: boseiju_tree::ability_tree::object::specified_object::ChoiceSpecifier {
+                        chooser: boseiju_tree::ability_tree::player::PlayerReference::You(
+                            boseiju_tree::ability_tree::player::You {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *_chooser_span,
+                            },
+                        ),
+                        #[cfg(feature = "spanned_tree")]
+                        span: of_span.merge(choice_span),
+                    },
+                })
+            }
+        },
+    ];
+
+    [color_to_specifier, control_specifier, zone_specifier, choice_specifier]
+        .into_iter()
+        .flatten()
 }

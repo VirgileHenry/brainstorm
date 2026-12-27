@@ -239,6 +239,17 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         },
     ];
 
+    /* "<choice specifier>" is a creature specifier: "a creature of their choice" */
+    let choice_specifiers = vec![rule! {
+        [
+            ParserNode::ChoiceSpecifier { specifier },
+        ] => ParserNode::CreatureSpecifier { specifier } => {
+            Ok(ParserNode::CreatureSpecifier {
+                specifier: object::specified_object::CreatureSpecifier::Choice(specifier.clone()),
+            })
+        }
+    }];
+
     let merging_specifiers = vec![
         /* "<creature specifier>" on its own can make a creature specifiers node */
         ParserRule {
@@ -376,6 +387,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         subtypes_to_specifiers,
         characteristic_specifiers,
         common_specifiers,
+        choice_specifiers,
         merging_specifiers,
         relative_clause_specifiers,
     ]

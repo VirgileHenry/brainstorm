@@ -138,6 +138,17 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         },
     ];
 
+    /* "<choice specifier>" is a card specifier: "a card of your choice" */
+    let choice_specifiers = vec![rule! {
+        [
+            ParserNode::ChoiceSpecifier { specifier },
+        ] => ParserNode::CardSpecifier { specifier } => {
+            Ok(ParserNode::CardSpecifier {
+                specifier: object::specified_object::CardSpecifier::Choice(specifier.clone()),
+            })
+        }
+    }];
+
     let merging_specifiers = vec![
         /* "<card specifier>" on its own can make a card specifiers node */
         ParserRule {
@@ -276,6 +287,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
     [
         common_specifiers,
         characteristic_specifiers,
+        choice_specifiers,
         merging_specifiers,
         relative_clause_specifiers,
     ]

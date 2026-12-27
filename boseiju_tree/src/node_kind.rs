@@ -378,6 +378,8 @@ pub enum NodeKind {
      * an opponent has 10 or less life". */
     ConditionPlayerHasCards,
     ConditionPlayerHasLife,
+    /* Who picks the object out: "each player sacrifices a creature of their choice". */
+    ChoiceSpecifier,
 }
 
 #[derive(idris_derive::Idris)]

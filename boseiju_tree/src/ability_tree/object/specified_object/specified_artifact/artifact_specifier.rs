@@ -39,6 +39,10 @@ pub enum ArtifactSpecifier {
     /* "on the battlefield" is the only zone an artifact can be spelled as being in [CR 110.1], so
      * only the rule built from those words reaches this variant. */
     Zone(ZoneSpecifier),
+    /* appended last so that no existing variant id moves */
+    /* "an artifact of their choice", as in "each opponent sacrifices an artifact of their
+     * choice". */
+    Choice(crate::ability_tree::object::specified_object::ChoiceSpecifier),
 }
 
 impl Specifier for ArtifactSpecifier {}

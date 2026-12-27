@@ -117,6 +117,9 @@ pub enum ParserNode {
     ChosenCharacteristicSpecifier {
         specifier: ChosenCharacteristicSpecifier,
     },
+    ChoiceSpecifier {
+        specifier: ChoiceSpecifier,
+    },
     Colors {
         colors: Colors,
     },

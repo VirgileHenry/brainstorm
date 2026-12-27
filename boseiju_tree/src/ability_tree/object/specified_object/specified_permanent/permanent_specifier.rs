@@ -41,6 +41,10 @@ pub enum PermanentSpecifier {
     /* "on the battlefield" is the only zone a permanent can be spelled as being in [CR 110.1], so
      * only the rule built from those words reaches this variant. */
     Zone(ZoneSpecifier),
+    /* appended last so that no existing variant id moves */
+    /* "a permanent of their choice", as in "each player sacrifices a permanent of their
+     * choice". */
+    Choice(crate::ability_tree::object::specified_object::ChoiceSpecifier),
 }
 
 impl Specifier for PermanentSpecifier {}

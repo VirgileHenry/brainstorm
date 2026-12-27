@@ -26,6 +26,9 @@ pub enum CardSpecifier {
     Owner(OwnerSpecifier),
     WithCharacteristic(CardCharacteristicSpecifier),
     Zone(ZoneSpecifier),
+    /* appended last so that no existing variant id moves */
+    /* "a card of your choice". */
+    Choice(crate::ability_tree::object::specified_object::ChoiceSpecifier),
 }
 
 impl Specifier for CardSpecifier {}

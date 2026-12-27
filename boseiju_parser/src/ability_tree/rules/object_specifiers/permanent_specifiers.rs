@@ -123,6 +123,17 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         },
     ];
 
+    /* "<choice specifier>" is a permanent specifier: "a permanent of their choice" */
+    let choice_specifiers = vec![rule! {
+        [
+            ParserNode::ChoiceSpecifier { specifier },
+        ] => ParserNode::PermanentSpecifier { specifier } => {
+            Ok(ParserNode::PermanentSpecifier {
+                specifier: object::specified_object::PermanentSpecifier::Choice(specifier.clone()),
+            })
+        }
+    }];
+
     let merging_specifiers = vec![
         /* "<permanent specifier>" on its own can make a permanent specifiers node */
         ParserRule {
@@ -262,6 +273,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
     [
         characteristic_specifiers,
         common_specifiers,
+        choice_specifiers,
         merging_specifiers,
         relative_clause_specifiers,
     ]

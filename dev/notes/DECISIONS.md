@@ -5909,3 +5909,40 @@ still has to be named.
   {g}.", "whenever another creature enters, you gain 1 life." and "draw a card if you control no
   creatures." still do. Corpus: 11818 -> 11896 cards, 31560 -> 31653 abilities.
 - Iteration: 111
+
+## D-141 · "of their choice" names the chooser, `ChoiceSpecifier` on six specifier families
+
+- The wording. "each player sacrifices a land of their choice." (Tremble), "each player
+  sacrifices a creature of their choice." (Innocent Blood), "target player sacrifices a permanent
+  of their choice." (Misguided Rage), "each opponent sacrifices a creature of their choice with
+  flying." (Clip Wings), "each opponent sacrifices an artifact or enchantment of their choice."
+  (Tribute to the Wild). The corpus writes "of their choice" 369 times, "of your choice" 241 and
+  "of an opponent's choice" 14.
+- Why a specifier, even though it restricts nothing. A creature of their choice is any creature:
+  the clause does not narrow the set, it says whose pick the passive quantifier in front of the
+  noun stands for. It is a specifier anyway because that is where the oracle text puts it -- it
+  sits in the specifier list with the rest ("a creature of their choice **with flying**"), it
+  conjoins with the noun's own or-list ("a creature or enchantment of their choice"), and the
+  alternative, a chooser child on every deed whose object is picked, would have to be added deed
+  by deed and still could not be written after the noun. The doc comment on the node says this
+  outright so the next reader does not take it for a restriction.
+- Why it carries a player reference rather than nothing. The chooser is nearly always the subject
+  of the clause, written as the anaphoric "their", and is then the player the deed already names;
+  "of an opponent's choice" is the wording that makes it worth recording, so the node holds a
+  `PassivePlayerReference` and the two rules build the same two anaphors the zone rules read,
+  `PlayerReference::Them` for "their" and `PlayerReference::You` for "your".
+- Why six families. It follows `ZoneSpecifier` exactly: built once in
+  `rules/object_specifiers/common_specifiers.rs`, then a one-element mapping rule per family into
+  `CreatureSpecifier`, `PermanentSpecifier`, `LandSpecifier`, `ArtifactSpecifier`,
+  `EnchantmentSpecifier` and `CardSpecifier`, each gaining a `Choice` variant appended last. Those
+  are the six families the corpus writes the phrase on.
+- Not covered, and left for later: "of an opponent's choice" (14) needs `<player passive> 's`
+  in front of "choice", which is a third rule in the same file. "the color of your choice", "a
+  creature type of your choice" and "a source of your choice" (about 150 together) are the same
+  phrase on things that are not objects and have no specifier list to join.
+- Evidence: error group `Their`, which `--group Their` showed to be this one construction all the
+  way down -- every one of its first 24 abilities is "<player> sacrifices <object> of their
+  choice". Tremble, Innocent Blood, Diabolic Edict, Crack the Earth, Simplify and Clip Wings all
+  parse end to end and none did before; "{t}: add {g}." still does. Corpus: 11896 -> 11985 cards,
+  31653 -> 31764 abilities.
+- Iteration: 111

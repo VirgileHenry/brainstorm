@@ -148,6 +148,17 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         },
     ];
 
+    /* "<choice specifier>" is an enchantment specifier: "an enchantment of their choice" */
+    let choice_specifiers = vec![rule! {
+        [
+            ParserNode::ChoiceSpecifier { specifier },
+        ] => ParserNode::EnchantmentSpecifier { specifier } => {
+            Ok(ParserNode::EnchantmentSpecifier {
+                specifier: object::specified_object::EnchantmentSpecifier::Choice(specifier.clone()),
+            })
+        }
+    }];
+
     let merging_specifiers = vec![
         /* "<enchantment specifier>" on its own can make a enchantment specifiers node */
         ParserRule {
@@ -287,6 +298,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         subtypes_to_specifiers,
         characteristic_specifiers,
         common_specifiers,
+        choice_specifiers,
         merging_specifiers,
         relative_clause_specifiers,
     ]
