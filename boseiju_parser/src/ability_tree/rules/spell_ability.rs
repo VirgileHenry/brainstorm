@@ -1,4 +1,5 @@
 use super::ParserNode;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use idris::Idris;
@@ -133,6 +134,38 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: super::ParserRuleDeclarationLocation::here(),
+        },
+        /* "<spell ability>, then <statement>" is the same continuation written with a comma
+         * instead of a sentence break: "mill three cards, then you may return a creature card
+         * from your graveyard to your hand.", "scry 3, then you may reveal the top card of your
+         * library."
+         *
+         * `imperative_list.rs` already joins ", then <imperative>" inside a sentence, which is
+         * why "mill three cards, then draw a card." parses -- but an imperative list cannot hold
+         * a `may`, and the corpus writes ", then you may" 142 times. The comma and the dot carry
+         * the same meaning in front of "then" (one more thing, after the ones before it), so this
+         * is the rule above with one token swapped, and it reaches every statement kind rather
+         * than only the ones an imperative list can hold.
+         *
+         * Only the "then" form: a bare "<spell ability>, <statement>" would read every trigger
+         * condition's comma as a sentence break. */
+        rule! {
+            [
+                ParserNode::SpellAbility { ability },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Then {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _then_span,
+                })),
+                ParserNode::Statement { statement },
+            ] => ParserNode::SpellAbility { ability } => {
+                Ok(ParserNode::SpellAbility {
+                    ability: append_statement(ability, statement)?,
+                })
+            }
         },
         /* "<spell ability>" makes an ability */
         super::ParserRule {

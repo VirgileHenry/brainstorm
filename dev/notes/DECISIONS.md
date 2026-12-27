@@ -6445,3 +6445,29 @@ the comma to a `Cost`.
   no whole cards, which is what a rule at the head of a fragmented tail looks like.
 - Node added with `#[derive(Node)]` on the struct shape, as D-153 did; `NodeKind`
   variant appended last.
+
+## D-155 · a comma before "then" is a sentence break, at the spell-ability level
+
+"mill three cards, then you may return a creature card from your graveyard to your hand." failed
+on `May`, and "mill three cards, then draw a card." did not. The difference is which node joins
+the clauses: `imperative_list.rs` has ", then <imperative>", and an `ImperativeList` holds
+`Imperative`s, which a `may` statement is not. So the second clause of a ", then" could be any
+deed but never a statement — and the corpus writes ", then you may" 142 times.
+
+- **The fix is in `spell_ability.rs`, not `imperative_list.rs`.** `SpellAbility` already joins
+  whole statements with ". then <statement>", and its doc comment gives the reason: "a sentence
+  boundary joins whole statements, not imperatives". In front of "then" a comma means exactly what
+  the dot means — one more thing, after the ones before it — so the rule is that rule with
+  `Dot` swapped for `Comma`, and it reaches every statement kind instead of only the imperative
+  ones.
+- **Only the "then" form.** A bare "<spell ability>, <statement>" would read the comma of every
+  trigger condition ("whenever this creature attacks, …") as a sentence break. "then" is the word
+  that makes the comma a sequencer, so it stays in the rule.
+- The overlap with the imperative-list rule is deliberate and harmless: "mill three cards, then
+  draw a card." now has two derivations of the same shape, which the Earley table dedupes. Only a
+  reduction that can return `Err` costs a card, and this one shares `append_statement` with the
+  three rules already there.
+- Measured: +5 cards, +8 abilities on its own. The tail is blocked elsewhere, not here — ", then
+  you may cast it from exile on a later turn" (31) and ", then you may put a sticker on a nonland
+  permanent you own" (24) are the two biggest, and ", then you may return a creature card from
+  your graveyard to your hand" now dies on `Creature`, which is P-007's passive card move.
