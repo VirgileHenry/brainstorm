@@ -146,6 +146,41 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "another <quantifier active> <specified artifact>" is the "other" half of "another" in
+         * front of a quantifier the text spells out: "{1}, {t}: untap another target artifact.",
+         * "{t}: tap another target artifact."
+         *
+         * "another" is "an" plus "other". The rule below is the reading where the count is
+         * written as well -- "target" carries it -- so only the "other" half is left for the
+         * determiner and the quantifier the text wrote is kept as it stands; the sibling rule
+         * underneath is the reading where the determiner carries both. The specifier is the same
+         * `Another` specifier the bare word "other" already builds in front of a noun; what needs
+         * a rule of its own is only that the corpus writes the determiner *before* the
+         * quantifier, where a specifier list cannot reach. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Another {
+                    #[cfg(feature = "spanned_tree")]
+                    span: another_span,
+                })),
+                ParserNode::QuantifierActive { count },
+                ParserNode::SpecifiedArtifact { artifact },
+            ] => ParserNode::ArtifactActive { artifact } => {
+                Ok(ParserNode::ArtifactActive {
+                    artifact: object::Artifact::Reference(object::reference::ArtifactReference {
+                        quantifier: count.clone(),
+                        artifact: artifact.add_factor_specifier(object::specified_object::ArtifactSpecifier::Another(
+                            object::specified_object::AnotherObjectSpecifier {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *another_span,
+                            },
+                        )),
+                        #[cfg(feature = "spanned_tree")]
+                        span: artifact.span().merge(another_span),
+                    }),
+                })
+            }
+        },
         /* "another <specified artifact>" is a + other artifact */
         ParserRule {
             expanded: RuleLhs::new(&[

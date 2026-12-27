@@ -312,6 +312,41 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "another <quantifier active> <specified permanent>" is the "other" half of "another" in
+         * front of a quantifier the text spells out: "{t}: untap another target permanent.",
+         * "{t}: untap another target snow permanent."
+         *
+         * "another" is "an" plus "other". The rule below is the reading where the count is
+         * written as well -- "target" carries it -- so only the "other" half is left for the
+         * determiner and the quantifier the text wrote is kept as it stands; the sibling rule
+         * underneath is the reading where the determiner carries both. The specifier is the same
+         * `Another` specifier the bare word "other" already builds in front of a noun; what needs
+         * a rule of its own is only that the corpus writes the determiner *before* the
+         * quantifier, where a specifier list cannot reach. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Another {
+                    #[cfg(feature = "spanned_tree")]
+                    span: another_span,
+                })),
+                ParserNode::QuantifierActive { count },
+                ParserNode::SpecifiedPermanent { permanent },
+            ] => ParserNode::PermanentActive { permanent } => {
+                Ok(ParserNode::PermanentActive {
+                    permanent: object::Permanent::Reference(object::reference::PermanentReference {
+                        quantifier: count.clone(),
+                        permanent: permanent.add_factor_specifier(object::specified_object::PermanentSpecifier::Another(
+                            object::specified_object::AnotherObjectSpecifier {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *another_span,
+                            },
+                        )),
+                        #[cfg(feature = "spanned_tree")]
+                        span: permanent.span().merge(another_span),
+                    }),
+                })
+            }
+        },
         /* "another <specified permanent>" is a + other permanent */
         ParserRule {
             expanded: RuleLhs::new(&[
