@@ -1,7 +1,12 @@
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
 
-const MAX_CHOICES: usize = MAX_CHILDREN_PER_NODE - 1;
+/// How many modes a modal action can hold: every mode is a child, and the mode count
+/// takes the remaining slot.
+///
+/// Public because the parser builds the list one mode at a time and has to carry the
+/// same capacity while it does.
+pub const MAX_CHOICES: usize = MAX_CHILDREN_PER_NODE - 1;
 
 /// An imperative that requires a player to choose between different clauses.
 ///

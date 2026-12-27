@@ -248,6 +248,7 @@ pub enum ParserNode {
     PlaneswalkerSpecifiers { specifiers: Specifiers<PlaneswalkerSpecifier> },
     PlayerAction { action: PlayerAction },
     PlayerActionInModal { mode: SpellAbility },
+    PlayerActionsInModal { modes: PlayerActionsInModal },
     PlayerActive { player: ActivePlayerReference },
     PlayerGainsAbilitiesEffect { effect: PlayerGainsAbilitiesEffect },
     /// A player named by its specifiers alone, with no count of its own: the bare
@@ -325,6 +326,32 @@ impl Default for MultipleKeywordAbilities {
     fn default() -> Self {
         Self {
             abilities: Default::default(),
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
+    }
+}
+
+/// The modes of a modal action, accumulated as the parser reads one bulleted mode
+/// after another.
+///
+/// A modal action holds any number of modes up to what a node can carry, so the mode
+/// list is built left recursively the way a spell ability chains its sentences, and
+/// this node is the partial list. It carries the same capacity as the
+/// [`boseiju_tree::ability_tree::player_action::modal::ModalAction`] it ends up in, so
+/// appending can report an over long list as a rule that does not apply rather than
+/// panicking.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PlayerActionsInModal {
+    pub modes: boseiju_tree::HeapArrayVec<SpellAbility, { boseiju_tree::ability_tree::player_action::modal::MAX_CHOICES }>,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+impl Default for PlayerActionsInModal {
+    fn default() -> Self {
+        Self {
+            modes: Default::default(),
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }
