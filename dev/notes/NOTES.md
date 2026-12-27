@@ -6972,3 +6972,98 @@ What the reviewer said:
   - `ThatMany` 203 ("whenever you gain life, draw that many cards.") is flat in wording and reads
     like one node -- a number that refers back to the event's amount -- plus one rule per verb it
     feeds, which the existing deed rules already have.
+
+## Iteration 109
+- **Chose a different target than the handover gave me, and filed P-007 saying why.** The
+  handover sent me at "<active player> exiles <passive card>" with the advice that one additive
+  child, `player` on `MoveCard<Q>`, is the whole fix. It is not: `MoveCard`'s quantifier
+  parameter describes the **card**, not the actor, so `MoveCardActive.card` is
+  `Card<ActiveQuantifier>` and every wording in that group names a card the mover *chooses* --
+  "a card from their hand", "two permanents they control", "the top card of their library" --
+  which is passively quantified. There is no `MoveCardActive` to build and `PlayerAction` takes
+  nothing else. Adding `player` would fix only the handful whose card is actively quantified
+  ("target player exiles all land cards from their graveyard.") and leave four fifths of the
+  group failing at the same character. The same wall stands with no mover at all: "exile a card."
+  and "exile two cards from your graveyard." as plain imperatives die on the closing `Dot` today,
+  while "exile that card." and "exile target creature." parse. `Discard<Q>` and `Sacrifice<Q>`
+  both use `Q` for the player and keep the object passive, which is the shape this group needs;
+  getting `MoveCard` there is subtractive, hence **P-007**. Read it before taking the `Exile`
+  group again.
+- Fixed instead, one root cause, two commits (the second generalises the first):
+  1. **"another target <object>" is the "other" specifier in front of a written quantifier.**
+     The whole `Another` group (205 abilities) is "<verb> another target <kind>", and the word
+     "another" already had a rule in all seven object families -- but only the *uncounted*
+     reading, `Another <specified X> -> XPassive` with the determiner supplying count 1. When the
+     text writes the count as well ("another **target** creature"), the determiner stands in
+     front of the quantifier, where no specifier list can reach it, and nothing matched.
+  2. **"<number> other target <object>" is the same quantifier spelled with the count in the
+     middle** ("untap two other target legendary creatures.", "destroy one other target
+     creature.", ~150 in the corpus). Rather than a second rule per family, both wordings now
+     reduce to one parser-local node, `ParserNode::QuantifierActiveOther` holding an
+     `OtherActiveQuantifier { count, another }` (**D-136**): two rules in `rules/quantifier.rs`
+     read the pair off whichever wording the text used, and one rule per family puts the count on
+     the reference and the `Another` specifier on the noun. 2 + 7 rules for 2 wordings x 7
+     families. The first commit had 7 three-element rules; the second replaced them with 7
+     two-element ones, so the net code is smaller than after commit 1.
+- Tried, didn't work: nothing was backed out.
+- Learned about the codebase:
+  - **"targets" and "target" are the same token.** The lexer gives both as
+    `CountSpecifier(Target { span })`, with no tense and no plural marker -- so
+    "counter target spell that targets a creature." is `Target … That Target …`, and a rule for
+    the relative clause keys on the `That` before it, not on the verb form. That also means
+    "spells that target this creature" and "a spell that targets this creature" are token for
+    token the same clause.
+  - `CreaturePassive -> PermanentPassive` and `ArtifactPassive -> PermanentPassive` rules exist
+    (`rules/object/permanent.rs`, near the end), so `PermanentPassive` already subsumes the
+    creature and artifact families. A rule that wants "any passive permanent, however the text
+    named it" can take one node and get all three.
+  - A `rule!` whose first element is a *parser* node rather than a token is the cheapest way to
+    factor a decision out of N families: the families then differ only in which `Specified<X>`
+    they match and which `<X>Specifier` they wrap, which is two lines each.
+  - `cargo run --release --bin debug_many -- --group <name>` re-reads the corpus, so it reflects
+    the rules you just built, not the list in the prompt. Running it on `Target` *after* the
+    `Another` fix is what showed the group had collapsed to one construction (below). Worth doing
+    on your own group before writing the handover.
+- Corpus, against the baseline this session started from: **11433 -> 11589 cards (+156),
+  31048 -> 31257 abilities (+209), frontier 1899113 -> 1915247 (+16134)**. Both feature
+  configurations build; rule registration ok (still 30 unregistered modules).
+- Next iteration should: **take "<spell> that targets <object>" -- it is now almost all of the
+  `Target` group (241 abilities), and `--group Target` after this session's fix shows twelve of
+  the first fourteen cards are that one construction**: "counter target spell that targets a
+  creature." (Intervene, Confound), "counter target spell that targets a permanent you control."
+  (Turn Aside, Rebuff the Wicked, Keep Safe), "{u}: counter target spell that targets this
+  creature." (Mistfolk), "whenever you cast a spell that targets this creature, draw a card."
+  (Gnarlback Rhino, Triton Fortune Hunter), "spells that target this creature cost {2} less to
+  cast." (Spellwild Ouphe). The corpus writes "that targets"/"that target" about 110 times and
+  the object it names is nearly always a permanent: "this creature" 53, "a creature" 18,
+  "a creature you control" 8, "a permanent you control" 7, "one or more permanents" 3, with
+  "you"/"a player" the only non-object at 5.
+  What it needs, which I scoped but did not start (the budget notice arrived first):
+  - A new `SpellSpecifier::Target(SpellTargetSpecifier)` variant plus the node it holds.
+    **Additive, so it is yours to make** -- a new variant on an existing node enum and a new node
+    type, D-entry and go. `SpellSpecifier` lives in
+    `boseiju_tree/src/ability_tree/object/specified_object/specified_spell/spell_specifier.rs`
+    and has seven variants; `CasterSpecifier`, in the same file, is the model for a specifier
+    that holds one reference. The new node wants to be an enum over the two things the clause
+    names -- `Permanent(PassivePermanent)` and `Player(PassivePlayerReference)` -- which
+    `#[derive(Node)]` takes as is (one unnamed child per variant), so no hand-written `children`
+    or `display`. It also needs one `NodeKind` variant; `CasterSpecifier` is at
+    `boseiju_tree/src/node_kind.rs:56`.
+  - Two rules in `rules/object_specifiers/spell_specifiers.rs`:
+    `EnglishDemonstrative::That , CountSpecifier::Target , PermanentPassive -> SpellSpecifier`
+    and the same with `PlayerPassive`. Three elements each, and because "target" and "targets"
+    are one token (above) the single pair of rules covers both the singular relative clause and
+    the plural one. `PermanentPassive` already subsumes creatures and artifacts, so one rule
+    reaches "this creature", "a creature you control" and "a permanent you control" alike.
+  - Watch for ambiguity with `That` as a demonstrative in front of a noun -- "that creature" is
+    `That , CardType`, not `That , Target`, so the two do not overlap, but run a few known-good
+    cards ("exile that card.", "destroy target creature.") through `debug_many` before trusting
+    it.
+  After that, in measured order, what this session's lists showed and what I did not take:
+  - `Where` 587 (**P-006, waiting on the user -- do not take it and do not file it again**).
+  - `Exile`'s player wordings: **P-007, read it first**; it is not the half-hour job the last
+    handover thought.
+  - `Have` 468, `Dot` 456 (still heterogeneous), `Pay` 410.
+  - `ThatMany` 203 ("whenever you gain life, draw that many cards.") is still flat in wording and
+    still reads like one node -- a number that refers back to the event's amount -- plus the deed
+    rules that already exist. No iteration has taken it yet.
