@@ -7726,3 +7726,91 @@ What the reviewer said:
     player wordings (**P-007**).
   - Group sizes after this session's three commits are in the list the harness hands you; the ones
     I saw unchanged are `Dot`, `Pay` 422, `Cast` 371, `Be` 369, `They` 171.
+
+## Iteration 117
+- **Took the handover's target, the `ObjectMod` clause refactor, and then the complement family it
+  exposed.** Two commits, two root causes:
+  1. **An object modification clause is a node of its own, so conjuncts have somewhere to attach**
+     (`rules/object_mods/object_mod_clauses.rs`, **D-149**). Iteration 115 designed this and 116
+     left it; the design held up, with one change. Two parser-local `ParserNode` variants:
+     `ObjectModClause { modification }` for a subject-less `<verb> <complement>`, and
+     `ObjectModClauses { modifications }` for two or more of them. One clause rule per family,
+     reducing to the same `object_mod::ObjectMod` that family's direct rule builds; six joiners;
+     one rule `<PermanentActive> <clauses>` -> `ObjectModsEffect`. `boseiju_tree` needed nothing:
+     `ObjectModsEffect.modifications` was already a `HeapArrayVec`.
+     - **The change to the design: a single clause never becomes `ObjectModClauses`.** The
+       handover's shape ("one clause rule per family, one joiner, one subject rule") would have
+       given every single-clause sentence in the corpus a second derivation, competing with the
+       direct rule that already handles it. Requiring a pair means the direct rules keep every
+       wording they had and gain no competitor, and the only overlap introduced is with
+       `creature_get_p_t_and_has_ab.rs` over the one pair it already covers. Worth keeping if
+       anyone extends this.
+     - Six joiners, not two: `and`, `, and` and the bare `,` each in a two-clause and an
+       extend-a-list form. The bare comma is worth its two rules -- it is what
+       "gets +2/+2, has flying, and is black." needs, and it measured +7 cards / +1474 frontier
+       on its own. The list stays unambiguous because only the final comma may be followed by
+       "and" and every rule takes a single clause on its right.
+  2. **"is a Zombie in addition to its other types" sets a creature type**
+     (`rules/object_mods/object_set_creature_type.rs`, **D-150**). Found by reading what the
+     serial-comma wordings actually end on: `grep` says the corpus writes "in addition to its
+     other types" 281 times and "in addition to its other creature types" 9 more, and only the
+     few dozen *land* readings had a rule. The file is `object_set_land_type.rs`'s mirror image --
+     same sentence, same four verbs, same two tails, creature subtype as the complement -- plus a
+     new `ObjectMod::SetCreatureType` and `NodeKind::ObjectSetCreatureType`, both appended last.
+     Generated over `CreatureSubtype::all()` x 2 articles, which is ~600 rules and is what five
+     other files in `rules/` already do.
+- Tried, didn't work / didn't take:
+  - **`Or` 196: opened it, and it is not one construction.** Four handovers in a row have said
+    "somebody please just open `rules/cost.rs`" on the assumption that the group is alternative
+    costs. `--group Or` says otherwise: the shortest members are "you may tap or untap target
+    creature." (51 cards in the corpus), "this creature attacks or blocks each combat if able.",
+    "target land becomes a plains or an island until end of turn.", "whenever you cast a blue,
+    black, or red spell, ...", "with power or toughness 2 or less". The alternative-cost wordings
+    ("equip {2} or {b}", "ward--discard a card or pay {2}") are in there but are not the bulk.
+    **Nobody should budget this group as one fix again.** The largest single wording in it is
+    "tap or untap <object>" at 51 cards, which wants a choice-of-deed node that does not exist.
+  - **"attacks or blocks" needs nothing.** I checked before building anything: "this creature
+    can't attack or block." and "whenever this creature attacks or blocks, draw a card." already
+    parse. Only "attacks or blocks each combat if able" fails, and the corpus writes it 3 times.
+- Learned about the codebase:
+  - **`cargo fmt -p boseiju_parser` reformats
+    `rules/number/that_many_numbers.rs` every time**, whoever last touched it left it unformatted.
+    `git checkout --` that one file after formatting or it rides along in your diff.
+  - `cargo fmt` over the whole workspace fails on the read-only crates; format the three editable
+    ones by name.
+  - **`check.sh`'s corpus step is 5-8 minutes on this machine, not the ~1 minute PROMPT_WORKER
+    claims.** Run it with `run_in_background: true` and wait on it with an `until grep -q frontier
+    <outfile>; do sleep 10; done` loop -- a foreground run is killed at 120s and piping it through
+    `tail` loses the output entirely. Budget two of these per session, not five.
+  - Ambiguity and failure: the top-level `AmbiguousCandidates` error only fires when two
+    *`AbilityTree`* rules complete over the whole token span. Two different rules producing the
+    same `merged` id lower down are distinct Earley items, both survive, and the parent dedupes
+    them harmlessly -- `EarleyItem`'s `Eq`/`Hash` ignore the backpointers, which is also exactly
+    where P-008's nondeterminism comes from. So an overlapping rule is cheap; it is a *same-rule*
+    overlap over the same span that loses information.
+- Corpus, against the baseline this session started from: **12417 -> 12470 cards (+53),
+  32366 -> 32449 abilities (+83), frontier 1991277 -> 1997932 (+6655)**. Both feature
+  configurations build; rule registration ok (still 30 unregistered modules).
+- Next iteration should: **finish the type-change family, which is now three quarters built and
+  is the cheapest concrete work on the board.** D-150 added the creature-subtype complement; the
+  same layer-4 sentence has two complements left, and both are a new `ObjectMod` variant plus a
+  copy of `object_set_creature_type.rs` (itself a copy of `object_set_land_type.rs`), plus one
+  clause rule each in `object_mod_clauses.rs`:
+  - **"<permanent> becomes an artifact in addition to its other types"** -- a *card* type, not a
+    subtype. 20 occurrences of "becomes/is an artifact in addition to its other types", plus "is a
+    creature in addition to its other types" (4) and "becomes an enchantment ..." (2). Generated
+    over `mtg_data::CardType` rather than over a subtype table, so it is ~10 rules, not 600. Watch
+    for "becomes a Food artifact in addition to its other types", which is a subtype *and* a card
+    type in one complement.
+  - **"<permanent> is every creature type"** -- 78 occurrences, the changeling wording. One rule,
+    no generation, one variant. It fails at `Every` today, so the words lex.
+  Then, if you want a third: **`ObjectMod` has no variant for setting power and toughness
+  outright** ("loses all abilities and becomes a 1/1 creature", 24+13 occurrences of
+  "loses all abilities and is/becomes"). `PowerToughness` (not `PowerToughnessModifiers`) is
+  already a `ParserNode`, so that is a variant plus a clause rule, and D-149's machinery conjoins
+  it with the "loses all abilities" clause for free -- which is the whole of that wording.
+  - Do not take: `Where` 620 (**P-006, waiting on the user**); `Would` 217 (**iterations 112-116
+    all established it is not a rule**); `Exile`'s player wordings (**P-007**); `Or` 196 (see
+    above -- it is five constructions, and the biggest is "tap or untap").
+  - Read **P-008** before trusting any single `debug_many` verdict: repeat each wording three to
+    five times in one invocation. I did that for every wording quoted above.
