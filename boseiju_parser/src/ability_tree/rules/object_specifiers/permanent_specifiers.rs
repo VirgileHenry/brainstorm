@@ -12,32 +12,29 @@ use idris::Idris;
 use boseiju_span::Spanned;
 
 pub fn rules() -> impl Iterator<Item = ParserRule> {
-    let characteristic_specifiers = vec![
-        /* "with mana value <number>" makes a mana value specifier */
-        rule! {
-            [
-                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::With {
-                    #[cfg(feature = "spanned_tree")]
-                    span: start_span,
-                })),
-                ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::ManaValue {
-                    #[cfg(feature = "spanned_tree")]
-                    span: mana_value_span,
-                })),
-                ParserNode::Number { number },
-            ] => ParserNode::PermanentSpecifier { specifier } => {
-                Ok(ParserNode::PermanentSpecifier {
-                    specifier: object::specified_object::PermanentSpecifier::ManaValue(
-                        object::specified_object::CardManaValueSpecifier {
-                            mana_value: number.clone(),
-                            #[cfg(feature = "spanned_tree")]
-                            span: number.span().merge(start_span),
-                        },
-                    ),
-                })
-            }
-        },
-    ];
+    let characteristic_specifiers = vec![/* "with mana value <number>" makes a mana value specifier */ rule! {
+        [
+            ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::With {
+                #[cfg(feature = "spanned_tree")]
+                span: start_span,
+            })),
+            ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::ManaValue {
+                #[cfg(feature = "spanned_tree")]
+                span: mana_value_span,
+            })),
+            ParserNode::Number { number },
+        ] => ParserNode::PermanentSpecifier { specifier } => {
+            Ok(ParserNode::PermanentSpecifier {
+                specifier: object::specified_object::PermanentSpecifier::ManaValue(
+                    object::specified_object::CardManaValueSpecifier {
+                        mana_value: number.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: number.span().merge(start_span),
+                    },
+                ),
+            })
+        }
+    }];
 
     let common_specifiers = vec![
         /* "<control specifier>" is a permanent specifier */
@@ -268,6 +265,6 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         merging_specifiers,
         relative_clause_specifiers,
     ]
-        .into_iter()
-        .flatten()
+    .into_iter()
+    .flatten()
 }

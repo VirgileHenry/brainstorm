@@ -339,13 +339,11 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 ] => Ok(ParserNode::PowerToughnessModifiers {
                     modifiers: multiplied_modifiers(
                         modifiers,
-                        &number::GameStateNumber::NumberOfActivePermanents(
-                            number::game_state_number::NumberOfActivePermanents {
-                                permanent: permanent.clone(),
-                                #[cfg(feature = "spanned_tree")]
-                                span: permanent.span(),
-                            },
-                        ),
+                        &number::GameStateNumber::NumberOfActivePermanents(number::game_state_number::NumberOfActivePermanents {
+                            permanent: permanent.clone(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: permanent.span(),
+                        }),
                     )?,
                 }),
                 _ => Err("Provided tokens do not match rule definition"),

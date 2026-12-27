@@ -7,26 +7,23 @@ use boseiju_lexer::intermediate;
 use boseiju_span::Spanned;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
-    let default_rules = vec![
-        /* The battlefield is a zone reference */
-        rule! {
-            [
-                ParserNode::LexerToken(Token::GlobalZone(intermediate::GlobalZone::TheBattlefield {
-                    #[cfg(feature = "spanned_tree")]
-                    span,
-                })),
-            ] => ParserNode::ZoneReference { zone } => {
-                Ok(ParserNode::ZoneReference {
-                    zone: boseiju_tree::ability_tree::zone::ZoneReference::TheBattlefield(
-                        boseiju_tree::ability_tree::zone::TheBattlefield {
-                            #[cfg(feature = "spanned_tree")]
-                            span: *span,
-                        },
-                    ),
-                })
-            }
-        },
-    ];
+    let default_rules = vec![/* The battlefield is a zone reference */ rule! {
+        [
+            ParserNode::LexerToken(Token::GlobalZone(intermediate::GlobalZone::TheBattlefield {
+                #[cfg(feature = "spanned_tree")]
+                span,
+            })),
+        ] => ParserNode::ZoneReference { zone } => {
+            Ok(ParserNode::ZoneReference {
+                zone: boseiju_tree::ability_tree::zone::ZoneReference::TheBattlefield(
+                    boseiju_tree::ability_tree::zone::TheBattlefield {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *span,
+                    },
+                ),
+            })
+        }
+    }];
 
     let owned_zone_rules = [
         boseiju_lexer::terminal::OwnableZone::Graveyard {

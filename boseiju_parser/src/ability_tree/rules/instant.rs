@@ -510,9 +510,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
 /// The possessive "their" in "during their untap steps" has no noun of its own: whose steps
 /// they are was settled by the subject of the sentence. `rules/player.rs` reads the pronoun
 /// "them" as exactly this reference, so the possessive takes the same one.
-fn them(
-    #[cfg(feature = "spanned_tree")] span: boseiju_span::Span,
-) -> boseiju_tree::ability_tree::player::PassivePlayerReference {
+fn them(#[cfg(feature = "spanned_tree")] span: boseiju_span::Span) -> boseiju_tree::ability_tree::player::PassivePlayerReference {
     boseiju_tree::ability_tree::player::PlayerReference::Them(boseiju_tree::ability_tree::player::Them {
         #[cfg(feature = "spanned_tree")]
         span,
@@ -527,17 +525,13 @@ fn them(
 fn any_player(
     #[cfg(feature = "spanned_tree")] span: boseiju_span::Span,
 ) -> boseiju_tree::ability_tree::player::PassivePlayerReference {
-    boseiju_tree::ability_tree::player::PlayerReference::SpecifiedPlayer(
-        boseiju_tree::ability_tree::player::SpecifiedPlayer {
-            count: boseiju_tree::ability_tree::quantifier::PassiveQuantifier::Any(
-                boseiju_tree::ability_tree::quantifier::Any {
-                    #[cfg(feature = "spanned_tree")]
-                    span,
-                },
-            ),
-            specifiers: None,
+    boseiju_tree::ability_tree::player::PlayerReference::SpecifiedPlayer(boseiju_tree::ability_tree::player::SpecifiedPlayer {
+        count: boseiju_tree::ability_tree::quantifier::PassiveQuantifier::Any(boseiju_tree::ability_tree::quantifier::Any {
             #[cfg(feature = "spanned_tree")]
             span,
-        },
-    )
+        }),
+        specifiers: None,
+        #[cfg(feature = "spanned_tree")]
+        span,
+    })
 }

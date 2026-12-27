@@ -148,9 +148,9 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     ParserNode::LexerToken(Token::CardState(card_state)),
                 ] => Ok(ParserNode::DeedMoveCardActive {
                     deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
-                        state: Some(Box::new(moved_card_state(card_state).ok_or(
-                            "Provided tokens do not match rule definition",
-                        )?)),
+                        state: Some(Box::new(
+                            moved_card_state(card_state).ok_or("Provided tokens do not match rule definition")?,
+                        )),
                         #[cfg(feature = "spanned_tree")]
                         span: deed.span().merge(&card_state.span()),
                         ..deed.clone()

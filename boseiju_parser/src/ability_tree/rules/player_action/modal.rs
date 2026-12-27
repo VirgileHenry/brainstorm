@@ -1,4 +1,5 @@
 use crate::ability_tree::node::PlayerActionsInModal;
+use crate::ability_tree::node::SameModeAllowance;
 use crate::ability_tree::rules::ParserNode;
 use boseiju_derive::rule;
 use boseiju_lexer::Token;
@@ -77,6 +78,97 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 ParserNode::PlayerActionInModal { mode },
             ] => ParserNode::PlayerActionsInModal { modes } => {
                 Ok(ParserNode::PlayerActionsInModal { modes: append_mode(modes, mode)? })
+            }
+        },
+        /* "you may choose the same mode more than once" is the clause that lets a modal
+         * action reuse a mode. It says nothing the modal action does not already record
+         * in its flag, so it reduces to a node of its own only to be consumed by the
+         * frame rule below. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::You {
+                    #[cfg(feature = "spanned_tree")]
+                    span: you_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::May {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _may_span,
+                })),
+                ParserNode::LexerToken(Token::PlayerAction(intermediate::TensedPlayerAction {
+                    token: intermediate::PlayerAction::Choose {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _choose_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _the_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Same {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _same_span,
+                })),
+                ParserNode::LexerToken(Token::Mode(intermediate::Mode::Mode {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _mode_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishComparison(intermediate::EnglishComparison::More {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _more_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishComparison(intermediate::EnglishComparison::Than {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _than_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Once {
+                    #[cfg(feature = "spanned_tree")]
+                    span: once_span,
+                })),
+            ] => ParserNode::SameModeAllowance { allowance } => {
+                Ok(ParserNode::SameModeAllowance {
+                    allowance: SameModeAllowance {
+                        #[cfg(feature = "spanned_tree")]
+                        span: you_span.merge(once_span),
+                    },
+                })
+            }
+        },
+        /* "choose <number>. <same mode allowance>. <mode list>" is the same modal player
+         * action as the dashed frame below, with the modes allowed to repeat. The count
+         * is followed by a dot rather than a dash exactly when that clause is there. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::PlayerAction(intermediate::TensedPlayerAction {
+                    token: intermediate::PlayerAction::Choose {
+                        #[cfg(feature = "spanned_tree")]
+                        span: choose_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+                ParserNode::Number { number },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Dot {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _count_dot_span,
+                })),
+                ParserNode::SameModeAllowance { allowance: _allowance },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Dot {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _allowance_dot_span,
+                })),
+                ParserNode::PlayerActionsInModal { modes },
+            ] => ParserNode::PlayerAction { action } => {
+                Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::Modal(
+                        boseiju_tree::ability_tree::player_action::modal::ModalAction {
+                            mode_count: number.clone(),
+                            can_choose_same_mode: true,
+                            modes: modes.modes.clone(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: choose_span.merge(&modes.span),
+                        },
+                    ),
+                })
             }
         },
         /* "choose <number> — <mode list>" is a modal player action. */

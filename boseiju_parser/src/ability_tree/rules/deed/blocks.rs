@@ -138,7 +138,9 @@ fn blocking_blocked_rule(form: Form) -> ParserRule {
                 &[
                     ParserNode::CreatureActive { creature },
                     ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::Blocks { .. })),
-                    ParserNode::CreaturePassive { creature: blocked_creature },
+                    ParserNode::CreaturePassive {
+                        creature: blocked_creature,
+                    },
                 ] => Ok(ParserNode::DeedBlocksActive {
                     deed: blocks::Blocks {
                         creature: creature.clone(),
@@ -171,7 +173,9 @@ fn blocking_blocked_rule(form: Form) -> ParserRule {
                 &[
                     ParserNode::CreaturePassive { creature },
                     ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::Blocks { .. })),
-                    ParserNode::CreaturePassive { creature: blocked_creature },
+                    ParserNode::CreaturePassive {
+                        creature: blocked_creature,
+                    },
                 ] => Ok(ParserNode::DeedBlocksPassive {
                     deed: blocks::Blocks {
                         creature: creature.clone(),

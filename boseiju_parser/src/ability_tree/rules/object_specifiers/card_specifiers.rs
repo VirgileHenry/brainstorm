@@ -279,6 +279,6 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         merging_specifiers,
         relative_clause_specifiers,
     ]
-        .into_iter()
-        .flatten()
+    .into_iter()
+    .flatten()
 }

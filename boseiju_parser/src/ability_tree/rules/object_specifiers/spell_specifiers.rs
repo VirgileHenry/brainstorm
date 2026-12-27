@@ -53,13 +53,11 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                     ..
                 })),
             ] => Ok(ParserNode::SpellSpecifier {
-                specifier: object::specified_object::SpellSpecifier::Caster(
-                    object::specified_object::CasterSpecifier {
-                        caster: player.clone(),
-                        #[cfg(feature = "spanned_tree")]
-                        span: player.span().merge(end_span),
-                    },
-                ),
+                specifier: object::specified_object::SpellSpecifier::Caster(object::specified_object::CasterSpecifier {
+                    caster: player.clone(),
+                    #[cfg(feature = "spanned_tree")]
+                    span: player.span().merge(end_span),
+                }),
             }),
             _ => Err("Provided tokens do not match rule definition"),
         },
@@ -67,32 +65,29 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
     })
     .collect::<Vec<_>>();
 
-    let characteristic_specifiers = vec![
-        /* "with mana value <number>" makes a mana value specifier */
-        rule! {
-            [
-                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::With {
-                    #[cfg(feature = "spanned_tree")]
-                    span: start_span,
-                })),
-                ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::ManaValue {
-                    #[cfg(feature = "spanned_tree")]
-                    span: mana_value_span,
-                })),
-                ParserNode::Number { number },
-            ] => ParserNode::SpellSpecifier { specifier } => {
-                Ok(ParserNode::SpellSpecifier {
-                    specifier: object::specified_object::SpellSpecifier::ManaValue(
-                        object::specified_object::CardManaValueSpecifier {
-                            mana_value: number.clone(),
-                            #[cfg(feature = "spanned_tree")]
-                            span: number.span().merge(start_span),
-                        },
-                    ),
-                })
-            }
-        },
-    ];
+    let characteristic_specifiers = vec![/* "with mana value <number>" makes a mana value specifier */ rule! {
+        [
+            ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::With {
+                #[cfg(feature = "spanned_tree")]
+                span: start_span,
+            })),
+            ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::ManaValue {
+                #[cfg(feature = "spanned_tree")]
+                span: mana_value_span,
+            })),
+            ParserNode::Number { number },
+        ] => ParserNode::SpellSpecifier { specifier } => {
+            Ok(ParserNode::SpellSpecifier {
+                specifier: object::specified_object::SpellSpecifier::ManaValue(
+                    object::specified_object::CardManaValueSpecifier {
+                        mana_value: number.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: number.span().merge(start_span),
+                    },
+                ),
+            })
+        }
+    }];
 
     let common_specifiers = vec![
         /* "<control specifier>" is a spell specifier, as in "spells you control".
@@ -298,6 +293,6 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         merging_specifiers,
         relative_clause_specifiers,
     ]
-        .into_iter()
-        .flatten()
+    .into_iter()
+    .flatten()
 }

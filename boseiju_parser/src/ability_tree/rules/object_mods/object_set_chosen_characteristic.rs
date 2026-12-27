@@ -43,8 +43,7 @@ fn set_chosen_characteristic(
     ParserNode::ObjectModsEffect {
         effect: boseiju_tree::ability_tree::object_mods::ObjectModsEffect {
             object: permanent.clone(),
-            modifications: std::iter::once(object_mod::ObjectMod::SetChosenCharacteristic(modification.clone()))
-                .collect(),
+            modifications: std::iter::once(object_mod::ObjectMod::SetChosenCharacteristic(modification.clone())).collect(),
             #[cfg(feature = "spanned_tree")]
             span: permanent.span().merge(&modification.span()),
         },
@@ -141,7 +140,5 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         creation_loc: ParserRuleDeclarationLocation::here(),
     });
 
-    complements
-        .into_iter()
-        .chain(objects_set_chosen_characteristics)
+    complements.into_iter().chain(objects_set_chosen_characteristics)
 }

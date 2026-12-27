@@ -43,9 +43,7 @@ fn characteristic_setting_verbs() -> [boseiju_lexer::Token; 4] {
             boseiju_lexer::Tense::BaseForm,
         ),
     ]
-    .map(|(token, tense)| {
-        boseiju_lexer::Token::EnglishVerb(boseiju_lexer::intermediate::TensedEnglishVerb { token, tense })
-    })
+    .map(|(token, tense)| boseiju_lexer::Token::EnglishVerb(boseiju_lexer::intermediate::TensedEnglishVerb { token, tense }))
 }
 
 /// Collects the abilities an object is given by one clause into one ability tree.

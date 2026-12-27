@@ -109,9 +109,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[ParserNode::LexerToken(Token::CardState(card_state))] => Ok(ParserNode::StateSpecifier {
                     specifier: object::specified_object::StateSpecifier {
-                        state: Box::new(
-                            permanent_state(card_state).ok_or("Provided tokens do not match rule definition")?,
-                        ),
+                        state: Box::new(permanent_state(card_state).ok_or("Provided tokens do not match rule definition")?),
                         #[cfg(feature = "spanned_tree")]
                         span: boseiju_span::Spanned::span(card_state),
                     },
@@ -221,12 +219,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         }
     }];
 
-    [
-        states_to_specifiers,
-        lifts,
-        combat_states_to_specifiers,
-        combat_state_lift,
-    ]
-    .into_iter()
-    .flatten()
+    [states_to_specifiers, lifts, combat_states_to_specifiers, combat_state_lift]
+        .into_iter()
+        .flatten()
 }

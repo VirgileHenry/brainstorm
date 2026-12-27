@@ -70,23 +70,19 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
      * One rule per card type, because the id a rule is keyed on is the id of the *value* in
      * the token, not of the token family. The reduction is shared and reads the type back out
      * of whichever token matched, the way `object_specifiers/type_specifiers` does. */
-    let card_type_qualities = boseiju_lexer::terminal::CardType::all().map(|card_type| {
-        crate::ability_tree::rules::ParserRule {
-            expanded: crate::ability_tree::rules::RuleLhs::new(&[
-                ParserNode::LexerToken(Token::CardType(card_type)).id(),
-            ]),
-            merged: ParserNode::ProtectionQuality {
-                quality: Default::default(),
-            }
-            .id(),
-            reduction: |nodes: &[ParserNode]| match &nodes {
-                &[ParserNode::LexerToken(Token::CardType(card_type))] => Ok(ParserNode::ProtectionQuality {
-                    quality: ability::keyword_ability::ProtectionQuality::CardType(*card_type),
-                }),
-                _ => Err("Provided tokens do not match rule definition"),
-            },
-            creation_loc: crate::ability_tree::rules::ParserRuleDeclarationLocation::here(),
+    let card_type_qualities = boseiju_lexer::terminal::CardType::all().map(|card_type| crate::ability_tree::rules::ParserRule {
+        expanded: crate::ability_tree::rules::RuleLhs::new(&[ParserNode::LexerToken(Token::CardType(card_type)).id()]),
+        merged: ParserNode::ProtectionQuality {
+            quality: Default::default(),
         }
+        .id(),
+        reduction: |nodes: &[ParserNode]| match &nodes {
+            &[ParserNode::LexerToken(Token::CardType(card_type))] => Ok(ParserNode::ProtectionQuality {
+                quality: ability::keyword_ability::ProtectionQuality::CardType(*card_type),
+            }),
+            _ => Err("Provided tokens do not match rule definition"),
+        },
+        creation_loc: crate::ability_tree::rules::ParserRuleDeclarationLocation::here(),
     });
 
     [

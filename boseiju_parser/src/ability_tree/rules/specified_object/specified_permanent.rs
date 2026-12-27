@@ -23,9 +23,8 @@ fn permanent_from_bare_supertype(
     _supertype: &object::specified_object::SupertypeSpecifier,
     trailing: Option<&object::specified_object::Specifiers<object::specified_object::PermanentSpecifier>>,
 ) -> ParserNode {
-    let mut specifiers = object::specified_object::Specifiers::Single(
-        object::specified_object::PermanentSpecifier::Supertype(_supertype.clone()),
-    );
+    let mut specifiers =
+        object::specified_object::Specifiers::Single(object::specified_object::PermanentSpecifier::Supertype(_supertype.clone()));
     if let Some(leading) = leading {
         specifiers = leading.merge_specifiers(specifiers);
     }

@@ -60,50 +60,138 @@ use boseiju_tree::card::layout::TokenLayout;
 #[derive(idris_derive::Idris)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ParserNode {
-    Ability { ability: Ability },
-    AbilityTree { tree: AbilityTree },
-    AbilityWord { ability_word: ExpandedAbilityWord },
-    ActivationRestriction { restriction: ActivationRestriction },
-    AnotherSpecifier { specifier: AnotherObjectSpecifier },
-    ArtifactActive { artifact: ActiveArtifact },
-    ArtifactKind { artifact: ArtifactKind },
-    ArtifactPassive { artifact: PassiveArtifact },
-    ArtifactSpecifier { specifier: ArtifactSpecifier },
-    ArtifactSpecifiers { specifiers: Specifiers<ArtifactSpecifier> },
-    AtomicCost { cost: AtomicCost },
-    CardActive { card: ActiveCard },
-    CardGainsAbilitiesEffect { effect: CardGainsAbilitiesEffect },
-    CardKind { card: CardKind },
-    CardPassive { card: PassiveCard },
-    CardSpecifier { specifier: CardSpecifier },
-    CardSpecifiers { specifiers: Specifiers<CardSpecifier> },
-    Characteristic { characteristic: Characteristic },
-    ChosenCharacteristicSpecifier { specifier: ChosenCharacteristicSpecifier },
-    Colors { colors: Colors },
-    ColorSpecifier { specifier: ColorSpecifier },
-    Condition { condition: Condition },
-    ContinuousEffect { effect: ContinuousEffect },
-    ContinuousEffectKind { kind: ContinuousEffectKind },
-    ControlSpecifier { specifier: ControlSpecifier },
-    ControllerReference { controller: ControllerReference },
-    Cost { cost: Cost },
-    CostModification { cost_modification: CostModification },
-    CostModificationEffect { cost_modification: CostModificationEffect },
-    CounteredSpell { spell: deed::counter::CounteredSpell },
-    CounterSpecifier { specifier: CounterSpecifier },
-    CreatedTokenKind { kind: deed::create_token::CreatedTokenKind },
-    CreatureAction { action: CreatureAction },
-    CreatureActive { creature: ActiveCreature },
-    CreatureKind { creature: CreatureKind },
-    CreaturePassive { creature: PassiveCreature },
-    CreatureSpecifier { specifier: CreatureSpecifier },
-    CreatureSpecifiers { specifiers: Specifiers<CreatureSpecifier> },
-    CreatureStateSpecifier { specifier: CreatureStateSpecifier },
-    CreatureSubtype { subtype: CreatureSubtype },
-    CreatureTokenTypeLine { type_line: TypeLine },
-    DamageReceiver { receiver: DamageReceiver },
-    DamageReceiverKind { receiver: DamageReceiverKind },
-    DeedActiveForm { deed: deed::ActiveFormDeed },
+    Ability {
+        ability: Ability,
+    },
+    AbilityTree {
+        tree: AbilityTree,
+    },
+    AbilityWord {
+        ability_word: ExpandedAbilityWord,
+    },
+    ActivationRestriction {
+        restriction: ActivationRestriction,
+    },
+    AnotherSpecifier {
+        specifier: AnotherObjectSpecifier,
+    },
+    ArtifactActive {
+        artifact: ActiveArtifact,
+    },
+    ArtifactKind {
+        artifact: ArtifactKind,
+    },
+    ArtifactPassive {
+        artifact: PassiveArtifact,
+    },
+    ArtifactSpecifier {
+        specifier: ArtifactSpecifier,
+    },
+    ArtifactSpecifiers {
+        specifiers: Specifiers<ArtifactSpecifier>,
+    },
+    AtomicCost {
+        cost: AtomicCost,
+    },
+    CardActive {
+        card: ActiveCard,
+    },
+    CardGainsAbilitiesEffect {
+        effect: CardGainsAbilitiesEffect,
+    },
+    CardKind {
+        card: CardKind,
+    },
+    CardPassive {
+        card: PassiveCard,
+    },
+    CardSpecifier {
+        specifier: CardSpecifier,
+    },
+    CardSpecifiers {
+        specifiers: Specifiers<CardSpecifier>,
+    },
+    Characteristic {
+        characteristic: Characteristic,
+    },
+    ChosenCharacteristicSpecifier {
+        specifier: ChosenCharacteristicSpecifier,
+    },
+    Colors {
+        colors: Colors,
+    },
+    ColorSpecifier {
+        specifier: ColorSpecifier,
+    },
+    Condition {
+        condition: Condition,
+    },
+    ContinuousEffect {
+        effect: ContinuousEffect,
+    },
+    ContinuousEffectKind {
+        kind: ContinuousEffectKind,
+    },
+    ControlSpecifier {
+        specifier: ControlSpecifier,
+    },
+    ControllerReference {
+        controller: ControllerReference,
+    },
+    Cost {
+        cost: Cost,
+    },
+    CostModification {
+        cost_modification: CostModification,
+    },
+    CostModificationEffect {
+        cost_modification: CostModificationEffect,
+    },
+    CounteredSpell {
+        spell: deed::counter::CounteredSpell,
+    },
+    CounterSpecifier {
+        specifier: CounterSpecifier,
+    },
+    CreatedTokenKind {
+        kind: deed::create_token::CreatedTokenKind,
+    },
+    CreatureAction {
+        action: CreatureAction,
+    },
+    CreatureActive {
+        creature: ActiveCreature,
+    },
+    CreatureKind {
+        creature: CreatureKind,
+    },
+    CreaturePassive {
+        creature: PassiveCreature,
+    },
+    CreatureSpecifier {
+        specifier: CreatureSpecifier,
+    },
+    CreatureSpecifiers {
+        specifiers: Specifiers<CreatureSpecifier>,
+    },
+    CreatureStateSpecifier {
+        specifier: CreatureStateSpecifier,
+    },
+    CreatureSubtype {
+        subtype: CreatureSubtype,
+    },
+    CreatureTokenTypeLine {
+        type_line: TypeLine,
+    },
+    DamageReceiver {
+        receiver: DamageReceiver,
+    },
+    DamageReceiverKind {
+        receiver: DamageReceiverKind,
+    },
+    DeedActiveForm {
+        deed: deed::ActiveFormDeed,
+    },
     /// An active deed whose subject is not written next to its verb, because it is
     /// shared with the deed it is enumerated with: the bare "block" of "this
     /// creature can't attack or block". Its own subject is the anaphoric
@@ -111,7 +199,9 @@ pub enum ParserNode {
     /// "<forbidden deed> or <shared subject deed>" one among, so that a bare verb
     /// can never stand as a deed on its own. It is the active-form twin of
     /// [`Self::DeedPassiveFormSharedSubject`].
-    DeedActiveFormSharedSubject { deed: deed::ActiveFormDeed },
+    DeedActiveFormSharedSubject {
+        deed: deed::ActiveFormDeed,
+    },
     /// The deed a "can't" clause forbids, as in "this creature can't block".
     ///
     /// It sits between the "<subject> can't <verb>" rules that build it and the
@@ -119,29 +209,63 @@ pub enum ParserNode {
     /// that wraps it. Naming the clause is what lets the enumeration
     /// "<subject> can't <verb> or <verb>" be a single rule over every verb instead
     /// of one rule per pair of verbs.
-    DeedCantHappen { deed: deed::ActiveFormDeed },
-    DeedAddManaActive { deed: deed::add_mana::AddManaActive },
-    DeedAddManaPassive { deed: deed::add_mana::AddManaPassive },
-    DeedAttackActive { deed: deed::attack::AttackActive },
-    DeedAttackPassive { deed: deed::attack::AttackPassive },
-    DeedBecomesBlockedActive { deed: deed::becomes_blocked::BecomesBlockedActive },
-    DeedBecomesBlockedPassive { deed: deed::becomes_blocked::BecomesBlockedPassive },
-    DeedBlocksActive { deed: deed::blocks::BlocksActive },
-    DeedBlocksPassive { deed: deed::blocks::BlocksPassive },
-    DeedCastActive { deed: deed::cast::CastActive },
-    DeedCastPassive { deed: deed::cast::CastPassive },
-    DeedChooseActive { deed: deed::choose::ChooseActive },
-    DeedChoosePassive { deed: deed::choose::ChoosePassive },
-    DeedCounterActive { deed: deed::counter::CounterActive },
-    DeedCounterPassive { deed: deed::counter::CounterPassive },
-    DeedPassiveForm { deed: deed::PassiveFormDeed },
+    DeedCantHappen {
+        deed: deed::ActiveFormDeed,
+    },
+    DeedAddManaActive {
+        deed: deed::add_mana::AddManaActive,
+    },
+    DeedAddManaPassive {
+        deed: deed::add_mana::AddManaPassive,
+    },
+    DeedAttackActive {
+        deed: deed::attack::AttackActive,
+    },
+    DeedAttackPassive {
+        deed: deed::attack::AttackPassive,
+    },
+    DeedBecomesBlockedActive {
+        deed: deed::becomes_blocked::BecomesBlockedActive,
+    },
+    DeedBecomesBlockedPassive {
+        deed: deed::becomes_blocked::BecomesBlockedPassive,
+    },
+    DeedBlocksActive {
+        deed: deed::blocks::BlocksActive,
+    },
+    DeedBlocksPassive {
+        deed: deed::blocks::BlocksPassive,
+    },
+    DeedCastActive {
+        deed: deed::cast::CastActive,
+    },
+    DeedCastPassive {
+        deed: deed::cast::CastPassive,
+    },
+    DeedChooseActive {
+        deed: deed::choose::ChooseActive,
+    },
+    DeedChoosePassive {
+        deed: deed::choose::ChoosePassive,
+    },
+    DeedCounterActive {
+        deed: deed::counter::CounterActive,
+    },
+    DeedCounterPassive {
+        deed: deed::counter::CounterPassive,
+    },
+    DeedPassiveForm {
+        deed: deed::PassiveFormDeed,
+    },
     /// A passive deed whose subject is not written next to its verb, because it is
     /// shared with the deed it is enumerated with: the bare "attacks" of
     /// "whenever ~ enters or attacks". Its own subject is the anaphoric
     /// "previously mentionned" reference, and the only rule that consumes it is the
     /// "<passive deed> or <shared subject deed>" one among, so that a bare verb can
     /// never stand as a deed on its own.
-    DeedPassiveFormSharedSubject { deed: deed::PassiveFormDeed },
+    DeedPassiveFormSharedSubject {
+        deed: deed::PassiveFormDeed,
+    },
     DeedDealDamagesActive {
         deed: deed::deal_damages::DealDamagesActive,
     },
@@ -153,160 +277,431 @@ pub enum ParserNode {
     DeedIsDealtDamagesPassive {
         deed: deed::deal_damages::IsDealtDamagesPassive,
     },
-    DeedDestroyActive { deed: deed::destroy::DestroyActive },
-    DeedDestroyPassive { deed: deed::destroy::DestroyPassive },
-    DeedDiscardActive { deed: deed::discard::DiscardActive },
-    DeedDiscardPassive { deed: deed::discard::DiscardPassive },
-    DeedDrawActive { deed: deed::draw::DrawActive },
-    DeedDrawPassive { deed: deed::draw::DrawPassive },
-    DeedCreateTokenActive { deed: deed::create_token::CreateTokenActive },
-    DeedCreateTokenPassive { deed: deed::create_token::CreateTokenPassive },
-    DeedEtb { deed: deed::etb::EntersTheBattlefield },
-    DeedGainLifeActive { deed: deed::gain_life::GainLifeActive },
-    DeedGainLifePassive { deed: deed::gain_life::GainLifePassive },
-    DeedGetCountersActive { deed: deed::get_counters::GetCountersActive },
-    DeedGetCountersPassive { deed: deed::get_counters::GetCountersPassive },
-    DeedLookAtActive { deed: deed::look_at::LookAtActive },
-    DeedLookAtPassive { deed: deed::look_at::LookAtPassive },
-    DeedLoseLifeActive { deed: deed::lose_life::LoseLifeActive },
-    DeedLoseLifePassive { deed: deed::lose_life::LoseLifePassive },
-    DeedLtb { deed: deed::ltb::LeavesTheBattlefield },
-    DeedMillActive { deed: deed::mill::MillActive },
-    DeedMillPassive { deed: deed::mill::MillPassive },
-    DeedMoveCardActive { deed: deed::move_card::MoveCardActive },
-    DeedMoveCardPassive { deed: deed::move_card::MoveCardPassive },
-    DeedPayManaPassive { deed: deed::pay_mana::PayMana },
-    DeedPutCountersActive { deed: deed::put_counters::PutCountersActive },
-    DeedPutCountersPassive { deed: deed::put_counters::PutCountersPassive },
-    DeedRevealActive { deed: deed::reveal::RevealActive },
-    DeedRevealPassive { deed: deed::reveal::RevealPassive },
-    DeedSacrificeActive { deed: deed::sacrifice::SacrificeActive },
-    DeedSacrificePassive { deed: deed::sacrifice::SacrificePassive },
-    DeedInvestigateActive { deed: deed::investigate::InvestigateActive },
+    DeedDestroyActive {
+        deed: deed::destroy::DestroyActive,
+    },
+    DeedDestroyPassive {
+        deed: deed::destroy::DestroyPassive,
+    },
+    DeedDiscardActive {
+        deed: deed::discard::DiscardActive,
+    },
+    DeedDiscardPassive {
+        deed: deed::discard::DiscardPassive,
+    },
+    DeedDrawActive {
+        deed: deed::draw::DrawActive,
+    },
+    DeedDrawPassive {
+        deed: deed::draw::DrawPassive,
+    },
+    DeedCreateTokenActive {
+        deed: deed::create_token::CreateTokenActive,
+    },
+    DeedCreateTokenPassive {
+        deed: deed::create_token::CreateTokenPassive,
+    },
+    DeedEtb {
+        deed: deed::etb::EntersTheBattlefield,
+    },
+    DeedGainLifeActive {
+        deed: deed::gain_life::GainLifeActive,
+    },
+    DeedGainLifePassive {
+        deed: deed::gain_life::GainLifePassive,
+    },
+    DeedGetCountersActive {
+        deed: deed::get_counters::GetCountersActive,
+    },
+    DeedGetCountersPassive {
+        deed: deed::get_counters::GetCountersPassive,
+    },
+    DeedLookAtActive {
+        deed: deed::look_at::LookAtActive,
+    },
+    DeedLookAtPassive {
+        deed: deed::look_at::LookAtPassive,
+    },
+    DeedLoseLifeActive {
+        deed: deed::lose_life::LoseLifeActive,
+    },
+    DeedLoseLifePassive {
+        deed: deed::lose_life::LoseLifePassive,
+    },
+    DeedLtb {
+        deed: deed::ltb::LeavesTheBattlefield,
+    },
+    DeedMillActive {
+        deed: deed::mill::MillActive,
+    },
+    DeedMillPassive {
+        deed: deed::mill::MillPassive,
+    },
+    DeedMoveCardActive {
+        deed: deed::move_card::MoveCardActive,
+    },
+    DeedMoveCardPassive {
+        deed: deed::move_card::MoveCardPassive,
+    },
+    DeedPayManaPassive {
+        deed: deed::pay_mana::PayMana,
+    },
+    DeedPutCountersActive {
+        deed: deed::put_counters::PutCountersActive,
+    },
+    DeedPutCountersPassive {
+        deed: deed::put_counters::PutCountersPassive,
+    },
+    DeedRevealActive {
+        deed: deed::reveal::RevealActive,
+    },
+    DeedRevealPassive {
+        deed: deed::reveal::RevealPassive,
+    },
+    DeedSacrificeActive {
+        deed: deed::sacrifice::SacrificeActive,
+    },
+    DeedSacrificePassive {
+        deed: deed::sacrifice::SacrificePassive,
+    },
+    DeedInvestigateActive {
+        deed: deed::investigate::InvestigateActive,
+    },
     DeedInvestigatePassive {
         deed: deed::investigate::InvestigatePassive,
     },
-    DeedShuffleActive { deed: deed::shuffle::ShuffleActive },
-    DeedShufflePassive { deed: deed::shuffle::ShufflePassive },
-    DeedAmassActive { deed: deed::amass::AmassActive },
-    DeedAmassPassive { deed: deed::amass::AmassPassive },
-    DeedDiscoverActive { deed: deed::discover::DiscoverActive },
-    DeedDiscoverPassive { deed: deed::discover::DiscoverPassive },
-    DeedRecruitActive { deed: deed::recruit::RecruitActive },
-    DeedRecruitPassive { deed: deed::recruit::RecruitPassive },
-    DeedRegenerateActive { deed: deed::regenerate::RegenerateActive },
+    DeedShuffleActive {
+        deed: deed::shuffle::ShuffleActive,
+    },
+    DeedShufflePassive {
+        deed: deed::shuffle::ShufflePassive,
+    },
+    DeedAmassActive {
+        deed: deed::amass::AmassActive,
+    },
+    DeedAmassPassive {
+        deed: deed::amass::AmassPassive,
+    },
+    DeedDiscoverActive {
+        deed: deed::discover::DiscoverActive,
+    },
+    DeedDiscoverPassive {
+        deed: deed::discover::DiscoverPassive,
+    },
+    DeedRecruitActive {
+        deed: deed::recruit::RecruitActive,
+    },
+    DeedRecruitPassive {
+        deed: deed::recruit::RecruitPassive,
+    },
+    DeedRegenerateActive {
+        deed: deed::regenerate::RegenerateActive,
+    },
     DeedRemoveCountersActive {
         deed: deed::remove_counters::RemoveCountersActive,
     },
     DeedRemoveCountersPassive {
         deed: deed::remove_counters::RemoveCountersPassive,
     },
-    DeedScryActive { deed: deed::scry::ScryActive },
-    DeedScryPassive { deed: deed::scry::ScryPassive },
-    DeedSearchActive { deed: deed::search::SearchActive },
-    DeedSearchPassive { deed: deed::search::SearchPassive },
-    DeedSurveilActive { deed: deed::surveil::SurveilActive },
-    DeedSurveilPassive { deed: deed::surveil::SurveilPassive },
-    DeedTurnFaceUpPassive { deed: deed::turn_face_up::TurnFaceUpPassive },
-    EnchantmentActive { enchantment: ActiveEnchantment },
-    EnchantmentKind { enchantment: EnchantmentKind },
-    EnchantmentPassive { enchantment: PassiveEnchantment },
-    EnchantmentSpecifier { specifier: EnchantmentSpecifier },
-    EnchantmentSpecifiers { specifiers: Specifiers<EnchantmentSpecifier> },
-    Event { event: Event },
-    ForwardDuration { duration: ForwardDuration },
-    GainControlEffect { effect: GainControlEffect },
-    GameStateNumber { number: GameStateNumber },
-    Imperative { imperative: Imperative },
-    ImperativeList { imperatives: ImperativeList },
-    IncomingInstant { instant: IncomingInstant },
-    KeywordAbility { keyword_ability: KeywordAbility },
-    LandActive { land: ActiveLand },
-    LandKind { land: LandKind },
-    LandPassive { land: PassiveLand },
-    LandSpecifier { specifier: LandSpecifier },
-    LandSpecifiers { specifiers: Specifiers<LandSpecifier> },
+    DeedScryActive {
+        deed: deed::scry::ScryActive,
+    },
+    DeedScryPassive {
+        deed: deed::scry::ScryPassive,
+    },
+    DeedSearchActive {
+        deed: deed::search::SearchActive,
+    },
+    DeedSearchPassive {
+        deed: deed::search::SearchPassive,
+    },
+    DeedSurveilActive {
+        deed: deed::surveil::SurveilActive,
+    },
+    DeedSurveilPassive {
+        deed: deed::surveil::SurveilPassive,
+    },
+    DeedTurnFaceUpPassive {
+        deed: deed::turn_face_up::TurnFaceUpPassive,
+    },
+    EnchantmentActive {
+        enchantment: ActiveEnchantment,
+    },
+    EnchantmentKind {
+        enchantment: EnchantmentKind,
+    },
+    EnchantmentPassive {
+        enchantment: PassiveEnchantment,
+    },
+    EnchantmentSpecifier {
+        specifier: EnchantmentSpecifier,
+    },
+    EnchantmentSpecifiers {
+        specifiers: Specifiers<EnchantmentSpecifier>,
+    },
+    Event {
+        event: Event,
+    },
+    ForwardDuration {
+        duration: ForwardDuration,
+    },
+    GainControlEffect {
+        effect: GainControlEffect,
+    },
+    GameStateNumber {
+        number: GameStateNumber,
+    },
+    Imperative {
+        imperative: Imperative,
+    },
+    ImperativeList {
+        imperatives: ImperativeList,
+    },
+    IncomingInstant {
+        instant: IncomingInstant,
+    },
+    KeywordAbility {
+        keyword_ability: KeywordAbility,
+    },
+    LandActive {
+        land: ActiveLand,
+    },
+    LandKind {
+        land: LandKind,
+    },
+    LandPassive {
+        land: PassiveLand,
+    },
+    LandSpecifier {
+        specifier: LandSpecifier,
+    },
+    LandSpecifiers {
+        specifiers: Specifiers<LandSpecifier>,
+    },
     LexerToken(boseiju_lexer::Token),
-    LookedAtObject { looked_at: deed::look_at::LookedAtObject },
-    LoyaltyCost { cost: LoyaltyCost },
-    ManaCost { mana_cost: ManaCost },
-    ManaToAdd { mana: deed::add_mana::ManaToAdd },
-    MultipleKeywordAbilities { abilities: MultipleKeywordAbilities },
-    NonSpecifier { specifier: NonSpecifier },
-    Number { number: Number },
-    ObjectModsEffect { effect: ObjectModsEffect },
-    ObjectSetChosenCharacteristic { modification: ObjectSetChosenCharacteristic },
-    ObjectSetLandType { modification: ObjectSetLandType },
-    PayLife { deed: deed::pay_life::PayLife },
-    PayMana { deed: deed::pay_mana::PayMana },
-    PermanentActive { permanent: ActivePermanent },
-    PermanentKind { permanent: PermanentKind },
-    PermanentPassive { permanent: PassivePermanent },
-    PermanentSpecifier { specifier: PermanentSpecifier },
-    PermanentSpecifiers { specifiers: Specifiers<PermanentSpecifier> },
-    PlaneswalkerKind { planeswalker: PlaneswalkerKind },
-    PlaneswalkerSpecifiers { specifiers: Specifiers<PlaneswalkerSpecifier> },
-    PlayerAction { action: PlayerAction },
-    PlayerActionInModal { mode: SpellAbility },
-    PlayerActionsInModal { modes: PlayerActionsInModal },
-    PlayerActive { player: ActivePlayerReference },
-    PlayerGainsAbilitiesEffect { effect: PlayerGainsAbilitiesEffect },
+    LookedAtObject {
+        looked_at: deed::look_at::LookedAtObject,
+    },
+    LoyaltyCost {
+        cost: LoyaltyCost,
+    },
+    ManaCost {
+        mana_cost: ManaCost,
+    },
+    ManaToAdd {
+        mana: deed::add_mana::ManaToAdd,
+    },
+    MultipleKeywordAbilities {
+        abilities: MultipleKeywordAbilities,
+    },
+    NonSpecifier {
+        specifier: NonSpecifier,
+    },
+    Number {
+        number: Number,
+    },
+    ObjectModsEffect {
+        effect: ObjectModsEffect,
+    },
+    ObjectSetChosenCharacteristic {
+        modification: ObjectSetChosenCharacteristic,
+    },
+    ObjectSetLandType {
+        modification: ObjectSetLandType,
+    },
+    PayLife {
+        deed: deed::pay_life::PayLife,
+    },
+    PayMana {
+        deed: deed::pay_mana::PayMana,
+    },
+    PermanentActive {
+        permanent: ActivePermanent,
+    },
+    PermanentKind {
+        permanent: PermanentKind,
+    },
+    PermanentPassive {
+        permanent: PassivePermanent,
+    },
+    PermanentSpecifier {
+        specifier: PermanentSpecifier,
+    },
+    PermanentSpecifiers {
+        specifiers: Specifiers<PermanentSpecifier>,
+    },
+    PlaneswalkerKind {
+        planeswalker: PlaneswalkerKind,
+    },
+    PlaneswalkerSpecifiers {
+        specifiers: Specifiers<PlaneswalkerSpecifier>,
+    },
+    PlayerAction {
+        action: PlayerAction,
+    },
+    PlayerActionInModal {
+        mode: SpellAbility,
+    },
+    PlayerActionsInModal {
+        modes: PlayerActionsInModal,
+    },
+    PlayerActive {
+        player: ActivePlayerReference,
+    },
+    /// The sentence that allows a modal action's modes to be chosen more than once,
+    /// which the modal action records as a flag rather than as a child of its own.
+    SameModeAllowance {
+        allowance: SameModeAllowance,
+    },
+    PlayerGainsAbilitiesEffect {
+        effect: PlayerGainsAbilitiesEffect,
+    },
     /// A player named by its specifiers alone, with no count of its own: the bare
     /// "player" or "opponent" of "target player or planeswalker", where the single
     /// "target" governs both alternatives. Only the damage receiver kind one among
     /// consumes it, so a bare "player" can never stand as a player reference on its
     /// own -- the counted wordings keep going through [`Self::PlayerActive`].
-    PlayerKind { kind: ActivePlayerKind },
-    PlayerPassive { player: PassivePlayerReference },
-    PowerToughness { power_toughness: PowerToughness },
-    PowerToughnessModifiers { modifiers: PowerToughnessModifiers },
-    PreventDamageEffect { effect: PreventDamageEffect },
-    PreventedDamageAmount { amount: PreventedDamageAmount },
-    ProtectionQuality { quality: ProtectionQuality },
-    PutCounterKind { kind: CounterKind },
-    ReplacementEffect { effect: ReplacementEffect },
-    QuantifierActive { count: ActiveQuantifier },
-    QuantifierPassive { count: PassiveQuantifier },
-    RecurrentInstant { instant: RecurrentInstant },
-    RevealedObject { revealed: deed::reveal::RevealedObject },
-    SpecifiedArtifact { artifact: SpecifiedArtifact },
-    SpecifiedCard { card: SpecifiedCard },
-    SpecifiedCreature { creature: SpecifiedCreature },
-    SpecifiedEnchantment { enchantment: SpecifiedEnchantment },
-    SpecifiedLand { land: SpecifiedLand },
-    SpecifiedPermanent { permanent: SpecifiedPermanent },
-    SpecifiedPlaneswalker { planeswalker: SpecifiedPlaneswalker },
-    SpecifiedSpell { spell: SpecifiedSpell },
-    SagaChapters { chapters: SagaChapters },
-    SpellAbility { ability: SpellAbility },
-    SpellActive { spell: ActiveSpell },
-    SpellGainsAbilitiesEffect { effect: SpellGainsAbilitiesEffect },
-    SpellPassive { spell: PassiveSpell },
-    SpellKind { spell: SpellKind },
-    SpellSpecifier { specifier: SpellSpecifier },
-    SpellSpecifiers { specifiers: Specifiers<SpellSpecifier> },
-    StateSpecifier { specifier: StateSpecifier },
-    Statement { statement: Statement },
+    PlayerKind {
+        kind: ActivePlayerKind,
+    },
+    PlayerPassive {
+        player: PassivePlayerReference,
+    },
+    PowerToughness {
+        power_toughness: PowerToughness,
+    },
+    PowerToughnessModifiers {
+        modifiers: PowerToughnessModifiers,
+    },
+    PreventDamageEffect {
+        effect: PreventDamageEffect,
+    },
+    PreventedDamageAmount {
+        amount: PreventedDamageAmount,
+    },
+    ProtectionQuality {
+        quality: ProtectionQuality,
+    },
+    PutCounterKind {
+        kind: CounterKind,
+    },
+    ReplacementEffect {
+        effect: ReplacementEffect,
+    },
+    QuantifierActive {
+        count: ActiveQuantifier,
+    },
+    QuantifierPassive {
+        count: PassiveQuantifier,
+    },
+    RecurrentInstant {
+        instant: RecurrentInstant,
+    },
+    RevealedObject {
+        revealed: deed::reveal::RevealedObject,
+    },
+    SpecifiedArtifact {
+        artifact: SpecifiedArtifact,
+    },
+    SpecifiedCard {
+        card: SpecifiedCard,
+    },
+    SpecifiedCreature {
+        creature: SpecifiedCreature,
+    },
+    SpecifiedEnchantment {
+        enchantment: SpecifiedEnchantment,
+    },
+    SpecifiedLand {
+        land: SpecifiedLand,
+    },
+    SpecifiedPermanent {
+        permanent: SpecifiedPermanent,
+    },
+    SpecifiedPlaneswalker {
+        planeswalker: SpecifiedPlaneswalker,
+    },
+    SpecifiedSpell {
+        spell: SpecifiedSpell,
+    },
+    SagaChapters {
+        chapters: SagaChapters,
+    },
+    SpellAbility {
+        ability: SpellAbility,
+    },
+    SpellActive {
+        spell: ActiveSpell,
+    },
+    SpellGainsAbilitiesEffect {
+        effect: SpellGainsAbilitiesEffect,
+    },
+    SpellPassive {
+        spell: PassiveSpell,
+    },
+    SpellKind {
+        spell: SpellKind,
+    },
+    SpellSpecifier {
+        specifier: SpellSpecifier,
+    },
+    SpellSpecifiers {
+        specifiers: Specifiers<SpellSpecifier>,
+    },
+    StateSpecifier {
+        specifier: StateSpecifier,
+    },
+    Statement {
+        statement: Statement,
+    },
     /// One discrete slice of a turn, whichever of the two token families wrote it:
     /// the "upkeep" of "at the beginning of your upkeep" and the "first main phase"
     /// of "at the beginning of your first main phase" are the same thing to every
     /// rule that reads an instant, but one is a `Token::Step` and the other a
     /// `Token::Phase`. Naming the slice is what lets those rules be written once
     /// over both families instead of generated once per step.
-    StepOrPhase { step_or_phase: StepOrPhase },
-    TapActive { deed: deed::tap::TapActive },
-    TapPassive { deed: deed::tap::TapPassive },
-    TokenDefinition { token: TokenLayout },
-    SupertypeSpecifier { specifier: SupertypeSpecifier },
-    TypeLine { type_line: TypeLine },
-    TriggerCondition { condition: TriggerCondition },
-    TypeSpecifier { specifier: TypeSpecifier },
-    UntapActive { deed: deed::untap::UntapActive },
-    UntapPassive { deed: deed::untap::UntapPassive },
-    WrittenAbility { ability: WrittenAbility },
-    XDefinition { definition: XDefinition },
-    ZoneReference { zone: ZoneReference },
-    ZoneSpecifier { specifier: ZoneSpecifier },
+    StepOrPhase {
+        step_or_phase: StepOrPhase,
+    },
+    TapActive {
+        deed: deed::tap::TapActive,
+    },
+    TapPassive {
+        deed: deed::tap::TapPassive,
+    },
+    TokenDefinition {
+        token: TokenLayout,
+    },
+    SupertypeSpecifier {
+        specifier: SupertypeSpecifier,
+    },
+    TypeLine {
+        type_line: TypeLine,
+    },
+    TriggerCondition {
+        condition: TriggerCondition,
+    },
+    TypeSpecifier {
+        specifier: TypeSpecifier,
+    },
+    UntapActive {
+        deed: deed::untap::UntapActive,
+    },
+    UntapPassive {
+        deed: deed::untap::UntapPassive,
+    },
+    WrittenAbility {
+        ability: WrittenAbility,
+    },
+    XDefinition {
+        definition: XDefinition,
+    },
+    ZoneReference {
+        zone: ZoneReference,
+    },
+    ZoneSpecifier {
+        specifier: ZoneSpecifier,
+    },
 }
 
 impl From<boseiju_lexer::Token> for ParserNode {
@@ -330,6 +725,19 @@ impl Default for MultipleKeywordAbilities {
             span: Default::default(),
         }
     }
+}
+
+/// The clause stating that a modal action's modes may be reused, as in "you may choose
+/// the same mode more than once".
+///
+/// It carries nothing but its span: what it says is a single flag on the
+/// [`boseiju_tree::ability_tree::player_action::modal::ModalAction`] it introduces, so
+/// it has no place of its own in the tree and exists only to keep the rule that reads
+/// the modal frame down to the pieces that frame is made of.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct SameModeAllowance {
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
 }
 
 /// The modes of a modal action, accumulated as the parser reads one bulleted mode

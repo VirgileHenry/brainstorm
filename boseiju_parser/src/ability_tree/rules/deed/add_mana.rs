@@ -540,12 +540,10 @@ fn oxford_comma_or_list_to_deed(nodes: &[ParserNode]) -> Result<ParserNode, &'st
 
     Ok(ParserNode::DeedAddManaActive {
         deed: boseiju_tree::ability_tree::deed::add_mana::AddMana {
-            player: boseiju_tree::ability_tree::player::PlayerReference::You(
-                boseiju_tree::ability_tree::player::You {
-                    #[cfg(feature = "spanned_tree")]
-                    span: add_span.empty_at_start(),
-                },
-            ),
+            player: boseiju_tree::ability_tree::player::PlayerReference::You(boseiju_tree::ability_tree::player::You {
+                #[cfg(feature = "spanned_tree")]
+                span: add_span.empty_at_start(),
+            }),
             possibilities: possibilities.iter().cloned().collect(),
             #[cfg(feature = "spanned_tree")]
             span,

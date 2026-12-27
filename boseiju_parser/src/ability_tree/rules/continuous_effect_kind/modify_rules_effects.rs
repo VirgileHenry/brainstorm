@@ -26,11 +26,13 @@ use boseiju_span::Spanned;
 fn creature_cant_do(action: action::CreatureAction) -> ParserNode {
     ParserNode::ContinuousEffectKind {
         kind: continuous_effect::ContinuousEffectKind::ModifyRule(
-            continuous_effect::modify_rules::ModifyRuleEffect::CreatureCantDoAction(continuous_effect::modify_rules::CreatureCantDoAction {
-                #[cfg(feature = "spanned_tree")]
-                span: action.span(),
-                action,
-            }),
+            continuous_effect::modify_rules::ModifyRuleEffect::CreatureCantDoAction(
+                continuous_effect::modify_rules::CreatureCantDoAction {
+                    #[cfg(feature = "spanned_tree")]
+                    span: action.span(),
+                    action,
+                },
+            ),
         ),
     }
 }
@@ -177,12 +179,14 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         #[cfg(feature = "spanned_tree")]
                             span: block_span,
                     })),
-                ] => Ok(creature_cant_do(action::CreatureAction::Blocks(action::CreatureBlocksAction {
-                    creature: creature.clone(),
-                    blocked_creature: None,
-                    #[cfg(feature = "spanned_tree")]
-                    span: creature.span().merge(block_span),
-                }))),
+                ] => Ok(creature_cant_do(action::CreatureAction::Blocks(
+                    action::CreatureBlocksAction {
+                        creature: creature.clone(),
+                        blocked_creature: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: creature.span().merge(block_span),
+                    },
+                ))),
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
@@ -221,12 +225,14 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     ParserNode::CreaturePassive {
                         creature: blocked_creature,
                     },
-                ] => Ok(creature_cant_do(action::CreatureAction::Blocks(action::CreatureBlocksAction {
-                    creature: creature.clone(),
-                    blocked_creature: Some(blocked_creature.clone()),
-                    #[cfg(feature = "spanned_tree")]
-                    span: creature.span().merge(&blocked_creature.span()),
-                }))),
+                ] => Ok(creature_cant_do(action::CreatureAction::Blocks(
+                    action::CreatureBlocksAction {
+                        creature: creature.clone(),
+                        blocked_creature: Some(blocked_creature.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: creature.span().merge(&blocked_creature.span()),
+                    },
+                ))),
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
@@ -273,15 +279,17 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         #[cfg(feature = "spanned_tree")]
                             span: block_span,
                     })),
-                ] => Ok(creature_cant_do(action::CreatureAction::Blocks(action::CreatureBlocksAction {
-                    creature: any_creature(
+                ] => Ok(creature_cant_do(action::CreatureAction::Blocks(
+                    action::CreatureBlocksAction {
+                        creature: any_creature(
+                            #[cfg(feature = "spanned_tree")]
+                            block_span,
+                        ),
+                        blocked_creature: Some(creature.clone()),
                         #[cfg(feature = "spanned_tree")]
-                        block_span,
-                    ),
-                    blocked_creature: Some(creature.clone()),
-                    #[cfg(feature = "spanned_tree")]
-                    span: creature.span().merge(block_span),
-                }))),
+                        span: creature.span().merge(block_span),
+                    },
+                ))),
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),

@@ -281,13 +281,13 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         /* "blocks" alone is a blocks deed of the subject shared with the deed it is
          * enumerated with, as in "when this creature attacks or blocks" */
         ParserRule {
-            expanded: RuleLhs::new(&[
-                ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::Blocks {
+            expanded: RuleLhs::new(
+                &[ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::Blocks {
                     #[cfg(feature = "spanned_tree")]
                     span: Default::default(),
                 }))
-                .id(),
-            ]),
+                .id()],
+            ),
             merged: ParserNode::DeedPassiveFormSharedSubject {
                 deed: Default::default(),
             }

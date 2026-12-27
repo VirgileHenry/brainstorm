@@ -48,19 +48,15 @@ pub fn openers() -> impl Iterator<Item = RelativeClauseOpener> {
 /// The left-hand side of "that's <opener> <specifiers>", for the family whose specifiers node
 /// is `specifiers_id`.
 pub fn lhs(opener: RelativeClauseOpener, specifiers_id: usize) -> RuleLhs {
-    let that = ParserNode::LexerToken(Token::EnglishDemonstrative(
-        intermediate::EnglishDemonstrative::That {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        },
-    ))
+    let that = ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+        #[cfg(feature = "spanned_tree")]
+        span: Default::default(),
+    }))
     .id();
-    let is = ParserNode::LexerToken(Token::AmbiguousToken(
-        intermediate::AmbiguousToken::ApostropheS {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        },
-    ))
+    let is = ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::ApostropheS {
+        #[cfg(feature = "spanned_tree")]
+        span: Default::default(),
+    }))
     .id();
     let article = |article: intermediate::EnglishArticle| ParserNode::LexerToken(Token::EnglishArticle(article)).id();
 
