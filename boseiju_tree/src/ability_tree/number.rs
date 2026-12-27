@@ -4,6 +4,7 @@ mod for_each_number;
 mod game_state_count_number;
 mod more_than_number;
 mod or_more_number;
+mod that_many_number;
 mod up_to_number;
 mod x_number;
 
@@ -17,6 +18,7 @@ pub use game_state_count_number::GameStateCountNumber;
 pub use game_state_number::GameStateNumber;
 pub use more_than_number::MoreThanNumber;
 pub use or_more_number::OrMoreNumber;
+pub use that_many_number::ThatManyNumber;
 pub use up_to_number::UpToNumber;
 pub use x_definition::XDefinition;
 pub use x_number::XNumber;
@@ -46,6 +48,8 @@ pub enum Number {
     X(XNumber),
     /* appended last so that no existing variant id moves */
     MoreThan(MoreThanNumber),
+    /* The amount an earlier clause of the same ability named: "draw that many cards". */
+    ThatMany(ThatManyNumber),
 }
 
 impl Number {
@@ -60,6 +64,7 @@ impl Number {
             Self::UpTo(number) => number.display(out)?,
             Self::X(number) => number.display(out)?,
             Self::MoreThan(number) => number.display(out)?,
+            Self::ThatMany(number) => number.display(out)?,
         }
         Ok(())
     }

@@ -256,7 +256,6 @@ pub enum NodeKind {
     SpellKind,
     SpellReference,
     SpellSpecifier,
-    SpellTargetSpecifier,
     StackObjectState,
     StackObjectStateCountered,
     StackObjectStateKicked,
@@ -364,6 +363,11 @@ pub enum NodeKind {
     NumberMoreThanNumber,
     /* The card-level sibling of `ConditionCreatureMatchSpecifier`: "if it's a land card". */
     ConditionCardIsOfKind,
+    /* What the relative clause "that targets <object>" names: "counter target spell that
+     * targets a creature". */
+    SpellTargetSpecifier,
+    /* The amount an earlier clause of the same ability named: "draw that many cards". */
+    NumberThatManyNumber,
 }
 
 #[derive(idris_derive::Idris)]

@@ -5776,3 +5776,42 @@ still has to be named.
   control." (Hindering Light) puts an or-list *across families* -- a player and a permanent --
   inside the clause, which no node in the specifier family can hold today.
 - Iteration: 110
+
+## D-138 · "that many"/"that much" is a number of its own, `Number::ThatMany(ThatManyNumber)`
+
+- The wording. "whenever you gain life, draw that many cards." (Marina Vendrell's Grimoire),
+  "whenever an opponent loses life, you gain that much life." (Exquisite Blood), "whenever an
+  opponent loses life, that player mills that many cards." (Mindcrank), "whenever you gain life,
+  put that many +1/+1 counters on ~." (Ageless Entity), "+1: discard up to three cards, then draw
+  that many cards." (Jaya Ballard). The corpus writes the two spellings 830 times.
+- It was a pure parser gap, not a lexer one. `boseiju_lexer` already gives both spellings as one
+  token, `intermediate::Number::ThatMany`, because they are the same amount written for a count
+  noun ("that many cards") and for a mass noun ("that much life"). Nothing in the parser
+  consumed it and nothing in the tree could hold it.
+- Why a new `Number` variant and not a reuse. `Number`'s variants each say *how the amount is
+  computed*: a literal, a player's free choice, a count read off the board, X, a bound. This one
+  says the amount is not computed here at all -- it is the one an earlier clause of the same
+  ability named. `AnyNumber` is the closest in shape, and means the opposite in content.
+- Why the node has no children. The amount it stands for is not written again where the words
+  appear: it is the amount of the triggering event ("whenever you gain life") or of the clause
+  before it ("discard up to three cards, then draw that many"). So there is nothing underneath
+  to hold, exactly as for `AnyNumber`, and what it refers back to is read from the ability
+  around it. Making it hold a copy of the earlier amount would be wrong as well as impossible:
+  "that many" is the amount that *actually happened*, which "up to three" does not fix.
+- Why one rule covers the whole group. Every deed that reads an amount already takes a
+  `Number` -- "draw <n> cards", "you gain <n> life", "<player> mills <n> cards", "put <n> +1/+1
+  counters on <permanent>", "~ deals <n> damage to <receiver>", "<player> loses <n> life" -- so
+  reducing the token to a `Number` lets all of them read this wording with no rule of their own.
+  That is why the group was 203 abilities flat across a dozen verbs and is answered by one rule
+  in `rules/number/that_many_numbers.rs`.
+- Evidence: error group `ThatMany`. Exquisite Blood, Vilis, Ageless Entity, Mindcrank, Sanguine
+  Bond, Jackal Pup and Jaya Ballard all parse end to end and none did before; "{t}: add {g}." and
+  "whenever another creature enters, you gain 1 life." still do. Corpus, over this iteration's two
+  fixes together: 11589 -> 11763 cards, 31257 -> 31487 abilities.
+- Not covered, and left for later: "twice that many" / "twice as much" / "three times as much"
+  are their own tokens (`TwiceThatMany`, `ThriceThatMany`, 41 in the corpus) and still have no
+  rule -- they are this number with a multiplier, and the honest shape is a multiplier on the
+  node rather than three sibling variants. "sacrifice any number of lands, then add that much
+  {c}." (Mana Seism) now gets past "that much" and fails on the mana symbol instead: an added
+  amount of mana is not read as a `Number`.
+- Iteration: 110
