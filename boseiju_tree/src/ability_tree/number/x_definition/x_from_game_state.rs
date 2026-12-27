@@ -1,5 +1,5 @@
-use crate::Node;
 use crate::MAX_CHILDREN_PER_NODE;
+use crate::Node;
 
 /// An imperative for tapping an object.
 #[derive(serde::Serialize, serde::Deserialize)]

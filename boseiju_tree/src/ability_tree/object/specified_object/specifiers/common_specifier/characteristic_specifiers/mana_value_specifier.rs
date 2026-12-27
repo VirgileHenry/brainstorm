@@ -1,5 +1,5 @@
-use crate::Node;
 use crate::MAX_CHILDREN_PER_NODE;
+use crate::Node;
 
 /// The  creature has subtype specifiers.
 #[derive(serde::Serialize, serde::Deserialize)]

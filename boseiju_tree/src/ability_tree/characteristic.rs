@@ -63,24 +63,22 @@ impl Node for Characteristic {
         let mut children = arrayvec::ArrayVec::new_const();
         match self {
             Self::Subtype { card_type, .. } => children.push(card_type as &dyn Node),
-            Self::Type { .. } => children.push(crate::dummy_terminal::TreeNodeDummyTerminal::new(
-                crate::NodeKind::CharacteristicType,
-            ) as &dyn Node),
-            Self::CardType { .. } => children.push(crate::dummy_terminal::TreeNodeDummyTerminal::new(
-                crate::NodeKind::CharacteristicCardType,
-            ) as &dyn Node),
+            Self::Type { .. } => {
+                children.push(crate::dummy_terminal::TreeNodeDummyTerminal::new(crate::NodeKind::CharacteristicType) as &dyn Node)
+            }
+            Self::CardType { .. } => children
+                .push(crate::dummy_terminal::TreeNodeDummyTerminal::new(crate::NodeKind::CharacteristicCardType) as &dyn Node),
             Self::BasicLandType { .. } => children.push(crate::dummy_terminal::TreeNodeDummyTerminal::new(
                 crate::NodeKind::CharacteristicBasicLandType,
             ) as &dyn Node),
-            Self::Color { .. } => children.push(crate::dummy_terminal::TreeNodeDummyTerminal::new(
-                crate::NodeKind::CharacteristicColor,
-            ) as &dyn Node),
-            Self::Name { .. } => children.push(crate::dummy_terminal::TreeNodeDummyTerminal::new(
-                crate::NodeKind::CharacteristicName,
-            ) as &dyn Node),
-            Self::Word { .. } => children.push(crate::dummy_terminal::TreeNodeDummyTerminal::new(
-                crate::NodeKind::CharacteristicWord,
-            ) as &dyn Node),
+            Self::Color { .. } => children
+                .push(crate::dummy_terminal::TreeNodeDummyTerminal::new(crate::NodeKind::CharacteristicColor) as &dyn Node),
+            Self::Name { .. } => {
+                children.push(crate::dummy_terminal::TreeNodeDummyTerminal::new(crate::NodeKind::CharacteristicName) as &dyn Node)
+            }
+            Self::Word { .. } => {
+                children.push(crate::dummy_terminal::TreeNodeDummyTerminal::new(crate::NodeKind::CharacteristicWord) as &dyn Node)
+            }
         }
         children
     }

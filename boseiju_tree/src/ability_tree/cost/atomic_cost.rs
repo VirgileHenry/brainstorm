@@ -17,6 +17,13 @@ pub enum AtomicCost {
     /// The loyalty symbol of a planeswalker's loyalty ability: "+2:", "−3:".
     Loyalty(super::LoyaltyCost),
     Mana(crate::ability_tree::deed::pay_mana::PayMana),
+    /// The zone change ability cost: "{T}, exile this artifact:", "{1}{G}, exile two cards
+    /// from your graveyard:", "evoke—exile a red card from your hand."
+    ///
+    /// A move is not restricted to exile: "put a card from your hand on the bottom of your
+    /// library" is the same cost with another destination, which is why this holds the whole
+    /// move deed rather than naming the zone here.
+    MoveCard(crate::ability_tree::deed::move_card::MoveCardPassive),
     /// The counter removal ability cost: "remove a +1/+1 counter from ~:",
     /// "{T}, remove a charge counter from this artifact:".
     RemoveCounters(crate::ability_tree::deed::remove_counters::RemoveCountersPassive),
@@ -33,6 +40,7 @@ impl AtomicCost {
             Self::Life(child) => child.display(out),
             Self::Loyalty(child) => child.display(out),
             Self::Mana(child) => child.display(out),
+            Self::MoveCard(child) => child.display(out),
             Self::RemoveCounters(child) => child.display(out),
             Self::Sacrifice(child) => child.display(out),
             Self::Tap(child) => child.display(out),

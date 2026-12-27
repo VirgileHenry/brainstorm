@@ -61,6 +61,18 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<passive move card deed>" makes up an atomic cost: "{t}, exile this artifact:",
+         * "{1}{g}, exile two cards from your graveyard:", "evoke—exile a red card from your
+         * hand." */
+        rule! {
+            [
+                ParserNode::DeedMoveCardPassive { deed },
+            ] => ParserNode::AtomicCost { cost } => {
+                Ok(ParserNode::AtomicCost {
+                    cost: boseiju_tree::ability_tree::cost::AtomicCost::MoveCard(deed.clone()),
+                })
+            }
+        },
         /* "<remove counters deed>" makes up an atomic cost */
         rule! {
             [

@@ -143,9 +143,8 @@ impl Node for PreventedDamageAmount {
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
         let mut children = arrayvec::ArrayVec::new_const();
         match self {
-            Self::All { .. } => children.push(crate::dummy_terminal::TreeNodeDummyTerminal::new(
-                crate::NodeKind::PreventedDamageAmountAll,
-            ) as &dyn Node),
+            Self::All { .. } => children
+                .push(crate::dummy_terminal::TreeNodeDummyTerminal::new(crate::NodeKind::PreventedDamageAmountAll) as &dyn Node),
             Self::Next(number) => children.push(number as &dyn Node),
         }
         children

@@ -5665,3 +5665,34 @@ still has to be named.
   did before; "destroy target artifact permanent." and "search your library for a legendary
   permanent card, ..." still parse. Corpus: 11059 -> 11084 cards, 30620 -> 30649 abilities.
 - Iteration: 106
+
+## D-135 · a zone change can be an ability cost, `AtomicCost::MoveCard`
+
+- Additive tree change: one new variant, `cost::AtomicCost::MoveCard(MoveCardPassive)`, holding
+  the move deed the tree already has. Nothing removed, nothing reordered; the derived `Node` gives
+  it its child and the only hand-written line is its `display_node` arm, like its seven siblings.
+- The wording is a third of the `Exile` error group: "{1}{g}, exile two cards from your graveyard:
+  create a 2/2 green bear creature token." (Bearscape), "{t}, exile a card from your graveyard: add
+  one mana of any color." (Molt Tender), "{4}{u/r}, exile this card from your graveyard: draw two
+  cards, then discard a card." (Maestros Initiate), "{t}, exile this artifact: ..." (Aeon Engine,
+  Sentinel Totem, The Stasis Coffin), and the Elemental Incarnation cycle's
+  "evoke—exile a red card from your hand." (Fury, Grief, Solitude, Subtlety, Endurance).
+- Why a cost variant and not a reuse of an existing one. `AtomicCost` is the gate between costs
+  and imperatives -- its own doc comment says so -- and it names each cost by the deed that pays
+  it: `Discard`, `Sacrifice`, `Tap`, `RemoveCounters`. A zone change is a deed in that same family
+  and had no variant, which is why `DeedMoveCardPassive` existed as a `ParserNode` with nothing
+  building it and nothing consuming it but the generic `DeedPassiveForm` reduction.
+- Why `MoveCard` and not `Exile`. Exile is where these costs happen to send the card, but it is
+  the deed's `to` zone and the deed already carries it. "Put a card from your hand on the bottom
+  of your library" is the same cost with another destination, so naming the variant after the
+  destination would need a second variant for every zone. The variant is named after the deed.
+- The two rules that build the deed, in `rules/deed/move_card.rs`, are the passive twins of the
+  two active exile rules next to them, and follow `sacrifice.rs`'s split exactly: the cost and the
+  imperative are spelled the same, the passive reading is the one that reduces to an `AtomicCost`
+  and the active one the one that reduces to a player action, and the surroundings pick.
+  "exile <passive card>" takes `from: Anywhere` because the source zone is written inside the card
+  phrase; "exile <passive permanent>" takes `from: TheBattlefield` because that is the only zone a
+  permanent is in, both for the reasons the active rules already give.
+- Evidence: Fury, Bearscape, Molt Tender, Vault Robber and Maestros Initiate parse end to end and
+  none did before; Aeon Engine now fails on "reverse the game's turn order", past its cost.
+- Iteration: 108

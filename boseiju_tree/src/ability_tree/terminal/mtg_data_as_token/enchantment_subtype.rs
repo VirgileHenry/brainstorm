@@ -1,7 +1,6 @@
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
 
-
 impl Node for boseiju_lexer::terminal::EnchantmentSubtype {
     fn node_id(&self) -> crate::NodeKind {
         crate::NodeKind::MtgData(crate::node_kind::MtgDataNodeKind::EnchantmentSubtypeIdMarker)

@@ -365,6 +365,84 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "exile <passive card>" is a passive move card deed to exile: the cost reading of
+         * the active rule above, as in "{1}{g}, exile two cards from your graveyard:",
+         * "{4}{u/r}, exile this card from your graveyard:" and "evoke—exile a red card from
+         * your hand."
+         *
+         * Same split as "sacrifice <passive permanent>": the wording of a cost and the
+         * wording of an imperative are the same, and only the context tells them apart --
+         * the passive deed is the one that reduces to an `AtomicCost`, the active one the
+         * one that reduces to a player action. So both readings are offered and whichever
+         * fits its surroundings is the one that completes.
+         *
+         * `from` is `Anywhere` for the reason the active card rule gives: where the card
+         * comes from is written as a zone specifier inside the card phrase, never as a
+         * clause of the deed. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Exile {
+                    #[cfg(feature = "spanned_tree")]
+                    span: exile_span,
+                })),
+                ParserNode::CardPassive { card },
+            ] => ParserNode::DeedMoveCardPassive { deed } => {
+                Ok(ParserNode::DeedMoveCardPassive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        card: card.clone(),
+                        from: boseiju_tree::ability_tree::zone::ZoneReference::Anywhere(
+                            boseiju_tree::ability_tree::zone::Anywhere {
+                                #[cfg(feature = "spanned_tree")]
+                                span: exile_span.empty_at_end(),
+                            },
+                        ),
+                        to: boseiju_tree::ability_tree::zone::ZoneReference::Exile(boseiju_tree::ability_tree::zone::Exile {
+                            #[cfg(feature = "spanned_tree")]
+                            span: *exile_span,
+                        }),
+                        controller: None,
+                        state: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: card.span().merge(exile_span),
+                    },
+                })
+            }
+        },
+        /* "exile <passive permanent>" is the same cost over a permanent, which is what a
+         * card exiling itself says: "{t}, exile this artifact:", "{2}, {t}, exile ~:".
+         *
+         * `from` is the battlefield rather than `Anywhere`, as in the active permanent rule
+         * above: a permanent only exists on the battlefield [CR 110.1], so the zone is known
+         * even though no word carries it. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Exile {
+                    #[cfg(feature = "spanned_tree")]
+                    span: exile_span,
+                })),
+                ParserNode::PermanentPassive { permanent },
+            ] => ParserNode::DeedMoveCardPassive { deed } => {
+                Ok(ParserNode::DeedMoveCardPassive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        card: permanent.to_card(),
+                        from: boseiju_tree::ability_tree::zone::ZoneReference::TheBattlefield(
+                            boseiju_tree::ability_tree::zone::TheBattlefield {
+                                #[cfg(feature = "spanned_tree")]
+                                span: exile_span.empty_at_end(),
+                            },
+                        ),
+                        to: boseiju_tree::ability_tree::zone::ZoneReference::Exile(boseiju_tree::ability_tree::zone::Exile {
+                            #[cfg(feature = "spanned_tree")]
+                            span: *exile_span,
+                        }),
+                        controller: None,
+                        state: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: permanent.span().merge(exile_span),
+                    },
+                })
+            }
+        },
         /* "exile <zone>" names the zone where the deed's own grammar expects an object:
          * "exile target player's graveyard." (Ravenous Trap, Tormod's Crypt, Angel of
          * Finality), "exile that player's graveyard." (Go Blank), "exile each opponent's

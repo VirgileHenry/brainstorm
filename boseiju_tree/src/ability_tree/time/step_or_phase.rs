@@ -1,4 +1,3 @@
-
 /// Either a step or a phase, both discrete time elements.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]

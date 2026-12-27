@@ -1,5 +1,5 @@
-use crate::Node;
 use crate::MAX_CHILDREN_PER_NODE;
+use crate::Node;
 
 /// Object reference for the object "attached" to.
 ///
@@ -37,7 +37,6 @@ impl boseiju_span::Spanned for AttachedObject {
         self.span
     }
 }
-
 
 impl Default for AttachedObject {
     fn default() -> Self {

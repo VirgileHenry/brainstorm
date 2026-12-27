@@ -150,9 +150,7 @@ impl ObjectSetLandType {
     /// card, and "in addition to its other types" twice over means no more than once.
     pub fn in_addition_to_other_types(&self) -> Self {
         match self {
-            Self::Replacing(subtype) | Self::InAdditionToOtherTypes(subtype) => {
-                Self::InAdditionToOtherTypes(subtype.clone())
-            }
+            Self::Replacing(subtype) | Self::InAdditionToOtherTypes(subtype) => Self::InAdditionToOtherTypes(subtype.clone()),
         }
     }
 }
