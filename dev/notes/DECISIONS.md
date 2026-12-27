@@ -6063,3 +6063,76 @@ still has to be named.
   did before. Corpus: 12126 -> 12152 cards, 31947 -> 31980 abilities, frontier
   1964234 -> 1966475.
 - Iteration: 113
+
+## D-145 · "<creature> attacks each combat if able" is a requirement continuous effect, `CreatureMustDoAction` and `DeedMustHappenEffect`
+
+- The wording. "this creature attacks each combat if able." (Berserkers of Blood Ridge and about
+  sixty cousins), "all creatures attack each combat if able." (Grand Melee), "creatures you control
+  attack each combat if able." (Hellraiser Goblin), "enchanted creature attacks each combat if
+  able.", "this creature blocks each combat if able.", "target creature attacks this turn if able."
+  (Into the Fray, Heckling Fiends), "target creature blocks this turn if able." The corpus writes
+  the family about 190 times outside reminder text; every "that creature attacks each combat if
+  able" hit is goad's reminder text, which `preprocess` strips, so the goad cards are not in it.
+- Why two nodes and not one. The prohibition side already splits the same way and for the same
+  reason: `CreatureCantDoAction` holds a `CreatureAction`, whose participants are *passive*
+  creatures ("this creature", "all creatures", "creatures you control", "enchanted creature"), and
+  `DeedCantHappenEffect` holds an `ActiveFormDeed` for the "target creature" wordings a
+  `PassiveCreature` cannot express. The quantifier families do not correspond -- "all" has no
+  active form and "target" no passive one -- so the requirement needs both twins or it reads four
+  fifths of the family and stops. `CreatureMustDoAction` is the passive one (~165 abilities),
+  `DeedMustHappenEffect` the active one (~25).
+- Why the duration is a child and not the outer `GenerateContinuousEffect` duration. "target
+  creature can't block this turn." puts the duration *after* the whole effect, which is why
+  `<continuous effect> <forward duration>` closes it with no help. The requirement puts it inside
+  the clause -- "attacks **this turn** if able" -- with "if able" after it, so there is no suffix
+  for the existing rule to read. Hence `duration: ForwardDuration` on both new nodes.
+- Why "each combat" is `ForwardDuration::Forever`. It names no end: a static requirement applies
+  in every combat for as long as whatever generated it lasts, which is exactly what
+  `rules/player_action/generate_continuous_effect.rs` already writes back as `Forever` for an
+  effect whose text names no end. The span is the span of "each combat", so the two readings are
+  told apart by the node and nothing is silently dropped.
+- Why "if able" is not recorded. Every requirement in the corpus is qualified by it, and a
+  requirement that cannot be met is simply ignored (CR 509.1a/508.1a), so it restates the rules
+  rather than restricting the effect -- the same reason "can't" is not a node of its own on the
+  prohibition side (D-117).
+- No subject-verb agreement problem here, unlike D-112's `sacrifice`: `"attack" | "attacks" |
+  "attacked"` are one arm of `intermediate::AmbiguousToken`, carrying no tense at all, so "all
+  creatures attack" and "this creature attacks" are the same token and one rule reads both. The
+  previous handover budgeted for this and it was not needed.
+- What it does not reach, and why that is a different fix: "enchanted creature gets +2/+2 and
+  attacks each combat if able." and "all creatures have double strike and attack each combat if
+  able." (about 20 together) want a conjunction of two continuous effects, which is one layer up;
+  "this creature attacks or blocks each combat if able." (3) wants a disjunction of two actions;
+  "that creature attacks this combat if able" (3) wants "this combat" as a duration, which the
+  grammar does not build.
+- Evidence: Berserkers of Blood Ridge, Ashen Monstrosity, Grand Melee, Into the Fray and Heckling
+  Fiends parse end to end and none did before. Corpus after both twins: 12152 -> 12223 cards,
+  31980 -> 32078 abilities.
+- Iteration: 114
+
+## D-146 · "whenever this Vehicle attacks" is `deed::attack::PermanentAttack`, an attacker named by a type that is not Creature
+
+- The wording. "whenever this vehicle attacks, put a +1/+1 counter on it." (36 Vehicles),
+  "whenever this token attacks, ..." (15), "whenever this land attacks, scry 1." (Restless Spire
+  and 9 other manlands), "whenever this spacecraft attacks" (3), "whenever this artifact attacks"
+  (1) -- 65 abilities, all of them trigger conditions.
+- Why a new participant on `Attack<Q>` rather than a widening of `CreatureAttack`. Only creatures
+  attack, but the *reference* names the object by the type it is printed with: the Vehicle was
+  crewed, the land animated, and neither reduces to a creature reference.
+  `Attack<Q>::CreatureAttack` holds a `Creature<Q>` and there is nowhere to put a `Permanent<Q>`,
+  so the deed grows a third participant beside `CreatureAttack` and `PlayerAttack` -- appended
+  last so no existing variant id moves. It is the same split "<permanent> enters" and "<creature>
+  enters" already have.
+- Both voices, as every other deed in `rules/deed/` writes them, even though the corpus only
+  needs the passive one today: a trigger condition reads a `DeedPassiveForm`, and the active form
+  is what a "can't" or an imperative would read.
+- **`rules/event/permanent_performs_action.rs` is a trap.** It looks like the place for this and
+  it is not: it is one of the 30 modules with no `mod` line, so it is not compiled, and it is
+  written against an `event::Event::PermanentPerformsAction` variant that no longer exists --
+  today's `Event` is `{ deed: PassiveFormDeed }`. The same goes for `action::PermanentAction` and
+  `action::PermanentEtbAction` in `boseiju_tree`, which only that dead module constructs. An hour
+  went into a rule there before the registration check's count explained why nothing fired. The
+  live path for every event is `rules/deed/*.rs` -> `DeedPassiveForm` -> `Event`.
+- Evidence: Restless Spire and Untethered Express parse end to end and neither did before. Corpus:
+  12223 -> 12237 cards, 32078 -> 32106 abilities.
+- Iteration: 114

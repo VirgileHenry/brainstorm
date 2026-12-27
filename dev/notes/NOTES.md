@@ -7425,3 +7425,94 @@ What the reviewer said:
     Unrelated to the requirement fix above, and smaller.
   - "a token" is still not a `PermanentPassive` ("whenever you sacrifice a token, surveil 1.").
   - `Exile`'s player wordings: **P-007, read it first**; still open.
+
+## Iteration 114
+- **Took the handover's target and finished both halves of it, plus the other half of the `Attack`
+  group.** Three commits, three root causes.
+  1. **"<creature> attacks/blocks each combat if able" is a requirement continuous effect.** New
+     node `CreatureMustDoAction { action: CreatureAction, duration: ForwardDuration }` beside
+     `CreatureCantDoAction`, a `ModifyRuleEffect` variant appended last, one rules module with
+     four rules (attack/block x "each combat"/`<ForwardDuration>`). **D-145.** +61 cards, +84
+     abilities.
+  2. **"target creature attacks this turn if able" is the active-subject twin**, `DeedMustHappen`
+     holding a `Box<ActiveFormDeed>` -- the same split `DeedCantHappenEffect` makes against
+     `CreatureCantDoAction`, and needed for the same reason: "target" has no passive quantifier.
+     Two more rules. **D-145.** +10 cards, +14 abilities.
+  3. **"whenever this Vehicle attacks" -- an attacker the text names by a type that is not
+     Creature.** New `deed::attack::PermanentAttack<Q>` participant beside `CreatureAttack` and
+     `PlayerAttack`, holding a `Permanent<Q>`, with the active and passive rules in
+     `rules/deed/attack.rs`. **D-146.** +14 cards, +28 abilities.
+- Tried, didn't work: **the first draft of fix 3 went into
+  `rules/event/permanent_performs_action.rs`, which is dead code.** It compiled, it looked right,
+  and nothing fired, because that module has no `mod` line (it is one of the 30 the registration
+  check counts) and it is written against an `event::Event::PermanentPerformsAction` variant that
+  no longer exists -- today's `Event` is `{ deed: PassiveFormDeed }`. I had also added a
+  `PermanentAction::Attacks` variant and a `PermanentAttacksAction` node in `boseiju_tree` to go
+  with it; both were backed out, because `action::PermanentAction` and `action::PermanentEtbAction`
+  are constructed *only* by that dead module and are therefore dead too. The live path for every
+  event is `rules/deed/*.rs` -> `DeedPassiveForm` -> `Event`. See D-146's last bullet.
+- Learned about the codebase:
+  - **The handover's subject-verb warning did not apply.** `"attack" | "attacks" | "attacked"` is
+    one arm of `intermediate::AmbiguousToken`, carrying **no tense at all** -- unlike
+    `KeywordAction`, which is `Tensed`. So "all creatures attack" and "this creature attacks" are
+    the same token and one rule reads both. Check whether the verb is a `Tensed` token before
+    budgeting for the D-112 trap.
+  - **"this turn" is already a `ForwardDuration`.** `rules/time.rs` reduces the *backward* token
+    `BackwardDuration::ThisTurn` to `ForwardDuration::UntilEndOfTurn` wherever a duration is what
+    the grammar expects, so a rule that wants "<verb> this turn" should take
+    `ParserNode::ForwardDuration`, not the raw token. "each combat" is not a duration token at all:
+    it is `CountSpecifier(All)` + `Phase(Combat)`, two raw tokens.
+  - **Every "that creature attacks each combat if able" in the corpus is goad's reminder text**,
+    which `preprocess` strips. Grep the corpus with 70 characters of left context before you count
+    a wording: 34 of the ~190 hits for this family were parenthesised and invisible to the parser.
+  - **`#[derive(Node)]` on a struct works.** Three of the four new nodes use it (two children each,
+    `#[node(label = "...")]` per field, `label` with a trailing colon on the container) and the
+    output matches the hand-written siblings. It does **not** generate `Default`, and it does not
+    know `Option<T>` children -- there is no `none_node` arm -- so a node with an optional child
+    still has to be hand-written. That is the only reason `PermanentAttack<Q>` is not derived: it
+    is generic over `Q`, and I did not want to be the first to test the derive on generics.
+  - `AttackActive`/`AttackPassive` are `Attack<Q>` aliases, and `Attack<Q>::node_id` returns
+    `NodeKind::PowerToughnessModifiers` while `CreatureAttack`/`PlayerAttack` both return
+    `DeedKind(Destroy)`. Those are pre-existing copy-paste slips in `deed/attack.rs`, not mine;
+    the new `PermanentAttack` gets its own `PermanentAttackDeed` kind. Fixing the other two is a
+    one-line change each but it moves exported node kind ids, so it wants a P-entry.
+- Corpus, against the baseline this session started from: **12152 -> 12237 cards (+85),
+  31980 -> 32106 abilities (+126), frontier 1966475 -> 1973919 (+7444)**. Both feature
+  configurations build; rule registration ok (still 30 unregistered modules).
+- Next iteration should: **take the conjunction of two continuous effects --
+  "<object> gets +N/+N **and** <continuous effect>".** It is what is left of `Attack` after this
+  session (the group fell out of the top 20 entirely) and it is a much bigger family than the
+  attack wordings that revealed it, because the left conjunct is any object modification:
+  - "enchanted creature gets +2/+2 and attacks each combat if able." (Furor of the Bitten, Guise
+    of Fire, Uncontrollable Anger, Tormentor's Trident -- each a two-ability card whose other
+    ability is "enchant creature"/"equip {3}", so these are whole cards)
+  - "all creatures have double strike and attack each combat if able." (Avatar of Slaughter),
+    "creatures you control have haste and attack each combat if able." (Hellraiser Goblin)
+  - and from the `And` group, 308 abilities: "enchanted creature gets +3/-1 **and is black**."
+    (Grave Servitude, Sinister Strength), "you draw two cards, lose 2 life, and get {e}{e}."
+  Both conjuncts already reduce on their own today -- "enchanted creature gets +2/+2." parses and
+  "enchanted creature attacks each combat if able." now parses -- so the question to answer first
+  is whether a continuous effect can already hold a *list* of modifications.
+  `continuous_effect_kind::ModifyObjectEffect` has a `modifications: HeapArrayVec<...>` field
+  (see the dead `rules/imperative/generate_continuous_effect_rules.rs`, which builds one), so the
+  "gets +2/+2 and has flying" shape may well be there already and only need the conjunction rule;
+  check that before inventing a node. The trap to watch is that the right conjunct here is a
+  *whole* `ContinuousEffectKind` with its own subject elided ("and attacks", not "and this
+  creature attacks"), so the rule has to re-use the left conjunct's object -- which is exactly
+  what `rules/deed/shared_subject.rs` does for deeds and is the model to copy.
+  After that, in measured order, what this session's final `--nodes` run showed and what I did not
+  take:
+  - `Where` 607 (**P-006, waiting on the user -- do not take it and do not file it again**).
+  - `Dot` 508, still heterogeneous; `Pay` 422; `Cast` 369; `Be` 368; `And` 308 (see above).
+  - **`Would` 217 is not a rule** -- iterations 112 and 113 both established why (every event rule
+    is atomic over `<object> <verb>`, so there is nowhere to consume the modal that sits between
+    them). Do not budget an afternoon for it; it wants a P-entry from whoever means it.
+  - `Or` 194 is still one construction and still unexamined: "equip {2} or {b}",
+    "ward—discard a card or pay {2}", "reconfigure—pay {2} or {e}{e}{e}" -- an alternative *cost*,
+    `<cost> or <cost>`. The ten-minute question is whether `Cost` has a variant that can hold two
+    alternatives.
+  - `With` 176 is two unrelated halves: "~ enters tapped with nine stun counters on it" and
+    "whenever you attack with one or more birds".
+  - "a token" is still not a `PermanentPassive` ("whenever you sacrifice a token, surveil 1.") --
+    note that "whenever this token attacks" *does* parse now, through `PermanentAttack`.
+  - `Exile`'s player wordings: **P-007, read it first**; still open.
