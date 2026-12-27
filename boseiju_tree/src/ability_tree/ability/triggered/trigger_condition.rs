@@ -78,6 +78,17 @@ pub enum TriggerConditionKind {
     /// The instant has to be a recurrent instant I think ?
     /// Maybe some cards will prove me wrong here
     AtInstant(crate::ability_tree::time::RecurrentInstant),
+    /* appended last so that no existing variant id moves */
+    /// State triggered ability (CR 603.8): the trigger watches a *state* of the
+    /// game rather than an event.
+    ///
+    /// "When you control no artifacts, sacrifice this creature." does not wait for
+    /// a thing to happen; it fires as soon as the condition is true, and does not
+    /// fire again until the condition has been false in between. That is a
+    /// genuinely different thing from an [`Event`](crate::ability_tree::event::Event),
+    /// which is why it is its own variant instead of being squeezed into
+    /// [`TriggerConditionKind::Event`].
+    State(crate::ability_tree::conditional::Condition),
 }
 
 impl Default for TriggerConditionKind {

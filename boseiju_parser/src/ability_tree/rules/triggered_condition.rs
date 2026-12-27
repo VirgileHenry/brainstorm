@@ -1,4 +1,5 @@
 use super::ParserNode;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use idris::Idris;
@@ -177,6 +178,27 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: super::ParserRuleDeclarationLocation::here(),
+        },
+        /* "<when> <condition>" is a state trigger condition (CR 603.8): the trigger
+         * watches a state of the game and not an event, as in "when you control no
+         * artifacts, sacrifice this creature." */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishWh(intermediate::EnglishWh::When {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::Condition { condition },
+            ] => ParserNode::TriggerCondition { condition } => {
+                Ok(ParserNode::TriggerCondition {
+                    condition: boseiju_tree::ability_tree::ability::triggered::TriggerCondition {
+                        kind: boseiju_tree::ability_tree::ability::triggered::TriggerConditionKind::State(condition.clone()),
+                        condition: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: condition.span().merge(start_span),
+                    },
+                })
+            }
         },
         /* <whenever> <event>, if <condition> can also make a conditionnal trigger conditions */
         super::ParserRule {
