@@ -113,6 +113,23 @@ impl TypeLine {
         result
     }
 
+    /// A creature token whose type line carries one more card type beside Creature, as an
+    /// "artifact creature token" or an "enchantment creature token" does [CR 205.2b].
+    pub fn creature_token_with_card_type(
+        card_type: mtg_data::CardType,
+        creature_subtypes: &[mtg_data::CreatureType],
+        #[cfg(feature = "spanned_tree")] span: boseiju_span::Span,
+    ) -> Self {
+        use idris::Idris;
+        let mut result = Self::creature_token(
+            creature_subtypes,
+            #[cfg(feature = "spanned_tree")]
+            span,
+        );
+        result.card_types[card_type.id()] = true;
+        result
+    }
+
     pub fn artifact_token(
         artifact_subtypes: &[mtg_data::ArtifactType],
         #[cfg(feature = "spanned_tree")] span: boseiju_span::Span,
