@@ -7814,3 +7814,97 @@ What the reviewer said:
     above -- it is five constructions, and the biggest is "tap or untap").
   - Read **P-008** before trusting any single `debug_many` verdict: repeat each wording three to
     five times in one invocation. I did that for every wording quoted above.
+
+## Iteration 118
+- **Took the handover's target, then found a much bigger one next to it.** Two commits, two root
+  causes:
+  1. **"becomes an artifact in addition to its other types" sets a card type**
+     (`rules/object_mods/object_set_card_type.rs`, **D-151**). The third and last complement of the
+     layer-4 type change: `object_set_land_type.rs` had the land subtype, D-150 added the creature
+     subtype, and a *card* type -- a row of the type line rather than a subtype of it -- had no
+     rule, so Liquimetal Coating died on `Artifact`. New `ObjectMod::SetCardType` +
+     `NodeKind::ObjectSetCardType`, both appended last; one clause rule in
+     `object_mod_clauses.rs` so it conjoins.
+     - **Two deliberate differences from its two siblings, both worth keeping.** The whole phrase
+       is one rule, tail included: the siblings build the bare complement ("a Swamp") and add
+       "in addition to its other types" on top, which here would have put a rule behind "a
+       creature" and "an artifact" -- tens of thousands of abilities -- for a reading the corpus
+       never writes in this construction. And the article is optional and "their" is read as well
+       as "its", because a plural subject writes "all permanents are artifacts in addition to
+       their other types." and `terminal::CardType` lexes singular and plural to one token. Six
+       rules per card type, generated over `terminal::CardType::all()`.
+  2. **"you may pay {3}." is a player action, not only a cost**
+     (`rules/deed/pay_life.rs` new, `rules/deed/pay_mana.rs`, `rules/player_action.rs`,
+     **D-152**). This is the one that moved the needle. `--group Pay` said the 418-card group is
+     overwhelmingly *one* sentence -- "you may pay {1}. if you do, draw a card." and its life twin
+     "as this land enters, you may pay 2 life. if you don't, it enters tapped.", which is the ten
+     Ravnica shocklands verbatim -- and every piece of it already existed:
+     `statement/may_ability.rs` reads "you may <imperative list>. if you do, <statement>", and
+     `cost/mana_cost.rs` / `cost/life_cost.rs` read "pay {3}" and "pay 2 life". The step between
+     them was missing: a payment could be a *cost* and nothing else, so it could never be an
+     imperative. Two `PlayerAction` variants (`PayMana`, `PayLife`, appended last) carrying the
+     *existing* `deed::pay_mana::PayMana` / `deed::pay_life::PayLife`, which are not parameterised
+     by deed form because a payment never names its payer in the payment.
+     - **The mana imperative needed a new rule, the life one only a lift.**
+       `ParserNode::PayMana` is built both from "pay {3}" and from a bare mana cost with no verb
+       (the "{2}{W}" an activation cost opens with), so lifting it would have made every activation
+       cost an instruction to somebody; `deed/pay_mana.rs` writes the two-token rule again against
+       a new `DeedPayManaActive`. `ParserNode::PayLife` has no verbless reading, so
+       `deed/pay_life.rs` lifts it in one rule.
+     - Not wired into `deed/active_deeds.rs`: `DeedActiveForm` is what a *trigger condition*
+       matches on, and no card triggers on a payment.
+- Tried, didn't work / didn't take:
+  - **The handover's second item, "<permanent> is every creature type", is much smaller than it
+    says.** It counted 78 occurrences; 70 of those are inside the **Changeling reminder text**,
+    which `preprocess` strips. `--group Every` is 12 cards / 16 failing abilities in total, and it
+    is not one wording either: "creatures you control are every creature type." (Maskwood Nexus),
+    "enchanted land is every basic land type in addition to its other types." (Nylea's Presence),
+    "this land is every nonbasic land type." (Planar Nexus), "each land with an everything counter
+    on it is every land type in addition to its other types." (Omo). A fair design is a new
+    `ObjectMod::SetEveryType(ObjectSetEveryType)` with `Replacing`/`InAdditionToOtherTypes` over a
+    small `EveryTypeOf { All(CardType), Basic(CardType), Nonbasic(CardType) }` -- both derive
+    cleanly, each variant holding one child -- but it is 16 abilities, so it is not a session's
+    main fix. **Do not budget it as 78.**
+  - **The article-less plural of the two *subtype* files** ("those creatures are Vampires in
+    addition to their other types", ~20 occurrences) is not just dropping the article: the
+    complements are often two words ("Rat Slivers", "Treefolk creatures", "Kindred Goblins").
+- Learned about the codebase:
+  - **`PlayerAction` is the gate every imperative goes through**, and its own doc comment says so
+    ("a barrier to prevent any deed from being a player action"). `rules/player_action.rs` is one
+    lift per `DeedXxxActive` node, `rules/imperative.rs` turns a `PlayerAction` into an
+    `Imperative`, and `imperative_list.rs` + `statement/may_ability.rs` do the rest. If a wording
+    is "<player> may <something>" and the something already reduces to *some* node, the missing
+    link is usually just a `PlayerAction` variant and one lift -- that was the whole of fix 2.
+  - **`check.sh --nodes` is two corpus passes, not one.** The first prints the three numbers and
+    then "--- top blockers now ---", and the node list arrives several minutes later. Do not
+    conclude the run is finished when the header appears.
+  - `--group <name>` on a big group is a full corpus pass too (~3 minutes for `Pay`), and its
+    output file stays empty until it ends. Run it in the background early, not when you need it.
+  - `cargo fmt -p boseiju_parser` still reformats `rules/number/that_many_numbers.rs` every time;
+    `git checkout --` that one file afterwards (iteration 117 said the same, it is still true).
+- Corpus, against the baseline this session started from: **12470 -> 12623 cards (+153),
+  32449 -> 32627 abilities (+178), frontier 1997932 -> 2015804 (+17872)**. Both feature
+  configurations build; rule registration ok (still 30 unregistered modules).
+- Next iteration should: **take "when you do" -- the reflexive-trigger sibling of "if you do", 412
+  occurrences in the corpus against "if you do"'s 1497, and the only reason a whole family of
+  cards still fails now that the payment itself parses.** It shows up in the `When` group (231
+  abilities) as "whenever this creature attacks, you may pay {2}{w}. when you do, tap target
+  creature." (Thousand Moons Crackshot) and "{t}: add {c}. when you do, mill two cards." (Shaun &
+  Rebecca), and in `Pay`'s remainder. `statement/may_ability.rs` already has the
+  "you may <imperative list>. if you do, <statement>" rule and fills
+  `MayAbility.if_it_is_done`; the whole of the work is deciding whether "when you do" is a third
+  field on `MayAbility` (additive, a D-entry, one more rule copied from the "if you do" one) or a
+  `PlayerAction::GenerateDelayedTriggeredAbility` -- which is the honest reading, since "when you
+  do" creates a *reflexive triggered ability* that uses the stack and "if you do" is a plain
+  consequence, and that machinery already exists in
+  `rules/player_action/generate_delayed_triggered_ability.rs`. Read both before choosing; the
+  cheap field is defensible if the D-entry says why.
+  - Then, if you want a second: **`May` 253 is "as an additional cost to cast this spell, you may
+    <deed>"** -- "you may tap any number of creatures" 17, "you may pay {2} any number of times" 9,
+    "you may reveal a Dragon card from your hand" 7, "you may collect evidence 6" 6. The
+    additional-cost frame is one construction over a `may` statement that mostly already parses.
+  - Do not take: `Where` 657 (**P-006, waiting on the user**); `Would` 217 (**iterations 112-117
+    all established it is not a rule**); `Exile`'s player wordings (**P-007**); `Or` (iteration 117
+    opened it: five constructions, not one).
+  - Read **P-008** before trusting any single `debug_many` verdict: repeat each wording three to
+    five times in one invocation. I did that for every wording quoted above.
