@@ -6471,3 +6471,38 @@ deed but never a statement — and the corpus writes ", then you may" 142 times.
   you may cast it from exile on a later turn" (31) and ", then you may put a sticker on a nonland
   permanent you own" (24) are the two biggest, and ", then you may return a creature card from
   your graveyard to your hand" now dies on `Creature`, which is P-007's passive card move.
+
+## D-156 · "if <condition>, you may <deed>" puts the condition on `MayAbility`
+
+498 occurrences in the corpus, the largest single wording behind the `May` group, and
+`--group May` shows it as the third of three families there: "if it's a land card, you may reveal
+it and put it into your hand." (Dryad Greenseeker), "if it's a snow card, you may reveal it …"
+(Frost Augur), "if it's a warrior, you may attach an equipment you control to it." (Resolute
+Strike). `statement/conditional_imperative.rs` has read "if <condition>, <imperative list>" for a
+long time, which is why the mandatory form parses; a `ConditionalImperative` holds
+`ImperativeList`s, and a `may` is a `Statement`, so the optional form died on `May`.
+
+Three shapes were on the table. The condition went on `MayAbility` as a fifth child:
+
+- **Not a retype of `ConditionalImperative`'s two clause fields to `Statement`.** That is the
+  general fix and the honest one — the node is a conditional *statement* and only its name says
+  otherwise — but it changes the meaning of an existing node's children, which is subtractive.
+  Filed as **P-009** instead.
+- **Not a new `Statement::ConditionalStatement` holding `Box<Statement>` clauses.** Additive, and
+  it would have covered every statement kind — but it would also have given *every* "if
+  <condition>, <imperative list>" in the corpus a second derivation of the same shape, on one of
+  the hottest paths in the grammar, for a reading that already parses. Doubling the derivation
+  count of a construction this common to reach one statement kind is the wrong trade, and P-008
+  already documents that extra ambiguity is not free.
+- **So: `MayAbility.condition: Option<Conditional>`, appended last.** `may` is the only statement
+  kind the conditional rule cannot hold, so one field covers the gap exactly, and the new rule is
+  keyed on `May` — nothing that parses today gains a derivation. The node is already
+  sentence-shaped rather than a bare "may" (it carries `if_it_is_done` and `if_not_done`), so a
+  condition is not out of place on it.
+- **The child is appended and the display gains a final "only if:" branch**, so no existing child
+  index moves and the four rules that build an unconditional `MayAbility` pass `None`. Ten
+  construction sites in `may_ability.rs`, all mechanical.
+- If P-009 is ever accepted, this field becomes redundant and its removal is part of that change.
+  It is written down here so that the next reader does not have to work out which of the two is
+  the general one.
+- Measured on top of D-153/D-154/D-155: 12678 -> 12686 cards, 32713 -> 32724 abilities.

@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use idris::Idris;
@@ -48,6 +49,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             action: imperatives.clone(),
                             if_it_is_done: None,
                             if_not_done: None,
+                            condition: None,
                             #[cfg(feature = "spanned_tree")]
                             span: player.span().merge(&imperatives.span()),
                         },
@@ -56,6 +58,56 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "if <condition>, <player> may <imperative list>" gates the offer on a condition:
+         * "if it's a land card, you may reveal it and put it into your hand.",
+         * "if it's a warrior, you may attach an equipment you control to it."
+         *
+         * `statement/conditional_imperative.rs` already reads "if <condition>, <imperative list>",
+         * and that is why the mandatory form parses -- but a `ConditionalImperative` holds
+         * `ImperativeList`s, which a `may` is not, so the 498 occurrences of "if <condition>, you
+         * may" in the corpus died on `May`. The condition therefore goes on the `MayAbility`
+         * instead of the may going into the conditional: it is the only statement kind the
+         * conditional rule cannot hold, and keying the new rule on `May` means no wording that
+         * parses today gains a second derivation. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishConditional(intermediate::EnglishConditional::If {
+                    #[cfg(feature = "spanned_tree")]
+                    span: if_span,
+                })),
+                ParserNode::Condition { condition },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::May {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _may_span,
+                })),
+                ParserNode::ImperativeList { imperatives },
+            ] => ParserNode::Statement { statement } => {
+                Ok(ParserNode::Statement {
+                    statement: boseiju_tree::ability_tree::statement::Statement::May(
+                        boseiju_tree::ability_tree::statement::MayAbility {
+                            player: player.clone(),
+                            action: imperatives.clone(),
+                            if_it_is_done: None,
+                            if_not_done: None,
+                            condition: Some(boseiju_tree::ability_tree::conditional::Conditional::If(
+                                boseiju_tree::ability_tree::conditional::ConditionalIf {
+                                    condition: condition.clone(),
+                                    #[cfg(feature = "spanned_tree")]
+                                    span: condition.span().merge(if_span),
+                                },
+                            )),
+                            #[cfg(feature = "spanned_tree")]
+                            span: if_span.merge(&imperatives.span()),
+                        },
+                    ),
+                })
+            }
         },
         /* "you may <imperative list>. If you do, <statement>" */
         ParserRule {
@@ -140,6 +192,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             action: imperatives.clone(),
                             if_it_is_done: Some(Box::new(statement.clone())),
                             if_not_done: None,
+                            condition: None,
                             #[cfg(feature = "spanned_tree")]
                             span: statement.span().merge(start_span),
                         },
@@ -223,6 +276,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             action: imperatives.clone(),
                             if_it_is_done: Some(Box::new(statement.clone())),
                             if_not_done: None,
+                            condition: None,
                             #[cfg(feature = "spanned_tree")]
                             span: player.span().merge(&statement.span()),
                         },
@@ -315,6 +369,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             action: imperatives.clone(),
                             if_it_is_done: None,
                             if_not_done: Some(Box::new(statement.clone())),
+                            condition: None,
                             #[cfg(feature = "spanned_tree")]
                             span: statement.span().merge(start_span),
                         },
@@ -398,6 +453,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             action: imperatives.clone(),
                             if_it_is_done: None,
                             if_not_done: Some(Box::new(statement.clone())),
+                            condition: None,
                             #[cfg(feature = "spanned_tree")]
                             span: player.span().merge(&statement.span()),
                         },
@@ -453,6 +509,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             action: imperatives.clone(),
                             if_it_is_done: None,
                             if_not_done: None,
+                            condition: None,
                             #[cfg(feature = "spanned_tree")]
                             span: player.span().merge(&imperatives.span()),
                         },
@@ -558,6 +615,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             action: imperatives.clone(),
                             if_it_is_done: Some(Box::new(statement.clone())),
                             if_not_done: None,
+                            condition: None,
                             #[cfg(feature = "spanned_tree")]
                             span: statement.span().merge(start_span),
                         },
@@ -654,6 +712,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             action: imperatives.clone(),
                             if_it_is_done: Some(Box::new(statement.clone())),
                             if_not_done: None,
+                            condition: None,
                             #[cfg(feature = "spanned_tree")]
                             span: player.span().merge(&statement.span()),
                         },
@@ -759,6 +818,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             action: imperatives.clone(),
                             if_it_is_done: None,
                             if_not_done: Some(Box::new(statement.clone())),
+                            condition: None,
                             #[cfg(feature = "spanned_tree")]
                             span: statement.span().merge(start_span),
                         },
@@ -855,6 +915,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             action: imperatives.clone(),
                             if_it_is_done: None,
                             if_not_done: Some(Box::new(statement.clone())),
+                            condition: None,
                             #[cfg(feature = "spanned_tree")]
                             span: player.span().merge(&statement.span()),
                         },

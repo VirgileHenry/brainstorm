@@ -410,3 +410,42 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
      duplicates. If the current set keys on (rule, span) rather than (merged, span), that may be
      the whole bug.
 - Evidence in `dev/notes/NOTES.md`, iteration 116, "Learned about the codebase".
+
+## P-009 · open · `ConditionalImperative`'s clauses are `ImperativeList`s, so no conditional can gate a statement
+
+- What blocks: `boseiju_tree::ability_tree::statement::ConditionalImperative` is the node behind
+  "if <condition>, <imperative list>" and "<imperative list>. if <condition>, <imperative list>
+  instead", and both clause fields are
+  `crate::ability_tree::imperative_list::ImperativeList`:
+  ```rust
+  pub struct ConditionalImperative {
+      pub condition: crate::ability_tree::conditional::Conditional,
+      pub condition_met_clause: crate::ability_tree::imperative_list::ImperativeList,
+      pub cond_not_met_clause: Option<crate::ability_tree::imperative_list::ImperativeList>,
+  }
+  ```
+  An `ImperativeList` holds `Imperative`s, and an `Imperative` is one `PlayerAction`. So a
+  condition can gate any number of deeds and no statement at all — not a `may`, not a nested
+  conditional, not a reflexive trigger.
+- Evidence: error group `May`, where `--group May` returns three families and this is the
+  largest. The corpus writes "if <condition>, you may" **498** times. Shortest cards, with the
+  character the parse gives up at:
+  - @68 "Dryad Greenseeker": "{t}: look at the top card of your library. if it's a land card, you may reveal it and put it into your hand."
+  - @73 "Frost Augur": "{s}, {t}: look at the top card of your library. if it's a snow card, you may reveal it and put it into your hand."
+  - @69 "Resolute Strike": "target creature gets +2/+2 until end of turn. if it's a warrior, you may attach an equipment you control to it."
+  - @40 "Protean Raider": "raid — if you attacked this turn, you may have this creature enter as a copy of any creature on the battlefield."
+  The same wall stands for the "instead" form: "<imperatives>. if <condition>, you may <imperatives>
+  instead" has nowhere to put the `may` either.
+- Proposed change: retype both clause fields to `Box<Statement>` /
+  `Option<Box<Statement>>`, and rename the node to `ConditionalStatement` while at it — its own
+  doc comment already describes a sentence ("do X. if Y, do Z instead"), not a list of deeds. The
+  two existing rules in `statement/conditional_imperative.rs` wrap their `ImperativeList` in
+  `Statement::Imperatives` and are otherwise unchanged. This is subtractive: it changes the
+  meaning of an existing node's children, and `NodeKind::ReplacableImperatives` is the id those
+  children are exported under.
+- Why it matters beyond the 498: it is the reason **D-156** put a `condition` field on
+  `MayAbility` instead. That field covers the one statement kind the corpus actually writes after
+  a condition, but it is a patch on the symptom — the next statement kind to turn up after a
+  condition will want its own field. Accepting this proposal makes `MayAbility.condition`
+  redundant and its removal is part of the same change.
+- Raised by: iteration 119, which took the `MayAbility.condition` route and shipped it.

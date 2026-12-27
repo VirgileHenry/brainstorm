@@ -45,6 +45,10 @@ pub struct MayAbility {
     pub action: crate::ability_tree::imperative_list::ImperativeList,
     pub if_it_is_done: Option<Box<Statement>>,
     pub if_not_done: Option<Box<Statement>>,
+    /// The condition the offer is gated on: "if it's a land card, you may reveal it and put it
+    /// into your hand." Appended last so that no existing child index moves; `None` is the
+    /// unconditional "you may draw a card." every rule before this one built.
+    pub condition: Option<crate::ability_tree::conditional::Conditional>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -68,6 +72,10 @@ impl crate::Node for MayAbility {
             Some(child) => children.push(child.as_ref() as &dyn Node),
             None => children.push(TreeNodeDummyTerminal::none_node() as &dyn Node),
         }
+        match self.condition.as_ref() {
+            Some(child) => children.push(child as &dyn Node),
+            None => children.push(TreeNodeDummyTerminal::none_node() as &dyn Node),
+        }
         children
     }
 
@@ -86,10 +94,16 @@ impl crate::Node for MayAbility {
             Some(action) => action.display(out)?,
             None => write!(out, "none")?,
         }
-        out.next_final_branch()?;
+        out.next_inter_branch()?;
         write!(out, "if it is not done:")?;
         match self.if_not_done.as_ref() {
             Some(action) => action.display(out)?,
+            None => write!(out, "none")?,
+        }
+        out.next_final_branch()?;
+        write!(out, "only if:")?;
+        match self.condition.as_ref() {
+            Some(condition) => condition.display(out)?,
             None => write!(out, "none")?,
         }
         out.pop_branch();
@@ -115,6 +129,7 @@ impl Default for MayAbility {
             action: Default::default(),
             if_it_is_done: None,
             if_not_done: None,
+            condition: None,
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }
