@@ -6777,3 +6777,113 @@ What the reviewer said:
   - The groups are still flat and still in the same order: `Where` 570 (**P-006, waiting on the
     user -- do not take it and do not file it again**), `Dot` 500 (tallied in 102/103, genuinely
     heterogeneous), `Have` 465, `Pay` 408, `Exile` 343. `Comma` is now spent.
+
+## Iteration 107
+- Chose: the handover's target, `NewLine` / the modal "choose one —" construction, 326 abilities
+  and the largest homogeneous group in the corpus. One root cause, one commit.
+- Fixed: **a modal "choose one —" assembles any number of bulleted modes.** The handover's
+  reading of the two bugs in `rules/player_action/modal.rs` was right on both counts:
+  1. The mode rule was `NewLine Bullet SpellAbility -> PlayerActionInModal` and never consumed
+     the dot that ends a mode, so the second mode's `NewLine` could never be reached and nothing
+     in the group parsed, not even a one-mode probe.
+  2. The assembling rule spelled out **exactly two** `PlayerActionInModal` children, so a
+     one-mode or three-mode spell could not parse even once (1) was fixed.
+  The fix is four rules over a new parser node, modelled on how `spell_ability.rs` chains
+  sentences:
+  - `NewLine Bullet SpellAbility -> PlayerActionInModal` (unchanged: a mode is still just its
+    bullet and its content)
+  - `PlayerActionInModal -> PlayerActionsInModal` (a mode list of one)
+  - `PlayerActionsInModal Dot PlayerActionInModal -> PlayerActionsInModal` (left recursive
+    append, through an `append_mode` helper that returns the rule's error on `try_push` overflow
+    rather than panicking)
+  - `Choose Number LongDash PlayerActionsInModal -> PlayerAction`
+  **The dot answer the handover asked to probe both ways: the dot belongs between two modes, not
+  inside one.** A mode's own dot separates it from the next mode, and the *last* mode's dot is
+  left for `Ability Dot -> AbilityTree`, which is the rule that already terminates every ability
+  in the corpus. Making the mode swallow its own dot would have had the last mode eat the
+  ability's terminator and there is no `Ability -> AbilityTree` rule to fall back on.
+  `PlayerActionsInModal` is a **parser-local** node (a struct in `ability_tree/node.rs` next to
+  `MultipleKeywordAbilities`, not a tree node), so this needed **no tree change** -- the finished
+  `ModalAction` is built in one go by the last rule. The only `boseiju_tree` edit is making
+  `player_action::modal::MAX_CHOICES` `pub` so the parser's accumulator carries the same capacity
+  as the node it fills; nothing was removed, renamed or reordered.
+- Verified before the corpus: "choose one —\n• destroy target artifact.\n• destroy target land."
+  (Rain of Rust), "• tap target permanent.\n• untap target permanent." (Dream's Grip), "• destroy
+  all creatures.\n• destroy all planeswalkers." (Blood on the Snow), "• tap all spirits.\n• tap
+  all non-spirit creatures." (Aether Shockwave) all parse end to end and none did before; a
+  three-mode probe parses, Cryptic Command's **four** modes under "choose two —" parse, and
+  "choose one —\n• ...\n• ...\nentwine {2}" parses as two abilities. Twist Reality now fails on
+  `ManifestDread` inside its second mode instead of at the end of its first -- i.e. the modal
+  frame reduces and the gap moved into the mode.
+- Tried, didn't work: nothing was reverted for being wrong. One thing was reverted for being
+  **unverified**: see "Next iteration should" below -- a 20-line "<number> or both" rule for
+  `rules/number/bounded_numbers.rs` was written, then backed out with `git checkout --` at the
+  70% notice because the corpus run was holding the cargo lock and it could not be compiled. It
+  is worth redoing and the exact shape is in the handover.
+- Learned about the codebase:
+  - **`check.sh` wall clock is the real budget constraint on this machine, worse than iteration
+    106 measured.** The corpus step alone ran past four minutes here while my own turns advanced
+    the clock by about **two seconds each**. Polling the output file therefore *cannot* outlast
+    the run: forty turns of polling is eighty seconds of wall clock. Start `check.sh` in the
+    background **early**, then do something that actually takes time (write the notes, read code)
+    instead of waiting on it, and never plan on two runs in a session.
+  - **A `cargo build` cannot run while `check.sh` is running** -- they share the cargo lock. So
+    the order that works is: write the fix, build it, probe it with `debug_many`, commit, *then*
+    start `check.sh`. Anything written after that point cannot be compiled until the run ends,
+    which is how the "one or both" rule ended up unverifiable.
+  - `rule!` carries `#[cfg(feature = "spanned_tree")]` on a pattern field to both sides, and a
+    binding named `_foo` stays a binding (no unused warning) while still becoming
+    `Default::default()` on the id side. That is the clean way to write a rule that matches a
+    punctuation token whose span it does not need.
+  - `ControlFlow::Bullet`'s `span` field is cfg-gated like every other token's; writing
+    `Bullet { span }` without the attribute compiles feature-on and breaks feature-off.
+  - `HeapArrayVec` derefs to `arrayvec::ArrayVec`, so `try_push` is available and
+    `FromIterator` is the one API that can panic (its own comment says so). Prefer `try_push`.
+- Corpus, against the baseline this session started from: **11084 -> 11290 cards (+206),
+  30649 -> 30860 abilities (+211), frontier 1852757 -> 1870669 (+17912)**. Both feature
+  configurations build; rule registration ok (still 30 unregistered modules). **+206 cards from
+  one rule family** is by a wide margin the largest gain any iteration has recorded, and the
+  reason is that a modal spell is usually a *one-ability* card: fixing its only ability finishes
+  it, where most groups leave the card failing on its next ability.
+- Next iteration should: **finish the modal family -- "choose one or both —" (53 cards) and
+  "choose one or more —" (18 cards), which the committed fix does not reach.** The mode list and
+  the assembling rule now handle any number of modes, so the only thing in the way is the *number
+  phrase*: `Choose Number LongDash PlayerActionsInModal` needs a `Number` and "one or both" does
+  not reduce to one. "one or more" lexes as `Number(1)` + `Number::OrMore` and
+  `rules/number/bounded_numbers.rs` already turns that into `Number::OrMore`, so **check first
+  whether those 18 already parse** -- they very likely do and were simply not in my probe set.
+  "one or both" dies at `Or` (Casualties of War, `parse @11 Or`): `EnglishConjunction::Or` then
+  `EnglishConjunction::Both`, with no rule. I wrote the rule and had to back it out unverified at
+  the budget notice; redo it in `rules/number/bounded_numbers.rs`, next to the existing
+  "<number> or more" rule, as
+  `Number , EnglishConjunction::Or , EnglishConjunction::Both -> Number::OrMore { minimum }`,
+  with `span: number.span().merge(both_span)`. The design call to carry forward: **"one or both"
+  is the same node as "one or more"**, a count with a lower bound and no upper one, because the
+  upper bound the word "both" names is just how many modes there are, which the modal action
+  already says in its own children. That needs no tree change and no `Number` variant. Grepping
+  the corpus for "<word> or both" shows "one or both" is the only wording it is used in, 104
+  occurrences, so the rule is not over general in practice.
+  Then, in measured order, the rest of the modal family and what I did not take:
+  - **"choose <n>. you may choose the same mode more than once.\n• ..."**, 24 cards -- the
+    Confluences (Fiery, Mystic, Wretched, Incendiary) and friends. Two differences from the
+    committed form: the separator is a `Dot` rather than a `LongDash`, and there is a whole
+    English sentence between the count and the first bullet. `ModalAction.can_choose_same_mode`
+    is the field that sentence sets and it is currently hard coded `false` in the one assembling
+    rule, so this is the wording that gives that field its only true. Fiery Confluence reports
+    `parse @12 Dot`.
+  - **"choose one at random —"** (2 cards) and **"choose any number —"** (1) are a long tail; not
+    worth a rule each, but "any number" may already be a `Number` node (`AnyNumber`), in which
+    case it is free.
+  - `ManifestDread` and the other keyword actions that now block *inside* a mode: with the modal
+    frame reducing, every mode's content is an ordinary spell ability, so the `NewLine` group's
+    remainder is no longer a modal problem at all -- it is whatever the bullets say. Re-read the
+    group before assuming it is still one construction.
+  - The groups the lists had before this run, unchanged by it except `NewLine`: `Where` 570
+    (**P-006, waiting on the user -- do not take it and do not file it again**), `Dot` 500
+    (tallied in 102/103, heterogeneous), `Have` 465, `Pay` 408, `Exile` 343. `Exile`'s examples
+    are six near identical "evoke—exile a <color> card from your hand." lines (the Elemental
+    Incarnation cycle) plus a tail, which looks like the next homogeneous group after this one.
+  - **Also carried forward, and it cost me most of this session:** `check.sh` takes over four
+    minutes of wall clock here and my turns advance the clock about two seconds each, so waiting
+    on it by polling is impossible. Build, probe and commit *first*; start `check.sh` in the
+    background; then write the notes while it runs. Budget exactly one run.
