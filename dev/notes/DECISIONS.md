@@ -6169,3 +6169,40 @@ still has to be named.
   creature can't be blocked by black and/or red creatures." (Sacred Knight). The seven
   `object_specifiers/*` modules each carry their own "or" joiner over a `SpecifierOrList` and the
   same two rules would go in each.
+## D-148 · a created token's type line may carry a second card type, and "tapped" wraps the whole description
+
+Two additions to the token-creation family, both reached from the `Artifact` group (220
+abilities) and the token half of the `Dot` group.
+
+- **"<creature subtype> <card type> creature token" is a token type line.**
+  `rules/token/token_type_line.rs` only had `<creature subtype> creature token`, so every token
+  that is a creature *and* something else died on the extra card type: "create two 1/1 colorless
+  myr artifact creature tokens." (Master's Call), "{4}, {t}: create a 1/1 colorless thopter
+  artifact creature token with flying." (Whirlermaker), "create a 1/1 white spirit enchantment
+  creature token." The subtype still comes first, exactly as in the single-card-type wording, so
+  the extra card type is the only new thing between it and "creature".
+  - It still produces a `CreatureTokenTypeLine`, because an artifact creature token *is* a
+    creature token: everything above it in `custom_tokens.rs` -- the bare definition and the
+    "with <ability>" one -- then works unchanged.
+  - Generated over every `mtg_data::CardType` other than Creature itself, the way
+    `created_token_kind`'s predefined-token rules are generated over every artifact subtype.
+    Which card types the corpus combines with Creature is a fact about the corpus, not about the
+    grammar, and a combination it never writes costs nothing but a rule nothing matches.
+  - `TypeLine` grew one constructor, `creature_token_with_card_type`, beside `creature_token` and
+    `artifact_token`. No node changed: a type line already holds a `card_types` bool array.
+
+- **"tapped <token>" is a new `CreatedTokenKind` variant, `Tapped(TappedToken)`.**
+  "create a tapped powerstone token." (many), "create two tapped treasure tokens.", "create a
+  tapped 2/2 black zombie creature token." (Headless Rider).
+  - Why a wrapper and not a field. A status is not a characteristic [CR 110.5], so "tapped"
+    describes neither the type line nor the predefined subtype it stands in front of; it applies
+    to whichever description follows. Wrapping the whole `CreatedTokenKind` lets the one rule
+    reach a predefined token, a spelled-out one and a copy alike, and -- because it sits *below*
+    the amount -- "create that many tapped treasure tokens" and "create x tapped powerstone
+    tokens" come out of the existing `<amount> <token kind>` rule with no second spelling.
+  - Why not a `tapped: bool` on `TokenCreation`. That node's `Node` impl is hand-written and its
+    one `data()` slot is free, so it would have worked; but it would need a second rule in
+    `deed/create_token.rs` for every amount wording, and it reads as "a creation that is tapped"
+    rather than "a token that enters tapped".
+  - `TappedToken.token` is boxed, because the description it wraps is a whole `CreatedTokenKind`
+    and this struct is a variant of it. `NodeKind::TappedToken` is the new kind.

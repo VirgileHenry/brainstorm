@@ -154,6 +154,7 @@ pub enum CreatedTokenKind {
     NewToken(crate::card::layout::TokenLayout),
     PredefinedToken(PredefinedToken),
     CopiedPermanent(CopiedPermanentToken),
+    Tapped(TappedToken),
 }
 
 impl Default for CreatedTokenKind {
@@ -177,6 +178,31 @@ impl Default for CreatedTokenKind {
 pub struct PredefinedToken {
     #[node(label = "subtype")]
     pub subtype: boseiju_lexer::terminal::ArtifactSubtype,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+/// A created token the text says enters the battlefield tapped: "create a tapped
+/// Treasure token", "create two tapped Powerstone tokens", "create a tapped 2/2 black
+/// Zombie creature token".
+///
+/// From the comprehensive rules [CR 111.6]: the effect that creates a token may say
+/// something about the token's status, and a status is not a characteristic [CR 110.5],
+/// so "tapped" describes neither the type line nor the predefined subtype it stands in
+/// front of. It wraps whichever description follows it instead, which is why this holds
+/// a whole [`CreatedTokenKind`]: the same word reaches a predefined token, a spelled out
+/// one and a copy alike, and it stays attached to the one group of tokens it was written
+/// for when a sentence creates several ("create X 1/1 white Halfling creature tokens and
+/// X Food tokens").
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "token kind", label = "tapped token")]
+pub struct TappedToken {
+    /* Boxed because the description it wraps is a whole `CreatedTokenKind`, which this
+     * struct is a variant of: the type would have no finite layout otherwise. */
+    #[node(label = "token")]
+    pub token: Box<CreatedTokenKind>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }

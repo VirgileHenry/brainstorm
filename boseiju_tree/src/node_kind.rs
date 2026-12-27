@@ -394,6 +394,8 @@ pub enum NodeKind {
     /* An attacker the text names by a type that is not Creature: "whenever this Vehicle
      * attacks". */
     PermanentAttackDeed,
+    /* A created token the text says enters tapped: "create a tapped Treasure token". */
+    TappedToken,
 }
 
 #[derive(idris_derive::Idris)]

@@ -73,6 +73,34 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "tapped <token>" is the same token with the status it enters with [CR 111.6]:
+         * "create a tapped powerstone token.", "create two tapped treasure tokens.",
+         * "create a tapped 2/2 black zombie creature token."
+         *
+         * Written over the whole token description rather than once per description, because
+         * "tapped" reaches a predefined token, a spelled out one and a copy alike and says the
+         * same thing about each. It also leaves the amount above it alone, so "create that many
+         * tapped treasure tokens" and "create x tapped powerstone tokens" come out of the
+         * existing `<amount> <token kind>` rule with no second spelling. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::CardState(intermediate::CardState::Tapped {
+                    #[cfg(feature = "spanned_tree")]
+                    span: tapped_span,
+                })),
+                ParserNode::CreatedTokenKind { kind: inner_kind },
+            ] => ParserNode::CreatedTokenKind { kind } => {
+                Ok(ParserNode::CreatedTokenKind {
+                    kind: boseiju_tree::ability_tree::deed::create_token::CreatedTokenKind::Tapped(
+                        boseiju_tree::ability_tree::deed::create_token::TappedToken {
+                            token: Box::new(inner_kind.clone()),
+                            #[cfg(feature = "spanned_tree")]
+                            span: tapped_span.merge(&inner_kind.span()),
+                        },
+                    ),
+                })
+            }
+        },
     ];
 
     /* "<artifact subtype> token" names a predefined token [CR 111.10]: the rules, not the
