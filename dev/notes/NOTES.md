@@ -6887,3 +6887,88 @@ What the reviewer said:
     minutes of wall clock here and my turns advance the clock about two seconds each, so waiting
     on it by polling is impossible. Build, probe and commit *first*; start `check.sh` in the
     background; then write the notes while it runs. Budget exactly one run.
+
+## Iteration 108
+- Fixed, four root causes, one commit each:
+  1. **"<number> or both" is a number bounded from below**, the same `Number::OrMore` node as
+     "<number> or more" (`rules/number/bounded_numbers.rs`). This is the rule iteration 107's
+     handover asked for, written as it specified. The upper bound "both" names is how many modes
+     the modal action has, and the modal action already states that in its own children, so
+     nothing in the tree had to change. "choose one or both —" now parses: Casualties of War,
+     Abrupt Decay, Hull Breach. The handover's other guess was right too -- **"choose one or
+     more —" already parsed** before this session, so those 18 cards needed nothing.
+  2. **"choose <n>. you may choose the same mode more than once.\n• ..." is a repeatable modal
+     action** (`rules/player_action/modal.rs`). Two rules: the fixed sentence reduces to a new
+     parser local node `SameModeAllowance` (node.rs, next to `PlayerActionsInModal`, which is the
+     precedent for a parser side node with no tree of its own), and
+     `Choose Number Dot SameModeAllowance Dot PlayerActionsInModal` builds the same `ModalAction`
+     the dashed frame builds, with `can_choose_same_mode: true` -- the only `true` that field has
+     ever had. Fiery Confluence, Mystic Confluence, "choose up to four." and "choose x." all parse.
+  3. **A zone change can pay an ability cost**, `AtomicCost::MoveCard` (D-135). Two passive twins
+     of the active exile rules in `rules/deed/move_card.rs` -- "exile <passive card>" and
+     "exile <passive permanent>" -- plus the `AtomicCost` rule that consumes them. This was a
+     third of the `Exile` group: "{1}{g}, exile two cards from your graveyard:", "{t}, exile this
+     artifact:", "{4}{u/r}, exile this card from your graveyard:", and the Elemental Incarnation
+     cycle's "evoke—exile a red card from your hand." (the dashed keyword cost rule from an
+     earlier iteration already handled the dash; only the cost was missing). It also fixed
+     "as an additional cost to cast this spell, exile a creature card from your graveyard."
+  4. **"any number of" is the any-number count, preposition included**
+     (`rules/number/number_literals.rs`). Keyed on the "any number" token plus `Of`, so the
+     existing "<number> target" rule reads "any number of target creatures" with no rule of its
+     own. Keyed on the token and not on a finished `Number` node on purpose: the corpus writes
+     "<number> of target" 184 times and every one of them is "any number" -- "two of target
+     creatures" is not Oracle text.
+- Tried, didn't work: nothing was backed out this session.
+- Learned about the codebase:
+  - **`check.sh` can be run in the foreground with `timeout: 600000` on the Bash tool, and that
+    is one turn.** Iteration 107's handover says polling it is impossible because turns advance
+    the wall clock about two seconds each -- true, and the conclusion to draw is not "start it in
+    the background and write the notes while you wait", it is "don't poll it at all". A
+    foreground run blocks for its 4-5 minutes and returns in a single turn, which leaves the
+    whole session free to build and probe before and after. I ran it twice for that reason.
+  - `DeedMoveCardPassive` was a `ParserNode` variant with **nothing building it** and nothing
+    consuming it but the generic `DeedPassiveForm` reduction -- the tree type (`MoveCardPassive`)
+    and the parser node both already existed, and the two rules plus one enum variant were all
+    that was between them. Worth grepping for other `ParserNode` variants in that state: a node
+    that exists and is unreachable is the cheapest kind of gap there is.
+  - `ParserNode` variants may hold a parser local payload struct rather than a `boseiju_tree`
+    node (`PlayerActionsInModal`, `MultipleKeywordAbilities`, and now `SameModeAllowance`). That
+    is the clean way to give a fixed English clause a name without inventing a tree node for
+    something the tree records as a flag -- the alternative here was a 14 token rule, which fits
+    under `RuleLhs::MAX_TOKENS` (16) but says nothing about what the clause means.
+  - A long `rule!` element list is still readable if every span it does not need is bound as
+    `_name`; the macro keeps it a binding and the compiler stays quiet.
+- Corpus, against the baseline this session started from: **11290 -> 11433 cards (+143),
+  30860 -> 31048 abilities (+188), frontier 1870669 -> 1899113 (+28444)**. Both feature
+  configurations build; rule registration ok (still 30 unregistered modules).
+- Next iteration should: **take "<active player> exiles <passive card>" -- "target opponent
+  exiles a card from their hand.", "{t}: target player exiles a card from their graveyard.",
+  "defending player exiles two permanents they control." -- which is now what is left of the
+  `Exile` group after this session's cost rules took the other third.** The corpus writes
+  "player exiles" 80 times and "opponent exiles" 59. The reason it is not a five minute rule, and
+  the thing to decide before writing one: **`MoveCard` has no `player` field at all.** Discard and
+  Sacrifice both carry the player who performs them; `MoveCard` carries only card/from/to/
+  controller/state, so "target opponent exiles a card from their hand" has nowhere to say who
+  does the exiling. Two ways out, and the next session should pick one and log it:
+  - Add `player: Option<PlayerReference>` as a new child on `MoveCard<Q>`. **Additive, so it is
+    yours to make** (a new child on an existing node, D-entry, `MAX_CHILDREN_PER_NODE` is 12 and
+    `MoveCard` uses 5). Only **12 construction sites** in `boseiju_parser` -- I counted -- so the
+    mechanical part is half an hour. `None` means "the text did not name a mover", which is what
+    every existing rule means.
+  - Or decide the mover is not a participant of a zone change at all, on the grounds that the
+    card phrase already names whose zone it leaves ("a card from **their** hand"), and write the
+    rule dropping the subject. Cheaper, and loses who *chooses* the card.
+  I lean to the first: "target opponent exiles a card from their hand" and "exile a card from
+  target opponent's hand" are different cards with different rules text and would otherwise build
+  the identical tree.
+  After that, in measured order, what the fresh lists show and what I did not take:
+  - `Where` 573 (**P-006, waiting on the user -- do not take it and do not file it again**).
+  - `Dot` ~500, still heterogeneous; `Have` 465; `Pay` 408.
+  - **`Target` 241 is worth a look now**: its examples moved this session and several are one
+    rule -- "untap two other target legendary creatures.", "exile up to one other target
+    creature.", "regenerate another target elf." (the whole `Another` group, 205, is
+    "<verb> another target <kind>"), which smells like a single "another" specifier in front of
+    a target quantifier rather than one rule per verb.
+  - `ThatMany` 203 ("whenever you gain life, draw that many cards.") is flat in wording and reads
+    like one node -- a number that refers back to the event's amount -- plus one rule per verb it
+    feeds, which the existing deed rules already have.
