@@ -388,6 +388,9 @@ pub enum NodeKind {
     /* The requirement twin of `CreatureCantDoAction`: "this creature attacks each combat if
      * able." */
     CreatureMustDoAction,
+    /* The requirement twin of `DeedCantHappenEffect`, for the active subjects `CreatureAction`
+     * cannot hold: "target creature attacks this turn if able." */
+    DeedMustHappenEffect,
 }
 
 #[derive(idris_derive::Idris)]

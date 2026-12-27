@@ -1,5 +1,6 @@
 mod creature_must_do_action;
 mod deed_cant_happen;
+mod deed_must_happen;
 mod maximum_hand_size;
 mod stack_object_cant_be_state;
 
@@ -301,4 +302,5 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     .chain(deed_cant_happen::rules())
     .chain(stack_object_cant_be_state::rules())
     .chain(creature_must_do_action::rules())
+    .chain(deed_must_happen::rules())
 }
