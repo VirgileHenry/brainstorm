@@ -80,6 +80,37 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                 ))
             }
         },
+        /* "<active player> may cast <passive spell>" is a permitted deed, as in "you may cast
+         * spells from your hand without paying their mana costs." */
+        rule! {
+            [
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::May {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _may_span,
+                })),
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Cast,
+                        #[cfg(feature = "spanned_tree")]
+                        span: _cast_span,
+                    },
+                })),
+                ParserNode::SpellPassive { spell },
+            ] => ParserNode::ContinuousEffectKind { kind } => {
+                Ok(deed_may_happen(
+                    deed::Deed::Cast(deed::cast::Cast {
+                        caster: player.clone(),
+                        spell: spell.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&spell.span()),
+                    }),
+                    #[cfg(feature = "spanned_tree")]
+                    player.span().merge(&spell.span()),
+                ))
+            }
+        },
     ]
     .into_iter()
 }
