@@ -402,6 +402,9 @@ pub enum NodeKind {
     /* The card-type sibling of the two above: "target land becomes an artifact in addition to
      * its other types". */
     ObjectSetCardType,
+    /* "you may pay {1}. when you do, draw a card." -- a reflexive triggered ability, which is
+     * the stack-using sibling of "if you do". */
+    ReflexiveTrigger,
 }
 
 #[derive(idris_derive::Idris)]

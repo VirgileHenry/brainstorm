@@ -11,6 +11,7 @@ pub enum Statement {
     Imperatives(ImperativeList),
     May(MayAbility),
     ConditionalImperative(ConditionalImperative),
+    ReflexiveTrigger(ReflexiveTrigger),
 }
 
 impl Statement {
@@ -23,6 +24,7 @@ impl Statement {
             Statement::Imperatives(imp) => imp.display(out)?,
             Statement::May(may) => may.display(out)?,
             Statement::ConditionalImperative(may) => may.display(out)?,
+            Statement::ReflexiveTrigger(reflexive) => reflexive.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -113,6 +115,43 @@ impl Default for MayAbility {
             action: Default::default(),
             if_it_is_done: None,
             if_not_done: None,
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
+    }
+}
+
+/// "<action>. When you do, <effect>" — a reflexive triggered ability [CR 603.11].
+///
+/// The stack-using sibling of [`MayAbility::if_it_is_done`]. "you may pay {1}. if you do, draw a
+/// card." resolves as one event: the payment and the draw happen together, as part of the same
+/// resolution. "you may pay {1}. when you do, draw a card." does not — paying triggers a *new*
+/// ability that goes on the stack, can be responded to, and may have its own targets, which is
+/// why the corpus writes "when you do, tap target creature." and never "if you do, tap target
+/// creature.". So the two readings are different nodes rather than two fields of one.
+///
+/// Both halves are plain statements and the actor is not stored: the player who may act is named
+/// by `action` ("you may pay {1}", "target player sacrifices a creature"), and "you"/"they" in
+/// the trigger only points back at them.
+///
+/// Fixme: own file
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "reflexive trigger")]
+pub struct ReflexiveTrigger {
+    pub action: Box<Statement>,
+    #[node(label = "when it is done")]
+    pub effect: Box<Statement>,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+impl Default for ReflexiveTrigger {
+    fn default() -> Self {
+        Self {
+            action: Default::default(),
+            effect: Default::default(),
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }

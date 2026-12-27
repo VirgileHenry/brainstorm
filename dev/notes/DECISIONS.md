@@ -6366,3 +6366,53 @@ them — a payment could be a *cost* and nothing else, so it could never be an i
   Wastes, Phyrexian Processor), which dies on `Any` because `Number` has no unbounded-amount
   reading, and "you may pay {1}{B} rather than pay this spell's mana cost." (the Mastery cycle),
   which is an alternative cost and not an imperative at all.
+
+## D-153 · "when you do" is a reflexive triggered ability, not a third field on `MayAbility`
+
+The corpus writes ". When you do," 420 times, against 1497 for ". If you do," — which
+`statement/may_ability.rs` has read since long before this iteration, filling
+`MayAbility.if_it_is_done`. The handover for iteration 119 offered two shapes for the reflexive
+sibling: a fourth `Option<Box<Statement>>` field on `MayAbility`, or
+`PlayerAction::GenerateDelayedTriggeredAbility`. Neither was taken; a new `Statement` variant was.
+
+- **Not a field on `MayAbility`, because the two readings are not the same effect.** "you may pay
+  {1}. if you do, draw a card." is one resolution: the payment and the draw are the same event.
+  "you may pay {1}. when you do, draw a card." is two: paying triggers a *new* ability that goes
+  on the stack, can be responded to, and may choose targets of its own [CR 603.11]. That last
+  point is visible in the corpus and not a rules-lawyer's distinction — the reflexive wording
+  writes "when you do, tap target creature.", "when you do, return target creature card from your
+  graveyard to the battlefield", "when you do, copy this spell and you may choose a new target for
+  the copy", and the conditional wording never names a target at all, because an effect that is
+  part of the same resolution has nowhere to put one. A node that cannot tell the two apart would
+  have to be un-told apart again by every consumer.
+- **Not `GenerateDelayedTriggeredAbility`, because that node is keyed on an instant.** Its payload
+  is `DelayedTriggerAbility { instant: IncomingInstant, effect }`, and an `IncomingInstant` is "the
+  beginning of the next end step" — a moment on the turn structure. A reflexive trigger waits for
+  an *event* (the player doing the thing just offered), not for a moment, so reusing the node
+  would have meant growing `IncomingInstant` an event variant, which is a worse lie than a new
+  statement.
+- **`Statement::ReflexiveTrigger(ReflexiveTrigger { action, effect })`, both halves plain
+  statements.** Taking a whole `Statement` on the left rather than a `may` statement is what makes
+  this two rules instead of a family: two thirds of the occurrences follow "you may <deed>" ("you
+  may pay {1}.", "you may sacrifice another creature.", "you may exert this creature as it
+  attacks."), and the rest follow an imperative the player has just carried out — "{t}: add {c}.
+  when you do, mill two cards." (Shaun & Rebecca), "when this land enters, sacrifice it. when you
+  do, …", "at the beginning of combat on your turn, mill a card. when you do, …". Both are already
+  `Statement`s, so one rule reads both, and the "<spell ability>. <statement>" rule in
+  `spell_ability.rs` puts the result back into a multi-sentence ability for free.
+- **The actor is not stored.** "you"/"they" in the trigger clause only points back at the player
+  the action already names, exactly as the "if they do" rules in `may_ability.rs` take their
+  player from the `MayAbility` rather than from the pronoun. Two rules, one per pronoun; the
+  corpus writes "when you do" 400 times and "when they do" 5.
+- **The effect is a `Statement`, not a `SpellAbility`.** The ability the reflexive trigger puts on
+  the stack is strictly a spell ability, so `SpellAbility` is the more faithful type — but the
+  clause is one sentence in every occurrence in the corpus, and `if_it_is_done` on the sibling
+  node sets the precedent of holding a `Statement`. A trailing second sentence is still parsed, by
+  `spell_ability.rs`'s continuation rule; it just lands beside the reflexive trigger rather than
+  inside it. If a wording turns up that needs the distinction, the field's type is the change.
+- Node added with `#[derive(Node)]` on the struct shape, which AGENT.md notes is supported but had
+  never been exercised. It generated `children`, `display`, `node_tag` and `Spanned` as written,
+  including the `Box<Statement>` indirection and the `#[cfg(feature = "spanned_tree")]` span; only
+  `Default` is hand-written, as it is for every node here. `NodeKind::ReflexiveTrigger` appended
+  last so no exported id moves.
+- Measured: 12623 -> 12673 cards, 32627 -> 32701 abilities, frontier 2015804 -> 2025111.
