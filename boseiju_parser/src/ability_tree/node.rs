@@ -529,6 +529,11 @@ pub enum ParserNode {
     ObjectModsEffect {
         effect: ObjectModsEffect,
     },
+    /// The complement of "<permanent> becomes an artifact in addition to its other types",
+    /// the card-type sibling of [`Self::ObjectSetLandType`] and [`Self::ObjectSetCreatureType`].
+    ObjectSetCardType {
+        modification: boseiju_tree::ability_tree::object_mods::object_mod::ObjectSetCardType,
+    },
     ObjectSetChosenCharacteristic {
         modification: ObjectSetChosenCharacteristic,
     },

@@ -253,6 +253,30 @@ fn clause_rules() -> Vec<ParserRule> {
         creation_loc: ParserRuleDeclarationLocation::here(),
     });
 
+    /* "is/are/becomes/become a <card type> in addition to its other types", the clause of
+     * `object_set_card_type.rs`. */
+    let set_card_type = super::characteristic_setting_verbs().map(|verb| ParserRule {
+        expanded: RuleLhs::new(&[
+            ParserNode::LexerToken(verb).id(),
+            ParserNode::ObjectSetCardType {
+                modification: Default::default(),
+            }
+            .id(),
+        ]),
+        merged: ParserNode::ObjectModClause {
+            modification: Default::default(),
+        }
+        .id(),
+        reduction: |nodes: &[ParserNode]| match &nodes {
+            &[
+                ParserNode::LexerToken(Token::EnglishVerb(_)),
+                ParserNode::ObjectSetCardType { modification },
+            ] => Ok(clause(object_mod::ObjectMod::SetCardType(modification.clone()))),
+            _ => Err("Provided tokens do not match rule definition"),
+        },
+        creation_loc: ParserRuleDeclarationLocation::here(),
+    });
+
     /* "is/are/becomes/become the chosen <characteristic>", the clause of
      * `object_set_chosen_characteristic.rs`. */
     let set_chosen_characteristic = super::characteristic_setting_verbs().map(|verb| ParserRule {
@@ -324,6 +348,7 @@ fn clause_rules() -> Vec<ParserRule> {
         gains_ability.to_vec(),
         gains_two_abilities.to_vec(),
         set_colors.to_vec(),
+        set_card_type.to_vec(),
         set_creature_type.to_vec(),
         set_land_type.to_vec(),
         set_chosen_characteristic.to_vec(),

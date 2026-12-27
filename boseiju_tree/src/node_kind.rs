@@ -399,6 +399,9 @@ pub enum NodeKind {
     /* The creature-subtype sibling of `ObjectSetLandType`: "enchanted creature is a Zombie in
      * addition to its other types". */
     ObjectSetCreatureType,
+    /* The card-type sibling of the two above: "target land becomes an artifact in addition to
+     * its other types". */
+    ObjectSetCardType,
 }
 
 #[derive(idris_derive::Idris)]

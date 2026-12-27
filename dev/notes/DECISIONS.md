@@ -6287,3 +6287,46 @@ the bulk of the phrase.
   with a *card* type ("becomes an artifact in addition to its other types", 20 occurrences) and
   with every creature type at once ("is every creature type", 78). Both are the same layer-4
   change with a third and fourth complement vocabulary; neither has a modification variant yet.
+
+## D-151 · "becomes an artifact in addition to its other types" is `ObjectMod::SetCardType`, the card-type third of the type-change family
+
+`object_set_land_type.rs` and `object_set_creature_type.rs` (D-150) read the same layer-4 sentence
+with a land subtype and a creature subtype as the complement. The third complement is a *card*
+type -- a row of the type line rather than a subtype of it -- and it had no rule at all, so
+"target noncreature permanent becomes an artifact in addition to its other types until end of
+turn." (Liquimetal Coating) died on `Artifact`. The corpus writes it about thirty times:
+"becomes an artifact in addition to its other types" 16, "is an artifact ..." 4,
+"is a creature ..." 4, "becomes/is an enchantment ..." 3, "becomes a creature ..." 1,
+"is a planeswalker ..." 1, plus the article-less plural "all permanents are artifacts in addition
+to their other types." (Mycosynth Lattice).
+
+- **A new `ObjectMod::SetCardType(ObjectSetCardType)`**, appended last, plus
+  `NodeKind::ObjectSetCardType`, also appended last so no exported id moves. The enum carries
+  `boseiju_lexer::terminal::CardType`, which already implements `Node`, and has the `Replacing` /
+  `InAdditionToOtherTypes` pair its two siblings have.
+- **Not merged with the two subtype nodes.** Becoming an artifact adds a type-line row and changes
+  which spells can affect the object; becoming a Zombie changes a subtype and nothing else. That
+  is the same argument D-150 gives for keeping land types and creature types apart, and it applies
+  more strongly here, since a card type is not a subtype at all.
+- **The whole phrase is one rule, the tail included -- unlike both siblings.** They build the bare
+  complement ("a Swamp", "a Zombie") and let a second rule add "in addition to its other types" on
+  top. Doing the same here would put a rule behind "a creature" and "an artifact", which the
+  corpus writes in tens of thousands of other constructions, for a reading it never writes in this
+  one: every card-type change in the corpus carries the phrase. So the complement rules require
+  the whole phrase and nothing new is derivable over a bare card type. `Replacing` therefore has
+  no rule today and is kept only so the node reads as its siblings do and so a wording that does
+  mean it has somewhere to go.
+- **The article is optional and "their" is read as well as "its".** A plural subject drops the
+  article and takes the plural possessive, and `terminal::CardType` lexes singular and plural to
+  the same token, so "all permanents are artifacts in addition to their other types." is the same
+  rule with two elements removed and one swapped. That is 6 rules per card type, generated over
+  `terminal::CardType::all()`, which is the same generation the two sibling files do over their
+  subtype tables.
+- **One clause rule in `object_mod_clauses.rs`** (D-149), so the complement conjoins:
+  "enchanted creature gets +1/+1 and is an artifact in addition to its other types."
+- Still out of reach, and named here so the next reader does not rediscover it: the two
+  occurrences of "becomes a Food artifact in addition to its other types", which name an artifact
+  subtype *and* a card type in one complement, and the article-less plural of the two *subtype*
+  files ("those creatures are Vampires in addition to their other types", ~20 occurrences), whose
+  complements are frequently two words ("Rat Slivers", "Treefolk creatures", "Kindred Goblins")
+  and so need more than dropping the article.

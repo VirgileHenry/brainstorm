@@ -25,6 +25,9 @@ pub enum ObjectMod {
     LoseAllAbilities(ObjectLoseAllAbilities),
     /* "enchanted creature is a Zombie in addition to its other types." */
     SetCreatureType(ObjectSetCreatureType),
+    /* "target land becomes an artifact in addition to its other types.", the card-type sibling
+     * of the two type changes above. */
+    SetCardType(ObjectSetCardType),
 }
 
 impl Default for ObjectMod {
@@ -271,6 +274,66 @@ impl ObjectSetCreatureType {
 }
 
 impl Default for ObjectSetCreatureType {
+    fn default() -> Self {
+        Self::Replacing(Default::default())
+    }
+}
+
+/// An object modification that gives the object a *card* type.
+///
+/// The third complement of the layer-4 type change [`ObjectSetLandType`] and
+/// [`ObjectSetCreatureType`] record, and the one that names a row of the type line rather than a
+/// subtype of it: "target land becomes an artifact in addition to its other types."
+/// (Liquimetal Coating and its reprints), "all permanents are artifacts in addition to their
+/// other types." (Mycosynth Lattice), "enchanted permanent is a creature in addition to its other
+/// types." A card type is kept apart from the two subtype nodes for the same reason they are kept
+/// apart from each other: becoming an artifact adds a row to the type line and changes which
+/// spells can affect the object, where becoming a Zombie only changes a subtype, so one node
+/// would make the difference unreadable from the tree.
+///
+/// The variants are the two readings its siblings have. Only `InAdditionToOtherTypes` has a rule
+/// today, and deliberately: every one of the thirty-odd card-type changes in the corpus writes
+/// the phrase, and a bare "<verb> a <card type>" complement would add a derivation over every
+/// "a creature" and "an artifact" in the corpus -- tens of thousands of them -- for a reading
+/// Oracle text does not use in this construction. `Replacing` is kept so that the node reads the
+/// same as its siblings and so that a wording which does mean it has somewhere to go.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "object modification", custom_display)]
+pub enum ObjectSetCardType {
+    /// "target permanent is an artifact." — the type replaces the types the object had.
+    Replacing(boseiju_lexer::terminal::CardType),
+    /// "target land becomes an artifact in addition to its other types." — added to them.
+    InAdditionToOtherTypes(boseiju_lexer::terminal::CardType),
+}
+
+impl ObjectSetCardType {
+    /// Called by the derived [`Node::display`].
+    fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+        use std::io::Write;
+        match self {
+            Self::Replacing(_) => write!(out, "object becomes card type:")?,
+            Self::InAdditionToOtherTypes(_) => write!(out, "object becomes card type in addition to its others:")?,
+        }
+        out.push_final_branch()?;
+        match self {
+            Self::Replacing(child) | Self::InAdditionToOtherTypes(child) => child.display(out)?,
+        }
+        out.pop_branch();
+        Ok(())
+    }
+
+    /// The same card type, read as added to the object's other types rather than replacing them.
+    /// Idempotent for the reason [`ObjectSetLandType::in_addition_to_other_types`] is.
+    pub fn in_addition_to_other_types(&self) -> Self {
+        match self {
+            Self::Replacing(card_type) | Self::InAdditionToOtherTypes(card_type) => Self::InAdditionToOtherTypes(*card_type),
+        }
+    }
+}
+
+impl Default for ObjectSetCardType {
     fn default() -> Self {
         Self::Replacing(Default::default())
     }
