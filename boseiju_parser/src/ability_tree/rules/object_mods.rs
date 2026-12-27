@@ -6,6 +6,7 @@ mod object_loses_ab;
 mod object_mod_clauses;
 mod object_set_chosen_characteristic;
 mod object_set_colors;
+mod object_set_creature_type;
 mod object_set_land_type;
 
 /// The four verbs Oracle text uses to set a characteristic of an object: its colors, its land
@@ -79,6 +80,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         object_mod_clauses::rules().collect::<Vec<_>>(),
         object_set_chosen_characteristic::rules().collect::<Vec<_>>(),
         object_set_colors::rules().collect::<Vec<_>>(),
+        object_set_creature_type::rules().collect::<Vec<_>>(),
         object_set_land_type::rules().collect::<Vec<_>>(),
     ]
     .into_iter()

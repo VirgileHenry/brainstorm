@@ -396,6 +396,9 @@ pub enum NodeKind {
     PermanentAttackDeed,
     /* A created token the text says enters tapped: "create a tapped Treasure token". */
     TappedToken,
+    /* The creature-subtype sibling of `ObjectSetLandType`: "enchanted creature is a Zombie in
+     * addition to its other types". */
+    ObjectSetCreatureType,
 }
 
 #[derive(idris_derive::Idris)]

@@ -6257,3 +6257,33 @@ is instead of.
   addition to its other creature types" cross into other `ContinuousEffectKind`s or into a
   creature-subtype change, neither of which is an `ObjectMod` today. They are the bulk of what is
   left in the serial-comma wordings.
+
+## D-150 · "is a Zombie in addition to its other types" is `ObjectMod::SetCreatureType`, the creature-subtype mirror of `ObjectSetLandType`
+
+`object_set_land_type.rs` reads "<permanent> is/are/becomes/become a <land type>" with or without
+"in addition to its other (land) types". The same sentence with a *creature* subtype had no rule
+at all, so "enchanted creature is a Zombie in addition to its other types." died on the subtype.
+The corpus writes "in addition to its other types" 281 times and "in addition to its other
+creature types" 9 more; the land readings are a few dozen of those, so the creature readings are
+the bulk of the phrase.
+
+- **A new `ObjectMod::SetCreatureType(ObjectSetCreatureType)`**, appended last, plus
+  `NodeKind::ObjectSetCreatureType`, also appended last so no exported id moves. The enum is
+  `ObjectSetLandType`'s shape -- `Replacing` and `InAdditionToOtherTypes` -- because the two
+  readings are the two readings there: a type written bare replaces the object's subtypes, and the
+  phrase says it is added to them.
+- **Not one shared subtype node for lands and creatures.** A land type brings mana abilities with
+  it [CR 305.7] -- which is the whole point of Evil Presence -- and a creature type brings nothing,
+  so what `Replacing` *does* to the object differs between them. One node would make that
+  unreadable from the tree, and merging them later is cheaper than splitting them later.
+- **The rules are that file's mirror image**: the complement is its own node so the
+  one-rule-per-subtype cost is paid once rather than multiplied by four verbs and two tails; the
+  four verb forms come from the shared `characteristic_setting_verbs()`; and the duration is
+  deliberately not consumed, so "until end of turn" is still closed above this node.
+- **One clause rule in `object_mod_clauses.rs`** (D-149), which is what makes this reach the
+  serial-comma wordings: "equipped creature gets +2/+1, has ward {1}, and is a Knight in addition
+  to its other types." is the single commonest shape of that family, and it needed both entries.
+- Still out of reach, and named here so the next reader does not rediscover it: the same sentence
+  with a *card* type ("becomes an artifact in addition to its other types", 20 occurrences) and
+  with every creature type at once ("is every creature type", 78). Both are the same layer-4
+  change with a third and fourth complement vocabulary; neither has a modification variant yet.

@@ -23,6 +23,8 @@ pub enum ObjectMod {
     LoseAbility(ObjectLoseAbility),
     /* "creatures lose all abilities.", "target creature loses all abilities." */
     LoseAllAbilities(ObjectLoseAllAbilities),
+    /* "enchanted creature is a Zombie in addition to its other types." */
+    SetCreatureType(ObjectSetCreatureType),
 }
 
 impl Default for ObjectMod {
@@ -212,6 +214,63 @@ impl ObjectSetLandType {
 }
 
 impl Default for ObjectSetLandType {
+    fn default() -> Self {
+        Self::Replacing(Default::default())
+    }
+}
+
+/// An object modification that gives the object a creature type.
+///
+/// The same layer-4 type change [`ObjectSetLandType`] records, written with a creature subtype
+/// instead of a land one: "enchanted creature is a Zombie in addition to its other types."
+/// (Unholy Indenture and a long tail of Auras and Equipment), "equipped creature is a Knight in
+/// addition to its other types." The two kinds of type are kept apart rather than merged into one
+/// subtype node because a land type carries mana abilities with it [CR 305.7] and a creature type
+/// carries nothing, so what the `Replacing` variant *does* to the object differs; sharing the
+/// node would make the distinction unreadable from the tree.
+///
+/// The variants are the two readings `ObjectSetLandType`'s are, for the same reason: a type
+/// written bare replaces the object's subtypes, and "in addition to its other types" says it is
+/// added to them. The corpus writes the second far more often here than it does for lands --
+/// "in addition to its other types" and "in addition to its other creature types" are the same
+/// sentence, the second naming the type-line row the first leaves implicit.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "object modification", custom_display)]
+pub enum ObjectSetCreatureType {
+    /// "target creature is a Zombie." — the type replaces the subtypes the object had.
+    Replacing(boseiju_lexer::terminal::CreatureSubtype),
+    /// "enchanted creature is a Zombie in addition to its other types." — added to them.
+    InAdditionToOtherTypes(boseiju_lexer::terminal::CreatureSubtype),
+}
+
+impl ObjectSetCreatureType {
+    /// Called by the derived [`Node::display`].
+    fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+        use std::io::Write;
+        match self {
+            Self::Replacing(_) => write!(out, "object becomes creature type:")?,
+            Self::InAdditionToOtherTypes(_) => write!(out, "object becomes creature type in addition to its others:")?,
+        }
+        out.push_final_branch()?;
+        match self {
+            Self::Replacing(child) | Self::InAdditionToOtherTypes(child) => child.display(out)?,
+        }
+        out.pop_branch();
+        Ok(())
+    }
+
+    /// The same creature type, read as added to the object's other types rather than replacing
+    /// them. Idempotent for the reason [`ObjectSetLandType::in_addition_to_other_types`] is.
+    pub fn in_addition_to_other_types(&self) -> Self {
+        match self {
+            Self::Replacing(subtype) | Self::InAdditionToOtherTypes(subtype) => Self::InAdditionToOtherTypes(subtype.clone()),
+        }
+    }
+}
+
+impl Default for ObjectSetCreatureType {
     fn default() -> Self {
         Self::Replacing(Default::default())
     }

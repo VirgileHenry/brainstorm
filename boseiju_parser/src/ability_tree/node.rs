@@ -532,6 +532,9 @@ pub enum ParserNode {
     ObjectSetChosenCharacteristic {
         modification: ObjectSetChosenCharacteristic,
     },
+    ObjectSetCreatureType {
+        modification: boseiju_tree::ability_tree::object_mods::object_mod::ObjectSetCreatureType,
+    },
     ObjectSetLandType {
         modification: ObjectSetLandType,
     },

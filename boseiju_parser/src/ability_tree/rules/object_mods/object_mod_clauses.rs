@@ -227,6 +227,32 @@ fn clause_rules() -> Vec<ParserRule> {
         creation_loc: ParserRuleDeclarationLocation::here(),
     });
 
+    /* "is/are/becomes/become a <creature type>", the clause of `object_set_creature_type.rs`.
+     * This is the conjunct the serial-comma wordings end on more often than any other:
+     * "equipped creature gets +2/+1, has ward {1}, and is a Knight in addition to its other
+     * types." */
+    let set_creature_type = super::characteristic_setting_verbs().map(|verb| ParserRule {
+        expanded: RuleLhs::new(&[
+            ParserNode::LexerToken(verb).id(),
+            ParserNode::ObjectSetCreatureType {
+                modification: Default::default(),
+            }
+            .id(),
+        ]),
+        merged: ParserNode::ObjectModClause {
+            modification: Default::default(),
+        }
+        .id(),
+        reduction: |nodes: &[ParserNode]| match &nodes {
+            &[
+                ParserNode::LexerToken(Token::EnglishVerb(_)),
+                ParserNode::ObjectSetCreatureType { modification },
+            ] => Ok(clause(object_mod::ObjectMod::SetCreatureType(modification.clone()))),
+            _ => Err("Provided tokens do not match rule definition"),
+        },
+        creation_loc: ParserRuleDeclarationLocation::here(),
+    });
+
     /* "is/are/becomes/become the chosen <characteristic>", the clause of
      * `object_set_chosen_characteristic.rs`. */
     let set_chosen_characteristic = super::characteristic_setting_verbs().map(|verb| ParserRule {
@@ -298,6 +324,7 @@ fn clause_rules() -> Vec<ParserRule> {
         gains_ability.to_vec(),
         gains_two_abilities.to_vec(),
         set_colors.to_vec(),
+        set_creature_type.to_vec(),
         set_land_type.to_vec(),
         set_chosen_characteristic.to_vec(),
         loses_ability.to_vec(),
