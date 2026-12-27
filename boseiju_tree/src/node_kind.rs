@@ -380,6 +380,8 @@ pub enum NodeKind {
     ConditionPlayerHasLife,
     /* Who picks the object out: "each player sacrifices a creature of their choice". */
     ChoiceSpecifier,
+    /* The existential "there is a mountain on the battlefield". */
+    ConditionCardExists,
 }
 
 #[derive(idris_derive::Idris)]

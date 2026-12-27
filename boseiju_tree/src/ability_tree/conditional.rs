@@ -1,3 +1,4 @@
+mod card_exists;
 mod card_is_of_kind;
 mod creature_has_state;
 mod event_happens;
@@ -11,6 +12,7 @@ mod player_has_life;
 mod stack_object_has_state;
 mod this_is_your_turn;
 
+pub use card_exists::ConditionCardExists;
 pub use card_is_of_kind::ConditionCardIsOfKind;
 pub use creature_has_state::ConditionCreatureHasState;
 pub use event_happens::ConditionEventHappens;
@@ -169,6 +171,8 @@ pub enum Condition {
     /* The two counts a player is said to "have": the cards somewhere and the life total. */
     PlayerHasCards(ConditionPlayerHasCards),
     PlayerHasLife(ConditionPlayerHasLife),
+    /* The existential "there is <card>", which names no player at all. */
+    CardExists(ConditionCardExists),
 }
 
 impl Default for Condition {
