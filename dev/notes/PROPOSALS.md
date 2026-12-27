@@ -368,3 +368,45 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   the group, but it leaves two ways to say the same deed and makes the active/passive split mean
   "targeted or not" in one place and "cost or imperative" in another.
 - Raised by: iteration 109, which took the `Another` group instead and left this group untouched.
+
+## P-008 · open · parse success is nondeterministic per parse, so every verdict in the harness is noisy
+
+- **What happens.** The same ability, parsed twice by the same binary in the same process, can
+  succeed once and fail once. Measured on the session's own build *and* on its base commit
+  (3735388), so this is not something iteration 116 introduced:
+  ```sh
+  # the same wording twenty times in one invocation
+  cargo run --release --bin debug_many -- "a" "create a treasure token." "b" "create a treasure token." ...
+  # => 19/20 cards, 19/20 abilities parsed
+  ```
+  The one failure is reported as `parse @9 Treasure` -- an ordinary "unexpected token", at the
+  position where an ambiguous reduction would have happened. `cargo run --bin debug` on the same
+  text prints a complete tree.
+- **Where it presumably comes from.** PROMPT_WORKER already documents that the Earley table dedupes
+  competing derivations of the same rule over the same span by keeping whichever was inserted
+  first into a `rapidhash` set, and that the set is randomly seeded. What it also says -- "whether
+  a card *parses* is not affected, only which of several equally valid derivations is rebuilt" --
+  is not what the corpus does. Some dedupe outcomes evidently drop the derivation the rest of the
+  parse needed. If the seed is per-set rather than per-process, every `agent`/ability gets its own
+  coin flip, which matches the 1-in-20 rate above.
+- **Why it matters, beyond being confusing.**
+  - A `--group` listing contains abilities that in fact parse most of the time, so a group's size
+    and its examples both overstate the gap. An iteration can spend a session on a wording that
+    was already covered.
+  - A single `debug_many` verdict is not evidence in either direction. The practical workaround --
+    repeat each wording five times in one invocation -- is cheap but has to be known, and nothing
+    in the harness says so.
+  - `check.sh`'s card count, and therefore the gate's ratchet, carries noise of a few cards.
+    A genuinely neutral iteration can read as a small regression and be reverted.
+- **Why this is a proposal and not a fix.** The dedupe lives in
+  `boseiju_parser/src/ability_tree.rs`, which is editable, but the choice between "dedupe
+  derivations at all" (fast, lossy) and "keep every derivation" (correct, possibly explosive) is a
+  design decision about the parser core, and the `AmbiguousCandidates` failure mode downstream of
+  it is tuned to the current behaviour. Two shapes worth considering, in increasing cost:
+  1. **Seed the set deterministically.** Does not fix the loss, but makes the corpus count, the
+     group listings and every `debug` run reproducible, which is most of the cost above. Should be
+     nearly free.
+  2. **Do not drop a derivation whose rule differs in its `merged` id** -- only dedupe true
+     duplicates. If the current set keys on (rule, span) rather than (merged, span), that may be
+     the whole bug.
+- Evidence in `dev/notes/NOTES.md`, iteration 116, "Learned about the codebase".
