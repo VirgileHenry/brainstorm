@@ -6588,3 +6588,95 @@ What the reviewer said:
   were tallied in iterations 102 and 103 and the rest of them is genuinely heterogeneous. And
   `Where` is now **P-006**: do not take that group until the user answers, and do not file it
   again.
+
+## Iteration 105
+- Chose: the handover's target (copy D-132 to `card_kind`/`spell_kind`) turned out to be worth
+  **9 abilities, not a family** -- see below -- so I measured the `Comma` group properly instead
+  and took its two largest wordings. Two root causes, two commits.
+- Fixed, 1 of 2: **a scry or surveil trigger names no amount.** "whenever you scry, ..." and
+  "whenever you surveil, ..." report the event, not the count, and `ScryPassive`/`SurveilPassive`
+  both required a `Number`, so every surveil/scry-matters card (Dimir Spybug, Arwen Undómiel,
+  Lost Isle Calling, Mirko, Nimrodel Watcher, Celeborn the Wise, Disinformation Campaign) had no
+  parse for its trigger. No tree change: the amount is the `Number::AnyNumber` that
+  `deed/gain_life.rs` already uses for the amountless "whenever you gain life", spanning nothing
+  at the end of the verb. Four rules, the passive form in both present tenses ("you scry" /
+  "a player scries") in each of `deed/scry.rs` and `deed/surveil.rs`. **20 abilities.**
+- Fixed, 2 of 2, and the bigger one: **"it's a land card" is a condition on the card's kind
+  (D-133).** The sentence after every "reveal the top card of your library" -- "if it's a land
+  card, put it onto the battlefield.", "if it's a creature card, ...", "if it's a nonland card,
+  you may pay 2 life." -- had no rule at all, so the parse reached the comma that closes the
+  clause with nothing to close it: **55 abilities of `Comma`**. New `Condition` variant
+  `ConditionCardIsOfKind { card: PassiveCard, kind: SpecifiedCard }`. The existing
+  `ConditionCreatureMatchSpecifier` reads the same words about a creature and cannot carry it:
+  "if it's a Goblin" writes its predicate with no noun, so it tests a bare `CreatureSpecifier`,
+  whereas a card predicate always names a type and so is a whole `SpecifiedCard`. Four rules in
+  `rules/conditional/card_is_of_kind.rs`, generated over both articles ("a land card" / "an
+  artifact card") and written for both copulas ("is" and the "'s" contraction).
+- Tried, didn't work: nothing was reverted. Three measurements that killed candidate targets:
+  - **The handover's main target is already done.** "exile target artifact, creature, or
+    enchantment card" **parses today**: `card_kind.rs` needs no comma rule, because the three
+    permanent types reduce to a `PermanentKind::OneAmong` through D-132 and then lift to
+    `CardKind::Permanent`. Only `spell_kind.rs` is still missing it -- "counter target instant,
+    sorcery, or creature spell" fails, because "instant"/"sorcery" become `SpellKind` directly
+    with no permanent family to lift through -- and that is **9 abilities in the whole `Comma`
+    group**, not a family. Worth 40 lines when someone is passing; not worth a session.
+  - "reveal the top card of your library. if it's a land card, put it onto the battlefield.
+    **otherwise**, put it into your graveyard." is **one ability, three sentences**, and 12 of
+    D-133's 55 end that way, so those twelve now fail on `Otherwise` instead of `Comma`.
+  - "whenever you mill, ..." does not occur: mill always writes its count ("one or more cards"),
+    so the amountless rule is right for scry and surveil and wrong for mill.
+- Learned about the codebase:
+  - **`--group <name> <N>` is a corpus-wide scan, so dump it once to a file and count families
+    in it.** `--group Comma 1200` prints the whole group (810 lines) in ~2 minutes; `grep -c`
+    over that is how all the numbers above were got, and it is far more reliable than reading
+    the six examples in the prompt. Run it in the background and work meanwhile.
+  - The corpus itself (`mtg_cardbase/data/cards.jsonl`) is **behind the path guard**, so you
+    cannot grep it -- `--group` dumps are the only way to count wordings.
+  - `boseiju_span::Span` has `empty_at_end()` as well as `empty_at_start()`; an elided amount
+    that follows its verb wants the former.
+  - Probe cards must not be named after a word in their own text (iteration 104's warning), and
+    "Probe One"/"Probe Two" work fine.
+- Corpus, against the baseline this session started from: **10996 -> 11037 cards (+41),
+  30534 -> 30591 abilities (+57), frontier 1842164 -> 1848145 (+5981)**. `Comma` 297 -> 225.
+  Both feature configurations build; rule registration ok (still 30 unregistered modules).
+- Next iteration should: **make a comma a separator in a specifier and-list -- the D-132 fix one
+  level down, and fully measured and ready.** "return all **noncreature, nonland** permanents to
+  their owners' hands." (Filter Out) fails at the comma, and "return all noncreature nonland
+  permanents ..." -- the same words juxtaposed -- **parses today**. Every specifier family
+  already has the juxtaposition rule and none has the comma one:
+  `rules/object_specifiers/{permanent,card,creature,artifact,enchantment,land,spell}_specifiers.rs`,
+  each with a `/* "<X specifier> <X specifier>" -> and list */` rule (permanent_specifiers.rs:148,
+  card:159, spell:178, land:107, enchantment:173, creature:261, artifact:173). Adding a
+  comma-separated twin of each is ~7 small rules over 7 files and **no tree change at all** --
+  the reduction is the same `add_factor_specifier`/and-list call. Measured at **36 abilities** in
+  `Comma` ("noncreature, nonland card" in Xande, Monastery Loremaster, Monastery Messenger,
+  Thought Distortion; "nonartifact, nonblack creature" in Jabari's Influence; "nonblack, nonland
+  permanent" in Urborg Stalker; "noncreature, non-equipment artifact" in Bludgeon Brawl), and it
+  is the only comma family left in the group that is one rule shape. Watch for one thing: the
+  comma also separates clauses, so this is the same ambiguity D-132 accepted -- fine as long as
+  the reduction cannot return `Err`, which the and-list one can when it overflows, so keep the
+  overflow path on the error the juxtaposition rule already returns.
+  Then, in measured order, the rest of what I found and did not take:
+  - **"<creature subtype> permanent"**, 26 abilities and nearly all of them whole abilities that
+    would complete: "search your library for a **mercenary permanent card** with mana value 2 or
+    less, put it onto the battlefield, then shuffle." (the ten Cateran/Mercenary and ten
+    Ramosian/Rebel tutors, plus "dragon permanent card" ×2, spirit, merfolk, goblin, elf, snow
+    and "aura permanent"). "legendary permanent", "red permanent" and "artifact permanent" all
+    parse -- `PermanentSpecifier` has `Supertype`, `Color` and `Type` -- but it has **no
+    `Subtype` variant**, and that is the whole gap. The clean additive design is
+    `PermanentSpecifier::Subtype(PermanentSubtypeSpecifier)` where the new node is an enum over
+    the five existing per-family structs (`CreatureSubtypeSpecifier`, `ArtifactSubtypeSpecifier`,
+    `EnchantmentSubtypeSpecifier`, `LandSubtypeSpecifier`, `PlaneswalkerSubtypeSpecifier`) --
+    one child each, so `#[derive(Node)]` takes it. **The cost to weigh first:** each subtype is
+    its own token id (`CreatureSubtype::COUNT == mtg_data::CreatureType::COUNT`), so the rules
+    are generated one per subtype per family, roughly 430 new rules. `creature_specifiers.rs`
+    already does exactly that for ~300 creature subtypes, so it is not unprecedented -- but
+    measure `check.sh`'s corpus time before and after and revert if it moves.
+  - **"otherwise, <imperative>"**, the third sentence of the twelve D-133 abilities above and
+    its own small group; it is the else-branch of a `ConditionalImperative` whose
+    "if condition not met imperative" child already exists and is currently always `none`.
+  - `spell_kind.rs`'s comma list, 9 abilities, 40 lines, copy of D-132.
+  **Do not** take `Where` -- it is **P-006** and waiting on the user -- and do not go family
+  hunting in `Dot`; iterations 102 and 103 tallied it and the rest is heterogeneous. `Comma` is
+  now tallied too: after the and-list fix above the only things left in it are the "whenever you
+  cast a spell from <zone>" trigger (Secrets of the Dead, River Kelpie) and a long tail.
