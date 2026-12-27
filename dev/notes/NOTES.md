@@ -6680,3 +6680,100 @@ What the reviewer said:
   hunting in `Dot`; iterations 102 and 103 tallied it and the rest is heterogeneous. `Comma` is
   now tallied too: after the and-list fix above the only things left in it are the "whenever you
   cast a spell from <zone>" trigger (Secrets of the Dead, River Kelpie) and a long tail.
+
+## Iteration 106
+- Chose: the handover's target, then the three follow-ups it listed, in its own measured order.
+  Four root causes, four commits, all four measured separately against the corpus.
+- Fixed, 1 of 4: **a comma separates the factors of a specifier and-list.** "return all
+  **noncreature, nonland** permanents to their owners' hands." had no parse while the juxtaposed
+  "noncreature nonland permanents" did. Every specifier family already had the juxtaposition rule
+  and none had the comma twin, so the fix is that twin in all seven:
+  `rules/object_specifiers/{permanent,card,creature,artifact,enchantment,land,spell}_specifiers.rs`.
+  No tree change -- the reduction is the same two-element `SpecifierAndList` the juxtaposition
+  rule builds, so it cannot overflow and cannot return `Err`. `card_specifiers.rs` was the one
+  file in the set that did not already import `rule!`. **+9 cards, +15 abilities**, and `Comma`
+  fell out of the top twenty (225 -> under 219).
+- Fixed, 2 of 4: **a three-way spell-kind disjunction is written as a comma list** -- D-132's two
+  rules copied to `rules/object_kind/spell_kind.rs`, plus the `one_among_spell_kinds` helper that
+  appends to a list already open on the left instead of nesting. "counter target instant,
+  sorcery, or creature spell." parses and prints a flat three-way `one among`. **+4 cards.**
+  (D-132's own note said `card_kind.rs` wants the same; iteration 105 proved it does not -- the
+  three permanent types lift through `PermanentKind::OneAmong` already.)
+- Fixed, 3 of 4: **"otherwise" is the else branch of a conditional imperative.** "reveal the top
+  card of your library. if it's a land card, put it onto the battlefield. **otherwise**, put it
+  into your hand." -- the twelve D-133 abilities that moved to this group, plus the trailing-`if`
+  and `unless` orders. `ConditionalImperative::cond_not_met_clause` already existed and was always
+  `none`, so no tree change; three rules in `rules/statement/conditional_imperative.rs`, one per
+  order of the condition. **+9 cards.** Skyward Eye Prophets, Coiling Oracle and Sphinx Sovereign
+  parse end to end.
+  The one judgement call in it: the obvious rule is `<statement> . otherwise , <imperatives>`,
+  reading the already reduced statement and filling its empty else branch -- one rule instead of
+  three. I did not write it, because the statement before the dot is **not** always a conditional
+  imperative ("enchanted creature gets +3/+3 as long as it's a zombie. otherwise, it gets -3/-3."
+  is a static ability, ten abilities of this group) and that reduction would have to reject its
+  own input, which fails the whole card. Respelling the conditional makes every binding used.
+- Fixed, 4 of 4, and the largest: **a subtype in front of "permanent" is a permanent specifier
+  (D-134).** "search your library for a **mercenary permanent card** with mana value 2 or less,
+  ..." -- the twenty Cateran/Mercenary and Ramosian/Rebel tutors and the rest. `PermanentSpecifier`
+  had `Supertype`, `Color` and `Type` and no `Subtype`, so "artifact permanent card" parsed and
+  "mercenary permanent card" did not. New node `PermanentSubtypeSpecifier`, an enum over the five
+  per-family subtype structs, taken by `#[derive(Node)]` with no hand-written impl; ~400 generated
+  rules in the new `rules/object_specifiers/permanent_subtype_specifiers.rs`. **+25 cards, +29
+  abilities** -- the biggest single fix of the session.
+- Tried, didn't work: nothing was reverted. What the measurements killed or corrected:
+  - **The ~400 generated rules cost no corpus time**, which the handover asked to be checked and
+    was the one thing that could have sunk the fix. `check.sh` is **4m45s with them and 4m51s
+    without**, measured back to back by committing the work, `git checkout HEAD~1 -- boseiju_parser
+    boseiju_tree`, timing, and restoring. **AGENT.md's "~1 minute" for `check.sh` is wrong on this
+    machine -- budget five minutes per run, and three or four runs is most of a session.** That is
+    the single most useful number in this entry.
+  - The `Otherwise` group is **20 abilities, not the 50 a naive grep of a `--group` dump gives**.
+    The dump interleaves unindented card verdicts with indented ability verdicts and `grep -c`
+    counts both; the indented `^  parse @` lines are the abilities.
+  - Cateran Overlord reports `parse @86 Put`, three quarters of the way through a sentence whose
+    noun phrase had no parse at all. **The reported frontier is the furthest any derivation got,
+    not where the missing rule is**, so on a long ability it can point well past the gap. Probing
+    the noun phrase on its own ("destroy target mercenary permanent.") is what found it.
+- Learned about the codebase:
+  - `/tmp` is behind the path guard too; a `--group` dump has to be redirected inside the repo
+    (`dev/notes/.something.tmp`, deleted before committing).
+  - `RuleLhs::MAX_TOKENS` is 16, so an eight-symbol rule like the "otherwise" ones is fine.
+  - Sentences chain at the **ability** level (`SpellAbility . Statement -> SpellAbility` in
+    `rules/spell_ability.rs`), never at the statement level. So a rule whose left symbol is
+    `Statement` sees exactly one sentence, which is what made the risk analysis above tractable.
+- Corpus, against the baseline this session started from: **11037 -> 11084 cards (+47),
+  30591 -> 30649 abilities (+58), frontier 1848145 -> 1852757 (+4612)**. Both feature
+  configurations build; rule registration ok (still 30 unregistered modules).
+- Next iteration should: **make the modal "choose one" rule actually fire -- `NewLine`, 326
+  abilities, the largest homogeneous group in the corpus and every example the same construction.**
+  "choose one —\n• counter target spell.\n• manifest dread." (Twist Reality), "choose one —\n•
+  destroy target artifact.\n• destroy target land." (Rain of Rust), and ~320 more. The node, the
+  tokens and the rules all exist already and are **registered** -- `rules/player_action/modal.rs`
+  is in `player_action.rs`'s `mod` list, `ControlFlow::Bullet` and `ControlFlow::LongDash` lex,
+  and `player_action::modal::ModalAction` is the tree node -- and **nothing parses**: a bare
+  "choose one —\n• counter target spell." dies at the end of its first mode. Two concrete bugs in
+  those 111 lines, both visible by reading them:
+  1. The mode rule is `NewLine Bullet SpellAbility -> PlayerActionInModal` and **never consumes
+     the "." that ends the mode**. Every bullet in the corpus ends in a period, so the mode never
+     completes. Add the `ControlFlow::Dot` (and check whether the last mode's dot is the one the
+     enclosing ability wants instead -- probe both).
+  2. The assembling rule takes **exactly two** `PlayerActionInModal` children, spelled out
+     literally, so a one-mode or three-mode spell cannot parse even once (1) is fixed -- and
+     "choose one —\n• a\n• b\n• c" is common. Make the mode list left recursive over a modes node
+     the way `spell_ability.rs` chains sentences, with the `HeapArrayVec` overflow returning the
+     rule's error rather than panicking (`ModalImperative::MAX_CHOICES` is `MAX_CHILDREN_PER_NODE
+     - 1` = 11).
+  Watch for a third thing: `rules/imperative/choose_rules.rs` is a **second, 163-line modal
+  attempt that has never been compiled** -- all twelve submodules of `rules/imperative/` are
+  commented out of `rules/imperative.rs`. Read it for the shape it was reaching for, but do not
+  assume it type-checks, and do not uncomment the whole directory at once.
+  Then, in measured order, the rest of what I found and did not take:
+  - **"<continuous effect> as long as <condition>. otherwise, <continuous effect>"**, the other
+    ten abilities of `Otherwise` and the half I did not do: Clutch of Undeath, Gift of Fangs,
+    Bonds of Faith, Nyx Infusion, Sea Legs, Tahngarth's Rage, Mishra's Domination, Armament of
+    Nyx -- all Auras, all otherwise-whole cards. This one **does** need a tree change: the left
+    side is a `ContinuousEffect { effect, conditional }` with no else slot, so it wants an
+    additive optional second effect child and a `## D-nnn` entry.
+  - The groups are still flat and still in the same order: `Where` 570 (**P-006, waiting on the
+    user -- do not take it and do not file it again**), `Dot` 500 (tallied in 102/103, genuinely
+    heterogeneous), `Have` 465, `Pay` 408, `Exile` 343. `Comma` is now spent.
