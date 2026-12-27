@@ -405,6 +405,9 @@ pub enum NodeKind {
     /* "you may pay {1}. when you do, draw a card." -- a reflexive triggered ability, which is
      * the stack-using sibling of "if you do". */
     ReflexiveTrigger,
+    /* "as an additional cost to cast this spell, you may sacrifice any number of creatures." --
+     * the offered sibling of `CostModificationAdditionalCost`. */
+    CostModificationOptionalAdditionalCost,
 }
 
 #[derive(idris_derive::Idris)]

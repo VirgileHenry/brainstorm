@@ -73,6 +73,9 @@ pub enum CostModification {
     /* Appended last so that no already-exported node kind id moves. */
     /// An additional, non-mana cost: "as an additional cost to cast this spell, discard a card."
     AdditionalCost(CostModificationAdditionalCost),
+    /// The same cost, offered rather than demanded: "as an additional cost to cast this spell,
+    /// you may sacrifice any number of creatures."
+    OptionalAdditionalCost(CostModificationOptionalAdditionalCost),
 }
 
 impl Default for CostModification {
@@ -227,6 +230,37 @@ impl boseiju_span::Spanned for CostModificationAdditionalCost {
 }
 
 impl Default for CostModificationAdditionalCost {
+    fn default() -> Self {
+        Self {
+            additional: Default::default(),
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
+    }
+}
+
+/// An additional cost the caster may pay but does not have to [CR 601.2b].
+///
+/// "As an additional cost to cast this spell, you may sacrifice any number of creatures." The
+/// corpus writes the optional form 91 times against 267 for the mandatory one, and the two differ
+/// only by "you may" — but the difference decides whether the spell is castable at all when the
+/// cost cannot be paid, so it is a separate variant rather than a flag the renderer has to read
+/// out of a span.
+///
+/// Who may pay is not a child: an additional cost is always paid by the player casting the spell
+/// [CR 601.2h], and "you" in this wording names them rather than choosing them, exactly as the
+/// mandatory form names nobody at all.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "cost modification: optional additional cost", label = "optional additional cost")]
+pub struct CostModificationOptionalAdditionalCost {
+    pub additional: crate::ability_tree::cost::Cost,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+impl Default for CostModificationOptionalAdditionalCost {
     fn default() -> Self {
         Self {
             additional: Default::default(),

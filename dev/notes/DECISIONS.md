@@ -6416,3 +6416,32 @@ sibling: a fourth `Option<Box<Statement>>` field on `MayAbility`, or
   `Default` is hand-written, as it is for every node here. `NodeKind::ReflexiveTrigger` appended
   last so no exported id moves.
 - Measured: 12623 -> 12673 cards, 32627 -> 32701 abilities, frontier 2015804 -> 2025111.
+
+## D-154 · "as an additional cost ... you may" is a second `CostModification` variant, not a flag
+
+D-135 gave the corpus's 267 mandatory additional costs a rule
+(`cost_modifications.rs`, `CostModification::AdditionalCost`). The optional form —
+"as an additional cost to cast this spell, you may sacrifice any number of creatures." — is
+written 91 times and differs by two words, and died on `May` because the rule goes straight from
+the comma to a `Cost`.
+
+- **A separate variant, `CostModification::OptionalAdditionalCost`, rather than a boolean on the
+  existing one.** The difference is not cosmetic: a mandatory additional cost makes the spell
+  uncastable when it cannot be paid, an optional one does not [CR 601.2b]. A consumer that has to
+  read a flag to know which it is would get it wrong by default; a consumer that matches on the
+  variant cannot.
+- **No player child.** An additional cost is paid by the player casting the spell [CR 601.2h], so
+  "you" in this wording names them rather than choosing them — the same reason the mandatory rule
+  names nobody at all.
+- **The rule is the D-135 rule with two tokens inserted.** Both take `ParserNode::Cost`, so every
+  cost the mandatory form already reads is read here too: "you may pay {2}{R}", "you may sacrifice
+  an artifact", "you may exile any number of red cards from your hand", "you may discard a card",
+  "you may exile a creature card from your graveyard" all parse after this.
+- **Most of the 91 are still blocked further in, and on things that are not this rule.** "you may
+  pay {2} any number of times" (15) needs a repeatable cost, "you may tap any number of creatures
+  you control with total power 2 or more" (17) needs the total-power quantifier, and "you may
+  collect evidence 6" / "you may behold a Dragon" / "you may blight 1" / "you may waterbend {2}"
+  (21 between them) are keyword-action costs with no cost rule. Measured gain was +4 abilities and
+  no whole cards, which is what a rule at the head of a fragmented tail looks like.
+- Node added with `#[derive(Node)]` on the struct shape, as D-153 did; `NodeKind`
+  variant appended last.

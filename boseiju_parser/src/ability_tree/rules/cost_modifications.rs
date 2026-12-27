@@ -286,6 +286,81 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "as an additional cost to cast <spell>, you may <cost>" is the same additional cost,
+         * offered rather than demanded: "as an additional cost to cast this spell, you may
+         * sacrifice any number of creatures." The corpus writes this 91 times against 267 for the
+         * mandatory form above, and the only difference in the text is the two words -- so this
+         * is that rule with "you may" inserted and a different variant built. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::As {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::An {
+                    #[cfg(feature = "spanned_tree")]
+                    span: an_span,
+                })),
+                ParserNode::LexerToken(Token::AdverbialAdditive(intermediate::AdverbialAdditive::Additional {
+                    #[cfg(feature = "spanned_tree")]
+                    span: additional_span,
+                })),
+                ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::Cost {
+                    #[cfg(feature = "spanned_tree")]
+                    span: cost_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::To {
+                    #[cfg(feature = "spanned_tree")]
+                    span: to_span,
+                })),
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Cast,
+                        #[cfg(feature = "spanned_tree")]
+                        span: cast_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+                ParserNode::SpellPassive { spell },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: comma_span,
+                })),
+                ParserNode::LexerToken(Token::PlayerSpecifier(intermediate::PlayerSpecifier::You {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _you_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::May {
+                    #[cfg(feature = "spanned_tree")]
+                    span: may_span,
+                })),
+                ParserNode::Cost { cost },
+            ] => ParserNode::CostModificationEffect { cost_modification } => {
+                Ok(ParserNode::CostModificationEffect {
+                    cost_modification:
+                        boseiju_tree::ability_tree::ability::statik::cost_modification_effect::CostModificationEffect {
+                            applies_to: spell.clone(),
+                            modification:
+                                boseiju_tree::ability_tree::ability::statik::cost_modification_effect::CostModification::OptionalAdditionalCost(
+                                    boseiju_tree::ability_tree::ability::statik::cost_modification_effect::CostModificationOptionalAdditionalCost {
+                                        additional: cost.clone(),
+                                        #[cfg(feature = "spanned_tree")]
+                                        span: an_span
+                                            .merge(additional_span)
+                                            .merge(cost_span)
+                                            .merge(to_span)
+                                            .merge(cast_span)
+                                            .merge(comma_span)
+                                            .merge(may_span)
+                                            .merge(&cost.span()),
+                                    },
+                                ),
+                            #[cfg(feature = "spanned_tree")]
+                            span: start_span.merge(&cost.span()),
+                        },
+                })
+            }
+        },
     ]
     .into_iter()
 }
