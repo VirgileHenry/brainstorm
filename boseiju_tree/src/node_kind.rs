@@ -385,6 +385,9 @@ pub enum NodeKind {
     /* The anaphor that names an object by the deed just done to it: "the sacrificed creature",
      * "the exiled card". */
     AffectedByDeed,
+    /* The requirement twin of `CreatureCantDoAction`: "this creature attacks each combat if
+     * able." */
+    CreatureMustDoAction,
 }
 
 #[derive(idris_derive::Idris)]
