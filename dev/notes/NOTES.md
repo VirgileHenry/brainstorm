@@ -7516,3 +7516,110 @@ What the reviewer said:
   - "a token" is still not a `PermanentPassive` ("whenever you sacrifice a token, surveil 1.") --
     note that "whenever this token attacks" *does* parse now, through `PermanentAttack`.
   - `Exile`'s player wordings: **P-007, read it first**; still open.
+
+## Iteration 115
+- **Did not take the handover's target.** It sent me at "<object> gets +N/+N **and** <continuous
+  effect>", and the first thing I checked killed it: `enchanted creature gets +2/+2 and has
+  flying.` and `creatures you control get +1/+1 and gain vigilance until end of turn.` already
+  parse (`object_mods/creature_get_p_t_and_has_ab.rs`, four agreeing verb pairs x one or two
+  abilities), and the whole 789-occurrence "gets +X/+Y and gains <ability>" family with them. What
+  is actually left of that wording is "and **is** black" / "and **is** every creature type" /
+  "and **loses** flying" -- I counted the corpus for every second-conjunct verb and it is ~60-80
+  abilities, not the ~300 the handover implied, and each needs the `ObjectMod` clause refactor
+  described under "Next iteration should" below. So I took a different cut and found three root
+  causes in one family, the **coordination punctuation**, worth +52 cards between them.
+- Fixed, three commits:
+  1. **The serial comma closes an imperative enumeration.** `ImperativeList` had joiners for
+     "and", bare "," and ", then" but not for the closing ", and", so every three-clause sentence
+     died on the conjunction: "you draw two cards, lose 2 life, and get {e}{e}." (Live Fast),
+     "target player draws three cards, loses 3 life, and gets three poison counters." (Caress of
+     Phyrexia). Two rules in `rules/imperative_list.rs`, left recursive over the list like the
+     bare comma joiner. +5 cards, +9 abilities.
+  2. **The serial comma closes a coordinated object reference.** `rules/object/all_of.rs` had only
+     the two-member "<a> and <b>" form, so every longer coordination died: "destroy all artifacts,
+     creatures, and enchantments.", "artifacts, creatures, and lands your opponents control enter
+     tapped." (Frozen Aether, Loxodon Gatekeeper), "destroy target artifact, target creature,
+     target enchantment, and target land." (Decimate). Two joiners per family (bare comma, then
+     ", and"), eight families, both splicing through the same `all_of`. +18 cards, +29 abilities.
+  3. **"and/or" coordinates object kinds, as "or" does.** `EnglishConjunction::AndOr` lexed and
+     had *no rule at all* -- 176 abilities, the `AndOr` group, which entered the top 20 this
+     session. Two rules each in the four `object_kind/*` modules that already carry an "or"
+     joiner. **D-147** states why the kind level is the right home and why `AllOf` would be wrong.
+     +29 cards, +43 abilities.
+- Learned about the codebase:
+  - **The serial comma is a systematic gap, not a one-off.** `object_kind/permanent_kind.rs` and
+    `spell_kind.rs` already have the ", or" closer and say in their doc comments that Oracle text
+    keeps the serial comma; the same closer was simply missing from every *other* coordination in
+    the grammar. If you find a construction with an "and"/"or" joiner, check for its ", and" /
+    ", or" twin before looking anywhere else -- that is where the first two commits came from and
+    both took one edit.
+  - **A comma list of object kinds already reduced, as a `OneAmong`.** "destroy all artifacts,
+    creatures." parses today and comes out as a *choice* between an artifact and a creature,
+    because the kind enums carry a `OneAmong` and no `AllOf`. The new reference-level comma rules
+    add the union reading alongside it; both derivations survive and cost nothing, because they
+    merge into the same reference node above and the ability still completes exactly once. Only
+    two *top-level* completions (rule.merged == AbilityTree over the whole input) are an
+    `AmbiguousCandidates` failure -- everything below that is deduped in the Earley row. That is
+    worth knowing before you refuse to add an overlapping rule.
+  - **Don't trust a handover's count of a wording.** Both the "gets +N/+N and ..." family and the
+    `And` group's size were mostly constructions that already parse. `debug_many` with six
+    synthetic wordings costs one turn and settles it; I should have run it before reading any of
+    the module.
+  - `check.sh` takes ~6 minutes of wall clock on this machine, not the ~1 the prompt says, and its
+    output is fully buffered -- an interim `Read` of the task output file shows nothing until a
+    stage ends. Budget three runs per session, not six, and never run two at once: the second one
+    starves the first and both take twice as long.
+- Corpus, against the baseline this session started from: **12237 -> 12289 cards (+52),
+  32106 -> 32187 abilities (+81), frontier 1973919 -> 1981290 (+7371)**. Both feature
+  configurations build; rule registration ok (still 30 unregistered modules).
+- Next iteration should: **finish "and/or" at the specifier level, then take the `ObjectMod`
+  clause refactor.** In measured order:
+  - **`AndOr` at the specifier level is the direct continuation of commit 3 and is half an hour.**
+    The kind-level rules took the `AndOr` group from 176 down, but the colour and quality wordings
+    are untouched: "~ deals 1 damage to each white and/or blue creature." (Evaporate), "this
+    creature can't be blocked by black and/or red creatures." (Sacred Knight), "you gain 2 life for
+    each black and/or red creature target opponent controls." (Honorable Scout), "for each
+    artifact and/or enchantment card in your graveyard" (Chitin Gravestalker). Each of the seven
+    `object_specifiers/*` modules carries its own "or" joiner building a
+    `Specifiers::Or(SpecifierOrList)`; add the bare "and/or" rule and its ", and/or" serial form
+    beside it, exactly as `object_kind/permanent_kind.rs` now has them. Same D-147 reasoning
+    applies verbatim, so no new decision entry is needed. Also still open inside the kind level:
+    "counter up to four target spells and/or **abilities**." dies on `Ability`, because there is
+    no spell kind for an ability on the stack.
+  - **Then "<object> <verb> <complement> and <verb> <complement>" as a general conjunction of
+    object modifications**, which is what the handover was reaching for and the honest version of
+    it. "enchanted creature gets +3/-1 and is black." (Grave Servitude, Sinister Strength),
+    "equipped creature gets +3/+0 and is every creature type." (Amorphous Axe, Runed Stalactite),
+    "enchanted creature is black and has flying." Today each of the six families under
+    `rules/object_mods/` goes straight from `<subject> <verb> <complement>` to a whole
+    `ObjectModsEffect` with a one-element `modifications` list, so there is nowhere for a second
+    conjunct to attach, and the one pair that works -- "gets +N/+N and has <ability>" -- works
+    because `creature_get_p_t_and_has_ab.rs` spells that *one* pair out over four verb pairs.
+    Writing the other fifteen pairs out is not the fix. The fix is a new `ParserNode` variant for
+    the subject-less clause, say `ObjectModClauses { modifications: HeapArrayVec<ObjectMod, 11> }`,
+    with: one clause rule per family (`<verb> <complement>` -> one modification), one joiner
+    (`<clauses> and <clauses>`, plus the ", and" closer this session kept finding missing), and
+    one rule `<CreatureActive|PermanentActive> <clauses>` -> `ObjectModsEffect`. The existing
+    direct rules stay and become redundant-but-harmless derivations. `ObjectModsEffect.modifications`
+    is *already* a `HeapArrayVec` of up to `MAX_CHILDREN_PER_NODE - 1`, so the tree needs no
+    change at all -- only `ParserNode` grows a variant, which is parser-local. Note the subject-verb
+    agreement is *not* a constraint you can keep once the verb moves into the clause; that is a
+    loss of strictness, not of information, and `creature_get_p_t_and_has_ab.rs`'s four pairs
+    already document which pairs the corpus actually writes.
+  - Not the right-conjunct-is-a-whole-continuous-effect case ("enchanted creature gets +2/+2
+    **and attacks each combat if able**", Furor of the Bitten and three others): that one crosses
+    two different `ContinuousEffectKind`s, so it needs either a conjunction variant on
+    `ContinuousEffectKind` or two effects out of one sentence. Four cards. Leave it.
+  - `Where` 609 (**P-006, waiting on the user -- do not take it and do not file it again**).
+    `Dot` 510, still heterogeneous; `Pay` 422; `Cast` 370; `Be` 368; `And` 231 (down from 308).
+  - **`Would` 217 is not a rule** -- iterations 112, 113 and 114 all established why. Do not
+    budget an afternoon for it; it wants a P-entry from whoever means it.
+  - `Or` 196 is still one construction and still unexamined after three handovers named it:
+    "equip {2} or {b}", "ward—discard a card or pay {2}", "reconfigure—pay {2} or {e}{e}{e}" --
+    an alternative *cost*. The ten-minute question is still whether `Cost` has a variant that can
+    hold two alternatives.
+  - "you and target opponent each draw a card" (~40 abilities, the top of the `And` group) needs
+    two things: an `AllOf` variant on `PlayerReference` -- cheap, `object::AllOf<T>` is generic
+    over any `Node`, so no new node type -- and a rule for the floating "each" that sits between
+    the coordinated subject and a base-form verb. I did not look at how "each" lexes there.
+  - `Exile`'s player wordings: **P-007, read it first**; still open.
