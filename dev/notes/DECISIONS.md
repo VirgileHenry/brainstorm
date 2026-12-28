@@ -7054,3 +7054,30 @@ nothing lifts it to `PermanentActive`.
   permanent reference and a card reference; that is an ambiguity, not a conflict -- neither
   reduction can fail, so the Earley table keeps whichever derivation it saw first and the card
   parses either way.
+
+## D-174 · "for each `<player>`" is the player sibling of "for each `<permanent>`" and "for each `<card>`"
+
+`rules/player_action/for_each.rs` read "`<player action>` for each `<permanent>`", "`<player
+action>` for each `<card>`" (D-173) and "`<player action>` for `<game state number>`", and nothing
+for players: "you gain 1 life for each player.", "you gain 1 life for each opponent.", "create a
+treasure token for each opponent." had no rule. A player is neither a permanent nor a card
+[CR 109.1], so "each opponent" reduces to `ParserNode::PlayerActive` and nothing lifts it to
+either object reference the two existing rules read.
+
+- **`game_state_number::NumberOfActivePlayers`** (additive: a new node type, a new
+  `NodeKind::NumberOfActivePlayers` appended last, and a new `GameStateNumber` variant appended
+  last), holding one `player::ActivePlayerReference`. It is the exact shape of
+  `NumberOfActivePermanents` and `NumberOfActiveCards` beside it, down to the hand-written `Node`
+  impl those two use, so the three counts read alike.
+- **Named `NumberOfActivePlayers`, not `NumberOfPlayers`.** There is no passive
+  "the number of players" count today, but the two existing pairs reserve the unprefixed name for
+  the bare-plural form ("the number of cards in your hand"), so taking it here would have forced a
+  rename when that form turns up.
+- **One rule**, beside the two it mirrors, keyed on `PlayerAction + For + PlayerActive`. It reads
+  the "each" off the reference, which already carries it as an active count specifier by the time
+  "for" is read, so every specifier the player reference grows later is picked up for free.
+- Measured in the corpus: "for each opponent" is written 128 times and "for each player" 24, and
+  the commonest two specifier wordings on top of it -- "for each opponent other than defending
+  player" (30) and "for each opponent you attacked this combat" (14) -- still fail *inside the
+  player reference*, at `Other` and `You`, not at this rule. Those are player-specifier gaps and
+  the next step on this family.

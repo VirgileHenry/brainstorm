@@ -1,5 +1,6 @@
 mod number_of_active_cards;
 mod number_of_active_permanents;
+mod number_of_active_players;
 mod number_of_cards;
 mod number_of_counters;
 mod number_of_permanents;
@@ -8,6 +9,7 @@ mod object_characteristic_value;
 
 pub use number_of_active_cards::NumberOfActiveCards;
 pub use number_of_active_permanents::NumberOfActivePermanents;
+pub use number_of_active_players::NumberOfActivePlayers;
 pub use number_of_cards::NumberOfCards;
 pub use number_of_counters::NumberOfCounters;
 pub use number_of_permanents::NumberOfPermanents;
@@ -36,6 +38,10 @@ pub enum GameStateNumber {
      * brought its own "each", exactly as `NumberOfActivePermanents` does beside
      * `NumberOfPermanents`. */
     NumberOfActiveCards(NumberOfActiveCards),
+    /* The player sibling of the two actively quantified counts above, appended last so that no
+     * existing variant id moves: "you gain 1 life for each opponent" counts players, which are
+     * neither permanents nor cards [CR 109.1]. */
+    NumberOfActivePlayers(NumberOfActivePlayers),
 }
 
 impl Default for GameStateNumber {

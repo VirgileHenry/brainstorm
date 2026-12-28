@@ -116,6 +116,59 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<player action> for each <player>" is that action performed once per counted player:
+         * "you gain 1 life for each opponent.", "draw a card for each player.", "create a treasure
+         * token for each opponent other than defending player."
+         *
+         * The player sibling of the two rules above, and it needs its own rule for the same reason
+         * the card one does: a player is neither a permanent nor a card [CR 109.1], so "each
+         * opponent" reduces to an active *player* reference and nothing lifts it to either of the
+         * object references the rules above read.
+         *
+         * Like them it reads the "each" off the reference, which already carries it as an active
+         * count specifier by the time "for" is read, so every specifier the player reference
+         * accepts ("other than defending player", "you attacked this combat") comes for free. */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::PlayerAction {
+                    action: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::For {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::PlayerActive {
+                    player: Default::default(),
+                }
+                .id(),
+            ]),
+            merged: ParserNode::PlayerAction {
+                action: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::PlayerAction { action },
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::For { .. })),
+                    ParserNode::PlayerActive { player },
+                ] => Ok(ParserNode::PlayerAction {
+                    action: player_action::PlayerAction::ForEach(player_action::for_each::ForEachAction {
+                        action: Box::new(action.clone()),
+                        count: number::GameStateNumber::NumberOfActivePlayers(number::game_state_number::NumberOfActivePlayers {
+                            player: player.clone(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: player.span(),
+                        }),
+                        #[cfg(feature = "spanned_tree")]
+                        span: action.span().merge(&player.span()),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<player action> for <game state number>" is the same action per counted thing, for the
          * counts that reduce on their own rather than hiding their "each" inside a reference —
          * "for each oil counter on it", where the "each" quantifies the counters. */
