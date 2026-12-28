@@ -376,6 +376,51 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "return <active card> to <zone>" is an active move card deed, the card twin of the
+         * permanent rule above: "return that card to its owner's hand.", "return this card to
+         * your hand.", "return that card to the battlefield under your control."
+         *
+         * The two rules it sits between read a permanent returned to a zone and a card returned
+         * *from* a named zone; a card returned with no source named had neither, which is the
+         * wording every "when enchanted creature dies, return that card to ..." aura writes --
+         * the creature left the battlefield as the trigger fired, so the card the deed moves is
+         * no longer a permanent and no clause says where it is.
+         *
+         * `from` is `Anywhere` for the reason the "put <active card> into <zone>" rule gives: the
+         * text did not say, and a card may be anywhere. The permanent rule above can say
+         * `TheBattlefield` instead only because a permanent can be nowhere else [CR 110.1]. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Return {
+                    #[cfg(feature = "spanned_tree")]
+                    span: return_span,
+                })),
+                ParserNode::CardActive { card },
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::To {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _,
+                })),
+                ParserNode::ZoneReference { zone: to_zone },
+            ] => ParserNode::DeedMoveCardActive { deed } => {
+                Ok(ParserNode::DeedMoveCardActive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        card: card.clone(),
+                        from: boseiju_tree::ability_tree::zone::ZoneReference::Anywhere(
+                            boseiju_tree::ability_tree::zone::Anywhere {
+                                #[cfg(feature = "spanned_tree")]
+                                span: return_span.empty_at_end(),
+                            },
+                        ),
+                        to: to_zone.clone(),
+                        controller: None,
+                        state: None,
+                        until: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: return_span.merge(&to_zone.span()),
+                    },
+                })
+            }
+        },
         /* "return <active card> from <zone> to <zone>" is an active move card deed */
         ParserRule {
             expanded: RuleLhs::new(&[
