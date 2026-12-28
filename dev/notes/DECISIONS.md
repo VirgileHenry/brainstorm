@@ -7029,3 +7029,28 @@ creature leaves the battlefield", whose left-hand side does not parse for unrela
   "`<active move card deed>` under `<player>`'s control" rules that use the same shape. Every way
   of spelling the move takes the clause for free, and the quantifiers ("target", "all", "each",
   "up to one", "that") all come from the object rules.
+
+## D-173 · "for each `<card>`" is the card sibling of "for each `<permanent>`", and needs its own count node
+
+`rules/player_action/for_each.rs` reads "`<player action>` for each `<permanent>`" and
+"`<player action>` for `<game state number>`", and nothing in between: "you gain 1 life for each
+card in your hand.", "add {b} for each creature card in your graveyard." and the other ~75
+abilities in the `Dot` group that count *cards* had no rule. A card in a hand or a graveyard is
+not a permanent [CR 110.1], so "each card in your hand" reduces to `ParserNode::CardActive` and
+nothing lifts it to `PermanentActive`.
+
+- **`game_state_number::NumberOfActiveCards`** (additive, a new node type, a new
+  `NodeKind::NumberOfActiveCards` appended last, and a new `GameStateNumber` variant appended
+  last), holding one `object::ActiveCard`. It is to `NumberOfCards` exactly what
+  `NumberOfActivePermanents` is to `NumberOfPermanents`: the bare-plural form ("the number of
+  cards in your hand") carries no quantifier of its own, while this one counts a reference that
+  brought its own "each".
+- **Not a reuse of `NumberOfCards`.** That node holds a bare `SpecifiedCard` on purpose -- "the
+  number of" *is* the quantification there -- so feeding it "each creature card in your graveyard"
+  would have meant throwing the `All` quantifier away at the door. The permanent pair already
+  settled this question the same way, and the two pairs now read alike.
+- **One rule**, beside the permanent rule it mirrors, keyed on `PlayerAction + For + CardActive`.
+  It overlaps the permanent rule for a phrase like "each creature you control", which is both a
+  permanent reference and a card reference; that is an ambiguity, not a conflict -- neither
+  reduction can fail, so the Earley table keeps whichever derivation it saw first and the card
+  parses either way.

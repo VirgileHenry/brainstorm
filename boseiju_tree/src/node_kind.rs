@@ -432,6 +432,8 @@ pub enum NodeKind {
      * ability". */
     StackAbilityKindIdMarker,
     StackAbilityKind(crate::ability_tree::object::kind::StackAbilityKind),
+    /* The actively quantified sibling of `NumberOfCards`: "for each card in your hand". */
+    NumberOfActiveCards,
 }
 
 #[derive(idris_derive::Idris)]

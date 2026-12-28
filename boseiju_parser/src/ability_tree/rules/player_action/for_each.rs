@@ -61,6 +61,61 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<player action> for each <card>" is that action performed once per counted card:
+         * "you gain 1 life for each card in your hand.", "add {b} for each creature card in your
+         * graveyard.", "~ deals damage to any target for each instant and sorcery card in your
+         * graveyard."
+         *
+         * The card sibling of the permanent rule above, and it needs its own rule for the same
+         * reason `NumberOfCards` needs its own node beside `NumberOfPermanents`: a card in a hand
+         * or a graveyard is not a permanent [CR 110.1], so "each card in your hand" reduces to an
+         * active *card* reference and nothing lifts it to a permanent one.
+         *
+         * By far the commonest "for each" the corpus writes after the permanent one -- "for each
+         * creature card in your graveyard" alone is 31 abilities -- and like the permanent rule
+         * it reads the "each" off the reference, which already carries it as an active count
+         * specifier by the time "for" is read. */
+        ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::PlayerAction {
+                    action: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::For {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::CardActive {
+                    card: Default::default(),
+                }
+                .id(),
+            ]),
+            merged: ParserNode::PlayerAction {
+                action: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::PlayerAction { action },
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::For { .. })),
+                    ParserNode::CardActive { card },
+                ] => Ok(ParserNode::PlayerAction {
+                    action: player_action::PlayerAction::ForEach(player_action::for_each::ForEachAction {
+                        action: Box::new(action.clone()),
+                        count: number::GameStateNumber::NumberOfActiveCards(number::game_state_number::NumberOfActiveCards {
+                            card: card.clone(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: card.span(),
+                        }),
+                        #[cfg(feature = "spanned_tree")]
+                        span: action.span().merge(&card.span()),
+                    }),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<player action> for <game state number>" is the same action per counted thing, for the
          * counts that reduce on their own rather than hiding their "each" inside a reference —
          * "for each oil counter on it", where the "each" quantifies the counters. */

@@ -1,3 +1,4 @@
+mod number_of_active_cards;
 mod number_of_active_permanents;
 mod number_of_cards;
 mod number_of_counters;
@@ -5,6 +6,7 @@ mod number_of_permanents;
 mod object_characteristic_kind;
 mod object_characteristic_value;
 
+pub use number_of_active_cards::NumberOfActiveCards;
 pub use number_of_active_permanents::NumberOfActivePermanents;
 pub use number_of_cards::NumberOfCards;
 pub use number_of_counters::NumberOfCounters;
@@ -29,6 +31,11 @@ pub enum GameStateNumber {
     /* "its power" is read off the board at resolution exactly as "the number of creatures you
      * control" is; the two differ only in whether they count matches or read one object. */
     ObjectCharacteristic(ObjectCharacteristicValue),
+    /* The actively quantified sibling of `NumberOfCards`, appended last so that no existing
+     * variant id moves: "for each creature card in your graveyard" counts a reference that
+     * brought its own "each", exactly as `NumberOfActivePermanents` does beside
+     * `NumberOfPermanents`. */
+    NumberOfActiveCards(NumberOfActiveCards),
 }
 
 impl Default for GameStateNumber {
