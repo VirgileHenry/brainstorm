@@ -8598,3 +8598,97 @@ What the reviewer said:
     "target player reveals their hand. you choose a nonland card from it. that player discards
     that card." -- three sentences, the middle one needing an object chosen out of a revealed set
     and the "from it" anaphor. That is a bigger design than a rule.
+
+## Iteration 126
+- Fixed three root causes, all in the `The` group the handover pointed at, two of which are one
+  fix in two halves.
+  - **One end of an ordered zone is a `ZoneReference` (D-167).** "put target artifact on the
+    bottom of its owner's library", "exile cards from the top of your library" -- about 590
+    printings write "the bottom of <zone>" and 270 write "top of <zone>", none of it parsed.
+    `ZoneReference::PositionInZone(PositionInZone)` holds a `ZonePositionKind` (`Top`/`Bottom`)
+    and a `Box<ZoneReference>`; two rules in `rules/zone.rs`, article present and article absent,
+    generated over the two ends. The one thing missing elsewhere was that
+    `rules/deed/move_card.rs` generated its put rules over "onto" and "into" only -- **"on" is now
+    the third entry in that list and that is the whole of the change there.**
+    **Making it a `ZoneReference` rather than a child on `MoveCard` is where the gain came from:**
+    "from the top of your library" is another ~250 printings and needed no rule of its own,
+    because every existing "put <card> from <zone>", "exile <card> from <zone>" rule already took
+    a zone there.
+  - **An ability on the stack is a `SpellKind` (D-168).** `SpellKind::Ability(StackAbilityKind)`,
+    a new leaf node for the five words ("ability", "activated/triggered/loyalty/final chapter
+    ability") built like `state::CreatureState`. The coordination rules in
+    `rules/object_kind/spell_kind.rs` were **already written with "counter up to four target
+    spells and/or abilities" as their stated example** -- they simply had nothing to put on the
+    right-hand side. "counter target spell or ability.", "counter target activated ability.",
+    "spells and abilities can't be countered." all parse now, and the serial comma and the
+    `target` / `up to four target` counts above the kind came free.
+  - **Becoming the target of a stack object is a deed (D-169).**
+    `deed::becomes_the_target::BecomesTheTarget<Q>`, the structural twin of `BecomesBlocked` --
+    an object and the thing that did it to it -- with four rules in a new
+    `rules/deed/becomes_the_target.rs` and a lifting rule in each of `active_deeds.rs` /
+    `passive_deeds.rs`. The subject is typed `Permanent<Q>`, **not** `Creature<Q>`: the
+    creature-to-permanent lifting rule at `rules/object/permanent.rs:676` means "this creature"
+    and "a permanent you control" are then one rule each instead of two. The 125 printings of
+    "becomes the target of a spell or ability an opponent controls" need D-168 as well, which is
+    why the two went in together.
+- Tried, didn't work: nothing was reverted this session. The one thing I checked before
+  committing to it was whether `ZoneReference` could already carry a position (the handover asked
+  me to) -- it could not, hence the `## D-167`.
+- Learned about the codebase:
+  - **A node's position in the grammar is worth more than its position in the tree.** Both of the
+    first two fixes paid off because the new thing was made a *variant of the type the
+    surrounding rules already consume* (`ZoneReference`, `SpellKind`) rather than a new child on
+    the one deed that wanted it. Every rule that already took that type reached the new wording
+    without being touched. When a wording looks like it needs a child on a deed, check first
+    whether it is a noun phrase that goes where an existing node goes.
+  - **`SpellKind` is the stack-object kind in all but name**, and two `Fixme`s say so:
+    `CounterKeywordAction.spell` carries `/* Fixme: spell or ability */` and
+    `ConditionStackObjectHasState.stack_obj` carries `/* Fixme: stack object */`. Widening its
+    kind is additive; renaming the `Spell` family to `StackObject` is subtractive and would want
+    a `## P-nnn`. Nothing in D-168 makes that rename harder.
+  - `cargo fmt -p <crate> -- <path>` does not work (the path is resolved relative to the crate and
+    reported as missing), but plain `cargo fmt -p boseiju_parser` does reformat, including
+    pre-existing diffs in files you did not touch. Check
+    `cargo fmt --check ... | grep "^Diff in" | grep <your files>` instead of the whole list: the
+    tree has standing fmt diffs in at least `deed_may_happen.rs` and `that_many_numbers.rs`.
+  - The `--group` listing is the fastest confirmation that a fix landed: `--group The 25` after
+    this session returns almost no "becomes the target of" and almost no "on the bottom of".
+- Corpus, against the baseline this session started from: **12943 -> 13112 cards (+169),
+  33105 -> 33308 abilities (+203), frontier 2057053 -> 2072487 (+15434)**. The zone-position
+  commit alone was +104 cards / +126 abilities; the two stack-object commits together added the
+  remaining +65 / +77. Both feature configurations build; rule registration ok (31 unregistered
+  modules, untouched by me); `cargo fmt --check` clean on every file I touched. Warnings: **51
+  before, 51 after** -- I introduced none (every new module binds or underscore-prefixes every
+  span it matches) and cleared none.
+- Next iteration should: **take "can't be the target of", which is now what the `The` group is.**
+  `--group The 25` returns essentially nothing else: "creatures can't be the targets of spells."
+  (Dense Foliage), "this creature can't be the target of blue or black spells." (Karplusan
+  Strider), "~ can't be the target of abilities your opponents control." (Shanna),
+  "creatures you control can't be the targets of blue spells or abilities from blue sources."
+  (Spellbane Centaur). 224 printings. **The hard half is already done**: this is the same noun
+  phrase the trigger uses, and `BecomesTheTarget` (D-169) is the deed it bans, so this should be
+  a `DeedCantHappenEffect`-shaped continuous effect over the passive form of that deed plus the
+  "can't be" frame -- look at `rules/continuous_effect_kind/modify_rules_effects/` for the twin,
+  `stack_object_cant_be_state.rs` is the nearest neighbour and `CreatureCantDoAction` is the
+  family. Note "the targets of" is the *same* `CountSpecifier::Target` token as "the target of"
+  (the lexer maps "target" and "targets" to one arm), so the plural costs nothing. The one thing
+  to check first: whether the subject of the ban reaches `PermanentPassive` -- "creatures" bare
+  and "creatures you control" both have to, or the rule only fires on the singular.
+  - **A good second, and it is the other half of D-167's family: "third from the top" and the
+    `Ordinal` group.** "{1}{u}: put ~ into its owner's library third from the top."
+    (Borborygmos and Fblthp). `PositionInZone` now exists and takes a `ZonePositionKind`; an
+    ordinal offset from an end is the obvious extension, and the lexer already has
+    `AdverbialPositional::JustBeneath` for the neighbouring wording. Check the corpus size before
+    committing to it -- I did not.
+  - **A good third: 51 unused-binding warnings remain**, all in `boseiju_parser`, all wanting
+    `_name` or `span: _`. `cargo build 2>&1 | grep "^warning: unused variable" -A 2` lists them;
+    `deed/deal_damages.rs` (7) is the fattest file. The count has been 51 for four iterations
+    now; nobody has spent a session on it.
+  - Do not take: `Where` 682 (**P-006, waiting on the user**); `Would` 217 (**iterations 112-117
+    established it is not a rule**); `Exile`'s player wordings (**P-007**); `MayAbility`'s sibling
+    conditions (**P-009**); the `And` group (four unrelated families, measured in iteration 122);
+    "you may cast <card>" (subtractive, wants a `## P-nnn`, ~45 abilities). Still open in
+    `They`/`Be`: "destroy all creatures. they can't be regenerated.", ~22 abilities. Still open
+    and still unwritten after three iterations of being recommended: the `AtomicCost` arms take
+    specific deeds, not the generic `DeedPassiveForm`, so a cost of "discard a card at random"
+    fails (~10 abilities, iteration 124 diagnosed it; the `## P-nnn` is one paragraph).
