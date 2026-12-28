@@ -8692,3 +8692,107 @@ What the reviewer said:
     and still unwritten after three iterations of being recommended: the `AtomicCost` arms take
     specific deeds, not the generic `DeedPassiveForm`, so a cost of "discard a card at random"
     fails (~10 abilities, iteration 124 diagnosed it; the `## P-nnn` is one paragraph).
+
+## Iteration 127
+- Took the handover's target, "can't be the target of", and it turned into two fixes: the ban
+  itself, then the noun phrase almost every printing of it uses.
+  - **"<permanent> can't be the target of <stack object>" is a `DeedCantHappenEffect`.** One rule
+    in `rules/continuous_effect_kind/modify_rules_effects/deed_cant_happen.rs`, generated over the
+    module's three forbidding auxiliaries like every other rule there, over the `BecomesTheTarget`
+    deed D-169 added last iteration. The handover was right that the hard half was already done:
+    no tree change was needed, no `## D-nnn`. The subject is `PermanentActive` so that
+    "creatures", "this creature", "enchanted creature" and "permanents you control" are one rule
+    (the creature-to-permanent lifting rule does the rest), and "the target**s** of" costs nothing
+    because the lexer folds "target" and "targets" into one `CountSpecifier::Target`.
+    **+7 cards / +8 abilities on its own** -- far less than the 224 printings suggested, because
+    most of them go on to say "<colour> spells your opponents control", which is the second fix.
+  - **A spell takes specifiers on *both* sides of its noun.** `specifiers_spell.rs` had
+    "<specifiers> <kind>" (a colour in front) and "<kind> <specifiers>" (a relative clause
+    behind), and no rule could read both at once, so "counter target red spell an opponent
+    controls." and "this creature can't be the target of black or red spells your opponents
+    control." died on the trailing clause while "counter target red spell." and "counter target
+    spell an opponent controls." both parsed. New module
+    `specified_object/specified_spell/specifiers_spell_specifiers.rs`, two rules (with and without
+    the explicit "spell" marker between kind and clause), `merge_specifiers` conjoining the two
+    sides -- the exact shape `specified_creature/specifiers_creature_specifiers.rs` has had all
+    along. **+29 cards / +40 abilities.** I probed artifact, enchantment, land, planeswalker and
+    card the same way ("destroy target red artifact an opponent controls." etc.) and they all
+    already parse: spell was the only family missing the sandwich rule.
+- Tried, didn't work: **a new `Attach` deed for the `Attach` group (152 abilities), reverted.**
+  "attach target equipment to target creature." is one clean rule over two `PermanentActive`s,
+  and I wrote the whole thing -- `boseiju_tree/src/ability_tree/deed/attach.rs` modelled on
+  `becomes_the_target.rs`, `Deed::Attach` and `NodeKind::DeedKind(DeedNodeKind::Attach)` appended
+  last, `ParserNode::DeedAttachActive`, `rules/deed/attach.rs` registered in both places, and the
+  lifting rule in `active_deeds.rs`. It compiles in both feature configurations and **the rule is
+  never reached**: every wording still fails at the `attach` token itself, exactly as before.
+  Reverted rather than ship dead code. What I established before running out of budget, so the
+  next attempt does not redo it:
+  - `rules/deed/attach.rs` **is** compiled and consulted, and the `Attach` token id in the rule is
+    right. Proof: with the rule's `merged` temporarily changed to `ParserNode::TapActive` (and the
+    body building a `Tap`), "attach target creature." parses as a tap imperative. So the module
+    registration, the `rule!` expansion and
+    `Token::KeywordAction(Tensed { tense: BaseForm, token: KeywordAction { keyword_action: Attach } })`
+    are all correct.
+  - With `merged: ParserNode::DeedAttachActive` it stops working, **whether the
+    `[DeedAttachActive] => DeedActiveForm` lifting rule lives in `active_deeds.rs` or in
+    `attach.rs` itself**. So the suspect is the *new `ParserNode` variant*, not the registration:
+    either `ParserNode::DeedAttachActive { .. }.id()` is not what the predictor looks up, or
+    adding a named-fields variant to `ParserNode` needs a step I did not find. I inserted it
+    alphabetically (before `DeedBecomesBlockedActive`); `idris_derive` gives named-fields variants
+    a purely positional id and `LexerToken(Token)` is a *recursive* variant later in the enum, so
+    inserting before it shifts every token id by one. That is self-consistent inside one build in
+    principle, but it is the one thing left that differs between a new variant and an old one --
+    **try appending the variant at the very end of `ParserNode` instead.** That is a two-minute
+    experiment and it is where I would start.
+- Learned about the codebase:
+  - `debug`'s "Unexpected token at position N" is the **furthest** position the scanner reached,
+    not position 0 by default: "tap target creature to target creature." reports position 20
+    ("to"). So "fails at position 0 on the verb" really does mean no rule in the table can consume
+    that verb, and it is a sound signal that a rule is missing from the map rather than failing
+    later. Use a known-good sentence to calibrate before trusting the number.
+  - The expectation list `debug` prints after the error is **truncated** ("And 97 others"), so
+    grepping it for your node name proves nothing. Putting the construction after a `{t}:` cost
+    shrinks the list, but not below the truncation point.
+  - `python3` and `sed -i` are both refused by the harness; multi-step file surgery has to go
+    through the Edit tool one hunk at a time. `rm -f` is allowed.
+  - `ParserRule`'s `PartialEq`/`Hash` cover only `expanded` and `merged` (not `reduction`, not
+    `creation_loc`), which is what makes the Earley row dedupe lossy -- the same two rules written
+    in two modules are literally equal.
+- Corpus, against the baseline this session started from: **13112 -> 13148 cards (+36),
+  33308 -> 33356 abilities (+48), frontier 2072487 -> 2075879 (+3392)**. Both feature
+  configurations build; rule registration ok (31 unregistered modules, untouched by me);
+  `cargo fmt --check` clean on every file I touched. Warnings: 51 before, 51 after -- I introduced
+  none and cleared none.
+- Next iteration should: **finish the `Attach` deed (152 abilities), starting from the "Tried,
+  didn't work" notes above rather than from scratch.** The grammar side is a single rule --
+  `attach` + `PermanentActive` + "to" + `PermanentActive` -- and the eleven distinct wordings in
+  the corpus (`--group Attach 30`) are all that shape: "attach target equipment to target
+  creature.", "{3}{u}: attach this aura to target creature.", "attach all equipment you control to
+  ~.", "attach up to one target equipment to it.", "attach target aura attached to a creature to
+  another creature." The whole cost of this group is working out why a *new* `ParserNode` variant
+  is not predicted; **first experiment: append `DeedAttachActive` at the end of the `ParserNode`
+  enum instead of inserting it alphabetically.** If that is it, say so loudly in your notes --
+  "where a new variant goes in `ParserNode`" is not written down anywhere and the next additive
+  deed will hit it too.
+  - **A good second: "the creature it haunts" is what the `The` group now is.** After this
+    session `--group The 25` is dominated by the haunt cards -- "when this creature enters or the
+    creature it haunts dies, destroy target enchantment." (Absolver Thrull), and the same opening
+    on Blind Hunter, Orzhov Euthanist, Exhumer Thrull, Belfry Spirit, Graven Dominator: 7 of the
+    first 20 in the group, every one of them a card whose only other abilities already parse.
+    It is one anaphoric noun phrase ("the creature it haunts") plus the "<event> or <event>"
+    trigger disjunction, which `Deed::OneAmong` already models.
+  - **A good third: 51 unused-binding warnings remain**, all in `boseiju_parser`, all wanting
+    `_name` or `span: _`. `cargo build 2>&1 | grep "^warning: unused variable" -A 2` lists them;
+    `deed/deal_damages.rs` (7) is the fattest file. Unchanged for five iterations now.
+  - Do not take: `Where` 682 (**P-006, waiting on the user**); `Would` 220 (**iterations 112-117
+    established it is not a rule**); `Exile`'s player wordings (**P-007**); `MayAbility`'s sibling
+    conditions (**P-009**); the `And` group (four unrelated families, measured in iteration 122);
+    "you may cast <card>" (subtractive, wants a `## P-nnn`, ~45 abilities). Still open in
+    `They`/`Be`: "destroy all creatures. they can't be regenerated.", ~22 abilities. Still open
+    and still unwritten after four iterations of being recommended: the `AtomicCost` arms take
+    specific deeds, not the generic `DeedPassiveForm`, so a cost of "discard a card at random"
+    fails (~10 abilities, iteration 124 diagnosed it; the `## P-nnn` is one paragraph).
+  - Also still open from this session: "<colour> spells your opponents control" now parses, but
+    "creatures you control can't be the targets of blue spells **or abilities from blue sources**"
+    (Spellbane Centaur) does not -- "from <source>" is not a spell specifier yet, and that is a
+    handful of printings in `spell_specifiers.rs`.
