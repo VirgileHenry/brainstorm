@@ -7335,3 +7335,38 @@ that could carry "additional".
   "additional time" token for the 54 printings of "copy that spell an additional time", and `lex`
   takes the longest match, so this one card lexes as "additional time" + "counter". One printing is
   not worth splitting the token over.
+
+## D-183 · one deed node for every keyword action that takes no argument
+
+`proliferate.` (77 failing abilities), `manifest dread.` (31), `venture into the dungeon.` (30),
+`learn.` (25), `populate.` (24), `forage.` (13) and the tail of `time travel` / `planeswalk` /
+`set in motion` / `roll to visit your attractions` / `open an attraction` are one family, ~218
+abilities, and they all have the same shape: the keyword *is* the whole deed and the text names
+nothing but who performs it.
+
+- **One node, not one per keyword.** `boseiju_lexer::terminal::StandaloneKeywordAction` already
+  enumerates exactly these thirteen keywords. `deed::standalone_keyword_action::StandaloneKeywordAction<Q>`
+  is `Investigate`'s shape -- a `PlayerReference<Q>` and nothing else -- plus the keyword as data,
+  the way `object::AffectedByDeed` already carries an `mtg_data::KeywordAction`. A node per keyword
+  would have been thirteen copies of the same struct, and there is nothing in the tree that tells
+  them apart. New `DeedNodeKind::StandaloneKeywordAction`, new `Deed::StandaloneKeywordAction` and
+  new `PlayerAction::StandaloneKeywordAction`, all appended last.
+- **The rules are generated per keyword, because a rule id is.**
+  `intermediate::KeywordAction`'s `Idris::id` is its `mtg_data::KeywordAction`'s, so one rule keyed
+  on "any keyword action" does not exist: `rules/deed/standalone_keyword_action.rs` maps
+  `StandaloneKeywordAction::all()` to five rules each with the `<pattern> = <expression>` form that
+  `rules/zone.rs` uses. `Investigate` and `Shuffle` are filtered out -- both already have a deed
+  node and rules of their own, and a second derivation of "investigate." would only add an
+  ambiguity that says the same thing.
+- **A bare imperative deed needs the `PlayerAction` lift, not just the `DeedActiveForm` one.**
+  This cost most of the iteration. `rules/deed/active_deeds.rs` lifts every `Deed*Active` node into
+  `DeedActiveForm`, which reads like *the* generic deed position, but a whole-sentence imperative
+  ("investigate.", "proliferate.") reaches `Statement` through
+  `rules/player_action.rs` -> `ParserNode::PlayerAction` instead, and `DeedActiveForm` feeds the
+  event/trigger side. A new argument-less deed therefore wants **three** lift rules --
+  `active_deeds.rs`, `passive_deeds.rs` and `player_action.rs` -- and with only the first two the
+  rule compiles, registers, and is never reached by any card. The symptom is a group that does not
+  move and a `debug` expectation list that never mentions the new node.
+- Not covered: "proliferate x times", "populate x times", "investigate three times" -- a repetition
+  of the whole deed, the same gap `Investigate` already has, and one rule over
+  `<player action> <number> times` would close it for every deed at once.

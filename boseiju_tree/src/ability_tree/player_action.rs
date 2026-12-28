@@ -64,6 +64,9 @@ pub enum PlayerAction {
     /// "attach target Equipment to target creature" -- appended last so that no already-exported
     /// node kind id moves.
     Attach(crate::ability_tree::deed::attach::AttachActive),
+    /// "proliferate.", "populate.", "venture into the dungeon." -- a keyword action that takes no
+    /// argument at all. Appended last so that no already-exported node kind id moves.
+    StandaloneKeywordAction(crate::ability_tree::deed::standalone_keyword_action::StandaloneKeywordActionActive),
 }
 
 impl Default for PlayerAction {

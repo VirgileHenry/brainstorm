@@ -489,6 +489,7 @@ pub enum DeedNodeKind {
     ChoosePlayer,
     BecomesTheTarget,
     Attach,
+    StandaloneKeywordAction,
 }
 
 #[derive(idris_derive::Idris)]

@@ -631,6 +631,14 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<active standalone keyword action deed>" is an active deed */
+        rule! {
+            [ParserNode::DeedStandaloneKeywordActionActive { deed }] => ParserNode::DeedActiveForm { deed } => {
+                Ok(ParserNode::DeedActiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::StandaloneKeywordAction(deed.clone()),
+                })
+            }
+        },
     ]
     .into_iter()
 }

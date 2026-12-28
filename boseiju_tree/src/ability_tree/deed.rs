@@ -39,6 +39,7 @@ pub mod sacrifice;
 pub mod scry;
 pub mod search;
 pub mod shuffle;
+pub mod standalone_keyword_action;
 pub mod surveil;
 pub mod tap;
 pub mod turn_face_up;
@@ -111,6 +112,10 @@ where
     /// "attach target Equipment to target creature" -- appended last so that no existing deed id
     /// moves.
     Attach(attach::Attach<F::Quantifier>),
+    /// "proliferate.", "populate.", "venture into the dungeon." -- any keyword action that takes
+    /// no argument, the keyword itself being the deed's only data. Appended last so that no
+    /// existing deed id moves.
+    StandaloneKeywordAction(standalone_keyword_action::StandaloneKeywordAction<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -169,6 +174,7 @@ where
             Self::ChoosePlayer(child) => children.push(child as &dyn Node),
             Self::BecomesTheTarget(child) => children.push(child as &dyn Node),
             Self::Attach(child) => children.push(child as &dyn Node),
+            Self::StandaloneKeywordAction(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -223,6 +229,7 @@ where
             Self::ChoosePlayer(child) => child.display(out)?,
             Self::BecomesTheTarget(child) => child.display(out)?,
             Self::Attach(child) => child.display(out)?,
+            Self::StandaloneKeywordAction(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -285,6 +292,7 @@ where
             Self::ChoosePlayer(child) => child.span(),
             Self::BecomesTheTarget(child) => child.span(),
             Self::Attach(child) => child.span(),
+            Self::StandaloneKeywordAction(child) => child.span(),
         }
     }
 }

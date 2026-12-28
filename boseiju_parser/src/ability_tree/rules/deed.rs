@@ -42,6 +42,7 @@ mod scry;
 mod search;
 pub(crate) mod shared_subject;
 mod shuffle;
+mod standalone_keyword_action;
 mod surveil;
 mod tap;
 mod turn_face_up;
@@ -91,6 +92,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         scry::rules().collect::<Vec<_>>(),
         search::rules().collect::<Vec<_>>(),
         shuffle::rules().collect::<Vec<_>>(),
+        standalone_keyword_action::rules().collect::<Vec<_>>(),
         shared_subject::rules().collect::<Vec<_>>(),
         active_shared_subject::rules().collect::<Vec<_>>(),
         surveil::rules().collect::<Vec<_>>(),

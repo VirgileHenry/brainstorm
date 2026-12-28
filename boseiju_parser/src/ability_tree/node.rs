@@ -424,6 +424,12 @@ pub enum ParserNode {
     DeedShufflePassive {
         deed: deed::shuffle::ShufflePassive,
     },
+    DeedStandaloneKeywordActionActive {
+        deed: deed::standalone_keyword_action::StandaloneKeywordActionActive,
+    },
+    DeedStandaloneKeywordActionPassive {
+        deed: deed::standalone_keyword_action::StandaloneKeywordActionPassive,
+    },
     DeedAmassActive {
         deed: deed::amass::AmassActive,
     },

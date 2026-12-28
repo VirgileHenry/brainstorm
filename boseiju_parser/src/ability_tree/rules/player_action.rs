@@ -558,6 +558,16 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<active standalone keyword action deed>" is a player action: "proliferate." */
+        rule! {
+            [
+                ParserNode::DeedStandaloneKeywordActionActive { deed },
+            ] => ParserNode::PlayerAction { action } => {
+                Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::StandaloneKeywordAction(deed.clone()),
+                })
+            }
+        },
     ]
     .into_iter()
     .chain(for_each::rules())
