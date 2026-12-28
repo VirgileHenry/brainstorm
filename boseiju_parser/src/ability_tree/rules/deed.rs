@@ -9,6 +9,7 @@ mod becomes_blocked;
 mod blocks;
 mod cast;
 mod choose;
+mod choose_player;
 mod counter;
 mod create_token;
 mod deal_damages;
@@ -77,6 +78,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         play::rules().collect::<Vec<_>>(),
         put_counters::rules().collect::<Vec<_>>(),
         choose::rules().collect::<Vec<_>>(),
+        choose_player::rules().collect::<Vec<_>>(),
         recruit::rules().collect::<Vec<_>>(),
         regenerate::rules().collect::<Vec<_>>(),
         remove_counters::rules().collect::<Vec<_>>(),

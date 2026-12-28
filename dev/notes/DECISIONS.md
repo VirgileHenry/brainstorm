@@ -6781,3 +6781,32 @@ a cost.
   and it is what cumulative upkeep's age counters, Mazemind Tome's page counters and the
   "put a -1/-1 counter on this creature" upkeeps all are. Reading it as anything other than the
   deed the imperative position already builds would have been a second shape for one action.
+
+## D-165 · choosing a player is its own deed, and the chosen player carries its own voice
+
+"As ~ enters, choose an opponent.", "choose target player.", "each player chooses an opponent."
+all died at the end of the clause: `deed/choose.rs` builds a `Choose<Q>` whose object is a
+`Characteristic`, and a player is not a characteristic of a card. That node's own doc says so --
+"a card that says 'choose a creature' names a creature reference and is an entirely different
+sentence" -- so the fix is the different deed, not a wider `Characteristic`.
+
+- **A new node, `deed::choose_player::ChoosePlayer<Q>`** (additive), with the two children the
+  sentence has: `player`, the chooser, generic over the deed form exactly as `Choose<Q>` is, and
+  `chosen`, the player picked. Plus `DeedNodeKind::ChoosePlayer`, `Deed<F>::ChoosePlayer`,
+  `PlayerAction::ChoosePlayer`, and the `ParserNode` pair -- all appended last so that no
+  exported id moves.
+- **`chosen` is a `ChosenPlayer` enum, not a `PlayerReference<Q>`.** The chooser's voice and the
+  chosen player's are independent: "choose target opponent." is an elided "you" choosing a
+  *targeted* player, and "each player chooses an opponent." is a passively counted chooser
+  picking an untargeted one. Both are in the corpus, so one quantifier parameter cannot carry
+  both and the chosen player has to say which kind counted it. `ChosenPlayer::Active` /
+  `::Passive` is the smallest honest shape; it is the first either-voice enum in the tree, which
+  is why it is written down here.
+- The deed's `Q` stays the *chooser's*, mirroring `Choose<Q>` next to it. That is also what makes
+  the imperative reach a sentence at all: `PlayerAction::ChoosePlayer` takes the active form, and
+  the imperative's elided "you" is active.
+- Four rules, not six: implicit-"you" over each chosen voice, plus the two attested explicit
+  choosers ("target player chooses an opponent", "each player chooses an opponent") over the
+  passive voice. "Each player chooses target opponent" is not a wording, so it is not a rule.
+- "Choose an opponent at random." comes free -- D-163's tail attaches to the finished
+  `PlayerAction` without knowing what verb made it.

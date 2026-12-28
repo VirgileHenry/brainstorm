@@ -7,6 +7,7 @@ pub mod becomes_blocked;
 pub mod blocks;
 pub mod cast;
 pub mod choose;
+pub mod choose_player;
 pub mod counter;
 pub mod create_token;
 pub mod deal_damages;
@@ -101,6 +102,7 @@ where
     Play(play::Play<F::Quantifier>),
     /// Any one of the deeds above, performed "at random".
     AtRandom(crate::ability_tree::at_random::AtRandom<Self>),
+    ChoosePlayer(choose_player::ChoosePlayer<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -156,6 +158,7 @@ where
             Self::Choose(child) => children.push(child as &dyn Node),
             Self::Play(child) => children.push(child as &dyn Node),
             Self::AtRandom(child) => children.push(child as &dyn Node),
+            Self::ChoosePlayer(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -207,6 +210,7 @@ where
             Self::Choose(child) => child.display(out)?,
             Self::Play(child) => child.display(out)?,
             Self::AtRandom(child) => child.display(out)?,
+            Self::ChoosePlayer(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -266,6 +270,7 @@ where
             Self::Choose(child) => child.span(),
             Self::Play(child) => child.span(),
             Self::AtRandom(child) => child.span(),
+            Self::ChoosePlayer(child) => child.span(),
         }
     }
 }

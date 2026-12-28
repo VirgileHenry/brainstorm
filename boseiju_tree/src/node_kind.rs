@@ -417,6 +417,9 @@ pub enum NodeKind {
     WithoutKeywordAbilitySpecifier,
     /* The "at random" tail of a player action or of a passive deed. */
     AtRandom,
+    /* The player picked out by a `DeedKind::ChoosePlayer` deed, which carries its own
+     * quantifier voice because the chooser's and the chosen player's are independent. */
+    ChosenPlayer,
 }
 
 #[derive(idris_derive::Idris)]
@@ -458,6 +461,7 @@ pub enum DeedNodeKind {
     Choose,
     LeavesTheBattlefield,
     Play,
+    ChoosePlayer,
 }
 
 #[derive(idris_derive::Idris)]

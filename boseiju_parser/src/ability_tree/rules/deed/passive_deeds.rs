@@ -89,6 +89,16 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<passive choose-player deed>" is a passive deed */
+        rule! {
+            [
+                ParserNode::DeedChoosePlayerPassive { deed },
+            ] => ParserNode::DeedPassiveForm { deed } => {
+                Ok(ParserNode::DeedPassiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::ChoosePlayer(deed.clone()),
+                })
+            }
+        },
         /* "<passive cast deed>" is an passive deed */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedCastPassive {

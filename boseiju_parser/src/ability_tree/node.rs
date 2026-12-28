@@ -251,6 +251,14 @@ pub enum ParserNode {
     DeedChoosePassive {
         deed: deed::choose::ChoosePassive,
     },
+    /// "choose an opponent", "each player chooses a player": the deed that picks a
+    /// *player*, as opposed to [`Self::DeedChooseActive`], which picks a characteristic.
+    DeedChoosePlayerActive {
+        deed: deed::choose_player::ChoosePlayerActive,
+    },
+    DeedChoosePlayerPassive {
+        deed: deed::choose_player::ChoosePlayerPassive,
+    },
     DeedCounterActive {
         deed: deed::counter::CounterActive,
     },

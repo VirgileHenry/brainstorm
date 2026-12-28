@@ -60,6 +60,7 @@ pub enum PlayerAction {
     /// Any one of the actions above, with its choice made by chance: "discard a card at
     /// random", "choose an opponent at random".
     AtRandom(crate::ability_tree::at_random::AtRandom<Self>),
+    ChoosePlayer(crate::ability_tree::deed::choose_player::ChoosePlayerActive),
 }
 
 impl Default for PlayerAction {
