@@ -6763,3 +6763,21 @@ random", "return a creature card at random", "exile a nonland card from their li
 - The other four `AdverbialManner` words stay unconsumed on purpose. "Divided evenly" attaches to
   damage and "this way" / "the same way" to a previously-mentioned object; they are different
   problems with different shapes and designing for them here would have guessed.
+
+## D-164 · a put-counters deed is an atomic cost, the mirror of the remove-counters one
+
+`AtomicCost` held `RemoveCounters(RemoveCountersPassive)` and no placement twin, so
+"{t}, put a page counter on this artifact: scry 1." (Mazemind Tome) and "cumulative upkeep—put a
+-1/-1 counter on this creature." (Aboroth) failed *at* the word "put". Nothing was missing from
+the deed side: `rules/deed/put_counters.rs` already builds `DeedPutCountersPassive` and
+`passive_deeds.rs` already reduces it to a `DeedPassiveForm`. What was missing was the lift into
+a cost.
+
+- **One new variant, `AtomicCost::PutCounters(PutCountersPassive)`** (additive), and one rule in
+  `rules/cost/atomic_cost.rs` written exactly like the `RemoveCounters` one directly above it.
+  `AtomicCost` is `#[derive(Node)]` with `custom_display`, so the variant costs one display arm
+  and nothing else; no `NodeKind` variant, because the node id belongs to the enum.
+- Paying by putting a counter on something you control is a real cost in the rules (CR 118.3),
+  and it is what cumulative upkeep's age counters, Mazemind Tome's page counters and the
+  "put a -1/-1 counter on this creature" upkeeps all are. Reading it as anything other than the
+  deed the imperative position already builds would have been a second shape for one action.

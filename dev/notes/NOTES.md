@@ -8404,3 +8404,91 @@ What the reviewer said:
     an object anaphor for a plural the previous sentence established, ~22 abilities.
   - Read **P-008** before trusting any single `debug_many` verdict: probe every wording four
     times and treat one failure among passes as noise.
+
+## Iteration 124
+- Fixed: **"at random" now parses, as a tail that wraps the finished clause.** This is the
+  handover's target. `AdverbialManner` was a lexer token that *no* rule in the grammar consumed
+  (`Divided`, `DividedEvenly`, `Random`, `TheSameWay`, `ThisWay`), so all 292 corpus occurrences
+  of "at random" died on the word. Two rules in a new `rules/at_random.rs`:
+  `[PlayerAction, "at", "random"] => PlayerAction` and
+  `[DeedPassiveForm, "at", "random"] => DeedPassiveForm`. One new node,
+  `at_random::AtRandom<T>`, generic over what it wraps the way `object::OneAmong<T>` is, plus
+  `NodeKind::AtRandom` and the two enum variants that hold it (`PlayerAction::AtRandom`,
+  `Deed<F>::AtRandom`). All additive; D-163.
+  - **Not the `at_random: bool` on `Discard<Q>` the handover proposed.** A flag reads the
+    adverbial as a property of the card, and would have to be added to a dozen deeds in turn.
+    What chance actually picks depends on the verb, so there is nothing to record beyond "this
+    performance was random" and the thing it qualifies is the whole clause. Two rules then cover
+    every verb instead of two per verb.
+  - Verified: "target player discards a card at random.", "target player discards two cards at
+    random.", "when this creature enters, discard a card at random.", "discard a creature card at
+    random.", "target opponent reveals a card at random.", "reveal a card at random.",
+    "sacrifice a creature at random." and "whenever you discard one or more cards at random, draw
+    a card." all parse. None of them is written as a rule -- they come free because the tail
+    attaches to the finished clause.
+- Also fixed: **`AtomicCost` gained its `PutCounters` variant** (D-164), the handover's diagnosed
+  second. One enum variant, one display arm, one rule mirroring the `RemoveCounters` one next to
+  it. "{t}, put a page counter on this artifact: scry 1." (Mazemind Tome), "{2}, {t}, put a page
+  counter on this artifact: draw a card." and "cumulative upkeep—put a -1/-1 counter on this
+  creature." (Aboroth) all parse now; they used to fail *at* "put".
+- Tried, didn't work / what cost me most of the session:
+  - **The first draft put the active tail on `DeedActiveForm`, and it changed nothing, because
+    nothing in the grammar consumes `DeedActiveForm`.** `deed/active_deeds.rs` lifts every active
+    deed into it, and the only consumers are `deed/active_shared_subject.rs` and
+    `continuous_effect_kind/.../deed_cant_happen.rs`, both of which take the *SharedSubject*
+    variant. The imperative path is `DeedXxxActive -> PlayerAction` **directly**, in
+    `rules/player_action.rs`, one rule per deed. So `DeedActiveForm` is a near-dead-end node:
+    producing one is not a way to reach a sentence. `DeedPassiveForm` *is* the real generic node
+    -- the passive tail worked first try. **Check who consumes a node before you build onto it**:
+    `grep -rn "ParserNode::Foo {" boseiju_parser/src/ | grep -v "merged:\|=> Ok("` is the fast
+    way to tell a hub from a dead end.
+  - **What the new rules do not reach: the cost position.** Every arm of
+    `rules/cost/atomic_cost.rs` takes a *specific* passive deed (`DeedDiscardPassive`,
+    `DeedSacrificePassive`, ...), not the generic `DeedPassiveForm`, so "{3}, discard a card at
+    random:", "{r}, discard a card at random:" and "ward—discard a card at random" still fail.
+    That is ~10 abilities. Lifting the cost arms onto `DeedPassiveForm` would be the general fix
+    and it is **subtractive** (it changes what each `AtomicCost` variant holds), so it wants a
+    `## P-nnn` first.
+- Learned about the codebase:
+  - **A node that is only ever produced is invisible in a corpus run.** `check.sh` would have
+    said "nothing moved" and the reason would have looked like a registration problem. It was not:
+    the module was registered, the rule fired, and the node it built had no consumer. The
+    registration check cannot see this, and neither can the error groups.
+  - **P-008 is per *process*, not per parse.** Running the same card three times inside one
+    `debug_many` invocation gives the same verdict all three times, because the rapidhash seed is
+    drawn once per process; a *fresh* invocation can flip it. "Discard a card at random." read as
+    the card's whole text failed 3/3 in one run and passed 3/3 in the next. So the four probes
+    P-008 asks for have to be **four separate invocations**, not four pairs in one.
+  - `cargo build --release` finishing in 0.03s is how you tell whether `check.sh`'s build phase
+    picked up an edit you made after starting it: if nothing needs rebuilding, its binaries
+    already contain your edit.
+- Corpus, against the baseline this session started from: see the line below; both feature
+  configurations build, and `cargo fmt --check` is clean on every file I touched.
+- Next iteration should: **take the `Choose` deed's object, which "at random" has just exposed.**
+  "choose a creature at random." and "choose an opponent at random" both still fail -- and so does
+  the bare "choose a creature.", at the dot. `ChooseActive` exists and reduces to a
+  `PlayerAction`, so the tail would attach the moment the deed itself parses; what is missing is
+  the object. Read `rules/deed/choose.rs` and see what `Choose<Q>` can hold: "choose a creature",
+  "choose an opponent", "choose a color", "choose a card name" and "choose one at random" are the
+  corpus wordings, and the first two are the ones a `PassivePermanent` / `PlayerReference` can
+  already supply. Several `Of`-group and `The`-group examples ("{t}: add one mana of the chosen
+  color.", "all slivers have protection from the chosen color.") are downstream of the same verb.
+  - **A good second, cheap, and the one I measured and left: the `AtomicCost` arms take specific
+    deeds.** See "what the new rules do not reach" above. Write the `## P-nnn` -- it is one
+    paragraph, the evidence is "{3}, discard a card at random:" plus the ten arms of
+    `rules/cost/atomic_cost.rs` -- and then either wait for the user or do the local thing, which
+    is a second `AtomicCost::AtRandom(Box<AtomicCost>)` variant plus one rule. The local thing is
+    additive and would work; it is just a third place the same adverbial is spelled.
+  - **A good third: 51 unused-binding warnings remain**, all in `boseiju_parser`, all wanting
+    `_name` or `span: _`. `cargo build --release 2>&1 | grep "^warning: unused variable" -A 2`
+    lists them; `deed/deal_damages.rs` (7) is the fattest file. I introduced none and cleared
+    none -- the count is the same 51 iteration 123 left.
+  - Do not take: `Where` 680 (**P-006, waiting on the user**); `Would` 217 (**iterations 112-117
+    established it is not a rule**); `Exile`'s player wordings (**P-007**); `MayAbility`'s sibling
+    conditions (**P-009**); the `And` group (four unrelated families, measured in iteration 122);
+    "you may cast <card>" (subtractive, wants a `## P-nnn`, ~45 abilities). Still open in
+    `They`/`Be`: "destroy all creatures. they can't be regenerated.", an object anaphor for a
+    plural the previous sentence established, ~22 abilities.
+  - The other four `AdverbialManner` words are still unconsumed, **on purpose** (D-163): "divided
+    evenly" attaches to damage and "this way" / "the same way" to a previously-mentioned object.
+    They are different problems; do not fold them into the "at random" shape without looking.
