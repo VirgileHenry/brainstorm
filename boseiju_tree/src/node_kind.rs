@@ -475,6 +475,7 @@ pub enum DeedNodeKind {
     Play,
     ChoosePlayer,
     BecomesTheTarget,
+    Attach,
 }
 
 #[derive(idris_derive::Idris)]

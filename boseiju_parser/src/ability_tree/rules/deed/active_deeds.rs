@@ -25,6 +25,24 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<attach active>" is an active deed */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedAttachActive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::DeedActiveForm {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedAttachActive { deed }] => Ok(ParserNode::DeedActiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::Attach(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<attack active>" is an active deed */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedAttackActive {

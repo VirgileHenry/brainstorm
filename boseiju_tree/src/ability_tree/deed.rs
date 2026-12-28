@@ -2,6 +2,7 @@ pub mod form;
 
 pub mod add_mana;
 pub mod amass;
+pub mod attach;
 pub mod attack;
 pub mod becomes_blocked;
 pub mod becomes_the_target;
@@ -107,6 +108,9 @@ where
     /// "whenever this creature becomes the target of a spell or ability" -- the passive-only
     /// twin of `BecomesBlocked`, appended last so that no existing deed id moves.
     BecomesTheTarget(becomes_the_target::BecomesTheTarget<F::Quantifier>),
+    /// "attach target Equipment to target creature" -- appended last so that no existing deed id
+    /// moves.
+    Attach(attach::Attach<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -164,6 +168,7 @@ where
             Self::AtRandom(child) => children.push(child as &dyn Node),
             Self::ChoosePlayer(child) => children.push(child as &dyn Node),
             Self::BecomesTheTarget(child) => children.push(child as &dyn Node),
+            Self::Attach(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -217,6 +222,7 @@ where
             Self::AtRandom(child) => child.display(out)?,
             Self::ChoosePlayer(child) => child.display(out)?,
             Self::BecomesTheTarget(child) => child.display(out)?,
+            Self::Attach(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -278,6 +284,7 @@ where
             Self::AtRandom(child) => child.span(),
             Self::ChoosePlayer(child) => child.span(),
             Self::BecomesTheTarget(child) => child.span(),
+            Self::Attach(child) => child.span(),
         }
     }
 }

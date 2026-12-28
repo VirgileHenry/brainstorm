@@ -4,6 +4,7 @@ mod passive_deeds;
 mod active_shared_subject;
 mod add_mana;
 mod amass;
+mod attach;
 mod attack;
 mod becomes_blocked;
 mod becomes_the_target;
@@ -53,6 +54,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         /* deeds constructions */
         add_mana::rules().collect::<Vec<_>>(),
         amass::rules().collect::<Vec<_>>(),
+        attach::rules().collect::<Vec<_>>(),
         attack::rules().collect::<Vec<_>>(),
         becomes_blocked::rules().collect::<Vec<_>>(),
         becomes_the_target::rules().collect::<Vec<_>>(),

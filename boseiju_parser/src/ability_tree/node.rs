@@ -227,6 +227,9 @@ pub enum ParserNode {
     DeedAttackPassive {
         deed: deed::attack::AttackPassive,
     },
+    DeedAttachActive {
+        deed: deed::attach::AttachActive,
+    },
     DeedBecomesBlockedActive {
         deed: deed::becomes_blocked::BecomesBlockedActive,
     },

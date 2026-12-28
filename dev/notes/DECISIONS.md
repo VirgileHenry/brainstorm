@@ -6934,3 +6934,39 @@ none of it parsed.
 - Four rules: active and passive subject, each over the two tenses of "become" the corpus writes,
   generated the way `becomes_blocked.rs` generates its eight. The active form is lifted into
   `DeedActiveForm` and the passive into `DeedPassiveForm`, so a trigger condition reads it.
+
+## D-170 · attaching one permanent to another is a deed, and an active deed reaches an imperative through `PlayerAction`
+
+152 abilities write "attach <object> to <host>" and none of it parsed. The group is unusually
+homogeneous -- one shape, varying only over the ordinary object vocabulary -- so it is one rule.
+
+- **`deed::attach::Attach<Q>`** (additive, new node) with
+  `NodeKind::DeedKind(DeedNodeKind::Attach)`, `Deed::Attach(..)` appended last, and
+  `PlayerAction::Attach(..)` appended last. Two children: `object`, the Equipment/Aura/
+  Fortification that moves, and `host`, what it ends up attached to.
+- **Both children are `Permanent<Q>`, not narrower types.** The host is written as "target
+  creature you control" most of the time but also "~", "it", "that creature", "another permanent
+  of that type" and "a land of their choice"; the object as "target equipment", "this aura", "it",
+  "all equipment you control", "any number of target equipment". Typing both as the widest object
+  family makes the quantifiers, the anaphora and the relative clauses all come for free from the
+  object rules, and leaves the object-vs-host distinction to the child order rather than to two
+  narrower node types that would each need their own lifting rules.
+- **Active-only.** Every printing is an instruction. The passive voice of this verb is not an
+  event in the corpus -- it is the object specifier "target aura attached to a creature", which
+  already lives on the object side -- so there is no `AttachPassive` rule and no
+  `DeedAttachPassive` parser node. The `AttachPassive` type alias exists for symmetry because
+  `Deed<F>` is generic over the form and names the type for both.
+- **An active deed becomes an imperative through `rules/player_action.rs`, not through
+  `DeedActiveForm`.** This is the whole reason iteration 127 wrote this deed, found the rule was
+  never reached, and reverted it. `rules/deed/active_deeds.rs` lifts every `Deed<Active>` node
+  into `ParserNode::DeedActiveForm`, which reads like the generic active-deed node and is the
+  obvious thing to register a new deed in -- but `DeedActiveForm` is consumed by exactly one
+  module, `deed/active_shared_subject.rs`, and nothing on the path from a bare imperative to
+  `AbilityTree` ever expects it. The imperative path is
+  `Deed<Verb>Active -> PlayerAction -> Imperative -> ...`, and `PlayerAction` is a deliberate
+  barrier ("a sublist of the deeds in the active form, acting as a barrier to prevent any deed
+  from being a player action"). So **a new active deed needs two lifting rules**: one in
+  `rules/deed/active_deeds.rs` for the shared-subject and trigger-condition readings, and one in
+  `rules/player_action.rs` plus a `PlayerAction` variant for the imperative reading. Registering
+  only the first produces a rule the Earley predictor never reaches, which presents exactly like
+  an unregistered module: the parse fails on the verb itself, at position 0.

@@ -61,6 +61,9 @@ pub enum PlayerAction {
     /// random", "choose an opponent at random".
     AtRandom(crate::ability_tree::at_random::AtRandom<Self>),
     ChoosePlayer(crate::ability_tree::deed::choose_player::ChoosePlayerActive),
+    /// "attach target Equipment to target creature" -- appended last so that no already-exported
+    /// node kind id moves.
+    Attach(crate::ability_tree::deed::attach::AttachActive),
 }
 
 impl Default for PlayerAction {
