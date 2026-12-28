@@ -444,7 +444,7 @@ fn is_dealt_damages_rules() -> impl Iterator<Item = crate::ability_tree::rules::
                     [
                         ParserNode::PermanentPassive { permanent },
                         ParserNode::LexerToken(boseiju_lexer::Token::EnglishVerb(intermediate::TensedEnglishVerb {
-                            tense: be_tense,
+                            tense: _be_tense,
                             token: intermediate::EnglishVerb::Be {
                                 #[cfg(feature = "spanned_tree")]
                                 span: _be_span,
@@ -487,7 +487,7 @@ fn is_dealt_damages_rules() -> impl Iterator<Item = crate::ability_tree::rules::
                     [
                         ParserNode::PermanentPassive { permanent },
                         ParserNode::LexerToken(boseiju_lexer::Token::EnglishVerb(intermediate::TensedEnglishVerb {
-                            tense: be_tense,
+                            tense: _be_tense,
                             token: intermediate::EnglishVerb::Be {
                                 #[cfg(feature = "spanned_tree")]
                                 span: _be_span,
@@ -555,7 +555,7 @@ fn passive_source_rules() -> impl Iterator<Item = crate::ability_tree::rules::Pa
                     [
                         ParserNode::CardPassive { card },
                         ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
-                            tense,
+                            tense: _tense,
                             token: intermediate::ActionKeyword::Deal {
                                 #[cfg(feature = "spanned_tree")]
                                 span: _deal_span,
@@ -600,7 +600,7 @@ fn passive_source_rules() -> impl Iterator<Item = crate::ability_tree::rules::Pa
                     [
                         ParserNode::CardPassive { card },
                         ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
-                            tense,
+                            tense: _tense,
                             token: intermediate::ActionKeyword::Deal {
                                 #[cfg(feature = "spanned_tree")]
                                 span: _deal_span,
@@ -657,7 +657,7 @@ fn passive_source_rules() -> impl Iterator<Item = crate::ability_tree::rules::Pa
                     [
                         ParserNode::CardPassive { card },
                         ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
-                            tense,
+                            tense: _tense,
                             token: intermediate::ActionKeyword::Deal {
                                 #[cfg(feature = "spanned_tree")]
                                 span: _deal_span,
@@ -714,7 +714,7 @@ fn passive_source_rules() -> impl Iterator<Item = crate::ability_tree::rules::Pa
                     [
                         ParserNode::CardPassive { card },
                         ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
-                            tense,
+                            tense: _tense,
                             token: intermediate::ActionKeyword::Deal {
                                 #[cfg(feature = "spanned_tree")]
                                 span: _deal_span,
@@ -763,7 +763,7 @@ fn passive_source_rules() -> impl Iterator<Item = crate::ability_tree::rules::Pa
                     [
                         ParserNode::CardPassive { card },
                         ParserNode::LexerToken(boseiju_lexer::Token::ActionKeyword(intermediate::TensedActionKeyword {
-                            tense,
+                            tense: _tense,
                             token: intermediate::ActionKeyword::Deal {
                                 #[cfg(feature = "spanned_tree")]
                                 span: _deal_span,

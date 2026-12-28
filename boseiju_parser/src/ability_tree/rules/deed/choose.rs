@@ -44,7 +44,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         })),
                         /* The id depends on which article this rule was generated for, and the
                          * pattern below only binds it -- hence the explicit id expression. */
-                        ParserNode::LexerToken(Token::EnglishArticle(article))
+                        ParserNode::LexerToken(Token::EnglishArticle(_article))
                             = ParserNode::LexerToken(Token::EnglishArticle(article)),
                         ParserNode::Characteristic { characteristic },
                     ] => ParserNode::DeedChooseActive { deed } => {
@@ -75,7 +75,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 span: _choose_span,
                             },
                         })),
-                        ParserNode::LexerToken(Token::EnglishArticle(article))
+                        ParserNode::LexerToken(Token::EnglishArticle(_article))
                             = ParserNode::LexerToken(Token::EnglishArticle(article)),
                         ParserNode::Characteristic { characteristic },
                     ] => ParserNode::DeedChooseActive { deed } => {
@@ -102,7 +102,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 span: _choose_span,
                             },
                         })),
-                        ParserNode::LexerToken(Token::EnglishArticle(article))
+                        ParserNode::LexerToken(Token::EnglishArticle(_article))
                             = ParserNode::LexerToken(Token::EnglishArticle(article)),
                         ParserNode::Characteristic { characteristic },
                     ] => ParserNode::DeedChoosePassive { deed } => {

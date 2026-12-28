@@ -44,7 +44,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             })),
             ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::ManaValue {
                 #[cfg(feature = "spanned_tree")]
-                span: mana_value_span,
+                span: _mana_value_span,
             })),
             ParserNode::Number { number },
         ] => ParserNode::ArtifactSpecifier { specifier } => {

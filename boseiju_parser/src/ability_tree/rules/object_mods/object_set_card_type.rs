@@ -92,7 +92,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         [
                             /* Each of the three ids below depends on the value this rule was
                              * generated for, and the patterns only bind them. */
-                            ParserNode::LexerToken(Token::EnglishArticle(article))
+                            ParserNode::LexerToken(Token::EnglishArticle(_article))
                                 = ParserNode::LexerToken(Token::EnglishArticle(article.clone())),
                             ParserNode::LexerToken(Token::CardType(card_type))
                                 = ParserNode::LexerToken(Token::CardType(card_type)),
@@ -100,7 +100,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 #[cfg(feature = "spanned_tree")]
                                 span: _in_addition_span,
                             })),
-                            ParserNode::LexerToken(Token::EnglishPossessive(possessive))
+                            ParserNode::LexerToken(Token::EnglishPossessive(_possessive))
                                 = ParserNode::LexerToken(Token::EnglishPossessive(possessive.clone())),
                             ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Other {
                                 #[cfg(feature = "spanned_tree")]
@@ -130,7 +130,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 #[cfg(feature = "spanned_tree")]
                                 span: _in_addition_span,
                             })),
-                            ParserNode::LexerToken(Token::EnglishPossessive(possessive))
+                            ParserNode::LexerToken(Token::EnglishPossessive(_possessive))
                                 = ParserNode::LexerToken(Token::EnglishPossessive(possessive.clone())),
                             ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Other {
                                 #[cfg(feature = "spanned_tree")]

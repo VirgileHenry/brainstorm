@@ -25,7 +25,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     token: intermediate::KeywordAction {
                         keyword_action: mtg_data::KeywordAction::Cast,
                         #[cfg(feature = "spanned_tree")]
-                        span: cast_span,
+                        span: _cast_span,
                     },
                 })),
                 ParserNode::SpellPassive { spell },
@@ -49,7 +49,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     token: intermediate::KeywordAction {
                         keyword_action: mtg_data::KeywordAction::Cast,
                         #[cfg(feature = "spanned_tree")]
-                        span: cast_span,
+                        span: _cast_span,
                     },
                 })),
                 ParserNode::SpellPassive { spell },

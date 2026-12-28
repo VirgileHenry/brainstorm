@@ -63,12 +63,12 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 ParserNode::Cost { cost },
                 ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Colons {
                     #[cfg(feature = "spanned_tree")]
-                    span: colons_span,
+                    span: _colons_span,
                 })),
                 ParserNode::SpellAbility { ability },
                 ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Dot {
                     #[cfg(feature = "spanned_tree")]
-                    span: dot_span,
+                    span: _dot_span,
                 })),
                 ParserNode::ActivationRestriction { restriction },
             ] => ParserNode::WrittenAbility { ability } => {

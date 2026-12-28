@@ -60,7 +60,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })),
                 /* Both the article and the card type decide the id of the rule this
                  * closure generates, and the patterns only bind them. */
-                ParserNode::LexerToken(Token::EnglishArticle(article))
+                ParserNode::LexerToken(Token::EnglishArticle(_article))
                     = ParserNode::LexerToken(Token::EnglishArticle(article)),
                 ParserNode::LexerToken(Token::CardType(card_type))
                     = ParserNode::LexerToken(Token::CardType(card_type)),

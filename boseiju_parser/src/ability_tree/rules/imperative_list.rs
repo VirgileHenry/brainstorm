@@ -201,11 +201,11 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 ParserNode::ImperativeList { imperatives: list },
                 ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
                     #[cfg(feature = "spanned_tree")]
-                    span: comma_span,
+                    span: _comma_span,
                 })),
                 ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
                     #[cfg(feature = "spanned_tree")]
-                    span: and_span,
+                    span: _and_span,
                 })),
                 ParserNode::Imperative { imperative },
             ] => ParserNode::ImperativeList { imperatives } => {
@@ -221,15 +221,15 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 ParserNode::ImperativeList { imperatives: list },
                 ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
                     #[cfg(feature = "spanned_tree")]
-                    span: comma_span,
+                    span: _comma_span,
                 })),
                 ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
                     #[cfg(feature = "spanned_tree")]
-                    span: and_span,
+                    span: _and_span,
                 })),
                 ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Then {
                     #[cfg(feature = "spanned_tree")]
-                    span: then_span,
+                    span: _then_span,
                 })),
                 ParserNode::Imperative { imperative },
             ] => ParserNode::ImperativeList { imperatives } => {

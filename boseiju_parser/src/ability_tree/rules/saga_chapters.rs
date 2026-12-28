@@ -51,7 +51,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 ParserNode::SagaChapters { chapters },
                 ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
                     #[cfg(feature = "spanned_tree")]
-                    span,
+                    span: _comma_span,
                 })),
                 ParserNode::LexerToken(Token::SagaChapterNumber(chapter)),
             ] => ParserNode::SagaChapters { chapters } => {

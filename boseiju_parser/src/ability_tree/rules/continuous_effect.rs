@@ -149,7 +149,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })),
                 ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Your {
                     #[cfg(feature = "spanned_tree")]
-                    span: your_span,
+                    span: _your_span,
                 })),
                 ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Turn {
                     #[cfg(feature = "spanned_tree")]
@@ -157,7 +157,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })),
                 ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
                     #[cfg(feature = "spanned_tree")]
-                    span: comma_span,
+                    span: _comma_span,
                 })),
                 ParserNode::ContinuousEffectKind { kind },
             ] => ParserNode::ContinuousEffect { effect } => {

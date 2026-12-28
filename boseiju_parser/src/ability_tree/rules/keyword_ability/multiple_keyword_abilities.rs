@@ -43,7 +43,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 ParserNode::MultipleKeywordAbilities { abilities },
                 ParserNode::LexerToken(Token::ControlFlow(ControlFlow::Comma {
                     #[cfg(feature = "spanned_tree")]
-                    span: comma_span,
+                    span: _comma_span,
                 })),
                 ParserNode::KeywordAbility { keyword_ability },
             ] => ParserNode::MultipleKeywordAbilities { abilities } => {
