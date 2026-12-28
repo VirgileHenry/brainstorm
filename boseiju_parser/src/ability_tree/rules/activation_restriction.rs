@@ -52,11 +52,11 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })),
                 ParserNode::LexerToken(Token::AdverbialRestrictive(intermediate::AdverbialRestrictive::Only {
                     #[cfg(feature = "spanned_tree")]
-                    span: only_span,
+                    span: _only_span,
                 })),
                 ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::As {
                     #[cfg(feature = "spanned_tree")]
-                    span: as_span,
+                    span: _as_span,
                 })),
                 /* Both the article and the card type decide the id of the rule this
                  * closure generates, and the patterns only bind them. */
@@ -94,7 +94,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })),
                 ParserNode::LexerToken(Token::AdverbialRestrictive(intermediate::AdverbialRestrictive::Only {
                     #[cfg(feature = "spanned_tree")]
-                    span: only_span,
+                    span: _only_span,
                 })),
                 ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Once {
                     #[cfg(feature = "spanned_tree")]
@@ -102,7 +102,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })),
                 ParserNode::LexerToken(Token::CountSpecifier(intermediate::CountSpecifier::All {
                     #[cfg(feature = "spanned_tree")]
-                    span: each_span,
+                    span: _each_span,
                 })),
                 ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Turn {
                     #[cfg(feature = "spanned_tree")]
@@ -134,13 +134,13 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     token: intermediate::KeywordAction {
                         keyword_action: mtg_data::KeywordAction::Activate,
                         #[cfg(feature = "spanned_tree")]
-                        span: start_span,
+                        span: _start_span,
                     },
                     tense: boseiju_lexer::Tense::BaseForm,
                 })),
                 ParserNode::LexerToken(Token::AdverbialRestrictive(intermediate::AdverbialRestrictive::Only {
                     #[cfg(feature = "spanned_tree")]
-                    span: only_span,
+                    span: _only_span,
                 })),
                 ParserNode::LexerToken(Token::EnglishConditional(intermediate::EnglishConditional::If {
                     #[cfg(feature = "spanned_tree")]
@@ -167,13 +167,13 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     token: intermediate::KeywordAction {
                         keyword_action: mtg_data::KeywordAction::Activate,
                         #[cfg(feature = "spanned_tree")]
-                        span: start_span,
+                        span: _start_span,
                     },
                     tense: boseiju_lexer::Tense::BaseForm,
                 })),
                 ParserNode::LexerToken(Token::AdverbialRestrictive(intermediate::AdverbialRestrictive::Only {
                     #[cfg(feature = "spanned_tree")]
-                    span: only_span,
+                    span: _only_span,
                 })),
                 ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::During {
                     #[cfg(feature = "spanned_tree")]
@@ -181,7 +181,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })),
                 ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Your {
                     #[cfg(feature = "spanned_tree")]
-                    span: your_span,
+                    span: _your_span,
                 })),
                 ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Turn {
                     #[cfg(feature = "spanned_tree")]

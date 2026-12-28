@@ -50,7 +50,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 ParserNode::PermanentActive { permanent },
                 ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::ApostropheS {
                     #[cfg(feature = "spanned_tree")]
-                    span: apostrophe_span,
+                    span: _apostrophe_span,
                 })),
                 ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::Power {
                     #[cfg(feature = "spanned_tree")]
@@ -59,17 +59,17 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
                     token: intermediate::EnglishVerb::Be {
                         #[cfg(feature = "spanned_tree")]
-                        span: be_span,
+                        span: _be_span,
                     },
                     tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
                 })),
                 ParserNode::LexerToken(Token::EnglishComparison(intermediate::EnglishComparison::Equal {
                     #[cfg(feature = "spanned_tree")]
-                    span: equal_span,
+                    span: _equal_span,
                 })),
                 ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::To {
                     #[cfg(feature = "spanned_tree")]
-                    span: to_span,
+                    span: _to_span,
                 })),
                 ParserNode::Number { number },
             ] => ParserNode::ObjectModsEffect { effect } => {
@@ -90,7 +90,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 ParserNode::PermanentActive { permanent },
                 ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::ApostropheS {
                     #[cfg(feature = "spanned_tree")]
-                    span: apostrophe_span,
+                    span: _apostrophe_span,
                 })),
                 ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::Toughness {
                     #[cfg(feature = "spanned_tree")]
@@ -99,17 +99,17 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
                     token: intermediate::EnglishVerb::Be {
                         #[cfg(feature = "spanned_tree")]
-                        span: be_span,
+                        span: _be_span,
                     },
                     tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
                 })),
                 ParserNode::LexerToken(Token::EnglishComparison(intermediate::EnglishComparison::Equal {
                     #[cfg(feature = "spanned_tree")]
-                    span: equal_span,
+                    span: _equal_span,
                 })),
                 ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::To {
                     #[cfg(feature = "spanned_tree")]
-                    span: to_span,
+                    span: _to_span,
                 })),
                 ParserNode::Number { number },
             ] => ParserNode::ObjectModsEffect { effect } => {
@@ -138,7 +138,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 ParserNode::PermanentActive { permanent },
                 ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::ApostropheS {
                     #[cfg(feature = "spanned_tree")]
-                    span: apostrophe_span,
+                    span: _apostrophe_span,
                 })),
                 ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::Power {
                     #[cfg(feature = "spanned_tree")]
@@ -146,30 +146,30 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })),
                 ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
                     #[cfg(feature = "spanned_tree")]
-                    span: and_span,
+                    span: _and_span,
                 })),
                 ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::Toughness {
                     #[cfg(feature = "spanned_tree")]
-                    span: toughness_span,
+                    span: _toughness_span,
                 })),
                 ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
                     token: intermediate::EnglishVerb::Be {
                         #[cfg(feature = "spanned_tree")]
-                        span: be_span,
+                        span: _be_span,
                     },
                     tense: boseiju_lexer::Tense::BaseForm,
                 })),
                 ParserNode::LexerToken(Token::CountSpecifier(intermediate::CountSpecifier::All {
                     #[cfg(feature = "spanned_tree")]
-                    span: each_span,
+                    span: _each_span,
                 })),
                 ParserNode::LexerToken(Token::EnglishComparison(intermediate::EnglishComparison::Equal {
                     #[cfg(feature = "spanned_tree")]
-                    span: equal_span,
+                    span: _equal_span,
                 })),
                 ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::To {
                     #[cfg(feature = "spanned_tree")]
-                    span: to_span,
+                    span: _to_span,
                 })),
                 ParserNode::Number { number },
             ] => ParserNode::ObjectModsEffect { effect } => {
