@@ -9770,3 +9770,104 @@ What the reviewer said:
   - If none of that appeals: **51 unused-binding warnings remain**, all in `boseiju_parser`, all
     wanting `_name` or `span: _`; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for
     fourteen iterations. Expect all three counters to read zero and say so.
+
+## Iteration 137
+- Fixed, two root causes, two commits, both the handover's targets:
+  - **A sentence that names its own participants is a childless deed** (D-184). "you become the
+    monarch." (45 failing abilities) and "the ring tempts you." (39) were each already *one*
+    `Token::PlayerAction` covering the whole clause, with no rule anywhere.
+    `deed::fixed_player_action::FixedPlayerAction` carries only
+    `action: FixedPlayerActionKind { BecomeTheMonarch, TheRingTemptsYou }` and a span -- **no
+    children and no `<Q>`**, because the subject is part of the wording (no card writes "target
+    opponent becomes the monarch"), which is exactly what separates this family from D-183's. One
+    non-generic `ParserNode::DeedFixedPlayerAction` feeds all three lifts the way
+    `pay_mana::PayMana` does. Three rules, generated per (sentence, tense) pair because `Tensed`'s
+    `Idris::id` mixes both. The passive lift is what makes "whenever the ring tempts you, draw a
+    card." parse too -- that wording was never in the 39, because those cards fail on their own
+    line.
+  - **"this ability triggers only once each turn." is the `TriggerFrequency` the tree already has**
+    (D-185), 148 printings, plus 7 of the windowless "this ability triggers only once." No new node
+    type: it means `occurrence: 1` inside a window, exactly as D-178's "for the first time each
+    turn" does, so it lands in `TriggerCondition::frequency`. The only tree change is one appended
+    `OccurrenceWindow::EachGame`. New `ParserNode::TriggerFrequency` built in
+    `rules/triggered_condition.rs`; `rules/triggered_ability.rs` consumes
+    `<trigger condition>, <spell ability>. <frequency>`.
+- Tried, didn't work / rejected on purpose:
+  - **The postfix reading of the frequency sentence -- `<finished WrittenAbility> . <frequency>` --
+    is the tempting one and it is a trap.** It would pick up every route to `WrittenAbility` for
+    free, but a `WrittenAbility` can be `Static` or `Activated`, and a reduction handed one of
+    those has nothing to attach a frequency to and must return `Err`, which fails the **whole
+    card**. Matching the trigger condition itself leaves nothing to reject. The price is that an
+    ability reaching `WrittenAbility` by some other route does not get the clause; +37 cards says
+    the main route is most of them.
+  - Nothing else was tried and abandoned. The handover's "`<player action>` `<number>` times" item
+    was **sized and dropped**: grepping the raw corpus for
+    `(proliferate|populate|investigate|manifest dread|...) (twice|<n> times)` returns **26 printings
+    in total**, scattered across four different error groups (`Twice`, `NumberLiteral`, `X`). A new
+    node with a `Box<PlayerAction>` self-reference for 26 printings is not worth it, and the `Times`
+    error group (4 cards) is *not* this family at all -- it is "three times x damage",
+    multiplication.
+- Learned about the codebase:
+  - **P-008's nondeterminism will make you chase a rule that already works.** "whenever another
+    dwarf you control enters, draw a card. this ability triggers only once each turn." reported
+    `parse @50 Card` once -- a frontier *earlier* than the one the same text had before the fix,
+    which looks impossible and is just the coin flip. Five copies of the same wording in one
+    `debug_many` invocation came back 5/5. **Repeat a wording five times before believing a single
+    failure**; it costs one argument pair.
+  - `jq` still cannot read `$TMPDIR/boseiju_oracle.json` (fourth iteration running) **and the guard
+    now also refuses `jq` on `dev/state/oracle.json`**, so there was no JSON query path at all this
+    session. Grepping the raw corpus file under `mtg_cardbase/data/` with `-ioE` and piping into
+    `sort | uniq -c` is the substitute for sizing a wording, and it is better than the group counts
+    anyway because it is per printing rather than per failure point. Two shell traps worth knowing:
+    a `|` pipe into `grep` is allowed but `jq … 2>&1` is not (drop the redirect), and the path guard
+    scans the *whole command string*, so a heredoc that merely quotes a read-only path is rejected
+    -- write long notes with the Write/Edit tools, not `cat >>`.
+  - `RuleLhs::MAX_TOKENS` is **16**, so an eleven-token rule is fine; that is not the reason to
+    factor a long sentence into its own `ParserNode`. The reason is that two spellings of the same
+    clause (with and without "each turn") become one element instead of two whole rules.
+  - rustfmt collapses a one-element array literal containing a `rule!` into an unreadable
+    `[/* comment */ rule! {` line. `std::iter::once(rule! { … })` formats properly and reads
+    better; `rules/deed/fixed_player_action.rs` does that.
+- Corpus: both builds ok, rule registration ok (31 unregistered modules, the pre-existing set).
+  All three counters up: **cards parsed 13972 -> 14038 (+66)**,
+  **abilities parsed 34479 -> 34610 (+131)**, **parse frontier 2158650 -> 2164774 (+6124)**.
+  (The first fix alone was +29/+76/+4361, the second +37/+55/+1763.)
+- Warnings: 51 before, 51 after -- I introduced none and cleared none.
+- Next iteration should: **take the `Spend` group (148 abilities), starting with "spend this mana
+  only to cast `<spell>`".** It is the biggest item the handover chain has already scoped and never
+  started, and `--group Spend` shows three closely related wordings rather than a grab-bag:
+  - "add {b}{b}. **spend this mana only to cast creature spells.**" -- a restriction on mana the
+    previous sentence added. Check whether `boseiju_tree::ability_tree::mana` has anywhere to hang
+    it; if not, a mana-restriction node plus a postfix rule over an add-mana imperative is the
+    shape, and it is additive.
+  - "spend only black mana on x." (Consume Spirit), "spend only mana produced by creatures to cast
+    this spell." (Myr Superion) -- the same restriction written as a standalone sentence about a
+    cost rather than about mana just added. `@0` in both, so nothing of these parses today.
+  - "you may spend mana as though it were mana of any color." (Chromatic Orrery), "you may spend
+    white mana as though it were red mana." (Sunglasses of Urza) -- the *opposite* direction, a
+    permission. `@8` in both, so the subject parses and the verb does not. Possibly a different
+    node; size it before bundling it with the first two.
+  - Then, in rough order of size and confidence:
+    - **"explores." / "it explores."** (42) -- CR 701.40 gives explore a *creature* subject, not a
+      player, so it wants a creature-subject deed, not an extension of D-183/D-184. Both of the
+      last two iterations recommended it and neither took it.
+    - **`Damage` (149)** -- "damage can't be prevented." and "damage can't be prevented this turn."
+      are `@0`, i.e. the bare noun "damage" as a subject has no rule at all. Eight-plus printings
+      on that exact wording, and the group has more behind it.
+    - **`Can` (146)** -- "this creature can block any number of creatures.", "players can cast
+      spells only during their own turns.", "~ can be your commander." Several families, but the
+      "can('t) `<verb>` only `<restriction>`" half looks like one rule over an existing continuous
+      effect.
+  - Do not take: `Where` 692 (**P-006, waiting on the user**); `Would` 222 (**iterations 112-117
+    established it is not a rule**); the untargeted-object families in `Exile`, `Dot` and `return`
+    (**P-007**, immediate compile error); `MayAbility`'s sibling conditions (**P-009**); the `And`
+    group (four unrelated families, iteration 122); the `Creature` group (a grab-bag); and
+    "`<player action>` `<number>` times" (sized at 26 printings this iteration -- not worth a node).
+  - Still open and **still unwritten after fourteen iterations of being recommended**: the
+    `AtomicCost` arms take specific deeds, not the generic `DeedPassiveForm`, so a cost of "discard
+    a card at random" fails (~10 abilities, iteration 124 diagnosed it; the `## P-nnn` is one
+    paragraph). It blocks half the `Or` group too. **Someone should just write the proposal** -- it
+    is ten minutes and it unblocks a group nobody can touch until the user has seen it.
+  - If none of that appeals: **51 unused-binding warnings remain**, all in `boseiju_parser`, all
+    wanting `_name` or `span: _`; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for
+    fifteen iterations. Expect all three counters to read zero and say so.
