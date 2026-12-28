@@ -8912,3 +8912,113 @@ What the reviewer said:
     their choice." (Steam Vines) is the one `Attach` wording left: a third-person-singular-present
     "attaches" with an explicit player subject, which wants the `active_shared_subject` treatment
     rather than a second copy of the rule.
+
+## Iteration 129
+- Took the handover's target, the "exile `<object>` until `<permanent>` leaves the battlefield"
+  family, and settled the design question it left open. **85 abilities in `Until` end with "until
+  `<permanent>` leaves the battlefield" and the group is now down to 5**, three of which fail for
+  reasons that have nothing to do with the until-clause.
+  - **"exile `<object>` until `<event>`" is a duration on the move, not a new deed.**
+    `move_card::MoveCard<Q>` gains a sixth child `until`, an
+    `Option<Box<Deed<PassiveForm>>>`, appended last beside `controller` and `state` -- `None` is
+    "the text did not say", the same statement those two already make. One rule in
+    `rules/deed/move_card.rs`, written over the *finished* deed exactly like the two
+    "`<move card deed>` under `<player>`'s control" rules beside it, so every spelling of the move
+    and every quantifier on its object ("target", "all", "each", "up to one", "that") takes the
+    clause for free. `## D-172`. **+56 cards / +76 abilities.**
+    - The handover asked whether this should be a `ForwardDuration` variant or a tree-side
+      duration holding a `Deed<Passive>`. **Neither.** `ParserNode::ForwardDuration` carries the
+      *lexer* enum (D-171's wall), and a new tree-side duration type would have meant retargeting
+      the ~15 rules that consume `ParserNode::ForwardDuration` plus every tree node that stores
+      `terminal::ForwardDuration` as data -- structural, and a `## P-nnn`. Hanging the event off
+      the deed that takes it sidesteps the wall completely and cost one field.
+    - **Key the until-clause on `DeedPassiveForm`, not on `DeedLtb`.** An until-clause names an
+      event and `DeedPassiveForm` is already the grammar's node for "an event, written passively"
+      -- the same barrier every trigger condition goes through. One rule therefore reads "until
+      this enchantment leaves the battlefield", "until ~ leaves the battlefield" and any passive
+      event added later.
+- Second fix, a different group: **"`<player action>` for each `<card>`" counts cards, not
+  permanents.** `rules/player_action/for_each.rs` read "for each `<permanent>`" and "for
+  `<game state number>`" and nothing in between, so ~75 abilities in the `Dot` group had no rule:
+  "you gain 1 life for each card in your hand.", "add {b} for each creature card in your
+  graveyard.", "for each instant and sorcery card in your graveyard" (31 + 16 + 10 abilities for
+  the three commonest spellings alone). A card in a hand or a graveyard is not a permanent
+  [CR 110.1], so "each card in your hand" reduces to `ParserNode::CardActive` and nothing lifts it
+  to `PermanentActive`. New `game_state_number::NumberOfActiveCards` holding one `ActiveCard`, the
+  card sibling of `NumberOfActivePermanents`, plus one rule beside the permanent rule it mirrors.
+  `## D-173`. **+66 cards / +89 abilities.**
+- Tried, didn't work: nothing reverted. Two candidate second targets measured and dropped:
+  - **"reveal cards from the top of your library until you reveal a `<card>`"** (~60 abilities, the
+    second family in `Until`) is blocked two levels down, not at the until-clause. "reveal a
+    creature card." fails at `creature` and "reveal a nonland card." at `nonland`: the passive card
+    reference "a `<type>` card" does not exist, which is the `Creature` group (346 abilities), not
+    this one. Do not take the until-clause here until that object exists.
+  - **Finishing the `ForwardDuration` family** (the handover's second recommendation) is now
+    measurably small: "until your next end step" 6, "until end of combat" 3, "until your next
+    upkeep" 2 -- 11 abilities for three lexer variants plus three lifting rules, and D-171 already
+    argued against it. Skip unless nothing better is left.
+- Learned about the codebase:
+  - **A new child on an existing struct node is genuinely cheap when the constructions are all in
+    one rules module.** `MoveCard` had 12 construction sites and every one was in
+    `rules/deed/move_card.rs`; two `replace_all` edits on `controller: None,\n state: None,`
+    covered nine of them and the other three use `..deed.clone()`. Grep
+    `move_card::MoveCard {` (the struct-literal opener) before deciding a child is too expensive --
+    the answer is usually one file.
+  - **`Span::merge` takes `&Span`.** `deed.span().merge(&event.span())` where the node's own span
+    is a value, `deed.span().merge(the_bf_span)` where the binding is already a reference. The
+    error is a one-line `expected &Span, found Span`, but it costs a build.
+  - **The display of a struct node has to be edited in step with `children()`**: the last child
+    uses `next_final_branch()` and every earlier one `next_inter_branch()`, so appending a child
+    means flipping the previously-last call from final to inter. `children()` itself needs no such
+    care -- it just pushes.
+  - **`check.sh` takes just over two minutes now, past the 120s Bash timeout**, so it always lands
+    in the background. Start it with `run_in_background: true` and collect it with `TaskOutput`
+    (blocking, generous timeout); `Read` on the output file returns empty until the script exits
+    because it buffers. Do not start a `--group` dump at the same time -- they contend for the
+    same cores and both take twice as long.
+  - The path guard rejects `rm -f scratch.txt && dev/harness/check.sh` as one command even though
+    both halves are allowed; run them separately. And `--group` output has to be redirected inside
+    the repo, not to `/tmp`.
+- Corpus, against the baseline this session started from: **13248 -> 13370 cards (+122),
+  33498 -> 33663 abilities (+165), frontier 2089537 -> 2097227 (+7690)**. Both feature
+  configurations build; rule registration ok (31 unregistered modules, untouched by me);
+  `cargo fmt --check` clean on every file I touched. Warnings: 51 before, 51 after -- I introduced
+  none and cleared none.
+- Next iteration should: **take the rest of the "for each" family, which is the same shape as
+  this session's second fix and is the single most mechanical win left.** `--group Dot 542` had
+  131 lines containing "for each" and the card rule took about 75 of them; what is left, in order:
+  - **"for each `<player>`"**: "you gain 1 life for each player." (2), "for each opponent" (2),
+    "for each opponent who does" (1). The gap is exactly the one the card rule just filled, one
+    level over: `PlayerAction + For + PlayerActive` has no rule and there is no
+    `GameStateNumber::NumberOfPlayers`. Same `## D-nnn` shape as D-173 -- a new node holding one
+    `ActivePlayerReference`, a `NodeKind` appended last, a variant appended last, one rule in
+    `player_action/for_each.rs`. Small in the `Dot` group but "for each opponent" is everywhere in
+    the corpus; measure with `--group For 314` too before sizing it.
+  - **"for each `<counter>` on `<object>`"** ("for each knowledge counter on ~") should already
+    work through the `GameStateNumber` rule; check whether it does before writing anything.
+  - **"for each of those creatures" / "for each of them" / "for each target"** (6 between them) are
+    anaphora, a different and smaller job.
+  - **A good second, and bigger: the `Or` group (199) is two unrelated families and one of them is
+    tiny to fix.** "you may tap or untap target creature." and "you may tap or untap target
+    permanent." are a *disjunction of two deeds over one shared object*, which `Deed::OneAmong`
+    already has a node for. The other half -- "equip {2} or {b}", "reconfigure—pay {2} or {e}{e}{e}",
+    "equip—pay {3} or discard a card." -- is alternative *costs*, which runs into the same
+    `AtomicCost` wall that has been recommended and unwritten for six iterations (see below).
+  - Do not take: `Where` 686 (**P-006, waiting on the user**); `Would` 221 (**iterations 112-117
+    established it is not a rule**); `Exile`'s player wordings (**P-007**); `MayAbility`'s sibling
+    conditions (**P-009**); the `And` group (four unrelated families, measured in iteration 122);
+    "you may cast `<card>`" (subtractive, wants a `## P-nnn`, ~45 abilities); the reveal-until
+    family (blocked on `Creature`, measured this session).
+  - Still open and **still unwritten after six iterations of being recommended**: the `AtomicCost`
+    arms take specific deeds, not the generic `DeedPassiveForm`, so a cost of "discard a card at
+    random" fails (~10 abilities, iteration 124 diagnosed it; the `## P-nnn` is one paragraph).
+    Someone should just write the proposal -- it is blocking part of `Or` as well now.
+  - Also still open: "creatures you control can't be the targets of blue spells **or abilities from
+    blue sources**" (Spellbane Centaur) -- "from `<source>`" is not a spell specifier yet. And
+    "that player attaches this aura to a land of their choice." (Steam Vines) is the one `Attach`
+    wording left, wanting the `active_shared_subject` treatment. And "destroy all creatures. they
+    can't be regenerated." (~22 abilities) in `They`/`Be`.
+  - If none of that appeals: **51 unused-binding warnings remain**, all in `boseiju_parser`, all
+    wanting `_name` or `span: _`. `cargo build 2>&1 | grep "^warning: unused variable" -A 2` lists
+    them; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for seven iterations. Expect
+    all three counters to read zero and say so.
