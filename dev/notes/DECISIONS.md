@@ -7473,6 +7473,9 @@ in the tree could carry it, so this is a new node
   and "you may spend white mana as though it were red mana." (Sunglasses of Urza) are in the same
   error group and are *not* this node: the first restricts a cost rather than mana already added,
   and the second is a permission in the opposite direction. Both want their own nodes.
+- **Re-implemented in iteration 139.** The iteration that first wrote this was rejected for an
+  unrelated commit in the same session and the whole diff was reverted, leaving this entry without
+  its code. The rule is `rules/statement/mana_restriction.rs`, two rules over the two verbs.
 
 ## D-187 · a keyword action whose subject is a creature is a deed with a creature child
 

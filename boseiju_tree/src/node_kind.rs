@@ -445,6 +445,10 @@ pub enum NodeKind {
     /* "draw an additional card", "with an additional +1/+1 counter on it" -- a count said
      * relative to the count that would otherwise apply. */
     NumberAdditionalNumber,
+    /* "spend this mana only to cast a creature spell." -- a restriction on what the mana the
+     * sentence before just added may pay for, and the one purpose it allows. */
+    ManaSpendRestriction,
+    ManaSpendPurpose,
 }
 
 #[derive(idris_derive::Idris)]

@@ -12,6 +12,7 @@ pub mod event;
 pub mod imperative;
 pub mod imperative_list;
 pub mod mana_cost;
+pub mod mana_restriction;
 pub mod number;
 pub mod object;
 pub mod object_mods;

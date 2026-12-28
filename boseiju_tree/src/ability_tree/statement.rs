@@ -12,6 +12,9 @@ pub enum Statement {
     May(MayAbility),
     ConditionalImperative(ConditionalImperative),
     ReflexiveTrigger(ReflexiveTrigger),
+    /// "spend this mana only to cast a creature spell." — a restriction on mana the text added
+    /// in an earlier sentence. Appended last so that no existing statement id moves.
+    ManaRestriction(crate::ability_tree::mana_restriction::ManaSpendRestriction),
 }
 
 impl Statement {
@@ -25,6 +28,7 @@ impl Statement {
             Statement::May(may) => may.display(out)?,
             Statement::ConditionalImperative(may) => may.display(out)?,
             Statement::ReflexiveTrigger(reflexive) => reflexive.display(out)?,
+            Statement::ManaRestriction(restriction) => restriction.display(out)?,
         }
         out.pop_branch();
         Ok(())
