@@ -9145,3 +9145,106 @@ What the reviewer said:
     wanting `_name` or `span: _`. `cargo build 2>&1 | grep "^warning: unused variable" -A 2` lists
     them; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for eight iterations. Expect
     all three counters to read zero and say so.
+
+## Iteration 131
+- **Chose a different target from the handover's, and said so before writing anything.** The
+  handover led with the player specifiers that "for each `<player>`" is waiting on, and
+  "each opponent other than defending player" is 30 printings -- but all 30 are the *same* myriad
+  sentence, "for each opponent other than defending player, you may create a token copy that's
+  tapped and attacking that player or a planeswalker they control. exile the tokens at end of
+  combat.", which is far beyond one rule and would gain nothing this session. The other postposed
+  wording, "a player other than you" (60 printings), is **reminder text in 59 of them** --
+  `preprocess` strips parentheses, so those never reach the parser at all. One grep of the corpus
+  settled it (`grep -o "other than [a-z' ]\{0,30\}"`); the handover's leading item is worth ~1
+  ability, not ~52. I took the `Put` group instead.
+- Fixed:
+  - **"`<object>` is put into `<zone>` from `<zone>`" is the passive voice of the move deed, and
+    the form nearly every zone-change trigger takes.** 290 printings of "is/are put into
+    `<zone>`"; `deed/move_card.rs` had no passive-voice move at all, so "whenever a creature is
+    put into a graveyard from the battlefield, ...", "when this aura is put into a graveyard from
+    the battlefield, ...", "when this card is put into your graveyard from your library, ..." all
+    gave up on `Put`. Four generated rules (permanent/card × the two tenses of "be"), one postfix
+    "from `<zone>`" rule over the finished passive deed, and **"anywhere" became a
+    `ZoneReference`** -- 40 printings write "from anywhere" and the reference existed but was only
+    ever built implicitly. No tree change. `## D-176`. **+94 cards / +125 abilities.**
+  - **"return `<card>` to `<zone>`" is the card twin of the permanent return.** The file read
+    "return `<active permanent>` to `<zone>`" and "return `<active card>` from `<zone>` to
+    `<zone>`", and nothing for a card returned with no source named -- which is what every aura
+    writes: "when enchanted creature dies, return that card to its owner's hand.", "when ~ dies,
+    return this card to your hand.", "exile target creature you control, then return that card to
+    the battlefield under its owner's control." One rule, `from: Anywhere`. The existing "under
+    `<player>`'s control" postfix rule took the rest for free. `## D-177`.
+    **+76 cards / +110 abilities.**
+- Tried, didn't work / dropped:
+  - **"return `<passive permanent>` to `<zone>`" does not compile, and that is P-007 again.**
+    ~110 printings -- "return a land you control to its owner's hand." is every karoo land -- and
+    the two rules are four lines each, but `MoveCardActive.card` is `Card<ActiveQuantifier>` while
+    `PassivePermanent::to_card()` yields `Card<PassiveQuantifier>`. Reverted with
+    `git checkout --` and appended the measurement to **P-007**, which already describes exactly
+    this wall for "exile". The new thing I added there: retyping `card` to `Card<PassiveQuantifier>`
+    alone is *not* enough, because `PassiveQuantifier` is `Any | Count | All` with no `Target`, so
+    it would lose the targeted reading that works today.
+  - **The player-specifier work from the handover**, for the sizing reason at the top.
+- Learned about the codebase:
+  - **Check whether a wording is reminder text before counting it.** `preprocess` strips
+    parentheses, so "(It attacks each combat if able and attacks a player other than you if
+    able.)" is 59 printings that never reach the parser. `grep -c "(.*<wording>"` against the
+    jsonl is one call and it changed which group I worked on.
+  - **`--group` re-run after the fix is what found the second fix.** `Put` went from "one family"
+    to a visibly different one (`<player>` puts `<object>` on their choice of the top or bottom of
+    their library) and the `To` group's examples then read as one missing rule.
+  - **The active/passive split means two different things in this tree and it bites.** On a
+    *deed* it is cost-vs-imperative; on an *object reference* it is targeted-vs-not.
+    `Sacrifice<Q>` keeps them apart by hand (`permanent: PassivePermanent`, with a doc comment
+    saying why); `MoveCard<Q>` conflates them. Any rule you write that feeds an untargeted object
+    into an active deed will fail to compile, and the compiler error is the clearest statement of
+    P-007 you will get.
+  - **Whether a card parses really is noisy**, not just which tree it prints. "put target creature
+    card into a graveyard." failed in one `debug_many` run and passed in the next with no code
+    change in between, and so did "whenever a creature card is put into your graveyard from
+    anywhere, ...". P-008 says the counts are stable; the *per-card verdict* is not. Repeat each
+    wording 2-3 times in the same invocation before believing a failure.
+  - A tense is part of a token's id (`Tensed::id` multiplies by `Tense::COUNT`), so "is put" and
+    "are put" are two rules. Generating over `[ThirdPersonSingularPresent, BaseForm]` the way
+    `object_mods.rs::characteristic_setting_verbs` does is the cheap way to write them.
+- Corpus, against the baseline this session started from: **13411 -> 13581 cards (+170),
+  33726 -> 33961 abilities (+235), frontier 2108982 -> 2127426 (+18444)**. Both feature
+  configurations build; rule registration ok (31 unregistered modules, untouched by me);
+  `cargo fmt --check` clean. Warnings: 51 before, 51 after -- I introduced none and cleared none.
+- Next iteration should: **take the rest of the `Put` group, which is now one clean family, then
+  the `To` group's remaining plural wording.** Both are rules, not tree changes.
+  - **"`<player>` puts `<object>` on their choice of the top or bottom of their library"** is the
+    dominant wording left in `Put` -- Aetherspouts, Desynchronize, Vanish from Sight, Trip Up,
+    Lost in Space, Return to the Sewers, all giving up at the `Put`/`puts`. The destination is a
+    `PositionInZone` over *two* ends joined by "or", which `rules/zone.rs`'s "the `<end>` of
+    `<zone>`" rules build one end at a time; what is missing is the choice between them ("their
+    choice of X or Y") and the third-person "puts" with a named mover. Check first whether the
+    mover hits P-007: "its owner puts it" is a named mover with an anaphoric card, and "it" *is*
+    actively quantified, so this one may well be writable. Start with
+    `cargo run --release --bin debug_many -- --group Put 30`.
+  - **"whenever you put a counter on `<permanent>`"** (Mikey & Leo, Nest of Scarabs) is the other
+    half of `Put` and is `deed/put_counters.rs`, not move_card -- the passive/trigger reading of
+    putting counters. Do not let the group name make you write it in `move_card.rs`.
+  - **"return to `<zone>` all `<objects>`"** (Engulf the Shore, Faith's Reward, @7 in the `To`
+    group) is the verb-zone-object order English uses when the object phrase is long. It is the
+    same `MoveCard` the rules I wrote build, with the two arguments swapped, and `all` *is* an
+    `ActiveQuantifier`, so it should compile. ~20 abilities.
+  - Do not take: `Where` 686 (**P-006, waiting on the user**); `Would` 221 (**iterations 112-117
+    established it is not a rule**); the untargeted-object families in `Exile`, `Dot` and the
+    `return` family above (**P-007** -- and the compile error is immediate, so you will lose the
+    turns before you notice); `MayAbility`'s sibling conditions (**P-009**); the `And` group (four
+    unrelated families, iteration 122); the player specifiers the iteration-130 handover led with
+    (mis-sized, see the top of this entry).
+  - Still open and **still unwritten after eight iterations of being recommended**: the
+    `AtomicCost` arms take specific deeds, not the generic `DeedPassiveForm`, so a cost of
+    "discard a card at random" fails (~10 abilities, iteration 124 diagnosed it; the `## P-nnn` is
+    one paragraph). It blocks half the `Or` group too. **Someone should just write the proposal.**
+  - Also still open from iteration 130: "pays {1} for each `<card>`" is a cost scaled by a count
+    (~25 abilities, needs a mana cost multiplied by a `GameStateNumber`, which no node carries);
+    "for each `<reference>`, `<statement>`" wants a `Statement::ForEach` (~15 abilities, additive,
+    the four rules are already written in `rules/player_action/for_each.rs` and only the node is
+    new).
+  - If none of that appeals: **51 unused-binding warnings remain**, all in `boseiju_parser`, all
+    wanting `_name` or `span: _`. `cargo build 2>&1 | grep "^warning: unused variable" -A 2` lists
+    them; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for nine iterations. Expect
+    all three counters to read zero and say so.
