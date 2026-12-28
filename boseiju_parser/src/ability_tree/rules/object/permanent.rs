@@ -594,6 +594,31 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "they" is the nominative of "them" and makes the same previously mentionned
+         * permanent, as in "destroy all creatures. they can't be regenerated." and "exile
+         * those cards. they lose all abilities."
+         *
+         * The lexer has no case distinction to make here -- `EnglishPronoun::They` and
+         * `EnglishPronoun::Them` are two tokens because they are two words, not because they
+         * refer to two things -- so the subject form needs the same rule the object form
+         * already has. "they" also reads as a player ("whenever a player casts a spell, they
+         * draw a card"), which makes the pronoun ambiguous rather than wrong: the two readings
+         * are told apart by the verb that follows, and the grammar is ambiguous on purpose. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPronoun(intermediate::EnglishPronoun::They {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::PermanentActive { permanent } => {
+                Ok(ParserNode::PermanentActive {
+                    permanent: object::Permanent::PreviouslyMentionned(object::PreviouslyMentionned {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *span,
+                    }),
+                })
+            }
+        },
         /* "that permanent" is a previously mentionned permanent, as in "destroy that
          * permanent". Written against the raw noun rather than against a whole
          * specified permanent, the way the other anaphors are: the counted wordings

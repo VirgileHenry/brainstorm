@@ -303,6 +303,51 @@ fn rules_for_auxiliary(aux: Token) -> impl Iterator<Item = ParserRule> {
                 })
             }
         },
+        /* "<active permanent> can't be regenerated" is a forbidden deed, as in "destroy target
+         * nonblack creature. it can't be regenerated." and "destroy all creatures. they can't
+         * be regenerated."
+         *
+         * The deed is the `Regenerate` of `deed/regenerate.rs` seen from the permanent's side:
+         * the active form "regenerate target creature" names the permanent the shield would be
+         * created for and never the player who would have created it, so the forbidden form
+         * names exactly the same participant and the node needs no passive voice of its own.
+         *
+         * The subject is a permanent and not a creature because the corpus forbids
+         * regeneration to anything it destroys -- "artifacts destroyed this way can't be
+         * regenerated." -- and `PermanentActive` is what the creature wordings lift to anyway.
+         *
+         * "regenerated" lexes as the keyword action in the simple past, not the base form the
+         * imperative "regenerate this creature" uses, which is what keeps this rule and the
+         * active deed apart. */
+        rule! {
+            [
+                ParserNode::PermanentActive { permanent },
+                ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone()),
+                ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                    token: intermediate::EnglishVerb::Be {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _be_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::SimplePast,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Regenerate,
+                        #[cfg(feature = "spanned_tree")]
+                        span: regenerate_span,
+                    },
+                })),
+            ] => ParserNode::DeedCantHappen { deed } => {
+                Ok(ParserNode::DeedCantHappen {
+                    deed: deed::Deed::Regenerate(deed::regenerate::Regenerate {
+                        object: permanent.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: permanent.span().merge(regenerate_span),
+                    }),
+                })
+            }
+        },
         /* "<active player> can't play <passive card>" is a forbidden deed, as in "you can't
          * play lands." and "target player can't play lands this turn."
          *
