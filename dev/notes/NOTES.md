@@ -8462,8 +8462,14 @@ What the reviewer said:
   - `cargo build --release` finishing in 0.03s is how you tell whether `check.sh`'s build phase
     picked up an edit you made after starting it: if nothing needs rebuilding, its binaries
     already contain your edit.
-- Corpus, against the baseline this session started from: see the line below; both feature
-  configurations build, and `cargo fmt --check` is clean on every file I touched.
+- Corpus, against the baseline this session started from: **12883 -> 12925 cards (+42),
+  33004 -> 33053 abilities (+49), frontier 2051342 -> 2053843 (+2501)**. Both feature
+  configurations build; rule registration ok (31 unregistered modules, untouched by me);
+  `cargo fmt --check` clean on every file I touched. The run measures both commits.
+  - A practical note on `check.sh` run in the background: the harness keeps only the **tail** of
+    a background command's output file, and `--nodes` prints ~250 lines of blocker list after the
+    three counts, so the counts get truncated away. Run it **without** `--nodes` if you want the
+    numbers from a background invocation, or run it in the foreground.
 - Next iteration should: **take the `Choose` deed's object, which "at random" has just exposed.**
   "choose a creature at random." and "choose an opponent at random" both still fail -- and so does
   the bare "choose a creature.", at the dot. `ChooseActive` exists and reduces to a
