@@ -9248,3 +9248,104 @@ What the reviewer said:
     wanting `_name` or `span: _`. `cargo build 2>&1 | grep "^warning: unused variable" -A 2` lists
     them; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for nine iterations. Expect
     all three counters to read zero and say so.
+
+## Iteration 132
+- **Chose a different target from the handover's, and sized both first.** The handover led with
+  the rest of the `Put` group; `--group Put 30` showed it has split into four small families --
+  "their choice of the top or bottom" (58 printings), "puts `<n>` `<kind>` counters on" (24),
+  "`<object>` put into `<zone>` this turn" as a participle modifier, and "put them onto the
+  battlefield tapped" -- none of them bigger than ~58. The `Ordinal` group (225 abilities, @4 in
+  the error list) has **two** families worth 73 and 111 printings and they share one node, so I
+  took that instead.
+- Fixed:
+  - **"whenever `<player>` draw(s)/cast(s) `<possessive>` `<ordinal>` `<thing>` each turn" is the
+    `TriggerFrequency` D-175 already built, not a count on the thing.** "whenever you draw your
+    second card each turn, ...", "whenever a player casts their second spell each turn, ...",
+    "whenever you cast your first instant or sorcery spell each turn, ..." all gave up on the
+    `Ordinal`. "Your second card" is *one* card -- the second of the turn -- so the event
+    underneath is exactly the "you draw a card" / "you cast a spell" the existing rules build with
+    a flat count of one, and the ordinal is `{ occurrence: N, window: EachTurn }`. **No tree
+    change at all**: D-175's node already says "which numbered occurrence, inside a window that
+    starts over", and reads its ordinal off the text. Eight rules in
+    `rules/triggered_condition.rs`, generated over four openings × two verbs. `## D-178`.
+- Tried, didn't work / dropped:
+  - **The ordinal cannot be a postfix the way "for the first time each turn" is.** That was my
+    first three attempts at a factoring and all of them die on the same wall: the ordinal sits
+    *inside* the event phrase ("your **second** spell") while the window trails it ("each turn"),
+    so between the two there is no node that can hold the ordinal -- `Event` has only a `deed`
+    child, and a rule that stopped at the object would have to drop it. That is why each of the
+    eight rules spans the whole trigger condition from the opening "when"/"whenever" to "turn",
+    which looks heavier than the file's other rules and is not an oversight.
+  - **"during each opponent's turn" (9 printings) and "in a turn" (6)** were left out: the first
+    wants a new `OccurrenceWindow` variant, the second is a different number of tokens and so a
+    second family of eight rules. "each turn" is 89 of the 111 cast printings.
+- Learned about the codebase:
+  - **`rules/event/**` is dead code and it will mislead you.** `rules/event.rs` has no `mod` lines
+    at all, so `event/player_performs_action/player_casts_spell_action.rs` -- which builds
+    `event::Event::PlayerPerformsAction(PlayerCastsSpellAction { player, spell })` -- is one of the
+    31 unregistered modules. The *live* `boseiju_tree::ability_tree::event::Event` is a struct with
+    a single `deed: PassiveFormDeed` child and no such variant. I spent four turns reading the
+    wrong file. An event in this tree **is** a passive-form deed; `deed/passive_deeds.rs` is the
+    one-rule-per-deed bridge.
+  - **`rule!` handles a table-generated rule with several varying slots**, including one whose
+    pattern is a nested struct with `#[cfg]` fields: write the element as
+    `<pattern> = <expression>` and the expression may reference the closure's loop variables while
+    the pattern binds in the reduction, same names and all. `zone.rs` only shows the one-slot case;
+    three slots in one rule works. A slot you need pinned but not read is
+    `ParserNode::LexerToken(_name) = ParserNode::LexerToken(value)`.
+  - **Do not run two corpus-scale commands at once.** `cargo run --release --bin debug` holds the
+    build lock, and `check.sh` plus a `--group` run plus that will serialise and look like a hang;
+    worse, piping `check.sh` into `tail` buffers *all* its output until it exits, so the background
+    task file stays empty and you cannot tell a slow run from a dead one. Run it unpiped and
+    `Read` the file as it fills.
+- Corpus: **both builds ok, rule registration ok** (31 unregistered modules, untouched by me),
+  `cargo fmt --check -p boseiju_parser -p boseiju_lexer -p boseiju_tree` clean. **The three counts
+  did not come back before the turn ceiling and are not in this entry** -- my own fault, not a
+  sign of trouble: I left a `--group` run and a first `check.sh` competing for the build lock and
+  then killed them, and their orphaned `card_count`/`parse_frontier` processes kept the machine
+  busy, so the second `check.sh` sat in its corpus step for fifteen minutes. The rules themselves
+  are verified card-by-card: Mad Ratter, Jori En, Rodeo Pyromancers, Monologue Tax and Erudite
+  Wizard parse end to end where they did not before, Ledger Shredder now gives up on `Connive`
+  instead of `Ordinal` and Wavebreak Hippocamp on `During`, and the tree Jori En prints has the
+  frequency on the trigger condition with `occurrence: 2` and `each turn`. **The next session
+  should treat the counts as unmeasured and read them off its own baseline.** Nothing in the diff
+  can lower the count: the eight reductions have one arm each that matches every sequence
+  `expanded` admits, so none of them can return `Err`, and no existing rule was touched.
+- Warnings: 51 before, 51 after -- I introduced none and cleared none.
+- Next iteration should: **finish the `Ordinal` group's third family, which is the one this
+  iteration deliberately left: "the `<ordinal>` `<kind>` spell you cast each turn has
+  `<keyword>`"** (34 printings -- Maelstrom Nexus, Anhelo the Painter, Peri Brown,
+  Wild-Magic Sorcerer). It is *not* a trigger, so there is no `TriggerCondition` to hang a
+  frequency on: the ordinal selects the object a continuous effect then modifies, so it wants an
+  **ordinal specifier on the spell reference** -- a new `SpellSpecifier` variant carrying a
+  `FlatNumber` and the window, which is additive (`## D-nnn`, not a proposal). The relative clause
+  "you cast" and the "each turn" window are the same two pieces D-178 just read, so the grammar
+  work is small; the node is the whole job. Read `## D-178` first, it says why the trigger reading
+  does not transfer.
+  - Second, and cheap: **"whenever you cast your first spell during each opponent's turn"** (9
+    printings) needs one more `OccurrenceWindow` variant plus eight more rules of the shape I just
+    wrote; "in a turn" (6 printings) is the same `EachTurn` window spelled
+    `[In, A, Turn]` instead of `[Each, Turn]`. Both are mechanical copies of
+    `ordinal_draw_rules`/`ordinal_cast_rules` at the bottom of `rules/triggered_condition.rs`.
+  - Then the rest of the `Ordinal` group, which after the above is mostly
+    **"put `<card>` into its owner's library `<ordinal>` from the top"** (Borborygmos and Fblthp,
+    Long-Term Plans) -- a `PositionInZone` counted from an end, which `rules/zone.rs` builds only
+    for the ends themselves.
+  - Do not take: `Where` 686 (**P-006, waiting on the user**); `Would` 221 (**iterations 112-117
+    established it is not a rule**); the untargeted-object families in `Exile`, `Dot` and `return`
+    (**P-007**, immediate compile error); `MayAbility`'s sibling conditions (**P-009**); the `And`
+    group (four unrelated families, iteration 122); the `Put` group (four families, none over ~58
+    printings -- see the top of this entry).
+  - Still open and **still unwritten after nine iterations of being recommended**: the
+    `AtomicCost` arms take specific deeds, not the generic `DeedPassiveForm`, so a cost of
+    "discard a card at random" fails (~10 abilities, iteration 124 diagnosed it; the `## P-nnn` is
+    one paragraph). It blocks half the `Or` group too. **Someone should just write the proposal.**
+  - Also still open from iteration 130: "pays {1} for each `<card>`" is a cost scaled by a count
+    (~25 abilities, needs a mana cost multiplied by a `GameStateNumber`, which no node carries);
+    "for each `<reference>`, `<statement>`" wants a `Statement::ForEach` (~15 abilities, additive,
+    the four rules are already written in `rules/player_action/for_each.rs` and only the node is
+    new).
+  - If none of that appeals: **51 unused-binding warnings remain**, all in `boseiju_parser`, all
+    wanting `_name` or `span: _`. `cargo build 2>&1 | grep "^warning: unused variable" -A 2` lists
+    them; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for ten iterations. Expect all
+    three counters to read zero and say so.
