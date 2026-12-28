@@ -1,26 +1,29 @@
 #!/usr/bin/env bash
-# Did it work? Builds both feature configurations, runs the corpus, and compares
-# against the baseline the iteration started from.
+# Did it work? Builds both feature configurations, runs the corpus once, and
+# compares against the baseline the iteration started from.
 #
-#   dev/harness/check.sh                 build + the three counts        (~2 min)
-#   dev/harness/check.sh --nodes         ... and the top blockers        (~2.5 min)
+#   dev/harness/check.sh                 build + the three counts        (~5 min)
+#   dev/harness/check.sh --nodes         ... and the top blockers        (~5 min)
 #   dev/harness/check.sh --nodes 40      ... showing 40 of them
 #
-# This is for the agent, and it is new. A session used to have no way to find
-# out whether its rule had done anything: AGENT.md told it not to run the corpus
-# ("a ~20s pass over 30k cards"), so it verified by running single cards through
-# `debug` one turn at a time, guessed, stopped, and found out fifteen minutes
-# later by being reverted. A regression it could have seen in 30 seconds cost a
-# whole iteration instead.
+# This is for the agent. A session used to have no way to find out whether its
+# rule had done anything: AGENT.md told it not to run the corpus, so it verified
+# by running single cards through `debug` one turn at a time, guessed, stopped,
+# and found out fifteen minutes later by being reverted. A regression it could
+# have seen in one command cost a whole iteration instead.
 #
-# 20 seconds was never the real objection -- 28 on this machine, against a
-# session that spends ten minutes. The objection was that the agent must not be
-# able to grade itself, and that still holds: the binaries this calls live in
-# boseiju_bin, which is mounted read-only, so a session can read the score and
-# cannot touch the scorer.
+# The cost was never the real objection -- a session spends ten minutes -- and
+# the objection that does hold is that the agent must not be able to grade
+# itself. That still holds: the binary this calls lives in boseiju_bin, which is
+# mounted read-only, so a session can read the score and cannot touch the
+# scorer.
 #
-# Writes nothing. dev/state is read-only inside the sandbox, which is why the
-# numbers go to stdout and the blocker list is printed rather than refreshed.
+# It used to be three corpus passes and is now one, because `oracle` answers
+# every question in a single pass. --nodes is free: it is a `jq` query over the
+# report that pass already wrote.
+#
+# Writes only inside $TMPDIR. dev/state is read-only inside the sandbox, which
+# is why the report goes to /tmp and the numbers go to stdout.
 
 set -uo pipefail
 cd "$(git rev-parse --show-toplevel)"
@@ -28,6 +31,12 @@ cd "$(git rev-parse --show-toplevel)"
 source dev/harness/config.sh
 
 S=dev/state
+JQ=dev/harness/jq
+
+# Yours to query. Printed at the end, because a session that wants a breakdown
+# this script does not print can have it for a second of `jq` instead of another
+# corpus pass.
+JSON=${TMPDIR:-/tmp}/boseiju_oracle.json
 
 show_nodes=0
 shown=20
@@ -38,7 +47,7 @@ while (( $# )); do
       if [[ ${2:-} =~ ^[0-9]+$ ]]; then shown=$2; shift; fi
       ;;
     -h|--help)
-      sed -n '2,7p' "$0" | sed 's/^# \?//'
+      sed -n '2,8p' "$0" | sed 's/^# \?//'
       exit 0
       ;;
     *)
@@ -100,11 +109,12 @@ base_count=$(cat "$S/baseline_count.txt" 2>/dev/null || echo "")
 base_abilities=$(cat "$S/baseline_abilities.txt" 2>/dev/null || echo "")
 base_frontier=$(cat "$S/baseline_frontier.txt" 2>/dev/null || echo "")
 
-echo -n "corpus ... "
-count=$(./target/release/card_count 2>/dev/null)
-abilities=$(./target/release/ability_count 2>/dev/null)
-frontier=$(./target/release/parse_frontier 2>/dev/null)
-echo "done"
+echo "corpus ..."
+if ! ./target/release/oracle --out "$JSON" --quiet; then
+  echo "check.sh: the corpus pass failed" >&2
+  exit 1
+fi
+read -r count abilities frontier < <(jq -rL "$JQ" -f "$JQ/numbers.jq" "$JSON")
 echo
 
 # `delta <label> <before> <after>`: one aligned line, and the sign is the point.
@@ -155,5 +165,17 @@ fi
 if (( show_nodes )); then
   echo
   echo "--- top blockers now ---"
-  ./target/release/most_required_nodes "$shown" 2>/dev/null
+  jq -rL "$JQ" --argjson shown "$shown" --argjson kept 6 -f "$JQ/nodes.jq" "$JSON"
 fi
+
+echo
+echo "The whole pass is in $JSON, one record per card and per ability. Anything this"
+echo "did not print is a query rather than another corpus run, for example:"
+echo
+echo "  # every ability still failing on a group, shortest first"
+echo "  jq -r '.cards[] | .name as \$c | .abilities[]"
+echo "         | select(.outcome.group == \"Where\")"
+echo "         | \"\\(.length) \\(\$c): \\(.text)\"' $JSON | sort -n | head -20"
+echo
+echo "  # did this card's abilities parse?"
+echo "  jq '.cards[] | select(.name == \"Llanowar Elves\")' $JSON"

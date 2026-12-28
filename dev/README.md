@@ -12,7 +12,8 @@ dev/
 │   ├── AGENT.md               architecture, investigate commands, good/bad fix
 │   ├── PROMPT_WORKER.md       the worker's task
 │   ├── PROMPT_REVIEWER.md     the reviewer's task
-│   ├── run_oracle.sh          full corpus run -> the two error lists + a coverage snapshot
+│   ├── run_oracle.sh          one corpus pass -> oracle.json -> the lists and the table
+│   ├── jq/                    the views over oracle.json: tokens, nodes, coverage, numbers
 │   ├── check.sh               the agent's own corpus run: build + the three counts
 │   ├── rule_registration.sh   is every rule module actually consulted?
 │   ├── gate.sh                accept or reject an iteration
@@ -36,23 +37,66 @@ the iteration.
 There are no unit tests in this repo: the corpus is the test suite. Every card
 from `mtg_cardbase/data/cards.jsonl` is pushed through
 `boseiju_parser::parse_card`, and `boseiju_bin` reports how far it got — JSON
-parsed, Oracle text lexed, fully parsed. One pass is about 20 seconds over
-~30k cards.
+parsed, Oracle text lexed, fully parsed.
 
-`run_oracle.sh` writes the two lists the worker is given (`missing_tokens.txt`,
-`missing_nodes.txt`) plus a timestamped coverage table. `check.sh` is the same
-measurement run on demand, from inside the session: the agent used to be told not
-to run the corpus at all, so it had no way to know whether its rule was reached
-or whether it had broken something, and found out by being reverted. It writes
-nothing — `dev/state` is read-only in the sandbox — and the binaries it calls
-live in `boseiju_bin`, so a session can read the score without being able to
-touch the scorer.
+### One pass, one file, and `jq`
+
+`boseiju_bin/bin/oracle.rs` makes that pass. It is one binary and one pass, and
+it writes **`dev/state/oracle.json`**: a record per card and per ability, with
+the verdict, the position and the blocking node on each. Every report the
+harness produces — the two error lists, the coverage table, the three numbers —
+is a `jq` query over that file, and the queries live in `dev/harness/jq/`.
+
+```sh
+jq -r '.totals' dev/state/oracle.json
+jq -rL dev/harness/jq --argjson shown 10 --argjson kept 6 \
+   -f dev/harness/jq/nodes.jq dev/state/oracle.json
+```
+
+This replaced six binaries that each made their own pass. Between them they
+asked three distinct questions and answered each two or three times:
+`parse_card` is `preprocess → lex → parse_ability_tree` plus the layout checks,
+which is the same call `parse_frontier` made, so the whole-text parse was
+computed three times per iteration and the per-ability parse twice. A pass is
+about three minutes over ~30k cards, not the 20 seconds this file used to
+claim — so the duplication cost the loop about 15 minutes an iteration, the gate
+another 3, and `check.sh` 9 per call. It is now one pass of about four minutes,
+shared between the gate and the loop, and a report over it costs a second.
+
+The card verdict is still `parse_card`'s, which is what the gate's ratchet has
+to mean. The pass does not call it twice: it runs the layout checks by sending
+the card through `parse_card` with its Oracle text removed, parses the text
+itself once, and a card counts as parsed when both succeed. That is the same
+condition, and `oracle --verify` runs the real `parse_card` beside it over the
+whole corpus and names every card the two disagree about. Run that after any
+change to the layout parsers; it currently reports agreement on all 30692.
+
+`run_oracle.sh` makes the pass and renders the two lists the worker is given
+(`missing_tokens.txt`, `missing_nodes.txt`), the three numbers (`numbers.txt`)
+and a timestamped coverage table. With `--reuse` it re-renders them from the
+`oracle.json` that is already there, which is how an accepted iteration avoids
+measuring the same tree twice: `gate.sh` has already made the pass for the
+ratchet, and the reviewer that runs after it has read-only tools.
+
+`check.sh` is the same measurement on demand, from inside the session: the agent
+used to be told not to run the corpus at all, so it had no way to know whether
+its rule was reached or whether it had broken something, and found out by being
+reverted. It writes only to `$TMPDIR` — `dev/state` is read-only in the
+sandbox — and leaves its report at `$TMPDIR/boseiju_oracle.json` for the session
+to query. The binary it calls lives in `boseiju_bin`, so a session can read the
+score without being able to touch the scorer.
+
+One consequence worth knowing when you measure by hand: `cargo build --release
+--bin oracle` rebuilds the parser and relinks **only that binary**, leaving the
+others in `target/release` linked against the parser as it was. Two binaries in
+`boseiju_bin` can then disagree about the same tree by tens of cards. Build the
+workspace, not a binary.
 
 ### The three numbers
 
-The gate's ratchet is `card_count`, a single integer: the number of fully parsed
-cards, which may never drop. It does not have to rise — a zero-gain iteration is
-accepted.
+The gate's ratchet is `.totals.cards_parsed`, a single integer: the number of
+fully parsed cards, which may never drop. It does not have to rise — a zero-gain
+iteration is accepted.
 
 It has to be the ratchet, and it is a bad thing to watch. A card's Oracle text is
 usually several abilities and `parse_ability_tree` takes all of them at once, so
@@ -60,25 +104,27 @@ the count is all-or-nothing over a unit that is rarely atomic: 29866 cards with
 Oracle text carry 53491 abilities between them, only 40% of cards are a single
 ability, and a card with nine working abilities and one gap scores exactly like a
 card with ten gaps. The effect compounds — with a mean of 1.87 abilities per
-card, 18% of cards parsing is roughly 42% of abilities parsing raised to the
-1.87. The number everyone was watching moved like the *square* of the number the
-work was changing, so most iterations read as stalls.
+card, the 18% of cards that parsed when this was written was roughly the 42% of
+abilities that parsed raised to the 1.87. The number everyone was watching moved
+like the *square* of the number the work was changing, so most iterations read
+as stalls. (It is 44% of cards against 64% of abilities now; the exponent is the
+same, the gap narrows as the count climbs.)
 
 So the loop tracks two more:
 
-- **`ability_count`** — how many of the corpus's abilities parse on their own.
-  Eight times the resolution of the card count and the one to read. Fixing one
-  construction moves it the same day.
-- **`parse_frontier`** — for every card, how far into its text the pipeline got,
-  summed. Moves even when no ability finished, which is what happens when the
-  construction you fixed sits in front of another gap in the same ability.
+- **`.totals.abilities_parsed`** — how many of the corpus's abilities parse on
+  their own. Several times the resolution of the card count and the one to read.
+  Fixing one construction moves it the same day.
+- **`.totals.frontier`** — for every card, how far into its text the pipeline
+  got, summed. Moves even when no ability finished, which is what happens when
+  the construction you fixed sits in front of another gap in the same ability.
 
-The three are not interchangeable. `card_count` is the goal and the ratchet; the
-other two are heuristics, and they are only wired to the stall counter — an
+The three are not interchangeable. The card count is the goal and the ratchet;
+the other two are heuristics, and they are only wired to the stall counter — an
 iteration counts as progress if *any* of the three improved, and neither of the
-last two can accept something `card_count` rejects. `parse_frontier` reads
-positions out of error values that live in agent-editable code, and
-`ability_count` rests on splitting text into abilities by line, which is an
+last two can accept something the card count rejects. The frontier reads
+positions out of error values that live in agent-editable code, and the ability
+count rests on splitting text into abilities by line, which is an
 approximation: a modal spell's modes are folded back into their lead-in, but a
 Saga's chapters and a leveler's level blocks are counted separately. That is
 fine for a progress signal, which only has to be monotonic and fine-grained, and
@@ -88,8 +134,9 @@ This also fixed the error lists. A card used to be attributed to whichever token
 its *hardest* ability died on, which is how the top of `missing_nodes.txt` came
 to be `Be`, `Dot`, `Comma`, `Card`, `And`, `Of` — 675 groups with flat counts and
 nothing a session could act on. Counted per ability, the same corpus reports
-`Colons` (585 abilities: planeswalker loyalty abilities and "discard a card:
-add {B}") and `SagaChapterNumber` (467: "ii — scry 2"), neither of which was
+`Where` (687 abilities: "~ gets -x/-x, where x is your
+life total") and `Dot` (462: deeds with no rule at all, where the parse reached
+the end of the ability and had nothing to close it with), neither of which was
 visible at all before.
 
 ## Setup
@@ -106,7 +153,8 @@ visible at all before.
    is deliberate: no silently missing protection.
 4. Check `run_oracle.sh` by hand once:
    `cargo build --release && dev/harness/run_oracle.sh`, then look at
-   `dev/state/missing_tokens.txt` and `dev/state/missing_nodes.txt`.
+   `dev/state/missing_tokens.txt`, `dev/state/missing_nodes.txt` and
+   `dev/state/oracle.json`. It is about four minutes.
 5. Seed `notes/DECISIONS.md` with the decisions already made.
 6. Branch: `git switch -c <BRANCH_PREFIX><something>`, e.g. `dev-$(date +%F)`
    with the current `BRANCH_PREFIX=dev`. `loop.sh` refuses to run on a branch
@@ -156,6 +204,9 @@ whenever `cards.jsonl` is newer.
   costing more turns than `WORKER_TURNS` allows, not that the agents are lost
 - `dev/state/coverage/`: the snapshots are kept, so `diff` two of them to see
   which categories moved
+- `dev/state/oracle.json`: the last pass in full, one record per card and per
+  ability. Anything the snapshots do not break down is a `jq` query over this —
+  by rarity, by set, by layout error, by which node blocks a named card
 - `dev/state/review_reasons.txt` and `dev/state/logs/<n>.review.jsonl`: what the
   reviewer actually said, and the session it said it in. The reasons are also
   copied into the rejection entry in `NOTES.md` and handed to the next worker

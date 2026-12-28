@@ -11,7 +11,9 @@
 //!
 //! ```text
 //! debug_many --group Dot [N]        the N shortest corpus cards failing on that
-//!                                   token (default 20), with their text
+//!                                   token (default 20), with their text. Picks
+//!                                   them out of the last corpus pass's report
+//!                                   when there is one, then re-runs each.
 //! debug_many --file <path>          one "<name><TAB><oracle text>" per line;
 //!                                   "-" reads stdin
 //! debug_many "<name>" "<text>" …    pairs on the command line
@@ -30,8 +32,9 @@
 //! table                             an ambiguous or invalid Earley table
 //! ```
 //!
-//! `parse @<char> <TokenName>` is the same attribution `most_required_nodes`
-//! groups by, so a card listed under a group there reads the same here.
+//! `parse @<char> <TokenName>` is the same attribution the node list in
+//! dev/state/missing_nodes.txt groups by, so a card listed under a group there
+//! reads the same here.
 
 use boseiju_bin::Outcome;
 use rayon::prelude::*;
@@ -164,15 +167,46 @@ fn main() {
     println!("{cards_parsed}/{} cards, {abilities_parsed}/{abilities_total} abilities parsed", reports.len());
 }
 
-/// The `wanted` shortest corpus cards with an ability that dies on `token`.
+/// The `wanted` shortest cards with an ability that dies on `token`.
 ///
-/// Shortest first on purpose. `most_required_nodes` prints the first five cards
-/// it happened to see, which for a big group means five cards with four
-/// abilities each that need ten rules between them. A one-line card that fails
-/// on the same token is the one a single rule can actually fix.
+/// Shortest first on purpose. The node list prints the first few cards it
+/// happened to see, which for a big group means cards with four abilities each
+/// that need ten rules between them. A one-line card that fails on the same
+/// token is the one a single rule can actually fix.
+///
+/// The candidates come from the last corpus pass's report when there is one, so
+/// this costs a second instead of three minutes. Only the *selection* comes from
+/// there: every card it names is re-run below, so the verdicts printed are this
+/// build's, not the report's. A report written before your change can therefore
+/// miss a card your change moved into the group -- which is why the fallback
+/// exists, and why the one it loaded is named on stderr.
 fn group_cards(token: &str, wanted: usize) -> Vec<(String, String)> {
     let cards = mtg_cardbase::AllCardsIter::hexxed_v1_cards();
     let cards_vec: Vec<_> = cards.iter().collect();
+
+    if let Some(names) = group_from_report(token, wanted) {
+        let wanted_names: std::collections::HashSet<&str> =
+            names.iter().map(String::as_str).collect();
+        let mut found: Vec<(usize, String, String)> = cards_vec
+            .iter()
+            .filter(|card| wanted_names.contains(card.name.as_str()))
+            .filter_map(|card| {
+                let oracle_text = card.oracle_text.as_ref()?;
+                let preprocessed = boseiju_lexer::preprocess(card.name.as_str(), oracle_text);
+                Some((
+                    preprocessed.chars().count(),
+                    card.name.clone(),
+                    oracle_text.clone(),
+                ))
+            })
+            .collect();
+        found.sort_by(|a, b| a.0.cmp(&b.0).then_with(|| a.1.cmp(&b.1)));
+        return found
+            .into_iter()
+            .take(wanted)
+            .map(|(_, name, text)| (name, text))
+            .collect();
+    }
 
     let mut failing: Vec<(usize, String, String)> = cards_vec
         .par_iter()
@@ -209,6 +243,65 @@ fn group_cards(token: &str, wanted: usize) -> Vec<(String, String)> {
         .take(wanted)
         .map(|(_, name, text)| (name, text))
         .collect()
+}
+
+/// The names of the cards the last corpus pass put in this group.
+///
+/// `check.sh` leaves its report in $TMPDIR and the harness leaves one in
+/// dev/state; the first is this build's and the second is the tree's as the
+/// session started, so they are tried in that order. `None` if neither is
+/// there, which sends the caller back to a full corpus pass.
+fn group_from_report(token: &str, wanted: usize) -> Option<Vec<String>> {
+    let temporary = std::env::var("TMPDIR").unwrap_or_else(|_| "/tmp".to_string());
+    let candidates = [
+        format!("{temporary}/boseiju_oracle.json"),
+        "dev/state/oracle.json".to_string(),
+    ];
+
+    for path in candidates {
+        let Ok(raw) = std::fs::read_to_string(&path) else {
+            continue;
+        };
+        let Ok(report) = serde_json::from_str::<serde_json::Value>(&raw) else {
+            eprintln!("{path} is not readable JSON, ignoring it.");
+            continue;
+        };
+
+        let names: Vec<String> = report["cards"]
+            .as_array()
+            .map(Vec::as_slice)
+            .unwrap_or_default()
+            .iter()
+            .filter(|card| {
+                card["abilities"]
+                    .as_array()
+                    .map(Vec::as_slice)
+                    .unwrap_or_default()
+                    .iter()
+                    .any(|ability| {
+                        ability["outcome"]["group"]
+                            .as_str()
+                            .is_some_and(|group| group.eq_ignore_ascii_case(token))
+                    })
+            })
+            .filter_map(|card| Some(card["name"].as_str()?.to_string()))
+            .collect();
+
+        if names.is_empty() {
+            eprintln!("No card fails on `{token}` in {path}. Check the spelling against the node");
+            eprintln!("list: it is a ParserNode name such as `Dot`, `Where` or `Creature`, not a");
+            eprintln!("rule name. (Delete that file to force a fresh corpus pass instead.)");
+        } else {
+            eprintln!(
+                "{} cards fail on `{token}` in {path}; showing the {} shortest, re-run against this build.",
+                names.len(),
+                wanted.min(names.len()),
+            );
+        }
+        return Some(names);
+    }
+
+    None
 }
 
 /// One `<name><TAB><oracle text>` per line. `-` reads stdin.

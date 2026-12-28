@@ -30,8 +30,8 @@ mtg_cardbase::Card          scryfall JSON, one card per line of
 `parse_ability_tree` takes a card's **whole** text, all its abilities at once,
 and returns `Ok` only if every one of them parses. That is worth holding onto:
 a card is not the unit of work. 29866 cards with Oracle text carry 53491
-newline-separated abilities between them, 42% of those abilities parse today
-against 18% of whole cards, and a card with nine working abilities and one gap
+newline-separated abilities between them, 64% of those abilities parse today
+against 44% of whole cards, and a card with nine working abilities and one gap
 fails exactly like a card with ten gaps.
 
 Everything the harness shows you is therefore counted **per ability** — the node
@@ -85,7 +85,7 @@ number that tells you whether your rule worked.
     a node type.
   - `src/node_kind.rs`: `NodeKind`, the id of every node kind.
 
-Everything else is read-only: `boseiju_bin` (the oracle binaries that grade
+Everything else is read-only: `boseiju_bin` (the oracle that grades
 you), `mtg_data` (keyword/type vocabulary), `mtg_cardbase` (the corpus),
 `idris`/`idris_derive` (the `Idris` derive that gives each node its numeric id),
 `boseiju_span`, `krark`, the wasm crate and the webdemo.
@@ -186,7 +186,7 @@ cannot carry it loses information silently.
 Nothing read-only breaks when you do. Every consumer outside the three editable
 crates walks the tree through the `Node` trait — `children()`, `node_tag()`,
 `data()` — and never matches on a concrete node type: the webdemo renders
-`&dyn Node`, the urza exports serialise it, and the oracle binaries only look at
+`&dyn Node`, the urza exports serialise it, and the oracle only looks at
 whether `parse_card` returned `Ok`. So node shape is not load-bearing anywhere
 you cannot see.
 
@@ -293,10 +293,20 @@ cargo build
 cargo build -p boseiju_parser -p boseiju_lexer -p boseiju_tree
 
 # Did it work, over the whole corpus? Builds both configurations, then reports
-# the card count and the frontier against the baseline you started from. ~1
-# minute, and --nodes adds the new top blockers. Run it before you stop.
+# the three counts against the baseline you started from. One pass over ~30k
+# cards, about five minutes; --nodes adds the new top blockers and is free.
+# Run it before you stop.
 dev/harness/check.sh
 dev/harness/check.sh --nodes
+
+# It leaves the whole pass in $TMPDIR/boseiju_oracle.json: one record per card
+# and per ability, with the verdict on each. Anything check.sh did not print is
+# a query over that rather than another corpus run -- a second, not five
+# minutes:
+jq -r '.cards[] | .name as $c | .abilities[]
+       | select(.outcome.group == "Where")
+       | "\(.length) \($c): \(.text)"' $TMPDIR/boseiju_oracle.json | sort -n | head
+jq '.cards[] | select(.name == "Llanowar Elves")' $TMPDIR/boseiju_oracle.json
 ```
 
 `cargo run --bin debug` with no arguments falls back to a built-in example.
@@ -307,16 +317,23 @@ dev/harness/check.sh --nodes
 groups by, so a card listed under a group there reads the same way here.
 
 **Use `--group` before you read the examples in the node list.** The list prints
-the first five cards it happened to see in a group, and for a big group those are
-usually four-ability cards that need ten rules between them. `--group` gives you
-the *shortest* cards failing on the same token, which are the ones a single rule
-can fix, and it is how you tell what a group actually is: `Dot` at 468 cards is
-not about periods, it is "exile target white permanent." and "{2}: untap target
-artifact creature." — deeds with no rule, where the parse ran to the end of the
-ability and had nothing to close it with.
+a handful of examples per group, one per wording, and they answer "what is this
+group" but not "is my rule reaching it". `--group` gives you the *shortest*
+cards failing on the same token, which are the ones a single rule can fix, and
+it is how you tell what a group actually is: `Dot` at 462 abilities is not about
+periods, it is "exile target white permanent." and "{2}: untap target artifact
+creature." — deeds with no rule, where the parse ran to the end of the ability
+and had nothing to close it with.
 
-Run `debug_many` with `--release`. `--group` and `--file` over a long list are
-corpus-scale work and the debug profile makes them minutes instead of seconds.
+`--group` picks its candidates out of the last corpus pass's report and then
+**re-runs each card against your build**, so the verdicts it prints are current
+even when the report is not. What a stale report can do is miss a card your
+change moved *into* the group, so after a change that should have pulled new
+wordings in, run `check.sh` — it rewrites the report — before trusting a
+`--group` list to be complete.
+
+Run `debug_many` with `--release`. `--file` over a long list is corpus-scale
+work and the debug profile makes it minutes instead of seconds.
 
 **The tree a card prints is not reproducible, and this will waste your time if
 you do not know it.** The grammar is ambiguous on purpose and the Earley table
@@ -342,24 +359,25 @@ What this means in practice:
   change moved something. Run the card several times first and see whether it is
   stable at all.
 - Whether a card *parses* is not affected — only which of several equally valid
-  derivations is rebuilt. `card_count` and `ability_count` are stable run to run,
-  so `check.sh` is a sound oracle and tree dumps are not.
+  derivations is rebuilt. The three counts are stable run to run, so `check.sh`
+  is a sound oracle and tree dumps are not.
 - If a card alternates between two trees, you have found an ambiguity, not a
   bug in your rule. Adding an overlapping rule is not a regression by itself;
   only a reduction that can return `Err` is, because that fails the whole card.
 
 Your shell is allow-listed: `cargo build`, `cargo check`, `cargo fmt`,
 `cargo run --bin debug`, `cargo run --release --bin debug_many`,
-`dev/harness/check.sh`, `git` (status/diff/log/show/add/commit/checkout), and
-the usual read-only tools (`ls`, `cat`, `head`, `tail`, `wc`, `sed -n`, `grep`,
-`rg`, `find`). Anything else is refused — that is the harness, not a mistake, so
+`dev/harness/check.sh`, `jq`, `git` (status/diff/log/show/add/commit/checkout),
+and the usual read-only tools (`ls`, `cat`, `head`, `tail`, `wc`, `sed -n`,
+`grep`, `rg`, `find`). Anything else is refused — that is the harness, not a mistake, so
 do not retry it a different way. If you genuinely need a command that is not
 there, note it in `dev/notes/PROPOSALS.md` and work around it.
 
 The two lists at the end of this prompt are the output of a corpus run made
-before your session started. `check.sh` is how you find out what your change did
-to them: it is one command and about a minute, and it is the only thing that
-tells you whether a rule is reached at all. "It compiles" does not, and a card
+before your session started; the whole of that run is in
+`dev/state/oracle.json`, which you can read but not write. `check.sh` is how you
+find out what your change did to it: it is one command and about five minutes,
+and it is the only thing that tells you whether a rule is reached at all. "It compiles" does not, and a card
 run through `debug` does not either — it says the wording you thought of works,
 not that nothing else broke. The gate re-runs the same corpus after you stop and
 reverts the iteration if the card count dropped, so a regression you did not
@@ -396,14 +414,14 @@ list is empty, the lexer is not what is holding the corpus back.
 **Missing nodes** are cards that lexed cleanly and then hit a token sequence no
 rule covers. The group is named after the token the parse was *sitting on* when
 it gave up, which is not the same as the thing that is missing and is often
-punctuation: there is no `rules/dot.rs`, and `Dot` at 468 cards is a set of
+punctuation: there is no `rules/dot.rs`, and `Dot` at 462 abilities is a set of
 deeds with no rule — "exile target white permanent.", "this creature can't block
 humans." — where the parse reached the end of the ability and had nothing to
 close it with.
 
-So read the examples, not the group name. They are the shortest cards in the
-group, which are the ones a single rule can finish, and they are shown as
-preprocessed text with the character the parse stopped at. Work out from them
+So read the examples, not the group name. They are the shortest abilities in
+the group, one per wording, which are the ones a single rule can finish, and
+they are shown as preprocessed text with the character the parse stopped at. Work out from them
 what construction is missing, then find the module named after the node that
 construction *produces*: `rules/deed/search.rs` builds `DeedSearchActive`,
 `rules/zone.rs` builds `ZoneReference`. `--group` on `debug_many` gives you more

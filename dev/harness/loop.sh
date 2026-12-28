@@ -143,28 +143,31 @@ PY
 fi
 
 # Baseline for the ratchet, measured on the tree as it stands right now.
+#
+# One corpus pass gives all three numbers. They used to be three binaries and
+# three passes, on top of the three run_oracle.sh made for the error lists --
+# six passes over the same corpus asking three distinct questions. See the head
+# of boseiju_bin/bin/oracle.rs.
+#
+# The three are not interchangeable:
+#
+#  - cards is the goal and the gate's ratchet, and a coarse working signal: most
+#    cards need several errors fixed before it moves at all, so an iteration
+#    that genuinely advanced reads as a stall.
+#  - abilities is the one to read. The card count is all-or-nothing over a unit
+#    that is usually several abilities, so it moves like the square of what the
+#    work actually changes: 64% of abilities parse against 44% of cards.
+#  - frontier sums how far into its text the parser got on every card that still
+#    fails, so fixing the first of three blockers shows up immediately.
 cargo build --release
 $H/run_oracle.sh
-count=$(./target/release/card_count)
-echo "$count" > "$S/baseline_count.txt"
-
-# The second progress signal. card_count answers "how many cards parse", which
-# is the goal but a coarse one: most cards need several errors fixed before the
-# count moves at all, so an iteration that genuinely advanced reads as a stall.
-# parse_frontier sums how far into its text the parser got on every card that
-# still fails, so fixing the first of three blockers shows up immediately.
-frontier=$(./target/release/parse_frontier)
-
-# The third signal, and the one to read. card_count is all-or-nothing over a
-# unit that is usually several abilities, so it moves like the square of what
-# the work actually changes: 42% of abilities parse against 18% of cards. See
-# the head of boseiju_bin/bin/ability_count.rs.
-abilities=$(./target/release/ability_count)
 
 # Written down beside the count because check.sh, which runs inside the session,
 # compares against these and cannot measure a baseline of its own.
-echo "$frontier" > "$S/baseline_frontier.txt"
+read -r count abilities frontier < "$S/numbers.txt"
+echo "$count" > "$S/baseline_count.txt"
 echo "$abilities" > "$S/baseline_abilities.txt"
+echo "$frontier" > "$S/baseline_frontier.txt"
 echo "baseline: $count cards, $abilities abilities, frontier $frontier"
 
 stall=0
@@ -431,15 +434,25 @@ grades the code instead of discarding it."
     rm -f "$S/last_rejection.txt"
   fi
 
-  # Refresh the error lists and the count from whatever tree we ended up on.
-  $H/run_oracle.sh
-  after=$(./target/release/card_count)
-  echo "$after" > "$S/baseline_count.txt"
+  # Refresh the error lists and the three numbers from whatever tree we ended
+  # up on.
+  #
+  # An accepted iteration is already measured: gate.sh made the pass for the
+  # ratchet and wrote the whole report, nothing has changed the tree since (the
+  # reviewer has read-only tools), so the lists are re-rendered from that file
+  # rather than measured again. A rejection reset the tree, so that one needs a
+  # pass of its own -- as does a build failure, where the gate never got as far
+  # as measuring anything.
+  if [[ $verdict == accepted ]]; then
+    $H/run_oracle.sh --reuse
+  else
+    $H/run_oracle.sh
+  fi
+  read -r after abilities frontier < "$S/numbers.txt"
   count=$after
-  frontier=$(./target/release/parse_frontier)
-  abilities=$(./target/release/ability_count)
-  echo "$frontier" > "$S/baseline_frontier.txt"
+  echo "$after" > "$S/baseline_count.txt"
   echo "$abilities" > "$S/baseline_abilities.txt"
+  echo "$frontier" > "$S/baseline_frontier.txt"
 
   echo "{\"iter\":$i,\"before\":$before,\"after\":$after,\"abilities_before\":$abilities_before,\"abilities\":$abilities,\"frontier_before\":$frontier_before,\"frontier\":$frontier,\"verdict\":\"$verdict\",\"review\":\"$review\",\"time\":\"$(date -Is)\"}" >> "$S/history.jsonl"
   echo "iteration $i: $verdict, $before -> $after cards, $abilities_before -> $abilities abilities, frontier $frontier_before -> $frontier"

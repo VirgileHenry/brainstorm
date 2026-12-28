@@ -1,8 +1,9 @@
-//! Shared parts of the oracle binaries.
+//! Shared parts of `oracle` and `debug_many`.
 //!
-//! These binaries all ask the same question of the same corpus and differ only
-//! in what they count, so the pipeline, the verdict and the split into abilities
-//! live here rather than being copied into each.
+//! Both ask the same question of the same text and differ only in what they do
+//! with the answer -- `oracle` counts it over the corpus, `debug_many` prints it
+//! for the cards you name -- so the pipeline, the verdict and the split into
+//! abilities live here rather than being copied into each.
 
 /// How far one run of the pipeline got, in the terms the error lists use.
 #[derive(Clone)]
@@ -140,20 +141,26 @@ pub fn abilities(preprocessed: &str) -> Vec<Ability> {
     abilities
 }
 
-/// Every card in the corpus that has Oracle text, with that text preprocessed.
+/// The shape of a wording, as one number.
 ///
-/// Cards without Oracle text are not failures and not successes: they have
-/// nothing to parse, and counting them either way only moves the denominator.
-pub fn preprocessed_cards() -> Vec<(String, String)> {
-    let cards = mtg_cardbase::AllCardsIter::hexxed_v1_cards();
-    cards
-        .iter()
-        .filter_map(|card| {
-            let oracle_text = card.oracle_text.as_ref()?;
-            Some((
-                card.name.clone(),
-                boseiju_lexer::preprocess(card.name.as_str(), oracle_text),
-            ))
-        })
-        .collect()
+/// The node id a token reduces to is finer than the `Token` variant -- `Dot` and
+/// `Comma` are both `Token::ControlFlow` and have different ids, which is why
+/// the error lists' groups are named the way they are -- so a sequence of them
+/// describes what an ability says, independent of which nouns and symbols it
+/// says it about.
+///
+/// Two abilities with the same signature say the same thing about different
+/// things, so a list of examples prints one of them rather than six: the six
+/// shortest members of the `Comma` group were the Obelisk cycle saying "add
+/// {g}, {w}, or {u}" six times over.
+pub fn wording_signature(tokens: &[boseiju_lexer::Token]) -> u64 {
+    use idris::Idris;
+    use std::hash::Hash;
+    use std::hash::Hasher;
+
+    let mut hasher = std::collections::hash_map::DefaultHasher::new();
+    for token in tokens {
+        boseiju_parser::ParserNode::from(token.clone()).id().hash(&mut hasher);
+    }
+    hasher.finish()
 }

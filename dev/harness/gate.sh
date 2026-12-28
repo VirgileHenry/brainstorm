@@ -29,8 +29,13 @@ outside=$(git diff --name-only "$base" | grep -vE "^($editable|dev/notes)/" || t
 
 # 2. Builds, no shortcuts
 #
-# Release, not debug: the oracle binaries this gate runs are the release ones,
-# and a debug build would leave them stale.
+# Release, not debug: the oracle this gate runs is the release build, and a
+# debug build would leave it stale.
+#
+# The whole workspace, not `--bin oracle`: building one binary relinks only
+# that one, so the rest of target/release keeps whatever parser it was built
+# against. Two binaries in boseiju_bin can then disagree about the same tree by
+# tens of cards.
 cargo build --release --quiet || fail "build failed"
 
 # boseiju_wasm depends on boseiju_parser with "spanned_tree" on, and cargo
@@ -85,10 +90,17 @@ fi
 
 # 4. Ratchet: the number of fully parsed cards may not drop.
 #
-# One integer, from a full corpus pass. It does not catch a trade (50 cards lost
-# for 51 gained reads as +1), which is what the reviewer in step 5 is for.
-new_count=$(./target/release/card_count 2>/dev/null) || fail "card_count crashed"
-[[ $new_count =~ ^[0-9]+$ ]] || fail "card_count printed something unexpected: $new_count"
+# One integer, out of one full corpus pass. It does not catch a trade (50 cards
+# lost for 51 gained reads as +1), which is what the reviewer in step 5 is for.
+#
+# The pass writes the whole report, not just the integer: on an accepted
+# iteration nothing changes the tree after this point -- the reviewer below has
+# read-only tools -- so loop.sh re-renders the error lists from this file rather
+# than measuring the same tree a second time. A rejection resets the tree and
+# the loop measures again.
+./target/release/oracle --out "$S/oracle.json" --quiet || fail "the corpus pass crashed"
+new_count=$(jq -r '.totals.cards_parsed' "$S/oracle.json" 2>/dev/null) || fail "oracle.json is unreadable"
+[[ $new_count =~ ^[0-9]+$ ]] || fail "oracle.json has no card count in it: $new_count"
 base_count=$(cat "$S/baseline_count.txt" 2>/dev/null || echo 0)
 (( new_count >= base_count )) || fail "regression: $base_count -> $new_count cards parsed"
 

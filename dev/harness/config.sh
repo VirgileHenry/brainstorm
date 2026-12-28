@@ -10,7 +10,7 @@ PROTECTED=(
   dev/harness           # the harness itself
   dev/shell.nix
   dev/README.md
-  boseiju_bin           # the oracle binaries: an agent must not grade itself
+  boseiju_bin           # the oracle: an agent must not grade itself
   boseiju_derive        # #[derive(Node)] and rule!: these generate the shape of
                         # every node and every new rule, so they are the parser's
                         # grammar once removed. Same standing as idris_derive.

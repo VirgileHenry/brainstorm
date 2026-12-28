@@ -33,11 +33,13 @@ fix everything.
    have some room but not a group's worth, clear a few of the build's warnings
    instead (see "The build's warnings").
 6. Commit once per root cause: `fix(<area>): <the rule you implemented>`.
-7. Run `dev/harness/check.sh` before you stop. It is one command and a minute,
-   and it is the only thing that tells you whether the rule is reached and
-   whether anything regressed — the gate runs the same corpus afterwards and
+7. Run `dev/harness/check.sh` before you stop. It is one command and about five
+   minutes, and it is the only thing that tells you whether the rule is reached
+   and whether anything regressed — the gate runs the same corpus afterwards and
    reverts the iteration if the card count dropped. Put its numbers in your
-   notes.
+   notes. It also leaves the whole pass in `$TMPDIR/boseiju_oracle.json`, one
+   record per card and per ability, so any breakdown it did not print is a `jq`
+   query away instead of another five minutes.
 8. Append your entry to `dev/notes/NOTES.md` using the template at its top, and
    commit it. Put real care into "Next iteration should": it is handed to the
    next session as its starting target, so it is the single most useful thing
@@ -76,7 +78,9 @@ good iteration.
 
 So pick the fix that unblocks the most abilities, not the one most likely to
 complete a card this session, and say in your notes which blocker is next.
-`check.sh` prints all three numbers; quote them.
+`check.sh` prints all three numbers; quote them. (Eight times the resolution is
+how it used to read; it is nearer four today — 64% of abilities parse against
+44% of cards — because the gap narrows as the card count climbs.)
 
 ## If the right fix needs a design change
 Additive tree changes are yours to make: a new node type, a new `NodeKind` or

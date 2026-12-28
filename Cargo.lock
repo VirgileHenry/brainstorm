@@ -80,8 +80,8 @@ dependencies = [
  "idris",
  "indicatif",
  "mtg_cardbase",
- "mtg_data",
  "rayon",
+ "serde",
  "serde_json",
 ]
 

@@ -13,25 +13,13 @@ boseiju_tree = { workspace = true }
 idris = { workspace = true }
 indicatif = { version = "0.17", features = ["rayon"] }
 mtg_cardbase = { workspace = true }
-mtg_data = { workspace = true }
 rayon = "1.10"
+serde = { workspace = true }
 serde_json = { workspace = true }
 
 [lib]
 name = "boseiju_bin"
 path = "src/lib.rs"
-
-[[bin]]
-name = "ability_count"
-path = "bin/ability_count.rs"
-
-[[bin]]
-name = "card_count"
-path = "bin/card_count.rs"
-
-[[bin]]
-name = "card_coverage"
-path = "bin/card_coverage.rs"
 
 [[bin]]
 name = "debug_many"
@@ -50,13 +38,5 @@ name = "export_for_webdemo"
 path = "bin/export_for_webdemo.rs"
 
 [[bin]]
-name = "most_required_tokens"
-path = "bin/most_required_tokens.rs"
-
-[[bin]]
-name = "most_required_nodes"
-path = "bin/most_required_nodes.rs"
-
-[[bin]]
-name = "parse_frontier"
-path = "bin/parse_frontier.rs"
+name = "oracle"
+path = "bin/oracle.rs"
