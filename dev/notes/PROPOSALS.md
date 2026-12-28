@@ -368,6 +368,24 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   the group, but it leaves two ways to say the same deed and makes the active/passive split mean
   "targeted or not" in one place and "cost or imperative" in another.
 - Raised by: iteration 109, which took the `Another` group instead and left this group untouched.
+- More evidence, iteration 131: the same wall stands on **"return"**, and it is ~110 printings on
+  its own. "return a land you control to its owner's hand." (41 printings, every karoo land),
+  "return a tapped creature you control to its owner's hand." (12), "return another creature you
+  control to its owner's hand." (10), "return a permanent you control to its owner's hand." (7,
+  and 5 more with "another") all die on the `To` or the closing `Dot`, while "return target creature you control to its
+  owner's hand." parses. I wrote the two rules -- "return `<passive permanent>` to `<zone>`" and
+  "return `<passive card>` to `<zone>`", both producing `DeedMoveCardActive` -- and they do not
+  compile: `MoveCardActive.card` is `Card<ActiveQuantifier>` and
+  `permanent.to_card()` on a `PassivePermanent` is a `Card<PassiveQuantifier>`. The rules are
+  reverted; the diff is not in the tree.
+  - This also sharpens the proposed change above. `card: Card<PassiveQuantifier>` alone is **not**
+    enough: `PassiveQuantifier` is `Any | Count | All` and has no `Target`, so retyping the field
+    would lose the targeted reading that works today. The honest shape really is the two fields or
+    the small enum the last paragraph suggests, because "return target creature" and "return a
+    land you control" differ in the quantifier and nothing else carries that difference.
+  - Cheapest thing that unblocks the `return` family alone, if the user does not want the
+    retyping: it is the same `PlayerAction::MoveCardPassive` escape hatch the last paragraph
+    offers, with the same cost.
 
 ## P-008 · open · parse success is nondeterministic per parse, so every verdict in the harness is noisy
 

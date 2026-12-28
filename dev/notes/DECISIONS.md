@@ -7112,3 +7112,52 @@ or ability for the first time each turn, counter that spell or ability." -- and 
 - "time" has no token of its own -- it reaches the parser as `NamedVote::Time`, the only token the
   lexer has for the bare word. Matching it is not a statement that this is a vote; giving the word
   a token of its own would have meant touching "time counter" and every vote wording.
+
+## D-176 · a zone change written in the passive voice is the same move deed, and its source zone is a postfix clause
+
+"whenever a creature is put into a graveyard from the battlefield, ...", "when this card is put
+into your graveyard from your library, ...", "when this aura is put into a graveyard from the
+battlefield, ..." are the form nearly every zone-change trigger takes -- 290 printings of
+"is/are put into `<zone>`" -- and none of them had a rule. `rules/event.rs` builds an `Event` out
+of a `DeedPassiveForm`, and `deed/move_card.rs` had no passive-voice move at all: only the active
+imperative "put `<card>` into `<zone>`" and the two "exile `<passive object>`" cost readings.
+
+- **The passive voice reduces to the same `MoveCard` deed as the imperative**, with the object
+  that changed zone as the deed's `card` rather than as the object of the verb. No new node: a
+  move is a move however the sentence arranges it, and the surrounding `Event` is what says this
+  one is being listened for rather than performed.
+- **Two rules per subject kind, generated over the two tenses of "be".** "put" is its own past
+  participle, so the lexer hands it over in `Tense::BaseForm` here as well and the passive voice
+  is carried entirely by the "is"/"are" in front of it. A tense is part of a token's id
+  [`Tensed::id`], so "is put" and "are put" cannot be one rule.
+- **Only "into" is generated, not "on" or "onto".** "are put on `<object>`" outnumbers "is put
+  into `<zone>`" in the corpus and is not this deed at all -- it is counters being put on a
+  permanent, which `deed/put_counters.rs` reads -- and a move written with "on" names an end of
+  an ordered zone, which the active rules already carry.
+- **"from `<zone>`" is a postfix rule over the finished passive deed**, the shape this file
+  already uses for "under `<player>`'s control", the status word and the until-clause. The clause
+  follows the whole move however the move was spelled, so one rule covers every spelling of it;
+  the deed written without the clause carries the unsaid source its own rule chose and this rule
+  replaces it. The unsaid source is `Anywhere` for a card, which may have been in any zone, and
+  `TheBattlefield` for a permanent, which can only have been there [CR 110.1] -- the same choice
+  the active rules beside them already make.
+- **"anywhere" became a `ZoneReference`** (`rules/zone.rs`), which it was not: 40 printings write
+  the source out as "from anywhere" and `ZoneReference::Anywhere` was only ever built implicitly,
+  by a rule saying the text did not name a zone. Here a word in the text carries it.
+
+## D-177 · "return `<card>` to `<zone>`" is the card twin of the permanent return, and its source is unsaid
+
+`deed/move_card.rs` read "return `<active permanent>` to `<zone>`" and "return `<active card>`
+from `<zone>` to `<zone>`", and nothing for a card returned with no source named -- which is what
+every aura writes: "when enchanted creature dies, return that card to its owner's hand.", "when
+~ dies, return this card to your hand.", "exile target creature you control, then return that
+card to the battlefield under its owner's control." The creature left the battlefield as the
+trigger fired, so the object the deed moves is a card and not a permanent, and no clause says
+where it is.
+
+- **One rule, between the two it sits between.** `from` is `Anywhere`, for the reason the
+  "put `<active card>` into `<zone>`" rule above it gives: the text did not say, and a card may be
+  anywhere. The permanent rule can say `TheBattlefield` instead only because a permanent can be
+  nowhere else [CR 110.1].
+- The "under `<player>`'s control" postfix rule already in the file takes it from there, so
+  "return that card to the battlefield under your control." needed nothing of its own.
