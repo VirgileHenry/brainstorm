@@ -7161,3 +7161,38 @@ where it is.
   nowhere else [CR 110.1].
 - The "under `<player>`'s control" postfix rule already in the file takes it from there, so
   "return that card to the battlefield under your control." needed nothing of its own.
+
+## D-178 · "your `<ordinal>` card/spell each turn" is a trigger frequency, not a count on the object
+
+The `Ordinal` group's two biggest families are triggers that count occurrences of their own event
+inside a turn: "whenever you draw your second card each turn, create two 1/1 black rat creature
+tokens." (73 printings of "draw(s) your/their `<ordinal>` card") and "whenever a player casts their
+second spell each turn, proliferate." (111 printings of "cast(s) your/their `<ordinal>`
+`<kind>` spell", 89 of them with the bare "each turn" window). Both gave up on the `Ordinal`.
+
+- **The ordinal is the `TriggerFrequency` D-175 added, not a quantifier on the thing drawn or
+  cast.** "Your second card" is *one* card -- the second one of the turn -- and "your second spell"
+  is one spell, so the event underneath is exactly the "you draw a card" / "you cast a spell" the
+  existing rules build, with a flat count of one, and everything the ordinal says is
+  `{ occurrence: N, window: EachTurn }`. Reading it as a count on the object would have claimed the
+  player draws two cards. No tree change: D-175's node already says "which numbered occurrence,
+  inside a window that starts over", and the ordinal is read off the text there too.
+- **Each rule spans the whole trigger condition, from the opening "when"/"whenever" to "turn".**
+  This is the one thing D-175's postfix shape cannot do: there the frequency clause followed the
+  finished condition, so one rule served every opener; here the ordinal sits *inside* the event
+  phrase while the window trails it, and the ordinal has nowhere to wait in between. A rule that
+  stopped at the object would have had to drop it.
+- **Eight rules, generated over four openings × two verbs.** The openings are
+  ("whenever"|"when") × (`BaseForm` + "your" | `ThirdPersonSingularPresent` + "their"): the
+  possessive agrees with the subject, so only two of the four subject pairings are English, and
+  `PlayerPassive` covers "you", "a player" and "an opponent" alike -- the agreement of the verb is
+  the only thing that tells them apart. "Card" is a bare `GameTerm` and the spell is a
+  `SpecifiedSpell`, which is what lets "your first instant or sorcery spell" and "their first
+  noncreature spell" ride along for free.
+- **Only the bare "each turn" window**, the same cut D-175 made and for the same reason: it is 89
+  of the 111 cast printings, and "during each opponent's turn" (9) wants a new `OccurrenceWindow`
+  variant while "in a turn" (6) is a different number of tokens and so a second family of eight.
+- Not covered, and a different node family: "the first spell you cast each turn has cascade" (34
+  printings). There the ordinal selects an object a continuous effect then modifies, with no
+  trigger condition to hang a frequency on, so it needs an ordinal *specifier* on the spell
+  reference rather than this.
