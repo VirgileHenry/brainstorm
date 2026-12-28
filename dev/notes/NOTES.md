@@ -9464,3 +9464,116 @@ What the reviewer said:
     wanting `_name` or `span: _`. `cargo build 2>&1 | grep "^warning: unused variable" -A 2` lists
     them; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for eleven iterations. Expect
     all three counters to read zero and say so.
+
+## Iteration 134
+- **Took the handover's target, finished it, and then found a bigger one next to it.** The
+  "`<object>` can't be regenerated" rule took four turns and needed no tree change; the second
+  half of the session went to "`<noun>` `<participle>` this way", which the first half uncovered.
+- Fixed:
+  - **"`<active permanent>` can't be regenerated" is a forbidden deed.** 91 failing abilities
+    were blocked on it, spread across the `Regenerate`, `Be` and `BeNot` groups. One `rule!` in
+    `continuous_effect_kind/modify_rules_effects/deed_cant_happen.rs`, inside the
+    `rules_for_auxiliary` family so it is generated over "can't"/"don't"/"doesn't" like its
+    siblings:
+    `[PermanentActive, <aux>, Be(BaseForm), KeywordAction(Regenerate, SimplePast)] => DeedCantHappen`.
+    The handover's one factual slip: **"regenerated" lexes as `SimplePast`, not
+    `PastParticiple`** -- which is in fact what keeps this rule and the imperative
+    "regenerate target creature" (`BaseForm`) apart. `DeedCantHappenEffect.restricted_to`
+    already carried the duration, so "{g}{g}, {t}: target creature can't be regenerated **this
+    turn**." fell out with no extra rule, as predicted.
+  - **"they" is a previously-mentionned permanent.** The handover was right to flag this: "them"
+    had a `PermanentActive` rule and "they" did not, so "destroy all creatures. **they** can't be
+    regenerated." (37 printings) failed at `Be` rather than at `Regenerate`. One rule next to the
+    "them" one in `rules/object/permanent.rs`. "they" still reads as a player too; that is an
+    ambiguity, not a conflict.
+  - **"`<noun>` `<participle>` this way" is a specifier on the noun (D-180).** A `jq` sweep for
+    *where the parse gives up* rather than for a group found **149 failing abilities that die
+    exactly on the participle** of "creatures destroyed this way", "each card exiled this way",
+    "all land cards revealed this way". The tree already had the anaphor -- `object::AffectedByDeed`,
+    "the object the ability just performed `<deed>` on" -- but only in the **prefix** position
+    ("the exiled card"), where it replaces the whole noun phrase. Postfix it must not: "each
+    nonland card revealed this way" keeps its count and its `Non` specifier. So the words lift
+    into six specifier enums (`Card`, `Creature`, `Permanent`, `Artifact`, `Enchantment`, `Land`)
+    as `AffectedThisWay(AffectedByDeed)` -- **no new node type and no new `NodeKind`** -- and the
+    families' existing "`<kind>` `<specifiers>`" rules place them. New module
+    `rules/object_specifiers/affected_this_way_specifiers.rs`, wired like `state_specifiers.rs`:
+    two tokens make the specifier, six one-line rules lift it.
+- Tried, didn't work / deliberately left out:
+  - **"a creature destroyed this way can't be regenerated."** (Damn, 6 printings) still fails.
+    "a `<noun>`" reduces to a **passive** quantifier only, and "can't be regenerated" wants an
+    active subject. Giving the indefinite article an active reading is a change in one of the
+    commonest positions in the grammar and deserves its own iteration.
+  - **"for each card drawn this way"** (6 abilities) needs a third token family in the participle
+    list: "drawn" is `PlayerAction(Tensed { tense: PastParticiple, token: Draw })`, not a
+    `KeywordAction` at all, and **`mtg_data::KeywordAction` has no `Draw` variant**, so
+    `AffectedByDeed.deed` cannot name the deed. That is a data shape problem, not a rule.
+  - **"if a red card is discarded this way, …"** is a *conditional* over the same participle, not
+    a specifier. Different family, not touched.
+  - **The spell family was left out of the lift on purpose**: "countered this way" is only ever
+    written as "if a spell **is** countered this way", never as a noun phrase a deed is done to.
+- Learned about the codebase:
+  - **`dev/harness/rule_registration.sh` matches `^[[:space:]]*(pub )?mod <name>;`.** A
+    `pub(crate) mod` line reads to it as *no* `mod` line at all, and the unregistered-module
+    count silently went 31 -> 32 on a module that was fully wired. Inside a module that is itself
+    private, `pub mod` reaches exactly as far as `pub(crate) mod`, so **write `pub mod`** when a
+    rule module has to export a helper. Third commit of this iteration is only that.
+  - **`AffectedByDeed` is the node to reach for whenever text points back at "the thing this
+    ability just did `<deed>` to".** It carries one `mtg_data::KeywordAction` and no children, so
+    a new participle is a list entry rather than a node. Its participle list and deed lookup now
+    live in `rules/object/affected_by_deed.rs` as `pub` and are shared by both positions.
+  - **A tree struct used as a `ParserNode` payload needs `Default`** (iteration 133 learned this
+    too, and it bit again): `AffectedByDeed` had none because `mtg_data::KeywordAction` has none
+    and `mtg_data` is generated. The placeholder is picked in `boseiju_tree` and is only read by
+    the rule-id machinery.
+  - **Specifier enums are the cheapest extension point in the tree.** All six derive
+    `boseiju_derive::Node`, so a new variant is *one line in the enum* -- no `children` arm, no
+    `display` arm, no `Spanned` arm. Each one carries the comment "appended last so that no
+    existing variant id moves"; respect it.
+  - **Prefer "where does the parse give up" to "what group is it in" when sizing a family.** The
+    149 abilities of the "this way" family were scattered over a dozen groups and no group listing
+    would have shown them. The query is
+    `select(.text[.outcome.at:] | test("^[a-z]+ this way"))` over `dev/state/oracle.json`.
+  - **`jq` cannot read `/tmp` in this harness**, so the fresh `$TMPDIR/boseiju_oracle.json` that
+    `check.sh` leaves behind is *not* queryable from the session that produced it -- only
+    `dev/state/oracle.json`, which is the pass from before the session started. Plan the
+    measurement queries before running `check.sh`, not after.
+- Corpus: both builds ok, rule registration ok (31 unregistered modules, the pre-existing set).
+  All three counters up: **cards parsed 13692 -> 13808 (+116)**,
+  **abilities parsed 34111 -> 34251 (+140)**, **parse frontier 2140971 -> 2149428 (+8457)**.
+- Warnings: 51 before, 51 after -- I introduced none and cleared none.
+- Next iteration should: **take "you may play an additional land this turn / on each of your
+  turns"**, the handover's second item, which iteration 133 sized at **33 failing abilities, 19 of
+  them the single wording "play an additional land on each of your turns"**, and which is almost
+  the whole of the `Additional` group. Check first whether a `DeedMayHappenEffect` over a
+  play-land deed already covers the shape -- `modify_rules_effects/deed_may_happen.rs` is the
+  sibling of the module this iteration worked in and takes a whole `ActiveFormDeed`, the same way
+  `deed_cant_happen` does, so this may be one rule plus a duration tail.
+  - Then, in rough order of size, and all of them re-measurable with
+    `jq 'select(.text[.outcome.at:] | test("…"))'` over `dev/state/oracle.json` rather than by
+    group:
+    - **"a `<noun>` `<specifier>` `<verb>`" with an active verb** -- "a creature destroyed this
+      way can't be regenerated.", and every other sentence whose subject is an indefinite noun
+      phrase. The indefinite article has a passive quantifier reading only. This is small as a
+      diff and wide in effect, and it needs someone to check what it does to ambiguity before
+      shipping it. Size it before taking it.
+    - **"with an additional `<n>` `<counter>` counters on it"** (26, needs a node for
+      "additional", see the bottom of D-179) and **"`<object>` enters with `<n>` `<counter>` on
+      it" where the subject is not a plain permanent** -- iteration 133 left both and they are
+      still spread over `Additional`, `Where`, `ANumber`, `Color`, `From` and `CardOwnName`.
+    - **"pays {1} for each `<card>`"** (~25, a mana cost scaled by a `GameStateNumber`, which no
+      node carries -- needs a `## P-nnn` or an additive node) and **"for each `<reference>`,
+      `<statement>`"** (~15, wants a `Statement::ForEach`; additive, and the four rules are
+      *already written* in `rules/player_action/for_each.rs`, only the node is missing).
+  - Do not take: `Where` 687 (**P-006, waiting on the user**); `Would` 222 (**iterations 112-117
+    established it is not a rule**); the untargeted-object families in `Exile`, `Dot` and `return`
+    (**P-007**, immediate compile error); `MayAbility`'s sibling conditions (**P-009**); the `And`
+    group (four unrelated families, iteration 122); the `Creature` group (346, a grab-bag -- no
+    family in it over ~9 printings); the `Put` group (four families, none over ~58).
+  - Still open and **still unwritten after eleven iterations of being recommended**: the
+    `AtomicCost` arms take specific deeds, not the generic `DeedPassiveForm`, so a cost of
+    "discard a card at random" fails (~10 abilities, iteration 124 diagnosed it; the `## P-nnn` is
+    one paragraph). It blocks half the `Or` group too. **Someone should just write the proposal.**
+  - If none of that appeals: **51 unused-binding warnings remain**, all in `boseiju_parser`, all
+    wanting `_name` or `span: _`. `cargo build 2>&1 | grep "^warning: unused variable" -A 2` lists
+    them; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for twelve iterations. Expect
+    all three counters to read zero and say so.
