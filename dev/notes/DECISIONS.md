@@ -7310,3 +7310,28 @@ not. 33 failing abilities give up on the word "additional".
   player reference to feed it. Also not covered: "as long as you control another elf, you may play
   an additional land on each of your turns." (Thranduil's Company), where both clauses want
   `ContinuousEffect.condition` and only one can have it.
+
+## D-182 · "additional" in front of a count is a reading of the number, not of the thing counted
+
+"draw an **additional** card.", "each other creature you control enters with an **additional**
++1/+1 counter on it." and "you lose 2 life for each **additional** card drawn this way" are three
+unrelated families -- a draw deed, an enters-with-counters replacement and a count -- that fail on
+the same word, 34 abilities between them, and D-179 left the counter half open for want of a node
+that could carry "additional".
+
+- **The node is a `Number`.** "Additional" says the count is this much *more* than the count that
+  would otherwise apply, which makes it a reading of the number in exactly the way
+  `UpToNumber` ("up to three") and `OrMoreNumber` ("three or more") are: neither of those is a
+  quantity either, both bound or shift one. So `number::AdditionalNumber` wraps a whole `Number`
+  and `Number` gains an `Additional` variant, appended last so that no existing variant id moves.
+  Reading it as a specifier on the counted noun instead would have needed one variant per family
+  and would have put the word on the card where it belongs on the count.
+- **One rule covers every spelling.** "`<number>` additional" is the whole grammar of it, because
+  the number in front is already read: "an" reduces to `Flat(1)` in `number/english_numbers.rs`,
+  "two" to `Flat(2)`, "x" to `X` and "up to three" to `UpTo`. Every consumer that already takes a
+  `Number` -- the draw deed, `CounterOnPermanent`, the mana amount -- gets the wording for free and
+  needs to know nothing about the word.
+- Not covered: "with an additional **time** counter on it." (1 printing). The lexer has an
+  "additional time" token for the 54 printings of "copy that spell an additional time", and `lex`
+  takes the longest match, so this one card lexes as "additional time" + "counter". One printing is
+  not worth splitting the token over.

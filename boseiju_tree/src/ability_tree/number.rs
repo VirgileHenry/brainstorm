@@ -1,3 +1,4 @@
+mod additional_number;
 mod any_number;
 mod flat_number;
 mod for_each_number;
@@ -11,6 +12,7 @@ mod x_number;
 pub mod game_state_number;
 pub mod x_definition;
 
+pub use additional_number::AdditionalNumber;
 pub use any_number::AnyNumber;
 pub use flat_number::FlatNumber;
 pub use for_each_number::ForEachNumber;
@@ -50,6 +52,8 @@ pub enum Number {
     MoreThan(MoreThanNumber),
     /* The amount an earlier clause of the same ability named: "draw that many cards". */
     ThatMany(ThatManyNumber),
+    /* A count said relative to the one that would otherwise apply: "draw an additional card". */
+    Additional(AdditionalNumber),
 }
 
 impl Number {
@@ -65,6 +69,7 @@ impl Number {
             Self::X(number) => number.display(out)?,
             Self::MoreThan(number) => number.display(out)?,
             Self::ThatMany(number) => number.display(out)?,
+            Self::Additional(number) => number.display(out)?,
         }
         Ok(())
     }

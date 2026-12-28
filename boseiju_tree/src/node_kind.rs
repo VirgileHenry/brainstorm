@@ -442,6 +442,9 @@ pub enum NodeKind {
     /* "you may play an additional land on each of your turns." -- a raised land-play allowance,
      * which is a rule modification in the way `MaximumHandSizeEffect` is. */
     AdditionalLandPlaysEffect,
+    /* "draw an additional card", "with an additional +1/+1 counter on it" -- a count said
+     * relative to the count that would otherwise apply. */
+    NumberAdditionalNumber,
 }
 
 #[derive(idris_derive::Idris)]
