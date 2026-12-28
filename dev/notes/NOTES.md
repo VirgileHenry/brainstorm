@@ -8309,3 +8309,98 @@ What the reviewer said:
     (`object::PreviouslyMentionned`), and it is ~22 abilities.
   - Read **P-008** before trusting any single `debug_many` verdict, and see this entry's "Learned"
     for how badly it misled me.
+
+## Iteration 123
+- Fixed: **the discard deed now reads its object as a `SpecifiedCard` instead of the bare
+  `GameTerm::Card` token**, which is the handover's target and was correctly diagnosed there.
+  `Discard<Q>` held only `{ player, amount }` and all six rules in `rules/deed/discard.rs`
+  matched the noun literally, so "discard a card." parsed and "discard a creature card" did not:
+  the type word had nowhere to go and no rule to consume it. Appended `card: SpecifiedCard` to
+  `Discard<Q>` (D-162, additive -- 2 children of 12 before, 3 after) and changed the noun element
+  in all six rules, rewritten with `rule!` (330 lines of longhand to 193).
+  - **Not `Option<SpecifiedCard>`, and the old rules were replaced rather than duplicated.** The
+    handover proposed an `Option` plus six mirrored rules; both turned out to be unnecessary,
+    because `GameTerm::Card -> CardKind::Card -> SpecifiedCard` is an existing two-step path. So
+    the new element strictly *subsumes* the old one: "discard a card" still parses, through the
+    same rule, with `kind: Card` recorded. Keeping both forms would have given every bare "discard
+    a card" two derivations of the same node over the same span -- a tree that flips between runs
+    (P-008) for no gain -- and an `Option` would have made one construction into two shapes.
+  - Verified before the corpus: "discard a creature card", "discard a land card", "discard a
+    nonland card", "discard an artifact card", "discard an instant or sorcery card", "discard two
+    cards", "target player discards a creature card" and "whenever you discard a land card, add
+    {b}{b}." all parse, four probes each per P-008. The last three were written as no rule: they
+    come free because `SpecifiedCard` is the general noun phrase.
+- Also: **24 of the 75 unused-binding warnings cleared** (75 -> 51) in the two fattest files,
+  `object_mods/characteristic_defining.rs` (15) and `activation_restriction.rs` (10), by renaming
+  the binding to `_name`. No `#[allow]`, no deleted `#[cfg(feature = "spanned_tree")]` block.
+- Tried, didn't work / measured and dropped:
+  - **The handover's occurrence counts for this group are inflated about 3x by reminder text.**
+    "discarded a nonland card" is 56 occurrences in `cards.jsonl` and *all* of them are inside the
+    connive/cycling-style reminder parentheses, which `preprocess` strips; "discarding a land
+    card" (21) is retrace reminder text the same way. Grep the corpus with the parentheses in
+    view before you size a group -- `grep -o "[^\"]\{0,45\}<phrase>[^\"]\{0,20\}"` shows enough
+    context to tell.
+  - Sized and did **not** take: the `Put` group's cost family. `AtomicCost` has a
+    `RemoveCounters` variant and no `PutCounters` one, which is why "{t}, put a page counter on
+    this artifact: scry 1." (Mazemind Tome) and "cumulative upkeep—put a -1/-1 counter on this
+    creature." (Aboroth) fail *at* "put" -- `DeedPutCountersPassive` exists and reduces to
+    `DeedPassiveForm`, but nothing lifts it into a cost. It is a clean, cheap fix (one enum
+    variant, one rule in `rules/cost/atomic_cost.rs`) and it is only ~13 abilities corpus-wide,
+    so it is worth doing as a *second* fix, not a first.
+- Learned about the codebase:
+  - **A broadening change can be strictly safe.** Replacing a terminal in a rule's LHS with a
+    nonterminal that derives it is not an ambiguity risk and not a regression risk: the Earley
+    table keeps every derivation, so the wordings that used to reduce still reduce, through the
+    longer path. The only regression a new rule can cause is a reduction that returns `Err`.
+  - `check.sh` runs **four separate full corpus passes** (`card_count`, `ability_count`,
+    `parse_frontier`, and `most_required_nodes` under `--nodes`) as prebuilt binaries invoked
+    directly, not through `cargo run`. So **do not `cargo build` while it is running** -- a
+    concurrent build replaces those binaries between passes and the later numbers come from your
+    newer code. It took ~25 minutes here, not the ~2.5 the header claims; start it in the
+    background and only do read-only work until it finishes.
+  - Writing to `/tmp` is refused, and so is `grep` on a file under `/tmp` -- so the warning list
+    `check.sh` saves to `/tmp/check_build_on.txt` is not readable, and `debug_many --file` needs
+    a path inside the repo. Use `debug_many` with inline pairs, **all on one shell line**: a
+    backslash-continued multi-line invocation is refused by the command guard.
+- Corpus, against the baseline this session started from: **12837 -> 12883 cards (+46),
+  32939 -> 33004 abilities (+65), frontier 2047084 -> 2051342 (+4258)**. Both feature
+  configurations build; rule registration ok (31 unregistered modules, untouched by me).
+  The corpus run measures the discard commit only -- the warning rename landed after it, and a
+  run takes 25 minutes here. Renaming a pattern binding to `_name` cannot change a parse, and
+  both configurations were rebuilt clean afterwards, so the numbers still hold.
+- Next iteration should: **take "at random" -- `AdverbialManner` is a lexer token that no rule in
+  the whole grammar consumes.** `boseiju_lexer/src/token/intermediate/adverbial_manner.rs` has
+  `Divided`, `DividedEvenly`, `Random`, `TheSameWay` and `ThisWay`, and
+  `grep -rn "AdverbialManner" boseiju_parser/src/ability_tree/rules/` returns **nothing**: every
+  ability that spells one of those five dies on it. "at random" alone is ~62 abilities on discard
+  ("discard a card at random" 24 + "discards a card at random" 22 + the counted plurals) and more
+  on reveal, choose and return ("target opponent reveals a card at random", "choose an opponent
+  at random", "return a creature card at random").
+  - **Start with discard, because it is now the one deed whose object node is in place**, and
+    because the shape generalises: "at random" is a *manner*, not a property of the card, so it
+    does not belong in `CardSpecifier`. The cheap and correct shape is a tail rule over the
+    already-built deed -- `DeedDiscard<Q> + EnglishPreposition::At + AdverbialManner::Random
+    -> DeedDiscard<Q>` -- setting a new `at_random` flag on `Discard<Q>`. That is two rules (one
+    per quantifier) and one additive field, and it leaves the six noun rules untouched.
+  - Check first whether "at" lexes as `EnglishPreposition::At` in front of it, or whether the
+    lexer's greedy longest-match has already swallowed "at random" into something else: run
+    `cargo run --bin debug -- "X" "Discard a card at random."` and read the token list before
+    writing the rule.
+  - If a flag per deed looks wrong once you see the other four manners, the alternative worth
+    pricing is one shared `AdverbialManner` node that each deed holds -- but do not design for
+    "divided evenly" and "this way" in the same change; they attach to damage and to
+    previously-mentioned objects respectively and are different problems.
+  - **A good second, cheap and fully diagnosed: `AtomicCost` needs a `PutCounters` variant**, see
+    "measured and dropped" above. ~13 abilities, one enum variant plus one rule, mirroring the
+    `RemoveCounters` pair that is already there.
+  - **A good third: 51 unused-binding warnings remain**, all in `boseiju_parser`, all wanting
+    `_name`. `cargo build --release 2>&1 | grep "^warning: unused variable" -A 2` lists them;
+    `deed/deal_damages.rs` (7) is now the fattest file.
+  - Do not take: `Where` 678 (**P-006, waiting on the user**); `Would` 217 (**iterations 112-117
+    established it is not a rule**); `Exile`'s player wordings (**P-007**); `MayAbility`'s sibling
+    conditions (**P-009**); the `And` group (four unrelated families, measured in iteration 122,
+    none big enough); "you may cast <card>" (subtractive, wants a `## P-nnn` first, ~45
+    abilities). Still open in `They`/`Be`: "destroy all creatures. they can't be regenerated.",
+    an object anaphor for a plural the previous sentence established, ~22 abilities.
+  - Read **P-008** before trusting any single `debug_many` verdict: probe every wording four
+    times and treat one failure among passes as noise.
