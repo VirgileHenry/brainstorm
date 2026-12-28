@@ -6970,3 +6970,28 @@ homogeneous -- one shape, varying only over the ordinary object vocabulary -- so
   `rules/player_action.rs` plus a `PlayerAction` variant for the imperative reading. Registering
   only the first produces a rule the Earley predictor never reaches, which presents exactly like
   an unregistered module: the parse fails on the verb itself, at position 0.
+
+## D-171 · "until your next turn" is a `ForwardDuration` of its own
+
+70 abilities in the `Until` group say "until your next turn" and none of it lexed: the words came
+through as `Until` + `Your` + `Next` + `Turn` and no rule reads that sequence.
+
+- **`terminal::ForwardDuration::UntilYourNextTurn`** (additive, new variant on an existing node
+  enum), appended last, with a text arm in the same `TryFrom<&LexerSpan>` table that already holds
+  "until end of turn", "until the end of your next turn" and "for the rest of the game". This
+  family has always been whole-phrase vocabulary rather than grammar, so the fix belongs in the
+  lexer table and not in a rule that re-reads the four words.
+- **It is not `UntilEndOfYourNextTurn`.** "until your next turn" ends at the *beginning* of your
+  next turn and is the shorter of the two; folding them together would lose the distinction in
+  every tree that carries a duration.
+- One lifting rule in `rules/time.rs`, the same single-token rule the other two durations have.
+  Both reading positions -- trailing ("it gains haste until your next turn") and sentence-initial
+  ("until your next turn, creatures can't attack you") -- already go through
+  `ParserNode::ForwardDuration`, so one rule covers both.
+- **Not done: "until your next upkeep" (2 printings) and "until your next end step" (6).** Those
+  want "until your next <step or phase>" read generically, which the current design cannot carry:
+  `ParserNode::ForwardDuration` holds the *lexer*'s `ForwardDuration`, so a duration that names a
+  step would need the lexer enum to reference `boseiju_tree`'s `StepOrPhase`, and the dependency
+  runs the other way. The honest options are a recursive `UntilYourNextStep(terminal::Step)`
+  variant with one text arm per step, or moving `ParserNode::ForwardDuration` onto a tree-side
+  duration type; neither is worth 8 printings today.

@@ -20,6 +20,13 @@ pub enum ForwardDuration {
         #[cfg(feature = "spanned_tree")]
         span: boseiju_span::Span,
     },
+    /// "until your next turn", which ends at the *beginning* of your next turn and so is a
+    /// shorter duration than [`Self::UntilEndOfYourNextTurn`]. Appended last so that no existing
+    /// duration id moves.
+    UntilYourNextTurn {
+        #[cfg(feature = "spanned_tree")]
+        span: boseiju_span::Span,
+    },
 }
 
 impl Default for ForwardDuration {
@@ -39,6 +46,7 @@ impl boseiju_span::Spanned for ForwardDuration {
             Self::Forever { span } => *span,
             Self::UntilEndOfTurn { span } => *span,
             Self::UntilEndOfYourNextTurn { span } => *span,
+            Self::UntilYourNextTurn { span } => *span,
         }
     }
 }
@@ -52,6 +60,10 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for ForwardDuration {
                 span: Default::default(),
             }),
             "until the end of your next turn" => Ok(Self::UntilEndOfYourNextTurn {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            }),
+            "until your next turn" => Ok(Self::UntilYourNextTurn {
                 #[cfg(feature = "spanned_tree")]
                 span: Default::default(),
             }),
@@ -71,6 +83,7 @@ impl std::fmt::Display for ForwardDuration {
             Self::Forever { .. } => write!(f, "forever"),
             Self::UntilEndOfTurn { .. } => write!(f, "until end of turn"),
             Self::UntilEndOfYourNextTurn { .. } => write!(f, "until the end of your next turn"),
+            Self::UntilYourNextTurn { .. } => write!(f, "until your next turn"),
         }
     }
 }
