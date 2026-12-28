@@ -4,7 +4,6 @@ use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_lexer::terminal;
 use boseiju_tree::ability_tree::object;
-use idris::Idris;
 
 /// The past participles the corpus writes the anaphor "the <deed> <noun>" on.
 ///

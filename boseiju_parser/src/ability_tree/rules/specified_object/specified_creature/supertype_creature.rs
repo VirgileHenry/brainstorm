@@ -17,12 +17,8 @@
 //! noun and some after it, and each arity needs its own rule.
 
 use crate::ParserNode;
-use crate::ability_tree::rules::ParserRule;
-use crate::ability_tree::rules::ParserRuleDeclarationLocation;
-use crate::ability_tree::rules::RuleLhs;
 use boseiju_derive::rule;
 use boseiju_tree::ability_tree::object;
-use idris::Idris;
 
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;

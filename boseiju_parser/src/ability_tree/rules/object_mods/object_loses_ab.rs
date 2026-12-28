@@ -17,7 +17,6 @@ use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::object_mods::object_mod;
-use idris::Idris;
 
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;

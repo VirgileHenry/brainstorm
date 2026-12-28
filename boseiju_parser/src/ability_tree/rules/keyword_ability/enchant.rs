@@ -1,7 +1,4 @@
 use super::ParserNode;
-use super::ParserRule;
-use super::ParserRuleDeclarationLocation;
-use super::RuleLhs;
 use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
@@ -10,7 +7,6 @@ use boseiju_tree::ability_tree::number;
 use boseiju_tree::ability_tree::object;
 use boseiju_tree::ability_tree::player;
 use boseiju_tree::ability_tree::quantifier;
-use idris::Idris;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [

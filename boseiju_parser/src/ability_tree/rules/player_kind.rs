@@ -4,11 +4,8 @@ use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::object::specified_object::Specifiers;
 use boseiju_tree::ability_tree::player;
-use idris::Idris;
 
 use super::ParserRule;
-use super::ParserRuleDeclarationLocation;
-use super::RuleLhs;
 
 /// The countless readings of a player noun.
 ///

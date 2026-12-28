@@ -20,7 +20,6 @@ use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
 use boseiju_lexer::Token;
-use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::colors::Colors;
 use boseiju_tree::ability_tree::object::ActivePermanent;
 use boseiju_tree::ability_tree::object_mods::object_mod;

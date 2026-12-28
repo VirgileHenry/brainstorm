@@ -5,9 +5,6 @@ use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::deed;
 
-#[cfg(feature = "spanned_tree")]
-use boseiju_span::Spanned;
-
 /// The possessives the clause agrees with the deed's object through.
 ///
 /// "Without paying its mana cost" and "without paying their mana costs" are the
