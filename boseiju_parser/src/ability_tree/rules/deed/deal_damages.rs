@@ -416,6 +416,84 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         .into_iter()
         .chain(passive_source_rules())
         .chain(is_dealt_damages_rules())
+        .chain(coordinated_damages_rules())
+}
+
+/// Copies a deal-damages deed and appends one more damage instance to it.
+///
+/// The deed already holds a *list* of `DamagesDealt` and has only ever been built with one
+/// element, because no rule appended to it. A deed cannot hold more damage instances than a node
+/// can hold children, so an over long coordination is a rule that does not apply rather than a
+/// panic, exactly as in `rules/imperative_list.rs`.
+fn append_damages_dealt(
+    deed: &boseiju_tree::ability_tree::deed::deal_damages::DealDamagesActive,
+    to: &boseiju_tree::ability_tree::object::DamageReceiver,
+    amount: &boseiju_tree::ability_tree::number::Number,
+    kind: &terminal::DamageKind,
+) -> Result<boseiju_tree::ability_tree::deed::deal_damages::DealDamagesActive, &'static str> {
+    let mut damages = deed.damages.clone();
+    damages
+        .try_push(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
+            to: to.clone(),
+            amount: amount.clone(),
+            kind: kind.clone(),
+            #[cfg(feature = "spanned_tree")]
+            span: amount.span().merge(&to.span()),
+        })
+        .map_err(|_| "Too many damages dealt in a single deal damages deed")?;
+
+    Ok(boseiju_tree::ability_tree::deed::deal_damages::DealDamages {
+        source: deed.source.clone(),
+        damages,
+        #[cfg(feature = "spanned_tree")]
+        span: deed.span().merge(&to.span()),
+    })
+}
+
+/// "<deal damages deed> and <number> <damages> to <active damage receiver>" — a second amount
+/// dealt to a second receiver by the same source, as in "~ deals 4 damage to any target and 2
+/// damage to you" or "~ deals 2 damage to target creature and 2 damage to that creature's
+/// controller".
+///
+/// One event or several is not what the wording decides -- CR 119.3 settles that from the numbers
+/// -- and the tree does not have to: `DealDamages` has carried a *list* of `DamagesDealt` from the
+/// start, for exactly this, and every rule above it happens to build a one element list because
+/// none of them reads a coordination. So this needs no new node and no change to an existing one;
+/// it is the append the list was shaped for.
+///
+/// The rule is left recursive over the whole deed rather than over a pair of damage instances,
+/// which is what lets it reach a third and a fourth coordinand for free and what keeps the source
+/// where it already is -- the second clause never repeats it, so there is nothing to agree.
+///
+/// Only the active voice: a passive source coordinating two amounts ("whenever a creature deals 2
+/// damage to you and 1 damage to …") is a wording the corpus does not write, triggers naming one
+/// damage instance each.
+fn coordinated_damages_rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
+    terminal::DamageKind::all().map(|damage_kind| {
+        rule! {
+            [
+                ParserNode::DeedDealDamagesActive { deed: prior },
+                ParserNode::LexerToken(boseiju_lexer::Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_span,
+                })),
+                ParserNode::Number { number },
+                ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind))
+                    = ParserNode::LexerToken(boseiju_lexer::Token::DamageKind(damage_kind)),
+                ParserNode::LexerToken(boseiju_lexer::Token::EnglishPreposition(
+                    intermediate::EnglishPreposition::To {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _to_span,
+                    },
+                )),
+                ParserNode::DamageReceiver { receiver },
+            ] => ParserNode::DeedDealDamagesActive { deed } => {
+                Ok(ParserNode::DeedDealDamagesActive {
+                    deed: append_damages_dealt(prior, receiver, number, damage_kind)?,
+                })
+            }
+        }
+    })
 }
 
 /// "<passive permanent> is dealt <damages>", the deed seen from the object taking the hit.

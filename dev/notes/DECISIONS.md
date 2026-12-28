@@ -7521,3 +7521,27 @@ deed's participant would lose the only thing the sentence says.
   gap); and "target hero you control connives." (Valentina Allegra de Fontaine), where "hero" lexes
   as the ability word of "equip hero {3}" rather than as a creature subtype -- a lexer ambiguity,
   not this rule's.
+
+## D-188 · two coordinated damage amounts are an append to the list `DealDamages` already carries
+
+"~ deals 4 damage to any target **and** 2 damage to you." (Char, Psionic Blast), "~ deals 1 damage
+to target creature **and** 1 damage to that creature's controller." (First Volley, Shower of
+Sparks) — roughly 60 printings of the `Damage` group, and the largest single family in it. The
+construction needs **no new node and no change to an existing one**: `DealDamages<Q>` has held
+`damages: HeapArrayVec<DamagesDealt, 11>` since it was written, and every rule above it happens to
+build a one element list only because none of them reads a coordination. The fix is the append the
+list was shaped for, in `rules/deed/deal_damages.rs::coordinated_damages_rules`.
+
+- **Left recursive over the whole deed**, not over a pair of damage instances. That is what reaches
+  a third and a fourth coordinand for free, and it is also why the source needs no agreement: the
+  second clause never repeats it ("and 2 damage to you", never "and ~ deals 2 damage to you"), so
+  the deed on the left already holds the only source there is.
+- **One event or several is not the wording's business.** CR 119.3 settles that from the numbers and
+  the simultaneity, not from the sentence, so the tree is right to record "this source dealt these
+  amounts to these receivers" and leave it there. That is the reading the list encodes.
+- **Active voice only.** A passive source coordinating two amounts ("whenever a creature deals 2
+  damage to you and 1 damage to …") is a wording the corpus does not write — a trigger names one
+  damage instance — so `DeedDealDamagesPassive` gets no rule until a card asks for it.
+- What is still failing in the family after this fails *inside the receiver*, not on the
+  coordination: "another any target" (Arc Trail) has no reading, and "each of two targets" is the
+  `NumberLiteral` group's distributive receiver. Neither is this rule's.
