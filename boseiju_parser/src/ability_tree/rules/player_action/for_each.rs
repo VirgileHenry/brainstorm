@@ -211,4 +211,105 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
+    .chain(distributive_prefix_rules())
+}
+
+/* "for each <reference>, <player action>" says the same thing as "<player action> for each
+ * <reference>" with the count moved to the front, so it reduces to the same `ForEachAction`:
+ * "for each land you control, create a treasure token.", "for each opponent, gain control of
+ * target permanent that player controls.", "for each token you control, create a token that's a
+ * copy of that permanent."
+ *
+ * The corpus writes the count in front whenever the action needs to point back at the thing being
+ * counted -- "that player", "that permanent", "it" -- because English wants the antecedent first.
+ * That is a fact about word order and not about the action, and the anaphora in the clause are
+ * already handled by `PreviouslyMentionned`, so nothing distinguishes the two orders in the tree.
+ *
+ * One rule per counted reference, mirroring the four postposed rules above exactly: a player, a
+ * permanent and a card are three different references [CR 109.1, CR 110.1] and no node lifts one
+ * to another, while `GameStateNumber` covers the counts that reduce on their own ("for each
+ * counter on it"). */
+fn distributive_prefix_rules() -> impl Iterator<Item = ParserRule> {
+    macro_rules! prefix_rule {
+        ($node:ident, $field:ident, $count:expr) => {
+            ParserRule {
+                expanded: RuleLhs::new(&[
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::For {
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    }))
+                    .id(),
+                    ParserNode::$node {
+                        $field: Default::default(),
+                    }
+                    .id(),
+                    ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    }))
+                    .id(),
+                    ParserNode::PlayerAction {
+                        action: Default::default(),
+                    }
+                    .id(),
+                ]),
+                merged: ParserNode::PlayerAction {
+                    action: Default::default(),
+                }
+                .id(),
+                reduction: |nodes: &[ParserNode]| match &nodes {
+                    &[
+                        ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::For {
+                            #[cfg(feature = "spanned_tree")]
+                                span: for_span,
+                        })),
+                        ParserNode::$node { $field },
+                        ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma { .. })),
+                        ParserNode::PlayerAction { action },
+                    ] => Ok(ParserNode::PlayerAction {
+                        action: player_action::PlayerAction::ForEach(player_action::for_each::ForEachAction {
+                            action: Box::new(action.clone()),
+                            count: $count,
+                            #[cfg(feature = "spanned_tree")]
+                            span: for_span.merge(&action.span()),
+                        }),
+                    }),
+                    _ => Err("Provided tokens do not match rule definition"),
+                },
+                creation_loc: ParserRuleDeclarationLocation::here(),
+            }
+        };
+    }
+
+    [
+        prefix_rule!(
+            PlayerActive,
+            player,
+            number::GameStateNumber::NumberOfActivePlayers(number::game_state_number::NumberOfActivePlayers {
+                player: player.clone(),
+                #[cfg(feature = "spanned_tree")]
+                span: player.span(),
+            })
+        ),
+        prefix_rule!(
+            PermanentActive,
+            permanent,
+            number::GameStateNumber::NumberOfActivePermanents(number::game_state_number::NumberOfActivePermanents {
+                permanent: permanent.clone(),
+                #[cfg(feature = "spanned_tree")]
+                span: permanent.span(),
+            })
+        ),
+        prefix_rule!(
+            CardActive,
+            card,
+            number::GameStateNumber::NumberOfActiveCards(number::game_state_number::NumberOfActiveCards {
+                card: card.clone(),
+                #[cfg(feature = "spanned_tree")]
+                span: card.span(),
+            })
+        ),
+        prefix_rule!(GameStateNumber, number, number.clone()),
+    ]
+    .into_iter()
 }
