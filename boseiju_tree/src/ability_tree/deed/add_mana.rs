@@ -97,6 +97,8 @@ pub enum ManaToAdd {
     AnyColor(ManaToAddOfAnyColor),
     Symbols(ManaToAddSymbols),
     AnyOneColor(ManaToAddOfAnyOneColor),
+    /* Appended last so that no existing mana-to-add id moves. */
+    ChosenCharacteristic(ManaToAddOfChosenCharacteristic),
 }
 
 impl Default for ManaToAdd {
@@ -275,6 +277,74 @@ impl Default for ManaToAddOfAnyOneColor {
     fn default() -> Self {
         Self {
             amount: Default::default(),
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
+    }
+}
+
+/// Several mana, all of the characteristic a [`super::choose::Choose`] deed picked out
+/// earlier on the card: "add one mana of the chosen color" (Temple of the Dragon Queen),
+/// "add {W} or one mana of the chosen color" (Citadel Gate).
+///
+/// The characteristic is kept rather than assumed, the same way
+/// [`crate::ability_tree::object::specified_object::ChosenCharacteristicSpecifier`] keeps it
+/// on the reader half of every other chosen-characteristic wording. Only the colour is
+/// attested here -- mana has no other characteristic a player could be asked to choose --
+/// but the three words that name the choice are the three words that name it everywhere
+/// else, and reading them the same way is what keeps the two halves of the wording in step.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ManaToAddOfChosenCharacteristic {
+    pub amount: crate::ability_tree::number::Number,
+    pub characteristic: crate::ability_tree::characteristic::Characteristic,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+impl crate::Node for ManaToAddOfChosenCharacteristic {
+    fn node_id(&self) -> crate::NodeKind {
+        crate::NodeKind::ManaToAddOfChosenCharacteristic
+    }
+
+    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
+        let mut children = arrayvec::ArrayVec::new_const();
+        children.push(&self.amount as &dyn Node);
+        children.push(&self.characteristic as &dyn Node);
+        children
+    }
+
+    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+        use std::io::Write;
+        write!(out, "mana of the chosen characteristic:")?;
+        out.push_inter_branch()?;
+        write!(out, "amount:")?;
+        out.push_final_branch()?;
+        self.amount.display(out)?;
+        out.pop_branch();
+        out.next_final_branch()?;
+        self.characteristic.display(out)?;
+        out.pop_branch();
+        Ok(())
+    }
+
+    fn node_tag(&self) -> &'static str {
+        "mana to add kind"
+    }
+}
+
+#[cfg(feature = "spanned_tree")]
+impl boseiju_span::Spanned for ManaToAddOfChosenCharacteristic {
+    fn span(&self) -> boseiju_span::Span {
+        self.span
+    }
+}
+
+impl Default for ManaToAddOfChosenCharacteristic {
+    fn default() -> Self {
+        Self {
+            amount: Default::default(),
+            characteristic: Default::default(),
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }

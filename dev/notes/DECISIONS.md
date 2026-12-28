@@ -6810,3 +6810,30 @@ sentence" -- so the fix is the different deed, not a wider `Characteristic`.
   passive voice. "Each player chooses target opponent" is not a wording, so it is not a rule.
 - "Choose an opponent at random." comes free -- D-163's tail attaches to the finished
   `PlayerAction` without knowing what verb made it.
+
+## D-166 · the two remaining readers of "the chosen <characteristic>" keep the characteristic
+
+"the chosen type" and "the chosen name" already read back, as a
+`ChosenCharacteristicSpecifier` after "of" and "with". Two other positions write the same
+three words and had no rule: the mana a land adds (39 printings of "mana of the chosen color" --
+the Gate cycle, Temple of the Dragon Queen, Unknown Shores) and the quality a protection ability
+protects from (19 printings of "protection from the chosen color" -- Ward Sliver, Order of the
+Stars -- plus Runed Halo's "protection from the chosen card name").
+
+- **`ManaToAdd::ChosenCharacteristic(ManaToAddOfChosenCharacteristic)`** (additive), beside
+  `AnyColor` and `AnyOneColor`, with `NodeKind::ManaToAddOfChosenCharacteristic`. One rule in
+  `rules/deed/add_mana.rs` over the same `[Number, "mana", "of", ...]` prefix the any-color rules
+  take. "add {W} or one mana of the chosen color." comes free -- the oxford-comma-or list already
+  joins `ManaToAdd` nodes and does not care which kind each one is.
+- **`ProtectionQuality::ChosenCharacteristic(Characteristic)`** (additive), which is exactly the
+  growth the node's own doc anticipated: "every other reading needs a different child node", and
+  one quality rule plus one variant is all it takes. Coordination comes free too -- the
+  "and from <quality>" rule is between two qualities and is blind to their kind.
+- **Both keep the `Characteristic` rather than assuming the colour**, even though colour is the
+  only attested one for mana. Matching `ParserNode::Characteristic` and then `Err`-ing on the
+  non-colour variants would fail the whole card, and the id side cannot discriminate them -- one
+  `NodeKind::Characteristic` covers all seven. Keeping the child is both the safe reading and the
+  true one: what the card says is "the chosen *color*", and that word is information.
+- Protection's quality rule stops before "from", because the keyword rule above it already
+  consumes the preposition; the specifier rules consume theirs because nothing else does. Same
+  three words, two different places the preposition lands.

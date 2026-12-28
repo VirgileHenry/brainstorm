@@ -94,6 +94,34 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "the chosen <characteristic>" is a protection quality: "protection from the chosen
+         * color" (Ward Sliver), "protection from the chosen card name" (Runed Halo). The
+         * "from" belongs to the keyword rule below, so the quality is the three words that
+         * name the choice -- the same three
+         * `object_specifiers/chosen_characteristic_specifiers.rs` reads after "of" and
+         * "with", down to the past participle of "choose". */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _the_span,
+                })),
+                ParserNode::LexerToken(Token::PlayerAction(intermediate::TensedPlayerAction {
+                    tense: boseiju_lexer::Tense::PastParticiple,
+                    token: intermediate::PlayerAction::Choose {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _chosen_span,
+                    },
+                })),
+                ParserNode::Characteristic { characteristic },
+            ] => ParserNode::ProtectionQuality { quality } => {
+                Ok(ParserNode::ProtectionQuality {
+                    quality: ability::keyword_ability::ProtectionQuality::ChosenCharacteristic(
+                        characteristic.clone(),
+                    ),
+                })
+            }
+        },
         /* "<quality> and from <quality>" is protection from both of them */
         rule! {
             [

@@ -420,6 +420,9 @@ pub enum NodeKind {
     /* The player picked out by a `DeedKind::ChoosePlayer` deed, which carries its own
      * quantifier voice because the chooser's and the chosen player's are independent. */
     ChosenPlayer,
+    /* "one mana of the chosen color" -- the mana-producing reader of a chosen characteristic,
+     * beside `ManaToAddOfAnyColor` and `ManaToAddOfAnyOneColor`. */
+    ManaToAddOfChosenCharacteristic,
 }
 
 #[derive(idris_derive::Idris)]

@@ -2,6 +2,7 @@ use crate::ability_tree::rules::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use idris::Idris;
@@ -482,6 +483,47 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<number> mana of the chosen <characteristic>" is a mana to add, all of the
+         * characteristic a choose deed earlier on the card picked out: "add one mana of the
+         * chosen color." (Temple of the Dragon Queen). The three words that name the choice
+         * are the ones `object_specifiers/chosen_characteristic_specifiers.rs` reads on every
+         * other half of the wording, down to the past participle of "choose". */
+        rule! {
+            [
+                ParserNode::Number { number },
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Mana {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _mana_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _of_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _the_span,
+                })),
+                ParserNode::LexerToken(Token::PlayerAction(intermediate::TensedPlayerAction {
+                    tense: boseiju_lexer::Tense::PastParticiple,
+                    token: intermediate::PlayerAction::Choose {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _chosen_span,
+                    },
+                })),
+                ParserNode::Characteristic { characteristic },
+            ] => ParserNode::ManaToAdd { mana } => {
+                Ok(ParserNode::ManaToAdd {
+                    mana: boseiju_tree::ability_tree::deed::add_mana::ManaToAdd::ChosenCharacteristic(
+                        boseiju_tree::ability_tree::deed::add_mana::ManaToAddOfChosenCharacteristic {
+                            amount: number.clone(),
+                            characteristic: characteristic.clone(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: number.span().merge(&characteristic.span()),
+                        },
+                    ),
+                })
+            }
         },
     ]
     .into_iter()

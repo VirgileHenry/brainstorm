@@ -90,6 +90,16 @@ pub enum ProtectionQuality {
     /// [CR 205.2a], which the text writes as the plural of the type word.
     CardType(boseiju_lexer::terminal::CardType),
     Color(crate::ability_tree::object::specified_object::ColorSpecifier),
+    /// "protection from the chosen color" (Ward Sliver, Order of the Stars),
+    /// "protection from the chosen card name" (Runed Halo): the quality is not
+    /// written on the card at all, only the kind of quality is, and which one it
+    /// is was fixed earlier by a [`crate::ability_tree::deed::choose::Choose`]
+    /// deed. This is the same reading
+    /// [`crate::ability_tree::object::specified_object::ChosenCharacteristicSpecifier`]
+    /// gives the other halves of the wording.
+    ///
+    /// Appended last so that no existing protection quality id moves.
+    ChosenCharacteristic(crate::ability_tree::characteristic::Characteristic),
 }
 
 impl ProtectionQuality {
@@ -99,6 +109,7 @@ impl ProtectionQuality {
             Self::AllOf(child) => child.display(out),
             Self::CardType(child) => child.display(out),
             Self::Color(child) => child.display(out),
+            Self::ChosenCharacteristic(child) => child.display(out),
         }
     }
 }
