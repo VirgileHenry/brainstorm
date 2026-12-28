@@ -568,6 +568,20 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<active creature keyword action deed>" is a player action: "it explores."
+         *
+         * The subject is the creature, not the player, exactly as it is for the damage-dealing
+         * action above: an imperative sentence is still what the effect instructs, whoever the
+         * text names as doing it. */
+        rule! {
+            [
+                ParserNode::DeedCreatureKeywordActionActive { deed },
+            ] => ParserNode::PlayerAction { action } => {
+                Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::CreatureKeywordAction(deed.clone()),
+                })
+            }
+        },
         /* "<fixed player action deed>" is a player action: "you become the monarch." */
         rule! {
             [

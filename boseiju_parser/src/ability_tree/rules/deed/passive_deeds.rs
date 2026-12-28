@@ -691,6 +691,15 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<passive creature keyword action deed>" is a passive deed:
+         * "whenever a creature you control explores, …" */
+        rule! {
+            [ParserNode::DeedCreatureKeywordActionPassive { deed }] => ParserNode::DeedPassiveForm { deed } => {
+                Ok(ParserNode::DeedPassiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::CreatureKeywordAction(deed.clone()),
+                })
+            }
+        },
         /* "<fixed player action deed>" is a passive deed: "whenever the ring tempts you, …" */
         rule! {
             [ParserNode::DeedFixedPlayerAction { deed }] => ParserNode::DeedPassiveForm { deed } => {

@@ -12,6 +12,7 @@ pub mod choose;
 pub mod choose_player;
 pub mod counter;
 pub mod create_token;
+pub mod creature_keyword_action;
 pub mod deal_damages;
 pub mod destroy;
 pub mod discard;
@@ -121,6 +122,10 @@ where
     /// participant itself, so it carries no child and is not parameterised by the deed form
     /// either. Appended last so that no existing deed id moves.
     FixedPlayerAction(fixed_player_action::FixedPlayerAction),
+    /// "it explores.", "target creature you control connives." -- a keyword action whose only
+    /// participant is the creature performing it. Appended last so that no existing deed id
+    /// moves.
+    CreatureKeywordAction(creature_keyword_action::CreatureKeywordAction<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -181,6 +186,7 @@ where
             Self::Attach(child) => children.push(child as &dyn Node),
             Self::StandaloneKeywordAction(child) => children.push(child as &dyn Node),
             Self::FixedPlayerAction(child) => children.push(child as &dyn Node),
+            Self::CreatureKeywordAction(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -237,6 +243,7 @@ where
             Self::Attach(child) => child.display(out)?,
             Self::StandaloneKeywordAction(child) => child.display(out)?,
             Self::FixedPlayerAction(child) => child.display(out)?,
+            Self::CreatureKeywordAction(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -301,6 +308,7 @@ where
             Self::Attach(child) => child.span(),
             Self::StandaloneKeywordAction(child) => child.span(),
             Self::FixedPlayerAction(child) => child.span(),
+            Self::CreatureKeywordAction(child) => child.span(),
         }
     }
 }

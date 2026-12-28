@@ -7473,3 +7473,48 @@ in the tree could carry it, so this is a new node
   and "you may spend white mana as though it were red mana." (Sunglasses of Urza) are in the same
   error group and are *not* this node: the first restricts a cost rather than mana already added,
   and the second is a permission in the opposite direction. Both want their own nodes.
+
+## D-187 · a keyword action whose subject is a creature is a deed with a creature child
+
+`explore` (42 failing abilities) and `connive` (43) are one family and are *not*
+[D-183](#d-183--one-deed-node-for-every-keyword-action-that-takes-no-argument)'s: CR 701.40 and
+CR 701.47 both define their procedure on a *permanent*, so the sentence's subject is the creature
+and the controller is only reached through it. "whenever a creature you control explores, put a
++1/+1 counter on **that creature**" reads the creature back, so writing the controller as the
+deed's participant would lose the only thing the sentence says.
+
+- **A new node, `deed::creature_keyword_action::CreatureKeywordAction<Q>`**, which is
+  `StandaloneKeywordAction`'s shape with an `object::Creature<Q>` where that one has a
+  `PlayerReference<Q>`, plus the keyword as data. New `DeedNodeKind::CreatureKeywordAction`, new
+  `Deed::CreatureKeywordAction` and new `PlayerAction::CreatureKeywordAction`, all appended last so
+  that no already-exported id moves. Hand-written `Node` impl, like every other deed node and for
+  the same reason: a deed's `node_id` is `NodeKind::DeedKind(DeedNodeKind::…)` and
+  `#[derive(Node)]` can only build a bare `NodeKind` variant.
+- **One node for both keywords, and the keyword list lives in the rules module.** There is nothing
+  in the tree that tells "explores" from "connives" -- both are "`<creature>` does `<keyword>`" --
+  so a node per keyword would be two copies of one struct. The two-element list is grammar rather
+  than vocabulary (both words already lex as ordinary `intermediate::KeywordAction`s; what singles
+  them out is only which grammatical slot their subject fills), so it is a `const` in
+  `rules/deed/creature_keyword_action.rs` and not a new lexer table. As in D-183 the rules are
+  generated once per keyword, because `intermediate::KeywordAction`'s `Idris::id` is its
+  `mtg_data::KeywordAction`'s.
+- **Four rules: active and passive, third-person and bare infinitive.** The active third-person
+  form is the imperative sentence ("it explores.", "target creature you control connives."); the
+  passive one is the trigger condition ("whenever a creature you control explores, …"); the bare
+  infinitive is the inner clause of the causative ("you may have it connive"). All four take a
+  whole `CreatureActive`/`CreaturePassive`, which is what makes one rule reach "it", "this
+  creature", "~", "he", "she", "that creature", "target creature you control", "target attacking
+  creature" and "each merfolk creature you control" at once.
+- **Three lift rules, exactly as D-183 warned.** `active_deeds.rs`, `passive_deeds.rs` *and*
+  `player_action.rs`. Iteration 138 wired only the first two and reported that the active rule was
+  "not predicted"; it was generated and registered, but with no `PlayerAction` lift nothing could
+  ever consume it -- `ParserNode::DeedActiveForm` has no consumer in the whole rules tree. The
+  sentence-level subject being an object rather than the player is no obstacle to the
+  `PlayerAction` lift: `PlayerAction::DealDamages` already sits there with "~ deals 2 damage to
+  any target."
+- Not covered: "it explores, then it explores again" and "it explores x times" (a repetition of the
+  whole deed, D-183's open gap); "connives x, where x is the number of attacking creatures" (the
+  `Where` group, P-006); "each creature that convoked this spell connives" (a `Convoked` specifier
+  gap); and "target hero you control connives." (Valentina Allegra de Fontaine), where "hero" lexes
+  as the ability word of "equip hero {3}" rather than as a creature subtype -- a lexer ambiguity,
+  not this rule's.

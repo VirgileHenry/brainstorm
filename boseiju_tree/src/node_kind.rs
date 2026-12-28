@@ -493,6 +493,9 @@ pub enum DeedNodeKind {
     /* "you become the monarch.", "the ring tempts you." -- a fixed sentence naming every
      * participant itself. */
     FixedPlayerAction,
+    /* "it explores.", "target creature you control connives." -- a keyword action whose only
+     * participant is the creature performing it. */
+    CreatureKeywordAction,
 }
 
 #[derive(idris_derive::Idris)]

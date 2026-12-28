@@ -430,6 +430,15 @@ pub enum ParserNode {
     DeedStandaloneKeywordActionPassive {
         deed: deed::standalone_keyword_action::StandaloneKeywordActionPassive,
     },
+    /// "it explores.", "target creature you control connives." -- a keyword action whose only
+    /// participant is the creature performing it.
+    DeedCreatureKeywordActionActive {
+        deed: deed::creature_keyword_action::CreatureKeywordActionActive,
+    },
+    /// "whenever a creature you control explores", "whenever a creature you control connives".
+    DeedCreatureKeywordActionPassive {
+        deed: deed::creature_keyword_action::CreatureKeywordActionPassive,
+    },
     /// "you become the monarch.", "the ring tempts you." -- one node for both forms, because the
     /// sentence names its own participants and so reads the same whichever side of the grammar
     /// asks for it, exactly as [`Self::DeedPayManaActive`]'s node does.

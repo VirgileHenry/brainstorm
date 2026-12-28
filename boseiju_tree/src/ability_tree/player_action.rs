@@ -70,6 +70,12 @@ pub enum PlayerAction {
     /// "you become the monarch.", "the ring tempts you." -- a fixed sentence naming every
     /// participant itself. Appended last so that no already-exported node kind id moves.
     FixedPlayerAction(crate::ability_tree::deed::fixed_player_action::FixedPlayerAction),
+    /// "it explores.", "target creature you control connives." -- a keyword action performed by a
+    /// creature rather than by a player. It sits here, among the player actions, for the same
+    /// reason [`Self::DealDamages`] does: the sentence is an instruction the effect gives, and the
+    /// subject it names happens to be an object rather than the player reading it. Appended last
+    /// so that no already-exported node kind id moves.
+    CreatureKeywordAction(crate::ability_tree::deed::creature_keyword_action::CreatureKeywordActionActive),
 }
 
 impl Default for PlayerAction {
