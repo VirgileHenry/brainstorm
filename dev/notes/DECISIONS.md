@@ -6721,3 +6721,45 @@ card: draw a card." (Trade Routes, Soul of Windgrace) and "whenever you discard 
   a nonland card", "discard an artifact card", "discard an instant or sorcery card" and
   "target player discards a creature card" all parse now, none of them written as a rule.
 - Rewritten with `rule!`: 330 lines of longhand became 193 for the same six rules.
+
+## D-163 · "at random" is a tail that wraps the finished clause, in one node generic over what it wraps
+
+`AdverbialManner` is a lexer token that no rule in the grammar consumed: `grep -rn
+"AdverbialManner" boseiju_parser/src/ability_tree/rules/` returned nothing, so every ability that
+spelled one of its five words died on it. "At random" is the big member -- 292 occurrences over
+277 cards -- and it is written the same way after every verb, always last: "discard a card at
+random", "target player discards two cards at random", "target opponent reveals a card at
+random", "return a creature card at random", "exile a nonland card from their library at random",
+"whenever you discard one or more cards at random".
+
+- **It is a modifier on the clause, not a property of the object.** The handover offered an
+  `at_random: bool` on `Discard<Q>`; that would have put the same flag on a dozen deeds in turn,
+  and it reads the adverbial as something about the card. What chance actually picks depends on
+  the verb -- which card leaves the hand for `discard`, which player for `choose`, which card
+  comes back for a return -- so there is nothing to record beyond "this performance was random",
+  and the clause it qualifies is the whole deed.
+- **So a wrapper node, `at_random::AtRandom<T>`, generic over what it wraps**, the way
+  `object::OneAmong<T>` is. One node type, one `NodeKind::AtRandom` appended last, and two new
+  enum variants: `PlayerAction::AtRandom` and `Deed<F>::AtRandom`. All additive.
+- **Two variants and not one, because the two families an active clause can end up in are
+  disjoint types.** `rules/player_action.rs` lifts each active deed *straight* into a
+  `PlayerAction` -- `DeedActiveForm` is produced by `deed/active_deeds.rs` and then consumed by
+  nothing but the shared-subject and "can't" machinery -- so there is no generic active deed
+  between the verb and the sentence for a tail to sit on. An `AtRandom` on `DeedActiveForm` is
+  therefore a dead end, which is what the first draft of this change was and why it changed
+  nothing. A trigger condition, on the other hand, *is* a `DeedPassiveForm`, so the passive side
+  needs the one rule for all of its verbs.
+- **Two rules, in `rules/at_random.rs`**, named after the node they build rather than filed under
+  one verb: `[PlayerAction, "at", "random"] => PlayerAction` and
+  `[DeedPassiveForm, "at", "random"] => DeedPassiveForm`. That is what makes every subject and
+  every object the verbs already read come along for free -- "target player discards two cards at
+  random", "target opponent reveals a card at random" and "discard a creature card at random"
+  are none of them written as a rule.
+- **What this does not reach: the cost position.** `AtomicCost::Discard` takes the specific
+  `DeedDiscardPassive`, not the generic `DeedPassiveForm` (and so does every other cost arm), so
+  "{3}, Discard a card at random:" and "Ward—Discard a card at random" still fail. That is ~10
+  abilities, and lifting the cost arms onto the generic node is a subtractive change, not this
+  one.
+- The other four `AdverbialManner` words stay unconsumed on purpose. "Divided evenly" attaches to
+  damage and "this way" / "the same way" to a previously-mentioned object; they are different
+  problems with different shapes and designing for them here would have guessed.

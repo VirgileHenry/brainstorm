@@ -415,6 +415,8 @@ pub enum NodeKind {
     ManaCostWaiver,
     /* "creature without flying" -- the negation of `KeywordAbilitySpecifier`. */
     WithoutKeywordAbilitySpecifier,
+    /* The "at random" tail of a player action or of a passive deed. */
+    AtRandom,
 }
 
 #[derive(idris_derive::Idris)]

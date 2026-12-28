@@ -57,6 +57,9 @@ pub enum PlayerAction {
      * both positions, and in the imperative it names none at all. */
     PayMana(crate::ability_tree::deed::pay_mana::PayMana),
     PayLife(crate::ability_tree::deed::pay_life::PayLife),
+    /// Any one of the actions above, with its choice made by chance: "discard a card at
+    /// random", "choose an opponent at random".
+    AtRandom(crate::ability_tree::at_random::AtRandom<Self>),
 }
 
 impl Default for PlayerAction {

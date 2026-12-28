@@ -1,5 +1,6 @@
 pub mod ability;
 pub mod action;
+pub mod at_random;
 pub mod card_mods;
 pub mod characteristic;
 pub mod colors;
