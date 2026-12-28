@@ -6,6 +6,7 @@ mod add_mana;
 mod amass;
 mod attack;
 mod becomes_blocked;
+mod becomes_the_target;
 mod blocks;
 mod cast;
 mod choose;
@@ -54,6 +55,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         amass::rules().collect::<Vec<_>>(),
         attack::rules().collect::<Vec<_>>(),
         becomes_blocked::rules().collect::<Vec<_>>(),
+        becomes_the_target::rules().collect::<Vec<_>>(),
         blocks::rules().collect::<Vec<_>>(),
         cast::rules().collect::<Vec<_>>(),
         counter::rules().collect::<Vec<_>>(),

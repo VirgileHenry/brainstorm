@@ -233,6 +233,12 @@ pub enum ParserNode {
     DeedBecomesBlockedPassive {
         deed: deed::becomes_blocked::BecomesBlockedPassive,
     },
+    DeedBecomesTheTargetActive {
+        deed: deed::becomes_the_target::BecomesTheTargetActive,
+    },
+    DeedBecomesTheTargetPassive {
+        deed: deed::becomes_the_target::BecomesTheTargetPassive,
+    },
     DeedBlocksActive {
         deed: deed::blocks::BlocksActive,
     },

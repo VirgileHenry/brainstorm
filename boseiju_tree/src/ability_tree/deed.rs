@@ -4,6 +4,7 @@ pub mod add_mana;
 pub mod amass;
 pub mod attack;
 pub mod becomes_blocked;
+pub mod becomes_the_target;
 pub mod blocks;
 pub mod cast;
 pub mod choose;
@@ -103,6 +104,9 @@ where
     /// Any one of the deeds above, performed "at random".
     AtRandom(crate::ability_tree::at_random::AtRandom<Self>),
     ChoosePlayer(choose_player::ChoosePlayer<F::Quantifier>),
+    /// "whenever this creature becomes the target of a spell or ability" -- the passive-only
+    /// twin of `BecomesBlocked`, appended last so that no existing deed id moves.
+    BecomesTheTarget(becomes_the_target::BecomesTheTarget<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -159,6 +163,7 @@ where
             Self::Play(child) => children.push(child as &dyn Node),
             Self::AtRandom(child) => children.push(child as &dyn Node),
             Self::ChoosePlayer(child) => children.push(child as &dyn Node),
+            Self::BecomesTheTarget(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -211,6 +216,7 @@ where
             Self::Play(child) => child.display(out)?,
             Self::AtRandom(child) => child.display(out)?,
             Self::ChoosePlayer(child) => child.display(out)?,
+            Self::BecomesTheTarget(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -271,6 +277,7 @@ where
             Self::Play(child) => child.span(),
             Self::AtRandom(child) => child.span(),
             Self::ChoosePlayer(child) => child.span(),
+            Self::BecomesTheTarget(child) => child.span(),
         }
     }
 }

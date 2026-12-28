@@ -6905,3 +6905,32 @@ phrase, and nothing on the ability side parsed.
   kind (a reduction is a `fn` pointer and cannot capture the word its rule was generated for).
   The match over the five words is total, so the function returns the kind rather than a
   `Result`: there is no arm that could fail the card.
+
+## D-169 · "becomes the target of" is a deed of its own, the passive-only twin of `BecomesBlocked`
+
+216 printings write "becomes the target of", 110 of them with "this creature" as the subject, and
+none of it parsed.
+
+- **`deed::becomes_the_target::BecomesTheTarget<Q>`** (additive, new node) with
+  `NodeKind::DeedKind(DeedNodeKind::BecomesTheTarget)` and
+  `Deed::BecomesTheTarget(..)` appended last. Two children: `object`, what becomes the target,
+  and `stack_obj`, what targeted it.
+- **Why a node and not two rules on an existing deed.** It is the exact shape of
+  `BecomesBlocked` -- an object, and the thing that did it to it -- and the same argument applies:
+  English writes this one in the *passive only*, so the participant the text names first is the
+  one the deed happens to. There is no "<spell> targets <creature>" wording anywhere in the
+  corpus to read an active voice off, which is why "the target of" is consumed as one piece rather
+  than built out of a `CountSpecifier::Target` that means something else everywhere else.
+- **`object` is a `Permanent<Q>`, not a `Creature<Q>`.** The corpus subjects are "this creature"
+  (110), "equipped creature", "enchanted creature", "a permanent you control", "this
+  enchantment", "this artifact". A creature reaches a permanent through the existing
+  creature-to-permanent lifting rule in `rules/object/permanent.rs`, so typing the child as the
+  wider of the two makes both spellings one rule instead of two. `BecomesBlocked` takes a creature
+  because only a creature can be blocked; anything can be targeted.
+- **`stack_obj` is required where `BecomesBlocked`'s blocker is optional**: every printing goes on
+  to say "of <stack object>". It is a `PassiveSpell`, which is what D-168 made able to carry
+  "a spell or ability" -- the two decisions are one fix in two halves, and the 125 printings of
+  "becomes the target of a spell or ability an opponent controls" need both.
+- Four rules: active and passive subject, each over the two tenses of "become" the corpus writes,
+  generated the way `becomes_blocked.rs` generates its eight. The active form is lifted into
+  `DeedActiveForm` and the passive into `DeedPassiveForm`, so a trigger condition reads it.

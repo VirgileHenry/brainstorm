@@ -61,6 +61,24 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<becomes the target active>" is an active deed */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedBecomesTheTargetActive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::DeedActiveForm {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedBecomesTheTargetActive { deed }] => Ok(ParserNode::DeedActiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::BecomesTheTarget(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<blocks active>" is an active deed */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedBlocksActive {
