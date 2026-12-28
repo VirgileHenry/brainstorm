@@ -436,6 +436,9 @@ pub enum NodeKind {
     NumberOfActiveCards,
     /* The player sibling of the two counts above: "for each opponent". */
     NumberOfActivePlayers,
+    /* "for the first time each turn" on a trigger, and the window its count starts over in. */
+    TriggerFrequency,
+    OccurrenceWindow,
 }
 
 #[derive(idris_derive::Idris)]

@@ -1,7 +1,10 @@
 mod trigger_condition;
+mod trigger_frequency;
 
 pub use trigger_condition::TriggerCondition;
 pub use trigger_condition::TriggerConditionKind;
+pub use trigger_frequency::OccurrenceWindow;
+pub use trigger_frequency::TriggerFrequency;
 
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;

@@ -9,6 +9,11 @@ use crate::Node;
 pub struct TriggerCondition {
     pub kind: TriggerConditionKind,
     pub condition: Option<crate::ability_tree::conditional::Conditional>,
+    /// Which occurrence of the event the ability answers, when the text limits
+    /// it: "whenever you gain life **for the first time each turn**". Appended
+    /// last so that no existing child index moves; `None` is the unlimited
+    /// "whenever you gain life" every rule before this one built.
+    pub frequency: Option<super::TriggerFrequency>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -25,6 +30,10 @@ impl Node for TriggerCondition {
             Some(condition) => children.push(condition as &dyn Node),
             None => children.push(crate::dummy_terminal::TreeNodeDummyTerminal::none_node() as &dyn Node),
         }
+        match self.frequency.as_ref() {
+            Some(frequency) => children.push(frequency as &dyn Node),
+            None => children.push(crate::dummy_terminal::TreeNodeDummyTerminal::none_node() as &dyn Node),
+        }
         children
     }
 
@@ -33,10 +42,15 @@ impl Node for TriggerCondition {
         write!(out, "trigger condition:")?;
         out.push_inter_branch()?;
         self.kind.display(out)?;
-        out.next_final_branch()?;
+        out.next_inter_branch()?;
         match self.condition.as_ref() {
             Some(condition) => condition.display(out)?,
             None => write!(out, "condition: none")?,
+        }
+        out.next_final_branch()?;
+        match self.frequency.as_ref() {
+            Some(frequency) => frequency.display(out)?,
+            None => write!(out, "trigger frequency: none")?,
         }
         out.pop_branch();
         Ok(())
@@ -59,6 +73,7 @@ impl Default for TriggerCondition {
         Self {
             kind: Default::default(),
             condition: None,
+            frequency: None,
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }
