@@ -7273,3 +7273,40 @@ is 149 noun phrases the grammar read right up to the word that restricts them.
   position and belongs in its own iteration. Also not covered: the participles that are not deeds
   done to an object -- "`<n>` damage dealt this way", "life lost this way", "counters removed this
   way" -- which are amounts, not objects, and want a number rather than a specifier.
+
+## D-181 · "you may play an additional land" raises a rule's allowance, so it is not a permitted deed
+
+"you may play an additional land on each of your turns." (Exploration, Aesi, Oracle of Mul Daya and
+17 more) and "you may play up to three additional lands this turn." (Summer Bloom) read like the
+permissions `continuous_effect_kind/modify_rules_effects/deed_may_happen.rs` builds, and they are
+not. 33 failing abilities give up on the word "additional".
+
+- **It is an allowance, not a permission.** `DeedMayHappenEffect` grants a deed the rules forbid:
+  "you may play lands from your graveyard." is illegal without it. Playing a land is already legal
+  -- what this wording changes is the *limit* on how many times per turn it may be done (CR 305.2,
+  505.5b). That limit is a rule and not a characteristic of any object, so the new
+  `modify_rules::AdditionalLandPlaysEffect` sits beside `MaximumHandSizeEffect`, which is the other
+  effect in the family that edits a number the rules keep rather than forbidding an action.
+- **No land is a child of it.** Reading "an additional land" as a land reference and feeding it to
+  the existing `may play <card>` rule would have been one line, and it would have been a lie: there
+  is no land to point at, and every printing says exactly "`<n>` additional land(s)" with no
+  further description, because what is named is a number of extra plays. So the node carries the
+  player and a count, and nothing else.
+- **The count is a whole `Number`.** "an", "two", "up to three" and "x" are the four spellings the
+  corpus writes, and `Number` already reads the last three; the article is read as `Flat(1)` over
+  its own span, which is the only text that says "one". Two rules cover all four.
+- **"on each of your turns" is the postfix "during your turn".** D-noted here rather than in the
+  land module because the rule is generic: `rules/continuous_effect.rs` already turns the fronted
+  "during your turn, `<effect kind>`" into `Condition::ThisIsYourTurn` on the wrapping
+  `ContinuousEffect`, and the trailing five words say the same thing about any effect kind. The
+  plural is not a repetition count -- an undated continuous effect lasts as long as its source --
+  it only says which turns the effect is live on. "this turn" needs nothing: it is a duration and
+  the generated continuous effect above already reads it.
+- Not covered: "each player may play an additional land on each of **their** turns." (3 printings).
+  "their" reaches the parser as `EnglishPossessive::Their` where "your" is `AmbiguousToken::Your`,
+  so it wants its own rule, and the condition it would build does not exist --
+  `ConditionThisIsYourTurn` carries no player and "their" is an anaphor to the subject, not to you.
+  A `ConditionThisIsPlayersTurn { player }` would be additive, but "their" has no reduction to a
+  player reference to feed it. Also not covered: "as long as you control another elf, you may play
+  an additional land on each of your turns." (Thranduil's Company), where both clauses want
+  `ContinuousEffect.condition` and only one can have it.

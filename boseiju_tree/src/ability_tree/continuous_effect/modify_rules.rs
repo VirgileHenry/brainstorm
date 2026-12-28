@@ -1,3 +1,4 @@
+pub mod additional_land_plays;
 mod creature_cant_do_action;
 mod creature_must_do_action;
 pub mod deed_cant_happen;
@@ -6,6 +7,7 @@ mod deed_must_happen;
 pub mod maximum_hand_size;
 pub mod stack_object_cant_be_state;
 
+pub use additional_land_plays::AdditionalLandPlaysEffect;
 pub use creature_cant_do_action::CreatureCantDoAction;
 pub use creature_must_do_action::CreatureMustDoAction;
 pub use deed_cant_happen::DeedCantHappenEffect;
@@ -28,6 +30,7 @@ pub enum ModifyRuleEffect {
     CreatureMustDoAction(CreatureMustDoAction),
     DeedMustHappen(DeedMustHappenEffect),
     DeedMayHappen(DeedMayHappenEffect),
+    AdditionalLandPlays(AdditionalLandPlaysEffect),
 }
 
 impl Default for ModifyRuleEffect {

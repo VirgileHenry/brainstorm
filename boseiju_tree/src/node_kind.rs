@@ -439,6 +439,9 @@ pub enum NodeKind {
     /* "for the first time each turn" on a trigger, and the window its count starts over in. */
     TriggerFrequency,
     OccurrenceWindow,
+    /* "you may play an additional land on each of your turns." -- a raised land-play allowance,
+     * which is a rule modification in the way `MaximumHandSizeEffect` is. */
+    AdditionalLandPlaysEffect,
 }
 
 #[derive(idris_derive::Idris)]
