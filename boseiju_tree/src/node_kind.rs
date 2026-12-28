@@ -423,6 +423,11 @@ pub enum NodeKind {
     /* "one mana of the chosen color" -- the mana-producing reader of a chosen characteristic,
      * beside `ManaToAddOfAnyColor` and `ManaToAddOfAnyOneColor`. */
     ManaToAddOfChosenCharacteristic,
+    /* One end of an ordered zone, said where a zone is said: "put it on the bottom of its
+     * owner's library", "exile cards from the top of your library". */
+    ZoneReferencePositionInZone,
+    ZonePositionKindIdMarker,
+    ZonePositionKind(crate::ability_tree::zone::ZonePositionKind),
 }
 
 #[derive(idris_derive::Idris)]

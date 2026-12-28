@@ -193,5 +193,109 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     .flatten()
     .collect::<Vec<_>>();
 
-    [default_rules, owned_zone_rules].into_iter().flatten()
+    /* "the top of <zone>" and "the bottom of <zone>" name one end of an ordered zone, and they
+     * go wherever a zone goes: the preposition in front of them belongs to the verb ("put it
+     * **on** the bottom of your library", "exile cards **from** the top of your library"), not
+     * to the position, so the rules below stop at the noun phrase and let the existing
+     * move/exile/search rules supply the preposition.
+     *
+     * The article is optional because English drops it after "on": the corpus writes "on top of
+     * your library" and "on the bottom of your library", never "on the top of". Two rules per
+     * end rather than an `Option`, since the id a rule is keyed on is a fixed sequence. */
+    let position_in_zone_rules = [
+        intermediate::AdverbialPositional::Top {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::AdverbialPositional::Bottom {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+    ]
+    .into_iter()
+    .map(|positional| {
+        [
+            /* "the <end> of <zone>", the form that keeps the article */
+            rule! {
+                [
+                    ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
+                        #[cfg(feature = "spanned_tree")]
+                        span: article_span,
+                    })),
+                    /* The id depends on which end this rule was generated for, and the pattern
+                     * below only binds it -- hence the explicit id expression. */
+                    ParserNode::LexerToken(Token::AdverbialPositional(matched_positional))
+                        = ParserNode::LexerToken(Token::AdverbialPositional(positional)),
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _of_span,
+                    })),
+                    ParserNode::ZoneReference { zone },
+                ] => ParserNode::ZoneReference { zone } => {
+                    Ok(ParserNode::ZoneReference {
+                        zone: boseiju_tree::ability_tree::zone::ZoneReference::PositionInZone(
+                            boseiju_tree::ability_tree::zone::PositionInZone {
+                                position: position_kind(matched_positional)?,
+                                zone: Box::new(zone.clone()),
+                                #[cfg(feature = "spanned_tree")]
+                                span: article_span.merge(&zone.span()),
+                            },
+                        ),
+                    })
+                }
+            },
+            /* "<end> of <zone>", the bare form English uses after "on" */
+            rule! {
+                [
+                    ParserNode::LexerToken(Token::AdverbialPositional(matched_positional))
+                        = ParserNode::LexerToken(Token::AdverbialPositional(positional)),
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _of_span,
+                    })),
+                    ParserNode::ZoneReference { zone },
+                ] => ParserNode::ZoneReference { zone } => {
+                    Ok(ParserNode::ZoneReference {
+                        zone: boseiju_tree::ability_tree::zone::ZoneReference::PositionInZone(
+                            boseiju_tree::ability_tree::zone::PositionInZone {
+                                position: position_kind(matched_positional)?,
+                                #[cfg(feature = "spanned_tree")]
+                                span: matched_positional.span().merge(&zone.span()),
+                                zone: Box::new(zone.clone()),
+                            },
+                        ),
+                    })
+                }
+            },
+        ]
+    })
+    .flatten()
+    .collect::<Vec<_>>();
+
+    [default_rules, owned_zone_rules, position_in_zone_rules]
+        .into_iter()
+        .flatten()
+}
+
+/// The tree-side end of a zone the lexer's positional adverb names.
+///
+/// Written as a free function because a reduction is a plain `fn` pointer and cannot capture the
+/// end the rule was generated for; it reads it back out of the token that matched instead. The
+/// fallback arm is unreachable: a rule is keyed on the id of the *value* in the token, so a rule
+/// generated for `Top` only ever matches a `Top`, and "back" and "just beneath" key no rule here.
+fn position_kind(
+    positional: &intermediate::AdverbialPositional,
+) -> Result<boseiju_tree::ability_tree::zone::ZonePositionKind, &'static str> {
+    use boseiju_tree::ability_tree::zone::ZonePositionKind;
+    match positional {
+        intermediate::AdverbialPositional::Top { .. } => Ok(ZonePositionKind::Top {
+            #[cfg(feature = "spanned_tree")]
+            span: positional.span(),
+        }),
+        intermediate::AdverbialPositional::Bottom { .. } => Ok(ZonePositionKind::Bottom {
+            #[cfg(feature = "spanned_tree")]
+            span: positional.span(),
+        }),
+        _ => Err("Provided tokens do not match rule definition"),
+    }
 }

@@ -6837,3 +6837,41 @@ Stars -- plus Runed Halo's "protection from the chosen card name").
 - Protection's quality rule stops before "from", because the keyword rule above it already
   consumes the preposition; the specifier rules consume theirs because nothing else does. Same
   three words, two different places the preposition lands.
+
+## D-167 · one end of an ordered zone is a `ZoneReference`, not a child of the deeds that use it
+
+"put target artifact on the bottom of its owner's library", "exile cards from the top of your
+library", "put the rest on top of your library in any order" -- the corpus writes "the bottom of
+<zone>" about 590 times and "top of <zone>" about 270, and none of it parsed.
+
+- **`ZoneReference::PositionInZone(PositionInZone)`** (additive), appended last so no existing
+  zone-reference id moves. `PositionInZone` holds a `ZonePositionKind` (`Top` / `Bottom`) and a
+  `Box<ZoneReference>`; `NodeKind::ZoneReferencePositionInZone`, plus the
+  `ZonePositionKindIdMarker` / `ZonePositionKind(..)` pair the span-only enums use.
+- **Why a `ZoneReference` and not a new child on `MoveCard`.** English puts the end of a zone
+  exactly where a whole zone goes, so making it a zone reference is what makes every existing
+  "put <card> into <zone>", "put <card> from <zone> ..." and "exile <card> from <zone>" rule reach
+  it without being touched -- which is where most of the gain came from: "from the top of your
+  library" is another ~250 printings and needed no rule of its own. A child on `MoveCard` would
+  have been one deed's answer to a noun phrase that is not about that deed.
+  The price is that a deed which can only take a whole zone will now accept an end of one. That
+  is the same permissiveness `ZoneReference::Anywhere` already has, and the grammar is ambiguous
+  on purpose; no reduction can return `Err` because of it.
+- **The zone it qualifies is a full `ZoneReference`, not an `OwnedZone`.** "the bottom of its
+  owner's library", "the top of that player's library" and "the bottom of their owners'
+  libraries" are then one rule each, because `rules/zone.rs` already builds all three.
+- **The preposition belongs to the verb, not to the position**, so the two rules stop at the noun
+  phrase: "on"/"from"/"into" is supplied by whatever rule consumes the zone. The one thing that
+  was missing on that side is that `rules/deed/move_card.rs` generated its put rules over "onto"
+  and "into" only; "on" is now the third entry in that list, which is the whole of the change
+  there.
+- **The article is optional, as two rules rather than an `Option`.** English drops it after "on":
+  the corpus writes "on top of your library" and "on the bottom of your library" and never "on
+  the top of". A rule is keyed on a fixed sequence of ids, so an optional element is two rules.
+- **`ZonePositionKind` has two variants where the lexer's `AdverbialPositional` has four.** "back"
+  and "just beneath" are not positions *in a zone* -- "back" is where a card goes face down and
+  "just beneath" counts from the top -- so they key no rule here, and the reduction's mapping
+  function has an unreachable `Err` arm for them. The mapping is a free function because a
+  reduction is a plain `fn` pointer and cannot capture the end its rule was generated for; it
+  reads it back out of the token that matched, the same trick `rules/zone.rs` already uses for
+  the three ownable zones.

@@ -14,13 +14,22 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     /* "put <card> onto the battlefield" and "put <card> into your hand" are the same deed with
      * the destination zone deciding the preposition, so the two rules below are written once and
      * generated for both. "to" is left out: it is the preposition "return" takes, and the two
-     * rules at the top of `rules()` already carry it. */
+     * rules at the top of `rules()` already carry it.
+     *
+     * "on" is the third, and it is the one an *end* of a zone takes: "put target artifact on the
+     * bottom of its owner's library", "put the rest on top of your library in any order". The
+     * end is a `ZoneReference` of its own (`PositionInZone`), so nothing here has to know about
+     * it -- the preposition is all that was missing. */
     let put_prepositions = [
         intermediate::EnglishPreposition::Onto {
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         },
         intermediate::EnglishPreposition::Into {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::EnglishPreposition::On {
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         },

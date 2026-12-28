@@ -3,6 +3,7 @@ mod anywhere;
 mod exile;
 mod implicit_owner_zone;
 mod owned_zone;
+mod position_in_zone;
 mod the_battlefield;
 
 pub use any_owner_zone::AnyOwnerZone;
@@ -10,6 +11,8 @@ pub use anywhere::Anywhere;
 pub use exile::Exile;
 pub use implicit_owner_zone::ImplicitOwnerZone;
 pub use owned_zone::OwnedZone;
+pub use position_in_zone::PositionInZone;
+pub use position_in_zone::ZonePositionKind;
 pub use the_battlefield::TheBattlefield;
 
 use crate::Node;
@@ -33,6 +36,9 @@ pub enum ZoneReference {
     /* The other way of not naming an owner: "cards in hand", whose owner the clause around it
      * supplies. */
     ImplicitOwnerZone(ImplicitOwnerZone),
+    /* One end of an ordered zone, which goes where a zone goes: "the bottom of its owner's
+     * library". */
+    PositionInZone(PositionInZone),
 }
 
 impl ZoneReference {
@@ -45,6 +51,7 @@ impl ZoneReference {
             Self::TheBattlefield(owned) => owned.display(out),
             Self::AnyOwnerZone(owned) => owned.display(out),
             Self::ImplicitOwnerZone(owned) => owned.display(out),
+            Self::PositionInZone(owned) => owned.display(out),
         }
     }
 }
