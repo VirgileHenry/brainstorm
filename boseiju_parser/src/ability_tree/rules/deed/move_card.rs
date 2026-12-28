@@ -73,6 +73,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 to: to_zone.clone(),
                                 controller: None,
                                 state: None,
+                                until: None,
                                 #[cfg(feature = "spanned_tree")]
                                 span: put_span.merge(&to_zone.span()),
                             },
@@ -107,6 +108,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 to: to_zone.clone(),
                                 controller: None,
                                 state: None,
+                                until: None,
                                 #[cfg(feature = "spanned_tree")]
                                 span: put_span.merge(&to_zone.span()),
                             },
@@ -219,6 +221,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         to: to_zone.clone(),
                         controller: None,
                         state: None,
+                        until: None,
                         #[cfg(feature = "spanned_tree")]
                         span: to_zone.span().merge(return_span),
                     },
@@ -280,6 +283,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         to: to_zone.clone(),
                         controller: None,
                         state: None,
+                        until: None,
                         #[cfg(feature = "spanned_tree")]
                         span: to_zone.span().merge(return_span),
                     },
@@ -327,6 +331,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         }),
                         controller: None,
                         state: None,
+                        until: None,
                         #[cfg(feature = "spanned_tree")]
                         span: permanent.span().merge(exile_span),
                     },
@@ -368,6 +373,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         }),
                         controller: None,
                         state: None,
+                        until: None,
                         #[cfg(feature = "spanned_tree")]
                         span: card.span().merge(exile_span),
                     },
@@ -411,6 +417,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         }),
                         controller: None,
                         state: None,
+                        until: None,
                         #[cfg(feature = "spanned_tree")]
                         span: card.span().merge(exile_span),
                     },
@@ -446,6 +453,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         }),
                         controller: None,
                         state: None,
+                        until: None,
                         #[cfg(feature = "spanned_tree")]
                         span: permanent.span().merge(exile_span),
                     },
@@ -514,6 +522,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         }),
                         controller: None,
                         state: None,
+                        until: None,
                         #[cfg(feature = "spanned_tree")]
                         span: zone.span().merge(exile_span),
                     },
@@ -590,6 +599,36 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         )),
                         #[cfg(feature = "spanned_tree")]
                         span: deed.span().merge(control_span),
+                        ..deed.clone()
+                    },
+                })
+            }
+        },
+        /* "<active move card deed> until <passive event>" says how long the object stays where
+         * the deed put it: "exile target creature an opponent controls until this creature
+         * leaves the battlefield." (Banisher Priest), "exile all creatures with power 5 or
+         * greater until this artifact leaves the battlefield." (Aligned Hedron Network),
+         * "exile that creature until ~ leaves the battlefield." (Hixus, Prison Warden).
+         *
+         * Written over the finished deed, like the two "under <player>'s control" rules above,
+         * so that every spelling of the move and every quantifier on its object takes the clause
+         * for free. The event is the generic passive-deed node rather than a
+         * leave-the-battlefield in particular: an until-clause names an event, and that is the
+         * node every event in the grammar goes through (D-172). */
+        rule! {
+            [
+                ParserNode::DeedMoveCardActive { deed },
+                ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Until {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _until_span,
+                })),
+                ParserNode::DeedPassiveForm { deed: event },
+            ] => ParserNode::DeedMoveCardActive { deed } => {
+                Ok(ParserNode::DeedMoveCardActive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        until: Some(Box::new(event.clone())),
+                        #[cfg(feature = "spanned_tree")]
+                        span: deed.span().merge(&event.span()),
                         ..deed.clone()
                     },
                 })

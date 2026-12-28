@@ -6995,3 +6995,37 @@ through as `Until` + `Your` + `Next` + `Turn` and no rule reads that sequence.
   runs the other way. The honest options are a recursive `UntilYourNextStep(terminal::Step)`
   variant with one text arm per step, or moving `ParserNode::ForwardDuration` onto a tree-side
   duration type; neither is worth 8 printings today.
+
+## D-172 · "exile `<object>` until `<event>`" is a duration on the move, not a new deed
+
+85 abilities in the `Until` group end with "until `<permanent>` leaves the battlefield" and 83 of
+them are the same sentence: "when this `<kind>` enters, exile `<object>` until this `<kind>` leaves
+the battlefield." (Banisher Priest, Banishing Light, Stasis Snare, Fairgrounds Warden, Temporary
+Lockdown, Consulate Crackdown, …). The other two are "target land becomes a forest until this
+creature leaves the battlefield", whose left-hand side does not parse for unrelated reasons.
+
+- **A new sixth child `until` on `move_card::MoveCard<Q>`** (additive, a new child on an existing
+  node, appended last so no existing child moves), typed
+  `Option<Box<deed::Deed<deed::form::PassiveForm>>>`. `None` is "the text did not say", exactly as
+  for the `controller` and `state` children beside it: an ordinary "exile target creature." is a
+  move with no end. Boxed because `Deed<PassiveForm>` reaches back to `MoveCard<PassiveQuantifier>`
+  and the crate would not compile with the cycle unbroken.
+- **Not a new deed.** CR 610.3 reads "exile it until ~ leaves the battlefield" as one exile plus a
+  delayed return, not as a different action from exiling: the object, the source zone and the
+  destination are all the ones `MoveCard` already carries, and only *how long it stays there* is
+  new. A second deed would have had to duplicate all five participants to add the sixth.
+- **The event is a generic `Deed<PassiveForm>`, not a `LeavesTheBattlefield`.** An until-clause
+  names an event, and `ParserNode::DeedPassiveForm` is already the grammar's node for "an event,
+  written passively" -- the same barrier every trigger condition goes through. Keying the rule on
+  it means the one rule reads "until this enchantment leaves the battlefield", "until ~ leaves the
+  battlefield" and any passive event added later, where keying it on `DeedLtb` would have read one
+  wording and needed a second rule per event afterwards.
+- **It is not a `ForwardDuration`.** `ParserNode::ForwardDuration` carries the *lexer*'s
+  `ForwardDuration` enum (D-171's last bullet), so a duration naming a permanent cannot live
+  there: the lexer would have to reference `boseiju_tree` and the dependency runs the other way.
+  Keeping the event duration on the deed that takes it avoids that wall entirely, at the cost of
+  not sharing a node with "until end of turn" -- which no exile wording uses anyway.
+- **One rule, written over the finished deed** in `rules/deed/move_card.rs`, next to the two
+  "`<active move card deed>` under `<player>`'s control" rules that use the same shape. Every way
+  of spelling the move takes the clause for free, and the quantifiers ("target", "all", "each",
+  "up to one", "that") all come from the object rules.

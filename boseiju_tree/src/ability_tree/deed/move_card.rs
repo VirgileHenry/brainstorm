@@ -33,6 +33,20 @@ where
     /// Boxed because `PermanentState::Targeted` holds a spell reference, which can reach back to a
     /// deed through the object it targets.
     pub state: Option<Box<crate::ability_tree::state::PermanentState>>,
+    /// The event that ends the move: "exile target creature **until this creature leaves the
+    /// battlefield**".
+    ///
+    /// A move with an `until` is temporary: the object goes to `to` now and comes back when the
+    /// event happens [CR 610.3]. Like `controller` and `state` this is an option rather than a
+    /// sixth required participant, and `None` is "the text did not say" -- a plain "exile target
+    /// creature." is a move with no end, not a move that ends immediately.
+    ///
+    /// The event is a whole passive deed rather than a leave-the-battlefield in particular,
+    /// because an until-clause names an event and that is the shape every event in the tree has.
+    ///
+    /// Boxed because a passive deed can itself be a `MoveCard`, which would make this type
+    /// infinitely sized.
+    pub until: Option<Box<crate::ability_tree::deed::Deed<crate::ability_tree::deed::form::PassiveForm>>>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -59,6 +73,13 @@ where
         }
         match self.state.as_ref() {
             Some(state) => children.push(state.as_ref() as &dyn Node),
+            None => {
+                let none_node = crate::dummy_terminal::TreeNodeDummyTerminal::none_node();
+                children.push(none_node as &dyn Node);
+            }
+        }
+        match self.until.as_ref() {
+            Some(until) => children.push(until.as_ref() as &dyn Node),
             None => {
                 let none_node = crate::dummy_terminal::TreeNodeDummyTerminal::none_node();
                 children.push(none_node as &dyn Node);
@@ -95,7 +116,7 @@ where
             }
             None => write!(out, "under the control of: none")?,
         }
-        out.next_final_branch()?;
+        out.next_inter_branch()?;
         match self.state.as_ref() {
             Some(state) => {
                 write!(out, "with status:")?;
@@ -104,6 +125,16 @@ where
                 out.pop_branch();
             }
             None => write!(out, "with status: none")?,
+        }
+        out.next_final_branch()?;
+        match self.until.as_ref() {
+            Some(until) => {
+                write!(out, "until:")?;
+                out.push_final_branch()?;
+                until.display(out)?;
+                out.pop_branch();
+            }
+            None => write!(out, "until: none")?,
         }
         out.pop_branch();
         Ok(())
@@ -136,6 +167,7 @@ where
             to: Default::default(),
             controller: None,
             state: None,
+            until: None,
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }
