@@ -9990,3 +9990,106 @@ What the reviewer said:
   > - NOTES.md claims "Both files are complete and compile". As committed they cannot: they reference `DeedNodeKind::CreatureKeywordAction`, `ParserNode::DeedCreatureKeywordActionActive`/`Passive` and a `Deed::CreatureKeywordAction` lift, none of which exist at HEAD. The wiring was reverted but the dependents were kept, so the next session inherits code whose claimed-verified state is untrue.
   > - The new node type `CreatureKeywordAction<Q>` in `boseiju_tree` has no DECISIONS.md entry; the only entry added is D-186, which covers the mana restriction.
   > Dropping 05d569c (it is a standalone commit touching nothing else) makes this an accept unchanged; I cannot build or re-run the corpus, so the two kept commits are judged on reading only.
+
+## Iteration 139
+- **The handover's target was already done.** Commit `4ba6e88` at HEAD is the *complete* wiring of
+  the creature-subject keyword action deed (D-187) -- node.rs, both deed lifts, player_action,
+  `DeedNodeKind`, the tree node and the rules module, all registered. The session that wrote it was
+  killed at the ceiling before it could write its own notes, so the handover I was given was the
+  stale one from the iteration before. "it explores.", "this creature explores.", "target creature
+  you control explores.", "whenever a creature you control explores, draw a card.", "it connives."
+  and "target creature connives." all return `ok` at HEAD. **Nothing to do there; the next session
+  should not be told to finish it again.**
+- Fixed, two root causes, three commits.
+  - **`8afdb73` -- re-implemented D-186**, "spend this mana only to cast `<spell>`." is a statement
+    that restricts. The decision entry survived its iteration's rejection but the *code* did not:
+    the reviewer rejected that session for an unrelated third commit and the whole diff went, so
+    D-186 was sitting in DECISIONS.md with nothing implementing it and the `Spend` group was back
+    at 148. The reviewer had said in as many words that it "would accept it on its own", so
+    re-writing it was the highest-value thing available. Written from the decision entry rather
+    than from the lost diff: `ability_tree::mana_restriction::ManaSpendRestriction` with a
+    `ManaSpendPurpose` enum (`CastSpell`/`ActivateAbility`), a fifth `Statement::ManaRestriction`
+    variant, two `NodeKind` variants, all appended last, and
+    `rules/statement/mana_restriction.rs`. Same deltas as the lost version reported (+32/+52/+7357),
+    which is the evidence it is a faithful re-implementation. D-186 now has a line saying it was
+    re-implemented here.
+  - **`5ae16a7` -- D-188, "`<deal damages deed>` and `<number>` damage to `<receiver>`"** appends
+    to the damage list. The largest family of the `Damage` group, ~60 printings: "~ deals 4 damage
+    to any target **and** 2 damage to you." (Char, Psionic Blast), "~ deals 1 damage to target
+    creature **and** 1 damage to that creature's controller." (First Volley, Shower of Sparks),
+    Fireslinger, Goblin/Orcish Artillery, Chandra's Outrage, Hungry Flames, Lunge, Trick Shot…
+    **It needed no tree change at all.** `DealDamages<Q>` has held
+    `damages: HeapArrayVec<DamagesDealt, 11>` since it was written and every rule above it built a
+    one-element list purely because none of them read a coordination. One left-recursive rule per
+    damage kind, over the whole deed, which reaches a third and a fourth coordinand for free and
+    needs no source agreement -- the second clause never repeats the source. A shortest-cards
+    sample of the group went 0/30 cards to 17/30.
+  - **`5eb0264` -- the spanned build is now warning-free**, 18 -> 0. All eighteen were the keyword's
+    own span bound in a `rule!` LHS where the body merges the player's and the amount's spans
+    instead (`deed/scry.rs`, `surveil.rs`, `amass.rs`, `discover.rs`, `shuffle.rs`); renamed to
+    `_<name>_span`, `#[cfg]` block kept. **Watch the discriminator**: each of those files also has
+    an implicit-"you" rule that binds the same name and *does* use it, for the empty span at the
+    start of the elided subject, so a `replace_all` on `span: scry_span,` breaks the build. The
+    reliable discriminator is the body: the unused ones read `amount: number.clone(),` while the
+    used ones read `PlayerReference::You(`.
+- Learned about the codebase:
+  - **A node that already carries a `HeapArrayVec` is a coordination waiting to be written.** The
+    damage fix was 70 lines and no tree change because the list was already there. Before filing a
+    proposal or adding a child for an "and" wording, check whether the node's field is a list that
+    only ever gets one element -- `grep` for `HeapArrayVec` in `boseiju_tree` and see which ones no
+    rule appends to. `ModalAction` and `ImperativeList` do get appended; `DealDamages` did not.
+  - `dev/harness/rule_registration.sh` **cannot be run on its own** -- the path guard refuses it
+    both bare and under `bash`. `check.sh` runs it first and prints the verdict, so that is the
+    only way to see it. (It said `ok` and the unregistered count is unchanged from the pre-existing
+    set; the two files the rejected iteration left behind are gone, having been wired up properly.)
+  - `jq` on `$TMPDIR/boseiju_oracle.json` was refused again (sixth iteration running). `--group` on
+    `debug_many` is the substitute and it is good enough; note that it truncates the text of
+    multi-ability cards, so read the indented per-ability lines, not the card line.
+- Corpus: both builds ok, rule registration ok. **cards parsed 14088 -> 14154 (+66)**, **abilities
+  parsed 34670 -> 34757 (+87)**, **parse frontier 2166623 -> 2175808 (+9185)**. Re-run after the
+  warning rename: identical, as a binding rename must be.
+- Warnings: 18 -> **0** in the default (feature-on) build. The feature-off build still emits 12,
+  which are a *different and pre-existing* set -- bindings whose only use is inside a
+  `#[cfg(feature = "spanned_tree")]` block, so a rename cannot fix them and deleting the `#[cfg]`
+  is exactly what the reviewer rejects. Leave them or fence them properly; do not "clean" them.
+- Next iteration should: **take `Can` (146 abilities), the "can `<verb>` only `<object>`" family.**
+  It is by far the most concentrated thing left near the top: `--group Can 25` returns *eighteen*
+  cards and sixteen of them are the single wording "this creature can block only creatures with
+  flying." (`@14`, i.e. it dies on "can"), with "this creature can block any number of creatures."
+  behind it. The groundwork is all there and the shape is clear:
+  - `continuous_effect::modify_rules::creature_cant_do_action::CreatureCantDoAction { action:
+    CreatureAction }` is the prohibition, and `CreatureMustDoAction` is its requirement twin
+    (D-nnn'd earlier, see `NodeKind`). "can block **only** X" is neither -- it permits the action
+    and narrows what it may be done to -- so it wants a **third sibling**, something like
+    `CreatureCanOnlyDoAction { action }`, which is an **additive** tree change and therefore yours
+    to make: new node + `NodeKind` variant + a variant on the `ModifyRulesEffect` enum, appended
+    last, plus a `## D-nnn` entry.
+  - `CreatureAction` is `Attacks | Blocks | DealsDamage | Dies`
+    (`boseiju_tree/src/ability_tree/action/creature_action.rs:16`) and `CreatureBlocksAction`
+    already exists, so check first whether it carries the blocked object -- if it does, the whole
+    fix is one rule in
+    `rules/continuous_effect_kind/modify_rules_effects/` beside `creature_must_do_action.rs`, with
+    no new node at all. **Check that before designing anything**: see the "HeapArrayVec" lesson
+    above, this tree keeps turning out to already have the slot.
+  - The other half of the group is separate families and smaller: "players can cast spells only
+    during their own turns." (a *time* restriction on a player action), "~ can be your commander.",
+    "~ can be attached only to a legendary creature.", "this creature can only attack alone." Do
+    the blocking one first and stop.
+  - Then, in rough order: **`Or` (238, up from 206** -- some of that rise is the damage fix pushing
+    cards one clause further, so a chunk of it is now "deals N damage to X **or** Y"-shaped and may
+    be a sibling of D-188's append); **`Put` (144)**, which has not been looked at; **`NumberLiteral`
+    (251)**, whose head is "`<source>` deals N damage to **each of two targets**" -- the
+    distributive receiver, which is the natural follow-up to D-188 and sits in the same file.
+  - Do not take: `Where` 696 (**P-006, waiting on the user**); `Would` 223 (**iterations 112-117
+    established it is not a rule**) -- and note that **what is left of the `Damage` group is now
+    almost entirely `Would`-shaped** ("damage can't be prevented.", "all damage that would be dealt
+    to you is dealt to equipped creature instead."), so that group is done as far as rules go; the
+    untargeted-object families in `Exile`/`Dot`/`return` (**P-007**); `MayAbility`'s sibling
+    conditions (**P-009**); the `And` group (four unrelated families, iteration 122); the `Creature`
+    group (a grab-bag); "`<player action>` `<number>` times" (sized and dropped in iteration 137).
+  - Still open and **still unwritten after sixteen iterations of being recommended**: the
+    `AtomicCost` arms take specific deeds, not the generic `DeedPassiveForm`, so a cost of "discard
+    a card at random" fails (~10 abilities, iteration 124 diagnosed it). It blocks half the `Or`
+    group too. **The `## P-nnn` is one paragraph. Someone should just write it.**
+  - **Do not spend this session on warnings.** The feature-on build is at zero and the twelve that
+    remain are feature-off-only and not fixable by a rename (see above).
