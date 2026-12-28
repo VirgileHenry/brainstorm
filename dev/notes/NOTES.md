@@ -9349,3 +9349,110 @@ What the reviewer said:
     wanting `_name` or `span: _`. `cargo build 2>&1 | grep "^warning: unused variable" -A 2` lists
     them; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for ten iterations. Expect all
     three counters to read zero and say so.
+
+## Iteration 133
+- **Chose a different target from the handover's, and sized both first.** The handover pointed at
+  the `Ordinal` group's third family ("the `<ordinal>` spell you cast each turn has `<keyword>`",
+  34 printings) -- but `Ordinal` is no longer in the error list's top twenty at all, and 34
+  printings is a tenth of what the same effort buys elsewhere. A `jq` sweep over the whole of
+  `dev/state/oracle.json` for a *tail* rather than a group found **511 failing abilities ending in
+  "with `<n>` `<counter>` counters on it"**, scattered across 15 groups because the parse gives up
+  in a different place depending on what precedes the tail. That is the biggest single construction
+  in the corpus and it had exactly one rule.
+- Fixed:
+  - **"`<move card deed>` with `<n>` `<counter>` counters on it/them" -- a move onto the
+    battlefield carries the counters the object arrives with.** "return target creature card from
+    your graveyard to the battlefield with a finality counter on it." (68 failing abilities with a
+    "to the battlefield … with counters" shape) had no rule: the tail was readable only after a
+    bare "enters", inside `replacement_effect/etb_replacement.rs`. `MoveCard` gains a seventh
+    child, `counters`, and two postfix rules over the *finished* deed -- the shape `move_card.rs`
+    already uses for "tapped", "under `<player>`'s control" and "until `<event>`". Because it is a
+    postfix, "exile ~ with three time counters on it." and "return this card from your graveyard to
+    the battlefield **tapped** with two +1/+1 counters on it." fall out for free, the second by
+    chaining onto the "tapped" rule's own output. `## D-179`.
+  - **"`<permanent>` enters tapped with `<n>` `<counter>` counters on it"** (~18 abilities:
+    Arixmethes, The Beast Deathless Prince, Rotating Fireplace, the depletion lands). The etb
+    replacement effect read "enters tapped" and "enters with `<n>` `<counter>` on it" as two rules
+    and had nothing for both at once, although its modifier list holds both. One rule, spelled out
+    whole.
+  - **`CounterOnPermanent` is now a parser node.** "`<number>` `<counter>`" was written inline in
+    every rule that wanted it, which costs **one generated rule per counter kind, per wording** --
+    and there are 504 counter kinds. One generated family in `rules/deed/put_counters.rs` reduces
+    the phrase once, and each of the three consumers above is a single rule instead of another 504.
+    The pre-existing `etb_with_counter` and `put_counters` families were deliberately left spelled
+    out: they work, and rewriting them is a change to code the corpus already depends on.
+- Tried, didn't work / dropped:
+  - **Do not name a test card "A".** `preprocess` replaces the card's own name with `~`, so
+    `debug_many -- "A" "…with a finality counter on it."` turns the *article* into `~` and the card
+    fails on `Finality` for a reason that has nothing to do with your rule. I lost two turns to it.
+    Use "Zzz".
+  - **"with an additional +1/+1 counter on it"** (26 abilities) was left out on purpose: "additional"
+    is not a number, it is a statement about counters the object would have arrived with anyway, and
+    no node carries that. Noted at the bottom of `## D-179`.
+  - **986 failing abilities appear to start with "• " and do not.** `grep '^• '` over the ability
+    texts matches *inside* a modal ability, because the harness keeps "choose two —\n• …\n• …" as
+    one ability and `grep` splits on the embedded newlines. Cryptic Command parses fine. Do not
+    chase that number.
+- Learned about the codebase:
+  - **`MoveCard` is the widest node in the tree and had six children; `MAX_CHILDREN_PER_NODE` is
+    12.** A new child on it is additive and costs only `counters: Default::default(),` at the
+    twelve construction sites in `rules/deed/move_card.rs`, which all already spell `until: None,`.
+  - **A postfix rule over an enum node is a trap.** The "enters tapped with counters" wording
+    *looks* like it should be a tail over the finished `ReplacementEffect`, the way the move's tail
+    is a tail over the finished `DeedMoveCardActive`. It cannot be: `ReplacementEffect` is an enum,
+    so the reduction would have to `Err` on every variant that is not `Etb`, and a reduction that
+    returns `Err` fails the whole card. `DeedMoveCardActive` is a struct, which is why the same
+    shape is safe there.
+  - **A tree struct used as a `ParserNode` payload needs `Default`**, because `rule!` puts
+    `Default::default()` on the id side. `CounterOnPermanent` did not have one; adding it was two
+    lines.
+  - `cargo fmt -p …` rewrites files you have read, and the harness then makes you `Read` them
+    again before editing. Run `cargo fmt` *last*, after the edits to a file are finished.
+- Corpus: both builds ok, rule registration ok (31 unregistered modules, untouched by me),
+  `cargo fmt --check` clean on the three crates. **CORPUS_COUNTS_PLACEHOLDER**
+- Warnings: 51 before, 51 after -- I introduced none and cleared none.
+- Next iteration should: **write the "`<object>` can't be regenerated" rule.** It is the single
+  cleanest big family left and it needs **no tree change at all**:
+  - **91 failing abilities** are blocked on it -- 66 of the `Regenerate` group's 71, 22 of `Be`,
+    3 of `BeNot` -- and 134 contain the clause. The wordings are "it can't be regenerated" (71),
+    "they can't be regenerated" (37), "that creature …" (4), "target creature …" (3), plus
+    "`<creature>` destroyed this way can't be regenerated" (10 between four spellings).
+  - The model to copy is `rules/continuous_effect_kind/modify_rules_effects.rs`, whose first rule
+    is `[CreaturePassive, Cant, Attack] => ContinuousEffectKind::ModifyRule(CreatureCantDoAction)`.
+    For regenerate the right node is the **sibling**, `DeedCantHappenEffect`, which holds a whole
+    `ActiveFormDeed` -- and `deed::regenerate::Regenerate` is already an active deed whose only
+    child is a `PermanentActive`. "it" and "them" both already reduce to
+    `PermanentActive::PreviouslyMentionned` (`rules/object/permanent.rs:551`), so the rule is
+    `[PermanentActive, Cant, Be, KeywordAction(Regenerate, PastParticiple)]` and nothing new is
+    needed. Check whether "they" (nominative plural) has its own `PermanentActive` rule -- "them"
+    does; if "they" does not, that is one more small rule in `rules/object/permanent.rs` and it
+    will pay for itself far beyond this family.
+  - `DeedCantHappenEffect.restricted_to` already carries the duration, so "{t}: target creature
+    can't be regenerated **this turn**." is the same rule with the existing duration tail.
+  - Second, and independent: **"you may play an additional land this turn / on each of your
+    turns"** -- 33 failing abilities, 19 of them the single wording "play an additional land on
+    each of your turns", and the group `Additional` is almost nothing else. Worth checking whether
+    a `DeedMayHappenEffect` over a play-land deed already covers the shape.
+  - Third, and the rest of the counter tail I did not take: **"with an additional `<n>`
+    `<counter>` counters on it"** (26) needs a node for "additional"; **"`<object>` enters with
+    `<n>` `<counter>` on it" where the subject is not a plain permanent** still spreads across the
+    `Additional`, `Where`, `ANumber`, `Color`, `From` and `CardOwnName` groups -- after this
+    iteration those are worth re-measuring from a fresh `check.sh` report before picking.
+  - Do not take: `Where` 687 (**P-006, waiting on the user**); `Would` 221 (**iterations 112-117
+    established it is not a rule**); the untargeted-object families in `Exile`, `Dot` and `return`
+    (**P-007**, immediate compile error); `MayAbility`'s sibling conditions (**P-009**); the `And`
+    group (four unrelated families, iteration 122); the `Creature` group (346, but a grab-bag --
+    no family in it over ~9 printings); the `Put` group (four families, none over ~58).
+  - Still open and **still unwritten after ten iterations of being recommended**: the `AtomicCost`
+    arms take specific deeds, not the generic `DeedPassiveForm`, so a cost of "discard a card at
+    random" fails (~10 abilities, iteration 124 diagnosed it; the `## P-nnn` is one paragraph). It
+    blocks half the `Or` group too. **Someone should just write the proposal.**
+  - Also still open from iteration 130: "pays {1} for each `<card>`" is a cost scaled by a count
+    (~25 abilities, needs a mana cost multiplied by a `GameStateNumber`, which no node carries);
+    "for each `<reference>`, `<statement>`" wants a `Statement::ForEach` (~15 abilities, additive,
+    the four rules are already written in `rules/player_action/for_each.rs` and only the node is
+    new).
+  - If none of that appeals: **51 unused-binding warnings remain**, all in `boseiju_parser`, all
+    wanting `_name` or `span: _`. `cargo build 2>&1 | grep "^warning: unused variable" -A 2` lists
+    them; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for eleven iterations. Expect
+    all three counters to read zero and say so.
