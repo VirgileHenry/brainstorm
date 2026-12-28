@@ -23,14 +23,12 @@ fn reflexive_trigger(
     action: &boseiju_tree::ability_tree::statement::Statement,
     effect: &boseiju_tree::ability_tree::statement::Statement,
 ) -> boseiju_tree::ability_tree::statement::Statement {
-    boseiju_tree::ability_tree::statement::Statement::ReflexiveTrigger(
-        boseiju_tree::ability_tree::statement::ReflexiveTrigger {
-            action: Box::new(action.clone()),
-            effect: Box::new(effect.clone()),
-            #[cfg(feature = "spanned_tree")]
-            span: action.span().merge(&effect.span()),
-        },
-    )
+    boseiju_tree::ability_tree::statement::Statement::ReflexiveTrigger(boseiju_tree::ability_tree::statement::ReflexiveTrigger {
+        action: Box::new(action.clone()),
+        effect: Box::new(effect.clone()),
+        #[cfg(feature = "spanned_tree")]
+        span: action.span().merge(&effect.span()),
+    })
 }
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {

@@ -8,6 +8,7 @@ mod non_permanent_kind;
 mod permanent_kind;
 mod planeswalker_kind;
 mod spell_kind;
+mod stack_ability_kind;
 
 pub use artifact_kind::ArtifactKind;
 pub use card_kind::CardKind;
@@ -19,3 +20,4 @@ pub use non_permanent_kind::NonPermanentKind;
 pub use permanent_kind::PermanentKind;
 pub use planeswalker_kind::PlaneswalkerKind;
 pub use spell_kind::SpellKind;
+pub use stack_ability_kind::StackAbilityKind;

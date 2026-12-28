@@ -6875,3 +6875,33 @@ library", "put the rest on top of your library in any order" -- the corpus write
   reduction is a plain `fn` pointer and cannot capture the end its rule was generated for; it
   reads it back out of the token that matched, the same trick `rules/zone.rs` already uses for
   the three ownable zones.
+
+## D-168 · an ability on the stack is a `SpellKind`, not a kind enum of its own
+
+"counter target spell or ability", "counter up to four target spells and/or abilities", "spells
+and abilities can't be countered" -- the corpus coordinates the two stack objects in one noun
+phrase, and nothing on the ability side parsed.
+
+- **`object::kind::StackAbilityKind`** (additive, new node), the five words a card uses for an
+  ability on the stack: "ability", "activated ability", "triggered ability", "loyalty ability",
+  "final chapter ability". A leaf with one dummy-terminal child per word, built exactly like
+  `state::CreatureState`, because there is no family of specifiers behind those words the way
+  there is behind a permanent. `NodeKind::StackAbilityKindIdMarker` and
+  `NodeKind::StackAbilityKind(..)`, the pair the span-only enums use.
+- **`SpellKind::Ability(StackAbilityKind)`** (additive), appended last so no existing spell-kind
+  id moves. The variant goes *there* and not in a new kind enum because that is where the corpus
+  puts it: `SpellKind`'s own `OneAmong` is what joins "spell" to "ability", and the "and/or" rule
+  in `rules/object_kind/spell_kind.rs` was already written with
+  "counter up to four target spells and/or abilities" as its stated example -- it simply had
+  nothing to put on the right-hand side. All the coordination, the serial comma and the
+  `target`/`up to four target` counts above it come free.
+- **`SpellKind` is the stack-object kind in all but name**, and two `Fixme`s in the tree say so:
+  `CounterKeywordAction.spell` carries `/* Fixme: spell or ability */` and
+  `ConditionStackObjectHasState.stack_obj` carries `/* Fixme: stack object */`. Renaming the
+  `Spell` family to `StackObject` is subtractive and not mine; widening its kind is additive and
+  is the step in that direction. Nothing here makes the rename harder.
+- Five words, five rules, generated over the lexer's `AbilityKind` the way the ownable zones are
+  generated over `OwnableZone`, with a free function mapping the matched token back to the tree
+  kind (a reduction is a `fn` pointer and cannot capture the word its rule was generated for).
+  The match over the five words is total, so the function returns the kind rather than a
+  `Result`: there is no arm that could fail the card.

@@ -18,23 +18,20 @@ use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::number;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
-    [
-        /* "that many" / "that much" is a number */
-        rule! {
-            [
-                ParserNode::LexerToken(Token::Number(intermediate::Number::ThatMany {
+    [/* "that many" / "that much" is a number */ rule! {
+        [
+            ParserNode::LexerToken(Token::Number(intermediate::Number::ThatMany {
+                #[cfg(feature = "spanned_tree")]
+                span: number_span,
+            })),
+        ] => ParserNode::Number { number } => {
+            Ok(ParserNode::Number {
+                number: number::Number::ThatMany(number::ThatManyNumber {
                     #[cfg(feature = "spanned_tree")]
-                    span: number_span,
-                })),
-            ] => ParserNode::Number { number } => {
-                Ok(ParserNode::Number {
-                    number: number::Number::ThatMany(number::ThatManyNumber {
-                        #[cfg(feature = "spanned_tree")]
-                        span: *number_span,
-                    }),
-                })
-            }
-        },
-    ]
+                    span: *number_span,
+                }),
+            })
+        }
+    }]
     .into_iter()
 }

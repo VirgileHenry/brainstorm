@@ -14,10 +14,7 @@ use boseiju_span::Spanned;
 /// Every "<active subject> may <deed>" wording produces the same shape, only
 /// the deed differs, so the span of the effect is the span of the whole clause
 /// the rule read.
-fn deed_may_happen(
-    deed: deed::ActiveFormDeed,
-    #[cfg(feature = "spanned_tree")] span: boseiju_span::Span,
-) -> ParserNode {
+fn deed_may_happen(deed: deed::ActiveFormDeed, #[cfg(feature = "spanned_tree")] span: boseiju_span::Span) -> ParserNode {
     ParserNode::ContinuousEffectKind {
         kind: continuous_effect::ContinuousEffectKind::ModifyRule(
             continuous_effect::modify_rules::ModifyRuleEffect::DeedMayHappen(

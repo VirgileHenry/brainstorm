@@ -428,6 +428,10 @@ pub enum NodeKind {
     ZoneReferencePositionInZone,
     ZonePositionKindIdMarker,
     ZonePositionKind(crate::ability_tree::zone::ZonePositionKind),
+    /* The other stack object, said where a spell kind is said: "counter target spell or
+     * ability". */
+    StackAbilityKindIdMarker,
+    StackAbilityKind(crate::ability_tree::object::kind::StackAbilityKind),
 }
 
 #[derive(idris_derive::Idris)]

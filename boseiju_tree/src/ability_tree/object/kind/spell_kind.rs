@@ -19,6 +19,11 @@ pub enum SpellKind {
         #[cfg(feature = "spanned_tree")]
         span: boseiju_span::Span,
     },
+    /* appended last so that no existing spell kind id moves. An ability on the stack is the
+     * other stack object, and the corpus coordinates the two in one noun phrase -- "spell or
+     * ability", "spells and/or abilities" -- so it joins here rather than in a kind enum of
+     * its own. */
+    Ability(crate::ability_tree::object::kind::StackAbilityKind),
 }
 
 impl crate::Node for SpellKind {
@@ -37,6 +42,7 @@ impl crate::Node for SpellKind {
                 let child = crate::dummy_terminal::TreeNodeDummyTerminal::new(node_id);
                 children.push(child as &dyn Node)
             }
+            Self::Ability(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -50,6 +56,7 @@ impl crate::Node for SpellKind {
             Self::OneAmong(child) => child.display(out)?,
             Self::Permanent(child) => child.display(out)?,
             Self::Spell { .. } => write!(out, "spell")?,
+            Self::Ability(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -68,6 +75,7 @@ impl boseiju_span::Spanned for SpellKind {
             Self::OneAmong(child) => child.span(),
             Self::Permanent(child) => child.span(),
             Self::Spell { span } => *span,
+            Self::Ability(child) => child.span(),
         }
     }
 }

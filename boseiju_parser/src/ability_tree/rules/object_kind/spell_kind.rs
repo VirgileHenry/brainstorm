@@ -70,6 +70,87 @@ fn non_permanent_rules() -> impl Iterator<Item = ParserRule> {
     })
 }
 
+/// The tree-side ability an ability word on the stack names.
+///
+/// Written as a free function because a reduction is a plain `fn` pointer and cannot capture the
+/// word its rule was generated for; it reads it back out of the token that matched instead, the
+/// same way `rules/zone.rs` reads an end of a zone back. Every `AbilityKind` word keys a rule, so
+/// the match is total and there is nothing to fail on.
+fn stack_ability_kind(ability_kind: &intermediate::AbilityKind) -> object::kind::StackAbilityKind {
+    use object::kind::StackAbilityKind;
+    #[cfg(feature = "spanned_tree")]
+    let span = ability_kind.span();
+    match ability_kind {
+        intermediate::AbilityKind::Ability { .. } => StackAbilityKind::Ability {
+            #[cfg(feature = "spanned_tree")]
+            span,
+        },
+        intermediate::AbilityKind::ActivatedAbility { .. } => StackAbilityKind::Activated {
+            #[cfg(feature = "spanned_tree")]
+            span,
+        },
+        intermediate::AbilityKind::TriggeredAbility { .. } => StackAbilityKind::Triggered {
+            #[cfg(feature = "spanned_tree")]
+            span,
+        },
+        intermediate::AbilityKind::LoyaltyAbility { .. } => StackAbilityKind::Loyalty {
+            #[cfg(feature = "spanned_tree")]
+            span,
+        },
+        intermediate::AbilityKind::FinalChapterAbility { .. } => StackAbilityKind::FinalChapter {
+            #[cfg(feature = "spanned_tree")]
+            span,
+        },
+    }
+}
+
+/// "ability", "activated ability", "triggered ability", "loyalty ability" and "final chapter
+/// ability" are spell kinds, which is what makes the coordination rules below reach them:
+/// "counter target spell or ability", "counter up to four target spells and/or abilities".
+///
+/// An ability on the stack is the other stack object [CR 113.3], and `SpellKind` is the
+/// stack-object kind in all but name -- the "and/or" rule below already cites
+/// "spells and/or abilities" as its example.
+fn stack_ability_rules() -> impl Iterator<Item = ParserRule> {
+    [
+        intermediate::AbilityKind::Ability {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::AbilityKind::ActivatedAbility {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::AbilityKind::TriggeredAbility {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::AbilityKind::LoyaltyAbility {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::AbilityKind::FinalChapterAbility {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+    ]
+    .into_iter()
+    .map(|ability_kind| {
+        rule! {
+            [
+                /* The id depends on which word this rule was generated for, and the pattern
+                 * below only binds it -- hence the explicit id expression. */
+                ParserNode::LexerToken(Token::AbilityKind(matched_ability_kind))
+                    = ParserNode::LexerToken(Token::AbilityKind(ability_kind)),
+            ] => ParserNode::SpellKind { spell } => {
+                Ok(ParserNode::SpellKind {
+                    spell: object::kind::SpellKind::Ability(stack_ability_kind(matched_ability_kind)),
+                })
+            }
+        }
+    })
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
         /* "spell" is the default spell kind */
@@ -228,4 +309,5 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     ]
     .into_iter()
     .chain(non_permanent_rules())
+    .chain(stack_ability_rules())
 }
