@@ -691,6 +691,14 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<fixed player action deed>" is a passive deed: "whenever the ring tempts you, …" */
+        rule! {
+            [ParserNode::DeedFixedPlayerAction { deed }] => ParserNode::DeedPassiveForm { deed } => {
+                Ok(ParserNode::DeedPassiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::FixedPlayerAction(*deed),
+                })
+            }
+        },
     ]
     .into_iter()
 }

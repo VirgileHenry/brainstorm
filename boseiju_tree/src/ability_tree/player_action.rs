@@ -67,6 +67,9 @@ pub enum PlayerAction {
     /// "proliferate.", "populate.", "venture into the dungeon." -- a keyword action that takes no
     /// argument at all. Appended last so that no already-exported node kind id moves.
     StandaloneKeywordAction(crate::ability_tree::deed::standalone_keyword_action::StandaloneKeywordActionActive),
+    /// "you become the monarch.", "the ring tempts you." -- a fixed sentence naming every
+    /// participant itself. Appended last so that no already-exported node kind id moves.
+    FixedPlayerAction(crate::ability_tree::deed::fixed_player_action::FixedPlayerAction),
 }
 
 impl Default for PlayerAction {

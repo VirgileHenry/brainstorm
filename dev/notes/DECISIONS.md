@@ -7370,3 +7370,41 @@ nothing but who performs it.
 - Not covered: "proliferate x times", "populate x times", "investigate three times" -- a repetition
   of the whole deed, the same gap `Investigate` already has, and one rule over
   `<player action> <number> times` would close it for every deed at once.
+
+## D-184 · a sentence that names its own participants is a childless deed
+
+"you become the monarch." (45 failing abilities) and "the ring tempts you." (39) are the next two
+wordings after D-183's family, and they look like it without being it. Each is already **one**
+`Token::PlayerAction` covering the whole clause -- `PlayerAction::YouBecomeTheMonarch`,
+`PlayerAction::TheRingTemptsYou` -- so the lexer knew them all along and the grammar had never
+heard of either (`grep -rn YouBecomeTheMonarch boseiju_parser/` returned nothing).
+
+- **The subject is part of the wording, so the node has no children.** D-183's
+  `StandaloneKeywordAction` takes a `PlayerReference` because "proliferate" and "manifest dread" are
+  written with whatever subject the sentence gives them ("its controller manifests dread."). No card
+  writes "target opponent becomes the monarch" or "the Ring tempts them": CR 720.2 and CR 701.52
+  spell both procedures out with the resolving player baked in, which is exactly why the lexer
+  matches each as one token. `deed::fixed_player_action::FixedPlayerAction` therefore carries only
+  `action: FixedPlayerActionKind { BecomeTheMonarch, TheRingTemptsYou }` and a span -- a childless
+  node, in the way `player::You` is one. Giving it a `player: PlayerReference` child that could only
+  ever hold `You` would have added a slot with zero information and a span copied from the token.
+- **One node for both sentences, and one `ParserNode` variant for both deed forms.** Both are a bare
+  designation of a fixed procedure and nothing in the tree tells them apart, the same argument
+  D-183 made for its thirteen keywords. And because the node is not parameterised by the deed form
+  -- there is no subject to quantify -- there is no `*Active`/`*Passive` pair:
+  `ParserNode::DeedFixedPlayerAction` feeds all three lifts, as
+  `deed::pay_mana::PayMana` already does. New `DeedNodeKind::FixedPlayerAction`,
+  `Deed::FixedPlayerAction` and `PlayerAction::FixedPlayerAction`, all appended last.
+- **Three lift rules, per D-183's hard-won note, and the passive one pays for itself.**
+  `active_deeds.rs` + `passive_deeds.rs` + `player_action.rs`. The passive lift reaches `Event`
+  through `rules/event.rs`, which is what makes the *trigger* reading work --
+  "whenever the ring tempts you, draw a card." parses now too, and that wording was never counted
+  in the 39 because those cards fail on their own line.
+- **Rules are generated per (sentence, tense) pair**, because `Tensed`'s `Idris::id` mixes the
+  variant and the tense: "the ring has tempted you" is `SimplePast` of the same token and wants its
+  own rule id, with the same reduction. Three rules in all. The reduction is a `fn` pointer and
+  cannot capture, so which sentence it builds is read back out of the matched token's pattern, not
+  closed over -- `rules/deed/standalone_keyword_action.rs` does the same.
+- Not covered: "as long as you're the monarch, …" (`Be` group) and "~ is your ring-bearer"
+  (`Your`), which are states rather than deeds and are what the remaining monarch/Ring cards fail
+  on next.

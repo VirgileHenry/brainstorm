@@ -639,6 +639,14 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<fixed player action deed>" is an active deed: "you become the monarch." */
+        rule! {
+            [ParserNode::DeedFixedPlayerAction { deed }] => ParserNode::DeedActiveForm { deed } => {
+                Ok(ParserNode::DeedActiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::FixedPlayerAction(*deed),
+                })
+            }
+        },
     ]
     .into_iter()
 }

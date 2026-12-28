@@ -490,6 +490,9 @@ pub enum DeedNodeKind {
     BecomesTheTarget,
     Attach,
     StandaloneKeywordAction,
+    /* "you become the monarch.", "the ring tempts you." -- a fixed sentence naming every
+     * participant itself. */
+    FixedPlayerAction,
 }
 
 #[derive(idris_derive::Idris)]

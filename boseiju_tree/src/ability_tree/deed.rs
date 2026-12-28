@@ -18,6 +18,7 @@ pub mod discard;
 pub mod discover;
 pub mod draw;
 pub mod etb;
+pub mod fixed_player_action;
 pub mod gain_life;
 pub mod get_counters;
 pub mod investigate;
@@ -116,6 +117,10 @@ where
     /// no argument, the keyword itself being the deed's only data. Appended last so that no
     /// existing deed id moves.
     StandaloneKeywordAction(standalone_keyword_action::StandaloneKeywordAction<F::Quantifier>),
+    /// "you become the monarch.", "the ring tempts you." -- a fixed sentence that names every
+    /// participant itself, so it carries no child and is not parameterised by the deed form
+    /// either. Appended last so that no existing deed id moves.
+    FixedPlayerAction(fixed_player_action::FixedPlayerAction),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -175,6 +180,7 @@ where
             Self::BecomesTheTarget(child) => children.push(child as &dyn Node),
             Self::Attach(child) => children.push(child as &dyn Node),
             Self::StandaloneKeywordAction(child) => children.push(child as &dyn Node),
+            Self::FixedPlayerAction(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -230,6 +236,7 @@ where
             Self::BecomesTheTarget(child) => child.display(out)?,
             Self::Attach(child) => child.display(out)?,
             Self::StandaloneKeywordAction(child) => child.display(out)?,
+            Self::FixedPlayerAction(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -293,6 +300,7 @@ where
             Self::BecomesTheTarget(child) => child.span(),
             Self::Attach(child) => child.span(),
             Self::StandaloneKeywordAction(child) => child.span(),
+            Self::FixedPlayerAction(child) => child.span(),
         }
     }
 }

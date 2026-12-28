@@ -430,6 +430,12 @@ pub enum ParserNode {
     DeedStandaloneKeywordActionPassive {
         deed: deed::standalone_keyword_action::StandaloneKeywordActionPassive,
     },
+    /// "you become the monarch.", "the ring tempts you." -- one node for both forms, because the
+    /// sentence names its own participants and so reads the same whichever side of the grammar
+    /// asks for it, exactly as [`Self::DeedPayManaActive`]'s node does.
+    DeedFixedPlayerAction {
+        deed: deed::fixed_player_action::FixedPlayerAction,
+    },
     DeedAmassActive {
         deed: deed::amass::AmassActive,
     },
