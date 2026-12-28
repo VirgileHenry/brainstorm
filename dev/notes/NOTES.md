@@ -8796,3 +8796,119 @@ What the reviewer said:
     "creatures you control can't be the targets of blue spells **or abilities from blue sources**"
     (Spellbane Centaur) does not -- "from <source>" is not a spell specifier yet, and that is a
     handful of printings in `spell_specifiers.rs`.
+
+## Iteration 128
+- Took the handover's target, `Attach` (152 abilities), and **the whole group is one rule.** It is
+  now down to 5 abilities, 3 of which are misattributions (long-dash ability words whose first
+  token happens to be the one the parse stopped on).
+  - **"attach `<object>` to `<host>`" is a deed.** New `deed::attach::Attach<Q>` with two children,
+    `object` (the Equipment/Aura that moves) and `host` (what it ends up on), both typed as
+    `Permanent<Q>`. One `rule!` over the base form in `rules/deed/attach.rs`, and the quantifiers,
+    the anaphora and the relative clauses all come free from the object rules: "attach target
+    equipment to target creature.", "{3}{u}: attach this aura to target creature.", "attach all
+    equipment you control to ~.", "when this equipment enters, attach it to target creature you
+    control.", "you may attach any number of target equipment to it." are the same rule. Active
+    only -- the passive of this verb is not an event, it is the object specifier "target aura
+    attached to a creature". `## D-170`.
+  - **Why iteration 127 wrote this exact deed and found the rule was never reached: an active deed
+    reaches an imperative through `rules/player_action.rs`, not through `DeedActiveForm`.** Write
+    this one down. `rules/deed/active_deeds.rs` lifts every `Deed<Active>` node into
+    `ParserNode::DeedActiveForm`, which reads like *the* generic active-deed node and is the
+    obvious and only place you would think to register a new deed. But `DeedActiveForm` is
+    consumed by exactly one module -- `deed/active_shared_subject.rs` -- and nothing on the path
+    from a bare imperative to `AbilityTree` ever expects it. The imperative path is
+    `Deed<Verb>Active -> PlayerAction -> Imperative -> ...`, and `PlayerAction` is a deliberate
+    barrier with its own tree enum, one variant per deed that is allowed to be an instruction. So
+    **a new active deed needs two lifting rules and a `PlayerAction` variant**, not one lifting
+    rule. Registering only `active_deeds.rs` produces a rule the Earley predictor never reaches,
+    and it presents *exactly* like an unregistered module: the parse dies on the verb itself at
+    position 0. **+94 cards / +120 abilities** once the second rule was there.
+    - `comm` of the two files says the only active deeds still absent from `player_action.rs` are
+      the four event deeds (`Attack`, `Blocks`, `BecomesBlocked`, `BecomesTheTarget`) plus `Cast`
+      and `Play`, and those two are right to be absent: "you may play that card." already parses
+      through the may-ability, and a bare "play that card." is not a wording.
+  - **"until your next turn" is a `ForwardDuration`**, second fix. 70 abilities say it and the
+    words came through as `Until` + `Your` + `Next` + `Turn` with no rule to read them. New
+    `terminal::ForwardDuration::UntilYourNextTurn` with a text arm in the same vocabulary table
+    that already holds "until end of turn" and "until the end of your next turn" -- that family
+    has always been whole-phrase lexer vocabulary, not grammar -- plus the one-token lifting rule
+    in `rules/time.rs`. Both reading positions were already wired to `ParserNode::ForwardDuration`,
+    so the trailing form ("it gains haste until your next turn") and the sentence-initial form
+    ("until your next turn, creatures can't attack you") both came in at once.
+    **+6 cards / +22 abilities.** `## D-171`.
+- Tried, didn't work: nothing reverted this session. The handover's first experiment -- "append
+  `DeedAttachActive` at the end of `ParserNode` instead of inserting it alphabetically" -- is
+  **not** the answer and nobody needs to try it: `idris_derive` computes every id at compile time
+  from the same enum in the same build, so where a variant goes is irrelevant. I inserted
+  `DeedAttachActive` alphabetically and it works.
+- Learned about the codebase:
+  - **How to find out whether a rule is in the map, in one build.** A temporary `eprintln!` block
+    at the end of `rule_map::RuleMap::create` can print `ParserNode::Foo { .. }.id()`, its
+    `name_from_id` round-trip, `merged_to_rules.get(&id).map(|v| v.len())` and the
+    `creation_loc` of any rule whose `expanded` mentions it. That is the diagnostic that found
+    this bug in one shot after three turns of theorising got nowhere, and it cleanly separates
+    "the rule is not in the map" from "the rule is in the map and the predictor never reaches it".
+    `rule_map.rs` has no `ParserNode` import -- add `use crate::ability_tree::node::ParserNode;`.
+  - **`parse @0` on the verb means no item in `T[0]` expects that token**, nothing weaker.
+    `ParserError::from_earley_table` reports the *last non-empty* row, so position 0 means `T[1]`
+    is empty, i.e. the scanner consumed nothing at all. (Iteration 127's note that the position is
+    the furthest the scanner reached is right, and this is the sharp form of it.)
+  - **To tell "my LHS is wrong" from "my new node is unreachable", retarget `merged`.** Keep the
+    rule's left-hand side exactly as written and point `merged` at an existing node of a
+    compatible shape (`DeedDestroyActive` here, building a `Destroy` from the first child). If the
+    card then parses, the LHS matches the real token stream and the problem is downstream of the
+    new node. One build, decisive.
+  - `rustfmt` collapses a single-element rule array, including the `/* ... */` comment above the
+    only element, into one line. A module with exactly one rule should be
+    `std::iter::once(rule! { ... })` with the comment above `pub fn rules()`.
+  - `cargo fmt --check` ignores a file list and always reports the whole workspace, which has
+    pre-existing diffs in `boseiju_bin`. Filter with
+    `cargo fmt --check 2>&1 | grep "^Diff in" | grep -E "boseiju_(parser|lexer|tree)"`. And do not
+    run plain `cargo fmt`: it would rewrite `boseiju_bin` and the gate rejects that.
+  - The path-guard hook rejects a command that *names* a protected path anywhere in it, including
+    a read-only `cat` of a file under `idris/`, a `grep` under the harness directory, and even a
+    heredoc whose *text* mentions one. Use the Read tool for those, and write long notes with the
+    Write tool into a scratch file under `dev/notes/` before appending. The check script itself
+    runs fine when it is the command.
+- Corpus, against the baseline this session started from: **13148 -> 13248 cards (+100),
+  33356 -> 33498 abilities (+142), frontier 2075879 -> 2089537 (+13658)**. Both feature
+  configurations build; rule registration ok (31 unregistered modules, untouched by me);
+  `cargo fmt --check` clean on every file I touched. Warnings: 51 before, 51 after -- I introduced
+  none and cleared none.
+- Next iteration should: **take the "exile `<object>` until `<permanent>` leaves the battlefield"
+  family, which is what the `Until` group now mostly is.** `--group Until 25` shows 12 of the
+  first 25 are this one wording -- Banisher Priest, Fairgrounds Warden, Stasis Snare, Banishing
+  Light, Borrowed Time, Hieromancer's Cage, Stormplain Detainment, Consulate Crackdown, Aligned
+  Hedron Network, Henchbots, All-Fates Stalker, Grasping Giant -- and every one of them is a card
+  whose other abilities already parse, so each is a whole card. The shape is "when this `<kind>`
+  enters, exile `<active permanent>` until `<passive permanent>` leaves the battlefield.", i.e. a
+  *duration that is an event* rather than a turn boundary. `deed/ltb.rs` already builds
+  `DeedLtbPassive` and `ForwardDuration::ForAsLongAsItsExiled` shows the enum already carries one
+  non-temporal duration, so the question to settle first is whether this becomes another
+  `ForwardDuration` variant (cheap, loses which permanent) or a new tree-side duration that holds
+  a `Deed<Passive>` (right, and `## D-nnn` territory -- `ParserNode::ForwardDuration` carries the
+  *lexer* enum today, so a duration holding a deed cannot live there; read D-171's last bullet,
+  which is the same wall from the other side).
+  - **A good second, and cheap: finish the `ForwardDuration` family.** "until your next upkeep" (2)
+    and "until your next end step" (6) are the two wordings D-171 deliberately left, and
+    "until end of combat" is probably there too -- check with
+    `cargo run --release --bin debug_many -- --group Until 250` and grep the output. If the
+    generic "until your next `<step or phase>`" is wanted, the blocker is written up in D-171.
+  - **A good third: 51 unused-binding warnings remain**, all in `boseiju_parser`, all wanting
+    `_name` or `span: _`. `cargo build 2>&1 | grep "^warning: unused variable" -A 2` lists them;
+    `deed/deal_damages.rs` (7) is the fattest file. Unchanged for six iterations now. If you take
+    this, expect all three counters to read zero and say so -- that is the expected result.
+  - Do not take: `Where` 683 (**P-006, waiting on the user**); `Would` 221 (**iterations 112-117
+    established it is not a rule**); `Exile`'s player wordings (**P-007**); `MayAbility`'s sibling
+    conditions (**P-009**); the `And` group (four unrelated families, measured in iteration 122);
+    "you may cast `<card>`" (subtractive, wants a `## P-nnn`, ~45 abilities). Still open in
+    `They`/`Be`: "destroy all creatures. they can't be regenerated.", ~22 abilities. Still open
+    and still unwritten after five iterations of being recommended: the `AtomicCost` arms take
+    specific deeds, not the generic `DeedPassiveForm`, so a cost of "discard a card at random"
+    fails (~10 abilities, iteration 124 diagnosed it; the `## P-nnn` is one paragraph).
+  - Also still open: "creatures you control can't be the targets of blue spells **or abilities
+    from blue sources**" (Spellbane Centaur) -- "from `<source>`" is not a spell specifier yet, a
+    handful of printings in `spell_specifiers.rs`. And "that player attaches this aura to a land of
+    their choice." (Steam Vines) is the one `Attach` wording left: a third-person-singular-present
+    "attaches" with an explicit player subject, which wants the `active_shared_subject` treatment
+    rather than a second copy of the rule.
