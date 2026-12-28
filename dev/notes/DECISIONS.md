@@ -7434,3 +7434,42 @@ turn.**" -- and 7 more write it without a window, "this ability triggers only on
   derivation. Taking the trigger condition itself leaves nothing to reject. The cost is that an
   ability reaching `WrittenAbility` by some other route does not get the clause; the corpus check
   says the main route covers the group.
+
+## D-186 · "spend this mana only to cast a creature spell." is a statement that restricts
+
+192 printings write a restriction on the mana the sentence before them added, and 95 of those
+spell the purpose as a casting: "{T}: Add {G}. **Spend this mana only to cast a creature spell.**",
+"Add {R}{R}{R}{R}{R}{R}{R}. **Spend this mana only to cast artifact or creature spells.**" Nothing
+in the tree could carry it, so this is a new node
+(`ability_tree::mana_restriction::ManaSpendRestriction`) and a fifth
+`Statement::ManaRestriction` variant, both appended last.
+
+- **A statement, not a child of the add-mana deed.** The corpus always writes it as a whole
+  sentence after a sentence boundary, and the two sentences are not always adjacent -- other
+  statements sit between them on the same card. Hanging it on `deed::add_mana::AddMana` would have
+  meant a rule that reaches across the dot to find the deed it modifies, and a node that cannot
+  represent the sentence when it does not find one. As a statement it chains through
+  `spell_ability.rs`'s existing sentence joining for free, in an activated ability ("{T}: add {G}.
+  …") and in a bare spell ability ("add {R}{R}{R}{R}{R}{R}{R}. …") alike. What "this mana" refers
+  to is positional in the text and stays positional in the tree; the node does not claim a link it
+  cannot see.
+- **The purpose is its own enum.** Two variants today -- `CastSpell` and `ActivateAbility`, the two
+  verbs the corpus spells out. `ActivateAbility` holds the same `SpellPassive` the casting one
+  does, because that is where an ability on the stack already lives: `StackAbilityKind` is a
+  variant of `SpellKind`, which is what lets "counter target spell or ability" coordinate the two
+  in one noun phrase, so only the verb tells the purposes apart. The purposes left over -- "only
+  on costs that contain {X}" (4 printings) and "only to pay cumulative upkeep costs" (2) -- want a
+  cost reference the tree does not have, and arrive as further variants rather than as a change to
+  the struct's child.
+- **The restricted spell is a whole `SpellPassive`.** That is what makes one rule reach every
+  wording at once: the singular "a creature spell", the article-less plural "creature spells"
+  (which `rules/object/spell.rs` already reads as a passive spell with an implicit "any"), and
+  every specifier above it -- "kicked spells", "an Elf creature spell", "legendary spells". The
+  wordings still failing after this fail inside the spell, not on the restriction: "a multicolored
+  spell" has no `Multicolored` spell specifier, "an instant or sorcery spell or a kicked spell" is
+  an "or" between two whole spells, and "abilities of creatures" has no "of &lt;kind&gt;" specifier
+  on a stack ability.
+- **Only the base-form, "to"-infinitive spelling.** "spend only black mana on x." (Consume Spirit)
+  and "you may spend white mana as though it were red mana." (Sunglasses of Urza) are in the same
+  error group and are *not* this node: the first restricts a cost rather than mana already added,
+  and the second is a permission in the opposite direction. Both want their own nodes.
