@@ -50,6 +50,10 @@ pub enum CreatureSpecifier {
     /* appended last so that no existing variant id moves */
     /* "a creature of their choice", as in "each player sacrifices a creature of their choice". */
     Choice(crate::ability_tree::object::specified_object::ChoiceSpecifier),
+    /* "creature without flying", "creatures without first strike" -- the negation of the
+     * `WithCharacteristic` keyword-ability reading, and its own node so that the two do not
+     * render alike. */
+    WithoutKeywordAbility(crate::ability_tree::object::specified_object::WithoutKeywordAbilitySpecifier),
 }
 
 impl Specifier for CreatureSpecifier {}

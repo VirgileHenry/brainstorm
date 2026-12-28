@@ -6618,3 +6618,48 @@ clause had no rule at all, so every one of them failed at the word "without".
   your hand without paying their mana costs." fails for a second, unrelated reason: "spells from
   your hand" is not a `SpellPassive` -- a zone specifier on a spell has no rule, while the bare
   "you may cast spells without paying their mana costs." parses.
+
+## D-160 · "creature without flying" is its own specifier node, not a flag on the positive one
+
+"Without <keyword ability>" is the negation of the "with <keyword ability>" specifier that
+`rules/object_specifiers/creature_specifiers.rs` and `card_specifiers.rs` already build, and the
+corpus writes it **254 times**: "destroy target creature without flying." (Defenestrate),
+"creatures without flying can't attack." (Magus of the Moat), "tap all creatures without flying."
+(Deluge), "~ deals 1 damage to each creature without flying." (Tremor), "destroy target creature
+without flanking.", "...without horsemanship.", "...without shadow.", "...without defender.".
+Before this change the clause had no rule, so every one of them failed at the word "without".
+
+- **It is not a `NonSpecifier`.** That node reads the "non" of "noncreature" and "nonblack" -- a
+  card *type* or *color* negated inside the word, a fact about what the object **is**. "Without
+  flying" is an ability the object happens to **lack**, which is a different fact about a
+  different thing, and CR 702.9 (flanking) and friends are abilities, not types.
+- **It is not a `Without` variant wrapping `KeywordAbilitySpecifier` either**, which is what the
+  iteration-121 handover suggested. The specifier enums are plain `#[derive(Node)]` enums: their
+  `display` writes the enum's own label and then the child, and never the variant name. So
+  `CreatureSpecifier::WithoutCharacteristic(CreatureCharacteristicSpecifier::KeywordAbility(..))`
+  would print byte-for-byte like the positive reading, and "creature with flying" and "creature
+  without flying" would be indistinguishable in every consumer that walks the tree. **The
+  negation has to be carried by a node, because a node is the only thing `display` shows.**
+- **So a new struct node `WithoutKeywordAbilitySpecifier`**, beside `KeywordAbilitySpecifier` in
+  `specifiers/common_specifier/characteristic_specifiers/`, with the same single boxed
+  `KeywordAbility` child, plus a new `NodeKind::WithoutKeywordAbilitySpecifier` appended last.
+- **It hangs directly off `CreatureSpecifier`, not off `CreatureCharacteristicSpecifier`.** The
+  characteristic enum exists to group the *positive* "with <characteristic>" readings (power, mana
+  value, keyword ability) under one `WithCharacteristic` variant; putting the negation inside it
+  would give `WithCharacteristic(WithoutKeywordAbility(..))`, a contradiction in the path. A
+  direct variant is also what `Counter`, `Non`, `State` and `CombatState` already are, so
+  `CreatureSpecifier::WithoutKeywordAbility(..)` is the idiomatic place. Appended last, so no
+  existing variant id moves.
+- **Creature only.** Measured with `--group Without`: every wording in the corpus that negates a
+  keyword ability negates it on a creature -- "creature(s) without flying" 92, and one each of
+  flanking, first strike, horsemanship, shadow and defender. There is no "card without <keyword>",
+  no "permanent without <keyword>" and no "spell without <keyword>", so `CardSpecifier` gets no
+  mirrored variant: a variant no rule can reach is dead weight, and adding one is a one-line
+  change the day a wording for it turns up.
+- The rule reads "without" + `KeywordAbility` and so covers every keyword the lexer knows,
+  including the parameterised ones -- "without protection from red" parses, because
+  `ParserNode::KeywordAbility` has already read the whole ability.
+- Noted while measuring: the first field label a `#[derive(Node)]` **struct** gets is written with
+  a colon appended by the derive, so a struct's `label = "..."` must *not* end in one. (Enums
+  carry their own colon in the label.) This is the first struct node in the tree built through the
+  derive; `debug` on Defenestrate is the check that it renders.

@@ -413,6 +413,8 @@ pub enum NodeKind {
     DeedMayHappenEffect,
     /* The "without paying its mana cost" tail of a cast or a play deed. */
     ManaCostWaiver,
+    /* "creature without flying" -- the negation of `KeywordAbilitySpecifier`. */
+    WithoutKeywordAbilitySpecifier,
 }
 
 #[derive(idris_derive::Idris)]

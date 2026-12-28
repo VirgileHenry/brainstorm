@@ -147,6 +147,26 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "without <keyword ability>" picks out the creatures that lack it */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Without {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::KeywordAbility { keyword_ability },
+            ] => ParserNode::CreatureSpecifier { specifier } => {
+                Ok(ParserNode::CreatureSpecifier {
+                    specifier: object::specified_object::CreatureSpecifier::WithoutKeywordAbility(
+                        object::specified_object::WithoutKeywordAbilitySpecifier {
+                            keyword_ability: Box::new(keyword_ability.clone()),
+                            #[cfg(feature = "spanned_tree")]
+                            span: keyword_ability.span().merge(start_span),
+                        },
+                    ),
+                })
+            }
+        },
     ];
 
     let common_specifiers = vec![
