@@ -221,6 +221,57 @@ fn rules_for_auxiliary(aux: Token) -> impl Iterator<Item = ParserRule> {
                 })
             }
         },
+        /* "<active permanent> can't be the target of <passive stack object>" is a forbidden
+         * deed, as in "this creature can't be the target of blue or black spells." and
+         * "creatures you control can't be the targets of blue spells or abilities from blue
+         * sources."
+         *
+         * The deed is the `BecomesTheTarget` of `deed/becomes_the_target.rs` (D-169), read
+         * whole the way every rule in this module reads its clause: the auxiliary sits between
+         * the subject and the verb, so the ban can never be built over a finished deed.
+         *
+         * The subject is a permanent and not a creature because the corpus bans targeting to
+         * "creatures", "this creature", "enchanted creature" and "permanents you control"
+         * alike, and the creature-to-permanent lifting rule makes all of those one rule --
+         * the same argument the deed itself makes for typing its object that way.
+         *
+         * "the targets of" needs no rule of its own: the lexer folds "target" and "targets"
+         * into one `CountSpecifier::Target`, so the plural subject reads with this rule. */
+        rule! {
+            [
+                ParserNode::PermanentActive { permanent },
+                ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone()),
+                ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                    token: intermediate::EnglishVerb::Be {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _be_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _article_span,
+                })),
+                ParserNode::LexerToken(Token::CountSpecifier(intermediate::CountSpecifier::Target {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _target_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _of_span,
+                })),
+                ParserNode::SpellPassive { spell },
+            ] => ParserNode::DeedCantHappen { deed } => {
+                Ok(ParserNode::DeedCantHappen {
+                    deed: deed::Deed::BecomesTheTarget(deed::becomes_the_target::BecomesTheTargetActive {
+                        object: permanent.clone(),
+                        stack_obj: spell.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: permanent.span().merge(&spell.span()),
+                    }),
+                })
+            }
+        },
         /* "<active player> can't cast <passive spell>" is a forbidden deed.
          *
          * The deed itself already exists as "<active player> cast <passive spell>" in
