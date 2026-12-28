@@ -7081,3 +7081,34 @@ either object reference the two existing rules read.
   player" (30) and "for each opponent you attacked this combat" (14) -- still fail *inside the
   player reference*, at `Other` and `You`, not at this rule. Those are player-specifier gaps and
   the next step on this family.
+
+## D-175 · "for the first time each turn" is a child of the trigger condition, not one of its conditions
+
+52 abilities append "for the first time each turn" to a trigger event -- "whenever you gain life
+for the first time each turn, surveil 1.", "whenever this creature becomes the target of a spell
+or ability for the first time each turn, counter that spell or ability." -- and had no rule; the
+`For` group was the parse's resting place for all of them.
+
+- **A new child `frequency: Option<TriggerFrequency>` on `TriggerCondition`** (additive, appended
+  last so no existing child index moves), not a new `Condition` variant in the `condition` field
+  beside it. CR 603.2 makes "for the first time each turn" part of the trigger event itself, while
+  `TriggerCondition::condition` is where the intervening-if lives; and the two are written at once
+  ("whenever an opponent loses life for the first time during each of their turns"), so sharing
+  one field would have meant one of them silently losing its reading. `None` is the unlimited
+  "whenever you gain life" every rule before this one built.
+- **`TriggerFrequency { occurrence: FlatNumber, window: OccurrenceWindow }`** (a new node type, a
+  new `NodeKind::TriggerFrequency`, and `NodeKind::OccurrenceWindow` for the window). The event is
+  not repeated in it: the ability has exactly one, and it is the `kind` of the trigger condition
+  the frequency hangs off. The ordinal is read off the text rather than fixed at one, so "for the
+  second time each turn" would need no new node.
+- **`OccurrenceWindow` names all three windows the corpus writes** -- "each turn",
+  "during each of your turns", "during each of their turns" -- but **only the bare "each turn" has
+  a rule**: it is 52 of the 55 printings, and the other two do not share a token shape with it or
+  with each other ("your" reaches the parser as `AmbiguousToken::Your`, "their" as
+  `EnglishPossessive::Their`), so they want a rule each rather than a generated family.
+- **One rule, written over the *finished* trigger condition**, the same shape D-172 used for the
+  until-clause: "when", "whenever", "at `<instant>`" and the two "during your turn" forms all take
+  the clause for free and none of them needs a copy of the rule.
+- "time" has no token of its own -- it reaches the parser as `NamedVote::Time`, the only token the
+  lexer has for the bare word. Matching it is not a statement that this is a vote; giving the word
+  a token of its own would have meant touching "time counter" and every vote wording.

@@ -9022,3 +9022,126 @@ What the reviewer said:
     wanting `_name` or `span: _`. `cargo build 2>&1 | grep "^warning: unused variable" -A 2` lists
     them; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for seven iterations. Expect
     all three counters to read zero and say so.
+
+## Iteration 130
+- Took the handover's target, the rest of the "for each" family. It turned out to be three
+  separate fixes of very different size, and measuring each before writing it was worth doing: the
+  one the handover led with is worth almost nothing, and the one it did not mention is worth most
+  of the session.
+  - **"`<player action>` for each `<player>`" counts players.** `rules/player_action/for_each.rs`
+    read permanents (old), cards (D-173) and a bare `GameStateNumber`, and nothing for players: a
+    player is neither a permanent nor a card [CR 109.1], so "each opponent" reduces to
+    `ParserNode::PlayerActive` and nothing lifted it. New
+    `game_state_number::NumberOfActivePlayers` holding one `ActivePlayerReference`, the exact shape
+    of the two counts beside it, plus one rule. `## D-174`. **+0 cards / +1 ability.**
+    - **The handover sized this one wrong and so did I until I grepped the corpus.** "for each
+      opponent" is written 128 times, but the *bare* form is ~10 of them: 30 are the myriad
+      sentence "for each opponent other than defending player, you may create a token...", 14 are
+      "for each opponent you attacked this combat", 8 "for each opponent you have", and the rest
+      carry a relative clause ("who can't", "whose life total is less than yours"). Those all fail
+      *inside the player reference*, at `Other`/`You`/`Who`, not at the for-each rule. The rule is
+      right and is the floor the specifier work stands on, but on its own it is one ability.
+  - **"for each `<reference>`, `<player action>`" is the same for-each with the count in front.**
+    This is the one that paid. 61 of the 310 abilities in the `For` group gave up at character 0 on
+    a sentence-initial "for each ..., ...", and more mid-sentence after a trigger. It says exactly
+    what the postposed order says, so it reduces to the same `ForEachAction` and needed **no tree
+    change at all** -- four rules (player, permanent, card, `GameStateNumber`) mirroring the four
+    postposed ones. English puts the count first whenever the clause has to point back at what is
+    being counted ("that player", "that permanent", "it"), which is word order, not semantics, and
+    `PreviouslyMentionned` already handles the anaphora. **~+23 cards / ~+40 abilities**, and the
+    `For` group fell from 310 cards to 79.
+  - **"`<trigger condition>` for the first time each turn" limits how often a trigger is
+    answered.** 52 printings, the largest family left in `For` after the above. New child
+    `frequency: Option<TriggerFrequency>` on `TriggerCondition`, a new `TriggerFrequency` node
+    holding an ordinal and an `OccurrenceWindow`, and one rule written over the *finished* trigger
+    condition so "when", "whenever" and "at `<instant>`" all take it for free. `## D-175`.
+    **~+18 cards / ~+22 abilities.**
+- Tried, didn't work / dropped:
+  - **The other half of what is left in `For` is "pays {1} for each `<card>`" (~25 abilities) and
+    it is not this rule.** "counter target spell unless its controller pays {1} for each card in
+    your hand." gives up at the `for` with `ManaCost` on the expecting list: the count scales the
+    *cost*, not a player action, so the existing for-each rules can never reach it. A cost
+    multiplied by a game-state number is its own thing and probably its own node.
+  - **Routing the trigger frequency through `Condition`** -- I built `ConditionNthOccurrence` under
+    `conditional/` first and backed it out. A frequency and an intervening-if can be written at
+    once and `TriggerCondition.condition` holds one `Conditional`, so sharing the field meant
+    dropping one of the two readings. Reverted with `git checkout` and moved the node to
+    `ability/triggered/`; the second attempt was the cheaper one.
+  - **The two player-scoped windows** ("during each of your turns", "during each of their turns",
+    3 printings) are *not* one generated family with "each turn": "your" reaches the parser as
+    `AmbiguousToken::Your` and "their" as `EnglishPossessive::Their`, two different token types and
+    therefore two different ids. `OccurrenceWindow` already names all three; only the bare one has
+    a rule.
+- Learned about the codebase:
+  - **`--group` is worth re-running after your own fix, in the same session.** The `For` group was
+    310 cards of what looked like one family; after the prefix rules landed it was 79 cards of two
+    clean families, which is how I found the trigger-frequency one at all. The dump costs 20
+    seconds in `--release`.
+  - **Grep the corpus jsonl before sizing a group's examples.**
+    `grep -o "for each opponent[^\"]\{0,25\}" <corpus jsonl> | sort | uniq -c | sort -rn` took one
+    call and would have saved the whole first fix from being mis-sized. The `--group` listing shows
+    the *shortest* abilities, which systematically under-represents the long specifier-laden
+    wordings that carry the mass.
+  - **A new child on `TriggerCondition` cost four edits.** All nine construction sites are in
+    `rules/triggered_condition.rs`, four of them the identical `condition: None,` line and five the
+    identical `)),` + `#[cfg(...)]` closer, so two `replace_all`s covered them. Iteration 129's
+    advice (grep the struct-literal opener before deciding a child is too expensive) held again.
+  - **A rule family generated over a list of token *variants* only works when they are the same
+    token type.** The id side takes `Token::X(variant)`, so a list mixing `AmbiguousToken::Your`
+    and `EnglishPossessive::Their` does not typecheck, and forcing it would mean a `Vec<ParserNode>`
+    per element and a reduction that matches both shapes. Write one rule each.
+  - `Number::Ordinal` lives in `boseiju_lexer::intermediate`, not `terminal`; `NamedVote::Time`
+    lives in `terminal`. The compiler's "there is an enum variant `crate::ParserNode::Number`"
+    suggestion sends you the wrong way.
+- Corpus, against the baseline this session started from: **13370 -> 13411 cards (+41),
+  33663 -> 33726 abilities (+63), frontier 2097227 -> 2108982 (+11755)**. Both feature
+  configurations build; rule registration ok (31 unregistered modules, untouched by me);
+  `cargo fmt --check` clean on every file I touched. Warnings: 51 before, 51 after -- I introduced
+  none and cleared none.
+- Next iteration should: **take the player specifiers that "for each `<player>`" is now waiting
+  on.** D-174 put the count node in place and the corpus immediately showed the gap is one level
+  down, in the player *reference*. Three wordings, ~52 printings between them, each one rule in
+  `rules/player.rs` beside the "each other player" pair that already builds `OtherPlayerSpecifier`:
+  - **"each opponent other than `<player>`"** (30 printings, all the myriad sentence) lexes as
+    `All` + `Opponent` + `Other`(determiner) + `Than` + `DefendingPlayer`. `OtherPlayerSpecifier`
+    already holds the comparand as a `PlayerReference<Q>`; what is missing is the *postposed* form
+    -- the existing rules read only the prenominal "each other player" and hard-code the comparand
+    to an implicit "you". Write it over `QuantifierActive + PlayerKind + Other + Than +
+    PlayerActive`, not over a finished `PlayerActive`: `PlayerKind` is a struct, so the reduction
+    cannot fail, where a finished reference would force an `Err` arm for the `You`/`DefendingPlayer`
+    variants that have nowhere to put a specifier -- and an `Err` fails the whole card. Use
+    `Specifiers::add_factor_specifier` to conjoin the new specifier onto whatever the kind already
+    carried. **These 30 need the statement-level for-each below as well before the card parses.**
+  - **"each opponent you attacked this combat"** (14) and **"each opponent you have"** (8) are
+    relative clauses on a player, a different shape from the above, probably wanting something like
+    the object side's `ControlSpecifier`.
+  - **A good second, and it pairs with the first: "for each `<reference>`, `<statement>`."** This
+    session's prefix rules take a `PlayerAction` clause only, so the ~15 abilities whose clause is
+    a statement still fail -- "for each land, destroy that land unless any player pays 1 life.",
+    "for each creature, its controller sacrifices it unless they pay x life.", and the 30 myriad
+    "for each opponent other than defending player, **you may** create a token...". `ForEachAction`
+    holds a `Box<PlayerAction>`, so this wants a `Statement::ForEach(ForEachStatement)` -- a new
+    node type, a `NodeKind` appended last and a `Statement` variant appended last, all additive --
+    plus four rules copied from `distributive_prefix_rules()` in
+    `rules/player_action/for_each.rs`. The rule shape is already written there; only the node is new.
+  - Do not take: `Where` 686 (**P-006, waiting on the user**); `Would` 221 (**iterations 112-117
+    established it is not a rule**); `Exile`'s player wordings (**P-007**); `MayAbility`'s sibling
+    conditions (**P-009**); the `And` group (four unrelated families, iteration 122); "you may cast
+    `<card>`" (subtractive, wants a `## P-nnn`, ~45 abilities); the reveal-until family (blocked on
+    the `Creature` group's "a `<type>` card" object, iteration 129).
+  - Still open and **still unwritten after seven iterations of being recommended**: the
+    `AtomicCost` arms take specific deeds, not the generic `DeedPassiveForm`, so a cost of "discard
+    a card at random" fails (~10 abilities, iteration 124 diagnosed it; the `## P-nnn` is one
+    paragraph). It blocks half the `Or` group too. **Someone should just write the proposal** -- it
+    has now been deferred more times than any other item in this file.
+  - New this session: **"pays {1} for each `<card>`" is a cost scaled by a count** (~25 abilities,
+    the rest of `For`). Needs a mana cost multiplied by a `GameStateNumber`, which no node carries
+    today; worth a look before the player specifiers if a bigger single node appeals.
+  - Also still open: "creatures you control can't be the targets of blue spells **or abilities from
+    blue sources**" (Spellbane Centaur); "that player attaches this aura to a land of their choice."
+    (Steam Vines, the one `Attach` wording left, wants `active_shared_subject`); "destroy all
+    creatures. they can't be regenerated." (~22 abilities) in `They`/`Be`.
+  - If none of that appeals: **51 unused-binding warnings remain**, all in `boseiju_parser`, all
+    wanting `_name` or `span: _`. `cargo build 2>&1 | grep "^warning: unused variable" -A 2` lists
+    them; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for eight iterations. Expect
+    all three counters to read zero and say so.
