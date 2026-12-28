@@ -8498,3 +8498,103 @@ What the reviewer said:
   - The other four `AdverbialManner` words are still unconsumed, **on purpose** (D-163): "divided
     evenly" attaches to damage and "this way" / "the same way" to a previously-mentioned object.
     They are different problems; do not fold them into the "at random" shape without looking.
+
+## Iteration 125
+- Fixed: **choosing a player is its own deed** (D-165). This is the handover's target. The only
+  choose deed, `deed::choose::Choose<Q>`, takes a `Characteristic` as its object, and a player is
+  not a characteristic of a card -- that node's own doc says as much. So
+  `deed::choose_player::ChoosePlayer<Q>` is a new node beside it, with `player` (the chooser,
+  generic over the deed form exactly as `Choose<Q>` is) and `chosen` (the player picked).
+  Four rules in a new `rules/deed/choose_player.rs`. "as ~ enters, choose an opponent.",
+  "choose a player.", "choose target player.", "choose two target players.",
+  "target player chooses an opponent.", "each player chooses an opponent." and
+  "choose an opponent at random." all parse now; the last of those is free, because D-163's tail
+  attaches to the finished `PlayerAction` without knowing what verb made it.
+  - **`chosen` is a `ChosenPlayer` enum, not a `PlayerReference<Q>`.** The chooser's voice and the
+    chosen player's are independent: "choose target opponent." is an elided (active) "you"
+    choosing a *targeted* player, "each player chooses an opponent." is a passively counted
+    chooser picking an untargeted one. One `Q` cannot carry both. `ChosenPlayer::Active` /
+    `::Passive` is the first either-voice enum in the tree -- I looked for a precedent
+    (`grep -rn "Active(.*Active)" boseiju_tree/src/ability_tree/`) and there is none.
+  - The deed's `Q` has to stay the *chooser's*, because `PlayerAction::ChoosePlayer` takes the
+    active form and the imperative's elided "you" is active. Making `Q` the chosen player's would
+    have sent "choose an opponent." down `DeedChoosePlayerPassive`, which only lifts into
+    `DeedPassiveForm` (trigger conditions) and would never have reached a sentence.
+- Also fixed: **the two remaining readers of "the chosen <characteristic>"** (D-166). "of the
+  chosen type" and "with the chosen name" already read back as a `ChosenCharacteristicSpecifier`;
+  the mana a land adds (39 printings of "mana of the chosen color") and the quality a protection
+  ability protects from (19 of "protection from the chosen color", plus Runed Halo's "the chosen
+  card name") write the same three words and had no rule.
+  `ManaToAdd::ChosenCharacteristic(ManaToAddOfChosenCharacteristic)` and
+  `ProtectionQuality::ChosenCharacteristic(Characteristic)`, one rule each. Both keep the
+  `Characteristic` rather than assuming the colour -- the id side cannot discriminate the seven
+  variants (one `NodeKind::Characteristic` covers all of them) and `Err`-ing on the others would
+  fail the whole card.
+  - Two things came free and are worth knowing: "{t}: add {w} or one mana of the chosen color."
+    works because the oxford-comma-or list joins `ManaToAdd` nodes blind to their kind, and
+    "protection from black and from the chosen color" would work because the "and from <quality>"
+    rule is between two qualities, also blind.
+  - `ProtectionQuality`'s doc had already written the extension down: "every other reading needs
+    a different child node ... joins by adding one lifting rule and one variant". It was exactly
+    that. **When a node's doc names its own growth path, take it.**
+- Tried, didn't work:
+  - The first draft of `ChoosePlayer` typed `chosen` as `PassivePlayerReference` and the doc
+    comment claimed Oracle text never writes "choose target player" -- which is false, 28
+    printings write it ("choose target opponent. regenerate this creature.", "choose target
+    player. return half the creatures they control..."). Caught by reading `--group Dot` output
+    rather than by the compiler. **Check the claim a doc comment makes against the corpus before
+    committing it**: one `grep -oiE` over the corpus jsonl is the whole check.
+- Learned about the codebase:
+  - **Pulling the oracle_text fields out of the corpus jsonl and piping them through
+    `grep -oiE '<pattern>' | sort | uniq -c | sort -rn` is the fastest way to size a wording**
+    before writing a rule. It is how I found that "choose a creature." is 3 printings and
+    "choose an opponent." is 36, which is the opposite of what the node list's examples suggested.
+  - Python is not on the allow-list (`python3 - <<EOF` is refused), and neither is the rule
+    registration script on its own -- `check.sh` runs it first, so use that. Also: a heredoc
+    containing a mana symbol in braces inside quotes is refused by the guard ("brace with quote
+    character"), so append Rust doc comments with the Edit tool, not `cat >>`. The guard also
+    rejects any command whose *text* names a read-only path, including inside a heredoc body.
+  - `ManaToAdd` and `ProtectionQuality` are both `#[derive(Node)]` enums, so a variant costs the
+    enum line and (for `custom_display`) one display arm. No `NodeKind` variant is needed for the
+    *variant*; one is needed for the new struct a variant wraps.
+- Corpus, against the baseline this session started from: **12925 -> 12943 cards (+18),
+  33053 -> 33105 abilities (+52), frontier 2053843 -> 2057053 (+3210)**. The run measures both
+  commits; the choose-player one alone was +1 card / +17 abilities, the chosen-characteristic one
+  +17 / +35. Both feature configurations build; rule registration ok (31 unregistered modules,
+  untouched by me); `cargo fmt --check` clean on every file I touched.
+- Next iteration should: **take "becomes the target of" / "can't be the target of", the two
+  wordings that now dominate the `The` group.** `--group The 40` returns almost nothing else:
+  "whenever this creature becomes the target of a spell or ability, it gets +0/+3 until end of
+  turn." (Task Force), "when this creature becomes the target of a spell, sacrifice it." (Dream
+  Strix), "~ can't be the target of abilities your opponents control." (Shanna), "enchanted
+  creature can't be the target of spells" (Anti-Magic Aura). 216 cards write "becomes the target
+  of" and 224 write "can't be the target of"; they are one noun phrase ("the target of
+  <stack object>") feeding two different frames -- a passive deed for the trigger and a
+  `DeedCantHappenEffect`-shaped continuous effect for the ban. Start with the trigger: it needs a
+  `BecomesTheTarget` deed next to `deed/becomes_blocked.rs`, which is the exact structural twin
+  (an object, and the thing that did it), and `rules/deed/becomes_blocked.rs` is the model to
+  copy. The "spell or ability" argument is a one-among over stack-object kinds and
+  `rules/object_kind/` should already have the pieces.
+  - **A good second, and bigger: "on the bottom of <zone>" is 577 cards.** "put target creature
+    on the bottom of its owner's library." (The Spot's Portal), "put target artifact, creature,
+    or enchantment on the bottom of its owner's library." (Banishing Stroke) both die at "the".
+    This is a zone *position*, not a zone: `rules/zone.rs` builds "its owner's library" already,
+    so what is missing is the "top of" / "bottom of" qualifier on top of it. Check first whether
+    `ZoneReference` can carry a position -- if it cannot, that is an additive child and a
+    `## D-nnn`, and it also unblocks "third from the top" in the `Ordinal` group.
+  - **A good third: 51 unused-binding warnings remain**, all in `boseiju_parser`, all wanting
+    `_name` or `span: _`. `cargo build --release 2>&1 | grep "^warning: unused variable" -A 2`
+    lists them; `deed/deal_damages.rs` (7) is the fattest file. I introduced none (both my new
+    modules bind every span they match or prefix it) and cleared none.
+  - Do not take: `Where` 681 (**P-006, waiting on the user**); `Would` 217 (**iterations 112-117
+    established it is not a rule**); `Exile`'s player wordings (**P-007**); `MayAbility`'s sibling
+    conditions (**P-009**); the `And` group (four unrelated families, measured in iteration 122);
+    "you may cast <card>" (subtractive, wants a `## P-nnn`, ~45 abilities). Still open in
+    `They`/`Be`: "destroy all creatures. they can't be regenerated.", ~22 abilities. Still open
+    and still unwritten: the `AtomicCost` arms take specific deeds, not the generic
+    `DeedPassiveForm`, so a cost of "discard a card at random" fails (~10 abilities, iteration
+    124 diagnosed it, nobody has filed the `## P-nnn` yet -- it is one paragraph).
+  - The `Choose` group's own remainder is **not** worth taking next: it is almost entirely
+    "target player reveals their hand. you choose a nonland card from it. that player discards
+    that card." -- three sentences, the middle one needing an object chosen out of a revealed set
+    and the "from it" anaphor. That is a bigger design than a rule.
