@@ -43,6 +43,9 @@ pub enum EnchantmentSpecifier {
     /* "an enchantment of their choice", as in "target player sacrifices an enchantment of their
      * choice". */
     Choice(crate::ability_tree::object::specified_object::ChoiceSpecifier),
+    /* "enchantments destroyed this way" -- the enchantments an earlier clause of the same ability
+     * did the named deed to (D-180). */
+    AffectedThisWay(crate::ability_tree::object::AffectedByDeed),
 }
 
 impl Specifier for EnchantmentSpecifier {}

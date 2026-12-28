@@ -5,15 +5,30 @@ use boseiju_lexer::intermediate;
 use boseiju_lexer::terminal;
 use boseiju_tree::ability_tree::object;
 
-/// The past participles the corpus writes the anaphor "the <deed> <noun>" on.
+/// The past participles the corpus writes the [`object::AffectedByDeed`] anaphor on, whether
+/// before the noun as "the <deed> <noun>" or after it as "<noun> <deed> this way".
 ///
 /// Two token families spell the same thing, which is why this is a list of whole tokens rather
 /// than a list of [`mtg_data::KeywordAction`]: most participles lex as the keyword action in its
 /// simple past tense ("sacrificed", "discarded", "milled"), while the few the rules also use as
 /// an adjective of a card lex as a [`intermediate::CardState`] carrying no tense at all
-/// ("exiled", "revealed").
-fn deed_tokens() -> impl Iterator<Item = Token> {
+/// ("exiled", "revealed", "countered").
+///
+/// It is shared with `object_specifiers/affected_this_way_specifiers.rs`, which reads the same
+/// participles in the postfix position (D-180), so a participle added here is understood in both
+/// positions at once. That is why "destroyed" and "countered" are in the list even though the
+/// corpus only writes them after the noun: the prefix reading of a participle the corpus does not
+/// write prefixed costs one unreachable rule and nothing else.
+pub(crate) fn deed_tokens() -> impl Iterator<Item = Token> {
     [
+        Token::KeywordAction(intermediate::TensedKeywordAction {
+            tense: boseiju_lexer::Tense::SimplePast,
+            token: intermediate::KeywordAction {
+                keyword_action: mtg_data::KeywordAction::Destroy,
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+        }),
         Token::KeywordAction(intermediate::TensedKeywordAction {
             tense: boseiju_lexer::Tense::SimplePast,
             token: intermediate::KeywordAction {
@@ -46,6 +61,10 @@ fn deed_tokens() -> impl Iterator<Item = Token> {
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }),
+        Token::CardState(intermediate::CardState::Countered {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }),
     ]
     .into_iter()
 }
@@ -54,7 +73,7 @@ fn deed_tokens() -> impl Iterator<Item = Token> {
 ///
 /// The rules below are keyed on one of those tokens, so the fallback is as unreachable as the
 /// `_ => Err(...)` arm every reduction ends on.
-fn named_deed(token: &Token) -> Result<mtg_data::KeywordAction, &'static str> {
+pub(crate) fn named_deed(token: &Token) -> Result<mtg_data::KeywordAction, &'static str> {
     match token {
         Token::KeywordAction(intermediate::TensedKeywordAction {
             tense: boseiju_lexer::Tense::SimplePast,
@@ -62,6 +81,7 @@ fn named_deed(token: &Token) -> Result<mtg_data::KeywordAction, &'static str> {
         }) => Ok(*keyword_action),
         Token::CardState(intermediate::CardState::Exiled { .. }) => Ok(mtg_data::KeywordAction::Exile),
         Token::CardState(intermediate::CardState::Revealed { .. }) => Ok(mtg_data::KeywordAction::Reveal),
+        Token::CardState(intermediate::CardState::Countered { .. }) => Ok(mtg_data::KeywordAction::Counter),
         _ => Err("Provided tokens do not name a deed this anaphor can point back through"),
     }
 }

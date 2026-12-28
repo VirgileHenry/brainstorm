@@ -7235,3 +7235,41 @@ another 18 on "`<permanent>` enters tapped with …". The tail was readable in e
 - Not covered: "with an **additional** +1/+1 counter on it" (26 failing abilities, the `Additional`
   group). "Additional" is not a number, it is a statement about counters the object would already
   have arrived with, and no node carries that.
+
+## D-180 · "`<noun>` `<participle>` this way" is a specifier on the noun, carrying the anaphor the prefix form already has
+
+"destroy all creatures. **creatures destroyed this way** can't be regenerated." and "you gain 1
+life for **each card exiled this way**" are the postfix half of an anaphor the tree already knew:
+`object::AffectedByDeed` names "the object the ability just performed `<deed>` on", and
+`rules/object/affected_by_deed.rs` reads it *before* the noun ("the exiled card", "the sacrificed
+creature"). 149 failing abilities give up exactly on the participle of the postfix spelling, which
+is 149 noun phrases the grammar read right up to the word that restricts them.
+
+- **It is a specifier, not a reference.** The prefix form replaces the whole noun phrase, which is
+  right for "the exiled card": the article is part of the anaphor and there is nothing else to
+  say. The postfix form does not — "each nonland card revealed this way" keeps its count and its
+  `Non` specifier, and "all land cards revealed this way" keeps both plus its type. So the words
+  lift into each family's specifier enum and the families' existing "`<kind>` `<specifiers>`" rules
+  place them, which is where English already put them. No placement rule, and every count and
+  every sibling specifier comes along for free.
+- **The payload is `AffectedByDeed` itself, not a new node.** The two positions say the same thing
+  about the same deed; only their grammatical role differs, and the role is already recorded by
+  which enum the node sits in. A parallel `AffectedThisWaySpecifier` node would carry the same one
+  field, render the same line and have to be kept in step with it. So six specifier enums gain an
+  `AffectedThisWay(AffectedByDeed)` variant, appended last so no existing variant id moves, and
+  `AffectedByDeed` gains a `Default` because `rule!` puts `Default::default()` on the id side and
+  `mtg_data::KeywordAction` (generated, read-only) has none.
+- **The participle list is shared with the prefix module.** `deed_tokens()` and `named_deed()`
+  become `pub(crate)`, and "destroyed" and "countered" join them. A participle in that list is
+  understood in both positions at once, which is the point: the corpus writes "sacrificed" both
+  ways and there is no reading on which the two disagree. The prefix reading of a participle the
+  corpus only writes postfixed ("the destroyed creature") costs one unreachable rule.
+- **The spell family is left out.** "a spell countered this way" is only ever written as the
+  subject of a condition ("if a spell is countered this way"), never as a noun phrase a deed is
+  done to, so a `SpellSpecifier` variant would be a rule nothing can reach.
+- Not covered: "**a** creature destroyed this way can't be regenerated." (6 printings). "a
+  `<noun>`" reduces to a passive quantifier only, and the "can't be regenerated" clause wants an
+  active subject; giving the indefinite article an active reading is a change in a very common
+  position and belongs in its own iteration. Also not covered: the participles that are not deeds
+  done to an object -- "`<n>` damage dealt this way", "life lost this way", "counters removed this
+  way" -- which are amounts, not objects, and want a number rather than a specifier.

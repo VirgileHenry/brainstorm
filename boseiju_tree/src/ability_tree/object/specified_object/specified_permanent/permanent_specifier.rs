@@ -45,6 +45,9 @@ pub enum PermanentSpecifier {
     /* "a permanent of their choice", as in "each player sacrifices a permanent of their
      * choice". */
     Choice(crate::ability_tree::object::specified_object::ChoiceSpecifier),
+    /* "permanents destroyed this way", "each permanent sacrificed this way" -- the permanents an
+     * earlier clause of the same ability did the named deed to (D-180). */
+    AffectedThisWay(crate::ability_tree::object::AffectedByDeed),
 }
 
 impl Specifier for PermanentSpecifier {}

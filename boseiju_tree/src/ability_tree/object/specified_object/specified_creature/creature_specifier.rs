@@ -54,6 +54,9 @@ pub enum CreatureSpecifier {
      * `WithCharacteristic` keyword-ability reading, and its own node so that the two do not
      * render alike. */
     WithoutKeywordAbility(crate::ability_tree::object::specified_object::WithoutKeywordAbilitySpecifier),
+    /* "a creature destroyed this way", "creatures sacrificed this way" -- the creatures an
+     * earlier clause of the same ability did the named deed to (D-180). */
+    AffectedThisWay(crate::ability_tree::object::AffectedByDeed),
 }
 
 impl Specifier for CreatureSpecifier {}

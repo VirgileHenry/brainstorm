@@ -72,6 +72,9 @@ pub enum ParserNode {
     ActivationRestriction {
         restriction: ActivationRestriction,
     },
+    AffectedThisWaySpecifier {
+        specifier: boseiju_tree::ability_tree::object::AffectedByDeed,
+    },
     AnotherSpecifier {
         specifier: AnotherObjectSpecifier,
     },

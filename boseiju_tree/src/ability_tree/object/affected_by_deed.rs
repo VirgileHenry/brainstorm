@@ -16,6 +16,12 @@ use crate::Node;
 /// The noun the anaphor is written on ("creature", "card", "permanent") is recorded by the object
 /// family this node sits in, exactly as it is for
 /// [`crate::ability_tree::object::PreviouslyMentionned`].
+///
+/// English also writes the same anaphor *after* the noun, as "a creature destroyed this way" or
+/// "each card exiled this way", and there the words restrict a noun phrase that keeps its own
+/// count and its own other specifiers rather than replacing it. That reading is this node sitting
+/// in a specifier enum -- `CreatureSpecifier::AffectedThisWay` and its siblings -- which says the
+/// same thing about the same deed in the grammatical position English put it in (D-180).
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct AffectedByDeed {
@@ -53,5 +59,18 @@ impl Node for AffectedByDeed {
 impl boseiju_span::Spanned for AffectedByDeed {
     fn span(&self) -> boseiju_span::Span {
         self.span
+    }
+}
+
+impl Default for AffectedByDeed {
+    /// `mtg_data::KeywordAction` has no `Default` of its own and `mtg_data` is generated, so the
+    /// placeholder is picked here. It is only ever read by the parser's rule-id machinery, which
+    /// keys a rule on the `ParserNode` variant and never on this payload.
+    fn default() -> Self {
+        Self {
+            deed: mtg_data::KeywordAction::Exile,
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
     }
 }

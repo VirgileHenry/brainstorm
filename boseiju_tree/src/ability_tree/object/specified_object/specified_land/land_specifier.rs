@@ -38,6 +38,9 @@ pub enum LandSpecifier {
     /* appended last so that no existing variant id moves */
     /* "a land of their choice", as in "each player sacrifices a land of their choice". */
     Choice(crate::ability_tree::object::specified_object::ChoiceSpecifier),
+    /* "lands sacrificed this way" -- the lands an earlier clause of the same ability did the
+     * named deed to (D-180). */
+    AffectedThisWay(crate::ability_tree::object::AffectedByDeed),
 }
 
 impl Specifier for LandSpecifier {}

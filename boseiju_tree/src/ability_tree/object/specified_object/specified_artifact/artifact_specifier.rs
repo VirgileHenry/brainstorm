@@ -43,6 +43,9 @@ pub enum ArtifactSpecifier {
     /* "an artifact of their choice", as in "each opponent sacrifices an artifact of their
      * choice". */
     Choice(crate::ability_tree::object::specified_object::ChoiceSpecifier),
+    /* "artifacts destroyed this way" -- the artifacts an earlier clause of the same ability did
+     * the named deed to (D-180). */
+    AffectedThisWay(crate::ability_tree::object::AffectedByDeed),
 }
 
 impl Specifier for ArtifactSpecifier {}

@@ -1,4 +1,7 @@
-mod affected_by_deed;
+/* Also a rule module, but its participle list and deed lookup are shared with
+ * `object_specifiers/affected_this_way_specifiers.rs`, which reads the same words after the noun
+ * instead of before it (D-180), hence the wider visibility. */
+pub(crate) mod affected_by_deed;
 mod all_of;
 mod artifact;
 mod card;

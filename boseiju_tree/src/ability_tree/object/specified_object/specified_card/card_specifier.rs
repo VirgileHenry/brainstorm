@@ -29,6 +29,9 @@ pub enum CardSpecifier {
     /* appended last so that no existing variant id moves */
     /* "a card of your choice". */
     Choice(crate::ability_tree::object::specified_object::ChoiceSpecifier),
+    /* "cards exiled this way", "each nonland card revealed this way" -- the cards an earlier
+     * clause of the same ability did the named deed to (D-180). */
+    AffectedThisWay(crate::ability_tree::object::AffectedByDeed),
 }
 
 impl Specifier for CardSpecifier {}

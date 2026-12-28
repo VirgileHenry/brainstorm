@@ -1,3 +1,4 @@
+mod affected_this_way_specifiers;
 mod artifact_specifiers;
 mod card_specifiers;
 mod chosen_characteristic_specifiers;
@@ -21,6 +22,7 @@ mod type_specifiers;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
+        affected_this_way_specifiers::rules().collect::<Vec<_>>(),
         artifact_specifiers::rules().collect::<Vec<_>>(),
         card_specifiers::rules().collect::<Vec<_>>(),
         chosen_characteristic_specifiers::rules().collect::<Vec<_>>(),
