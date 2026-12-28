@@ -8104,3 +8104,101 @@ What the reviewer said:
     sibling conditions (**P-009**, still open).
   - Read **P-008** before trusting any single `debug_many` verdict: repeat each wording three to
     five times in one invocation. It bit me twice this session on two-ability probes.
+
+## Iteration 121
+- **Took the handover's target #1, "without paying its/their mana cost(s)", and shipped it**
+  (**D-159**, one commit). The clause is written **624 times** in the corpus -- I had to measure
+  it, the handover's "~290" undercounts by half -- and it had *no rule at all*, so every one of
+  those abilities died on the word "without".
+  - **It is not a `CostModification`, and the handover's first suggestion was the wrong one.**
+    `CostModificationEffect` is a static effect *about an object*: "creature spells you cast cost
+    {1} less to cast" changes what the spell costs for everyone, for as long as the effect lasts.
+    CR 118.9's waiver changes nothing about the card -- this one performance of the deed skips one
+    payment, every other cost is still paid, and next time the card's mana cost is back. A
+    `CostModification::WithoutPayingManaCost` variant would have put a per-event fact in an enum
+    whose other four variants are all per-object.
+  - **So a marker node `deed::mana_cost_waiver::ManaCostWaiver`**, held as `Option<..>` appended
+    last on both `Cast<Q>` and `Play<Q>`, rendered through the dummy `none` terminal the way
+    `PlayerAttack::attack_with` is. It carries no data: the corpus writes exactly two forms,
+    "without paying its mana cost" and "without paying their mana costs", and the difference is
+    number agreement with an object the deed has *already* read. ("mana cost", "mana costs", "mana
+    value" and "mana values" are one lexer token, `CardProperty::ManaValue`, so only the
+    possessive varies and the clause rule is generated once per possessive.)
+  - **The tail attaches to the finished deed** -- `[DeedCastActive, ManaCostWaiver] =>
+    DeedCastActive` and its three siblings, both verbs x both agreements. Four rules then cover
+    every subject and every object wording the eight deed rules already read, instead of
+    re-spelling the clause inside each of them. **`deed_may_happen.rs` is the exception and has to
+    repeat it**: that module reads "<player> may cast <spell>" whole because the modal auxiliary
+    sits between subject and verb (D-117), so there is no deed node for the waiver to attach to
+    and those two wordings get a second rule each.
+  - Verified: "you may cast it without paying its mana cost.", "until end of turn, you may play
+    that card without paying its mana cost.", "you may cast Dragon spells without paying their
+    mana costs." (Dracogenesis) all parse; each probe run three times per P-008.
+- Tried, didn't work / didn't take:
+  - Nothing was reverted. I did **not** take handover items #2 ("as though it had flash") or #3,
+    and I did not take the "additional land" second -- #1 turned out to be four times the size the
+    handover thought and took the session.
+- Learned about the codebase:
+  - **The `Cast` group is no longer the "may cast" family.** After iteration 120 the whole
+    "you may cast <spell>" family had moved out of `Cast` and into **`Without`**, which is not in
+    the top-20 node list at all. `--group Cast` today is almost entirely "if you've cast another
+    spell this turn" -- a *present-perfect condition*, which also fails for `activate`, so it is
+    the same gap iteration 120 found behind "cast this spell only <restriction>". If you are
+    handed a group name, run `--group` on it before trusting what the handover called it.
+  - **`--group Without` is two unrelated families**, and the bigger one is not mine: "<object>
+    without <keyword ability>" is **208 occurrences** and is now what that group mostly is.
+  - `cargo fmt --check` is **not clean on the tree you inherit** (`boseiju_bin/bin/debug_many.rs`,
+    `rules/number/that_many_numbers.rs`, `deed_may_happen.rs` all differ). Do not run `cargo fmt`
+    to tidy your own diff -- it reformats unrelated files, including read-only ones.
+  - `dev/harness/rule_registration.sh` is **not on the allow-list by itself** (only via
+    `check.sh`), and `check.sh --nodes` takes **5+ minutes**, not one: start it in the background
+    early. Two concurrent corpus runs contend on the cargo lock and both stall.
+- Corpus, against the baseline this session started from: **12745 -> 12751 cards (+6),
+  32820 -> 32827 abilities (+7), frontier 2040562 -> 2041230 (+668)**. Both feature
+  configurations build; rule registration ok (31 unregistered modules, unchanged by me -- my
+  module is in `deed.rs`'s `mod` list *and* its `rules()` chain, and the new wordings parse, which
+  proves it). Build warnings untouched: none introduced, none cleared.
+  - The +7 is the honest shape of this one: the waiver is a *tail*, so unblocking it moves the
+    parse to the next word on ~600 abilities and finishes only the few that had nothing else
+    wrong. The +668 frontier is where the work went.
+- Next iteration should: **take "<object> without <keyword ability>" -- 208 occurrences, the
+  largest family left in `--group Without` and the one a single rule family finishes.** Shortest
+  cards, all one ability: "creatures without flying can't attack." (Magus of the Moat),
+  "creatures without flying can't block this turn." (Magmatic Chasm, Seismic Stomp),
+  "destroy target creature without flying." (Defenestrate), "tap all creatures without flying."
+  (Deluge), "{u}{u}: tap target creature without flying." (Flood, Cephalid Retainer),
+  "~ deals 1 damage to each creature without flying." (Tremor), "tap one or two target creatures
+  without horsemanship." (Broken Dam).
+  - **The positive form already exists and is the model**: `rules/object_specifiers/
+    creature_specifiers.rs` has "with <keyword ability>" building
+    `CreatureSpecifier::WithCharacteristic(CreatureCharacteristicSpecifier::KeywordAbility(
+    KeywordAbilitySpecifier))`, and `card_specifiers.rs`, `artifact_specifiers.rs`,
+    `permanent_specifiers.rs` and `spell_specifiers.rs` each carry the same `With` rule. So the
+    work is: one new tree node (or one appended field) for the negated specifier, then the
+    mirrored `Without` rule in each of those five modules. `KeywordAbility` is already a
+    `ParserNode`, and `EnglishPreposition::Without` already lexes -- `deed/mana_cost_waiver.rs`
+    (new this session) is a worked example of reading it.
+  - Shape to prefer: a **`WithoutKeywordAbilitySpecifier`** node beside `KeywordAbilitySpecifier`,
+    appended as a new variant on each `*CharacteristicSpecifier` enum (additive, so a `## D-nnn`
+    entry and go). Do **not** reach for `NonSpecifier` -- that reads the "non" of "noncreature",
+    which is a *type* negation glued to the word, and "without flying" is an ability the object
+    lacks, a different fact about a different thing.
+  - A good second, still in this family: **"you may cast <card>"** -- `Cast.spell` is a
+    `PassiveSpell` and "that card", "this card from exile", "the exiled card" are all
+    `CardPassive`, so ~45 of the waiver wordings I just enabled still die at the *object*:
+    "you may cast that card without paying its mana cost." fails at "card", not at "without".
+    Iteration 120 found the same wall from the other side (Misthollow Griffin, Squee). Retyping
+    `Cast.spell` is subtractive; the additive routes are a second `Option<PassiveCard>` field (two
+    mutually exclusive fields, ugly) or a new `Deed::CastCard`. Think before writing -- this one
+    deserves a `## P-nnn` if neither additive shape reads honestly.
+  - Also noted while measuring: **"you may cast spells from your hand without paying their mana
+    costs." (Omniscience) fails for a second, unrelated reason** -- "spells from your hand" is not
+    a `SpellPassive`, a zone specifier on a spell has no rule, while bare "you may cast spells
+    without paying their mana costs." parses. That is its own small gap.
+  - Do not take: `Where` 675 (**P-006, waiting on the user**); `Would` 217 (**iterations 112-117
+    all established it is not a rule**); `Exile`'s player wordings (**P-007**); `MayAbility`'s
+    sibling conditions (**P-009**, still open); `Cast`'s "if you've cast another spell this turn"
+    (a missing *tense* in the conditional frame, which iteration 120 already diagnosed and which
+    blocks `activate` identically).
+  - Read **P-008** before trusting any single `debug_many` verdict: repeat each wording three to
+    five times in one invocation.
