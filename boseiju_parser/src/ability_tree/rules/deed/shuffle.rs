@@ -112,7 +112,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     token: intermediate::KeywordAction {
                         keyword_action: mtg_data::KeywordAction::Shuffle,
                         #[cfg(feature = "spanned_tree")]
-                        span: shuffle_span,
+                        span: _shuffle_span,
                     },
                 })),
                 ParserNode::ZoneReference { zone },
@@ -184,7 +184,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     token: intermediate::KeywordAction {
                         keyword_action: mtg_data::KeywordAction::Shuffle,
                         #[cfg(feature = "spanned_tree")]
-                        span: shuffle_span,
+                        span: _shuffle_span,
                     },
                 })),
                 ParserNode::ZoneReference { zone },

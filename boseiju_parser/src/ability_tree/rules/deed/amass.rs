@@ -53,7 +53,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     token: intermediate::KeywordAction {
                         keyword_action: mtg_data::KeywordAction::Amass,
                         #[cfg(feature = "spanned_tree")]
-                        span: amass_span,
+                        span: _amass_span,
                     },
                 })),
                 ParserNode::CreatureSubtype { subtype },
@@ -81,7 +81,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     token: intermediate::KeywordAction {
                         keyword_action: mtg_data::KeywordAction::Amass,
                         #[cfg(feature = "spanned_tree")]
-                        span: amass_span,
+                        span: _amass_span,
                     },
                 })),
                 ParserNode::CreatureSubtype { subtype },
@@ -107,7 +107,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     token: intermediate::KeywordAction {
                         keyword_action: mtg_data::KeywordAction::Amass,
                         #[cfg(feature = "spanned_tree")]
-                        span: amass_span,
+                        span: _amass_span,
                     },
                 })),
                 ParserNode::CreatureSubtype { subtype },
@@ -133,7 +133,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     token: intermediate::KeywordAction {
                         keyword_action: mtg_data::KeywordAction::Amass,
                         #[cfg(feature = "spanned_tree")]
-                        span: amass_span,
+                        span: _amass_span,
                     },
                 })),
                 ParserNode::CreatureSubtype { subtype },

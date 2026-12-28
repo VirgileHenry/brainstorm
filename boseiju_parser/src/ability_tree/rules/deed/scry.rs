@@ -45,7 +45,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     token: intermediate::KeywordAction {
                         keyword_action: mtg_data::KeywordAction::Scry,
                         #[cfg(feature = "spanned_tree")]
-                        span: scry_span,
+                        span: _scry_span,
                     },
                 })),
                 ParserNode::Number { number },
@@ -71,7 +71,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     token: intermediate::KeywordAction {
                         keyword_action: mtg_data::KeywordAction::Scry,
                         #[cfg(feature = "spanned_tree")]
-                        span: scry_span,
+                        span: _scry_span,
                     },
                 })),
                 ParserNode::Number { number },
@@ -95,7 +95,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     token: intermediate::KeywordAction {
                         keyword_action: mtg_data::KeywordAction::Scry,
                         #[cfg(feature = "spanned_tree")]
-                        span: scry_span,
+                        span: _scry_span,
                     },
                 })),
                 ParserNode::Number { number },
@@ -119,7 +119,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     token: intermediate::KeywordAction {
                         keyword_action: mtg_data::KeywordAction::Scry,
                         #[cfg(feature = "spanned_tree")]
-                        span: scry_span,
+                        span: _scry_span,
                     },
                 })),
                 ParserNode::Number { number },
