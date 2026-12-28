@@ -27,6 +27,10 @@ pub enum AtomicCost {
     /// The counter removal ability cost: "remove a +1/+1 counter from ~:",
     /// "{T}, remove a charge counter from this artifact:".
     RemoveCounters(crate::ability_tree::deed::remove_counters::RemoveCountersPassive),
+    /// The counter placement ability cost, the mirror of [`Self::RemoveCounters`]:
+    /// "{T}, put a page counter on this artifact:",
+    /// "cumulative upkeep—put a -1/-1 counter on this creature."
+    PutCounters(crate::ability_tree::deed::put_counters::PutCountersPassive),
     Sacrifice(crate::ability_tree::deed::sacrifice::SacrificePassive),
     Tap(crate::ability_tree::deed::tap::TapPassive),
     Untap(crate::ability_tree::deed::untap::UntapPassive),
@@ -42,6 +46,7 @@ impl AtomicCost {
             Self::Mana(child) => child.display(out),
             Self::MoveCard(child) => child.display(out),
             Self::RemoveCounters(child) => child.display(out),
+            Self::PutCounters(child) => child.display(out),
             Self::Sacrifice(child) => child.display(out),
             Self::Tap(child) => child.display(out),
             Self::Untap(child) => child.display(out),

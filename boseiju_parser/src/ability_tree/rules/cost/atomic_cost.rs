@@ -83,6 +83,17 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<put counters deed>" makes up an atomic cost: "{t}, put a page counter on this
+         * artifact: scry 1.", "cumulative upkeep—put a -1/-1 counter on this creature." */
+        rule! {
+            [
+                ParserNode::DeedPutCountersPassive { deed },
+            ] => ParserNode::AtomicCost { cost } => {
+                Ok(ParserNode::AtomicCost {
+                    cost: boseiju_tree::ability_tree::cost::AtomicCost::PutCounters(deed.clone()),
+                })
+            }
+        },
         /* "<sacrifice deed>" makes up an atomic cost */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedSacrificePassive {
