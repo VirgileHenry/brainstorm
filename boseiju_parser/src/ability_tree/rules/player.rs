@@ -407,6 +407,26 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "they" is the same anaphor in the nominative, the case the card writes when the player
+         * it points back at is the one *doing* something: "whenever an opponent draws a card,
+         * they lose 2 life.", "each player loses 1 life for each creature they control.".
+         * Grammatical case is a fact about the sentence and not about the game, so it builds the
+         * same node "them" does. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishPronoun(intermediate::EnglishPronoun::They {
+                    #[cfg(feature = "spanned_tree")]
+                    span: they_span,
+                })),
+            ] => ParserNode::PlayerActive { player } => {
+                Ok(ParserNode::PlayerActive {
+                    player: player::PlayerReference::Them(player::Them {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *they_span,
+                    }),
+                })
+            }
+        },
         /* "their controller" is the plural counterpart of "its controller": the controller of
          * objects the surrounding text already picked out, as in "creatures can't attack you
          * unless their controller pays {1}". Only an object has a controller, so "their" here

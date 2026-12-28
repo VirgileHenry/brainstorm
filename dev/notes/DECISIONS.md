@@ -6663,3 +6663,31 @@ Before this change the clause had no rule, so every one of them failed at the wo
   a colon appended by the derive, so a struct's `label = "..."` must *not* end in one. (Enums
   carry their own colon in the label.) This is the first struct node in the tree built through the
   derive; `debug` on Defenestrate is the check that it renders.
+
+## D-161 · "they" is the anaphoric "them" in the nominative, and builds the same node
+
+`player.rs` has read "them" as `PlayerReference::Them` since the zone rules needed it ("target
+opponent may have ~ deal 4 damage to them"), but the nominative "they" had no player rule at all.
+That is the case the corpus writes whenever the player it points back at is the one *doing*
+something, so the gap cost the whole `They` error group: "whenever an opponent draws a card, they
+lose 2 life." (Sheoldred, the Apocalypse) failed on the pronoun while "...that player loses 2
+life." parsed.
+
+- **Grammatical case is a fact about the sentence, not about the game.** "They" and "them" pick
+  out the same player for the same reason -- the surrounding text already chose them -- so one
+  node is right and a `PlayerReference::They` beside `Them` would record English syntax in the
+  ability tree. One rule, `They => PlayerActive`, building `Them`.
+- **`PlayerActive` only.** "They" is nominative, so it appears as a subject; "them" keeps both its
+  active and its passive rule because an object of a preposition can be either. A `PlayerPassive`
+  rule for "they" would be a derivation no wording reaches, and every unreachable rule is one more
+  ambiguity for the Earley table to dedupe.
+- **It unblocks two families at once, because `ControllerReference` lifts a `PlayerActive`.**
+  "Each creature they control" (49 abilities in the group) needed no control-specifier rule of its
+  own: `PlayerActive -> ControllerReference::Active -> ControlSpecifier` was already the path "an
+  opponent controls" takes, and only the pronoun was missing from the front of it. The other
+  family is the deed subject -- "they gain", "they lose", "they discard", "they sacrifice", "they
+  get", "they mill", "they put", "they add", about 66 abilities between them.
+- What this does **not** cover, and is the next thing in that group: "destroy all creatures. they
+  can't be regenerated." Here "they" is the *creatures*, not a player, and the ability now fails
+  one token later, on `Be`. Reading it needs an object anaphor for a plural the previous sentence
+  established, which is a different node (`object::PreviouslyMentionned`) and a different rule.
