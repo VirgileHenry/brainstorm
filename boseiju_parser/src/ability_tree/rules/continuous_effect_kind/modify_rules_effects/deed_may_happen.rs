@@ -72,11 +72,49 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                     deed::Deed::Play(deed::play::Play {
                         player: player.clone(),
                         card: card.clone(),
+                        mana_cost_waiver: None,
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&card.span()),
                     }),
                     #[cfg(feature = "spanned_tree")]
                     player.span().merge(&card.span()),
+                ))
+            }
+        },
+        /* The same permission with the mana cost waived, as in "you may play those cards
+         * without paying their mana costs."
+         *
+         * The tail cannot be taken by `deed/play.rs`'s rule the way it is on every other play
+         * deed, because the auxiliary makes this clause read whole: there is no play deed
+         * between "may" and the waiver for the waiver to attach to. */
+        rule! {
+            [
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::May {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _may_span,
+                })),
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Play,
+                        #[cfg(feature = "spanned_tree")]
+                        span: _play_span,
+                    },
+                })),
+                ParserNode::CardPassive { card },
+                ParserNode::ManaCostWaiver { waiver },
+            ] => ParserNode::ContinuousEffectKind { kind } => {
+                Ok(deed_may_happen(
+                    deed::Deed::Play(deed::play::Play {
+                        player: player.clone(),
+                        card: card.clone(),
+                        mana_cost_waiver: Some(waiver.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&waiver.span()),
+                    }),
+                    #[cfg(feature = "spanned_tree")]
+                    player.span().merge(&waiver.span()),
                 ))
             }
         },
@@ -103,11 +141,46 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                     deed::Deed::Cast(deed::cast::Cast {
                         caster: player.clone(),
                         spell: spell.clone(),
+                        mana_cost_waiver: None,
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&spell.span()),
                     }),
                     #[cfg(feature = "spanned_tree")]
                     player.span().merge(&spell.span()),
+                ))
+            }
+        },
+        /* The same permission with the mana cost waived, as in "you may cast spells from your
+         * hand without paying their mana costs." (Omniscience), read whole for the same reason
+         * the play sibling above is. */
+        rule! {
+            [
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::May {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _may_span,
+                })),
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Cast,
+                        #[cfg(feature = "spanned_tree")]
+                        span: _cast_span,
+                    },
+                })),
+                ParserNode::SpellPassive { spell },
+                ParserNode::ManaCostWaiver { waiver },
+            ] => ParserNode::ContinuousEffectKind { kind } => {
+                Ok(deed_may_happen(
+                    deed::Deed::Cast(deed::cast::Cast {
+                        caster: player.clone(),
+                        spell: spell.clone(),
+                        mana_cost_waiver: Some(waiver.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&waiver.span()),
+                    }),
+                    #[cfg(feature = "spanned_tree")]
+                    player.span().merge(&waiver.span()),
                 ))
             }
         },

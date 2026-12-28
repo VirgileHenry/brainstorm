@@ -411,6 +411,8 @@ pub enum NodeKind {
     /* "you may play lands from your graveyard." -- the permission twin of
      * `DeedCantHappenEffect`, granting a deed the rules would otherwise forbid. */
     DeedMayHappenEffect,
+    /* The "without paying its mana cost" tail of a cast or a play deed. */
+    ManaCostWaiver,
 }
 
 #[derive(idris_derive::Idris)]

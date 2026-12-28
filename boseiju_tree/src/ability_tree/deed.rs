@@ -21,6 +21,7 @@ pub mod investigate;
 pub mod look_at;
 pub mod lose_life;
 pub mod ltb;
+pub mod mana_cost_waiver;
 pub mod mill;
 pub mod move_card;
 pub mod pay_life;

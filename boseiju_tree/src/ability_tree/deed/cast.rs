@@ -2,6 +2,12 @@ use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
 
 /// Deed for a spell being cast.
+///
+/// The optional [`ManaCostWaiver`](super::mana_cost_waiver::ManaCostWaiver) is
+/// the "without paying its mana cost" tail the corpus writes on more than six
+/// hundred castings: it belongs to this one performance of the deed and not to
+/// the spell, so it is a child here rather than a specifier on `spell`.
+/// Appended last so that no existing child index moves.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cast<Q>
@@ -10,6 +16,7 @@ where
 {
     pub caster: crate::ability_tree::player::PlayerReference<Q>,
     pub spell: crate::ability_tree::object::PassiveSpell,
+    pub mana_cost_waiver: Option<super::mana_cost_waiver::ManaCostWaiver>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -26,6 +33,13 @@ where
         let mut children = arrayvec::ArrayVec::new_const();
         children.push(&self.caster as &dyn Node);
         children.push(&self.spell as &dyn Node);
+        match self.mana_cost_waiver.as_ref() {
+            Some(waiver) => children.push(waiver as &dyn Node),
+            None => {
+                let none_node = crate::dummy_terminal::TreeNodeDummyTerminal::none_node();
+                children.push(none_node as &dyn Node);
+            }
+        }
         children
     }
 
@@ -42,6 +56,16 @@ where
         out.push_final_branch()?;
         self.spell.display(out)?;
         out.pop_branch();
+        out.next_final_branch()?;
+        write!(out, "mana cost waiver:")?;
+        match self.mana_cost_waiver.as_ref() {
+            Some(waiver) => {
+                out.push_final_branch()?;
+                waiver.display(out)?;
+                out.pop_branch();
+            }
+            None => write!(out, " none")?,
+        }
         out.pop_branch();
         Ok(())
     }
@@ -69,6 +93,7 @@ where
         Self {
             caster: Default::default(),
             spell: Default::default(),
+            mana_cost_waiver: Default::default(),
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }

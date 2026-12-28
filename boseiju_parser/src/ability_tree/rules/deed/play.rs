@@ -42,6 +42,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     deed: boseiju_tree::ability_tree::deed::play::Play {
                         player: player.clone(),
                         card: card.clone(),
+                        mana_cost_waiver: None,
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&card.span()),
                     },
@@ -66,6 +67,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     deed: boseiju_tree::ability_tree::deed::play::Play {
                         player: player.clone(),
                         card: card.clone(),
+                        mana_cost_waiver: None,
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&card.span()),
                     },
@@ -91,6 +93,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     deed: boseiju_tree::ability_tree::deed::play::Play {
                         player: player.clone(),
                         card: card.clone(),
+                        mana_cost_waiver: None,
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&card.span()),
                     },
@@ -115,8 +118,46 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     deed: boseiju_tree::ability_tree::deed::play::Play {
                         player: player.clone(),
                         card: card.clone(),
+                        mana_cost_waiver: None,
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&card.span()),
+                    },
+                })
+            }
+        },
+        /* "<play deed> without paying its mana cost" is the same play, with the mana cost
+         * waived: "until end of turn, you may play that card without paying its mana cost."
+         *
+         * The tail attaches to the finished deed, exactly as it does on the cast deed in
+         * `deed/cast.rs`. */
+        rule! {
+            [
+                ParserNode::DeedPlayActive { deed },
+                ParserNode::ManaCostWaiver { waiver },
+            ] => ParserNode::DeedPlayActive { deed } => {
+                Ok(ParserNode::DeedPlayActive {
+                    deed: boseiju_tree::ability_tree::deed::play::Play {
+                        player: deed.player.clone(),
+                        card: deed.card.clone(),
+                        mana_cost_waiver: Some(waiver.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: deed.span().merge(&waiver.span()),
+                    },
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::DeedPlayPassive { deed },
+                ParserNode::ManaCostWaiver { waiver },
+            ] => ParserNode::DeedPlayPassive { deed } => {
+                Ok(ParserNode::DeedPlayPassive {
+                    deed: boseiju_tree::ability_tree::deed::play::Play {
+                        player: deed.player.clone(),
+                        card: deed.card.clone(),
+                        mana_cost_waiver: Some(waiver.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: deed.span().merge(&waiver.span()),
                     },
                 })
             }

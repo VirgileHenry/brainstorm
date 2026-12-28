@@ -23,6 +23,11 @@ where
 {
     pub player: crate::ability_tree::player::PlayerReference<Q>,
     pub card: crate::ability_tree::object::PassiveCard,
+    /// The "without paying its mana cost" tail, as on
+    /// [`Cast`](super::cast::Cast): "until end of turn, you may play that card
+    /// without paying its mana cost." Appended last so that no existing child
+    /// index moves.
+    pub mana_cost_waiver: Option<super::mana_cost_waiver::ManaCostWaiver>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -39,6 +44,13 @@ where
         let mut children = arrayvec::ArrayVec::new_const();
         children.push(&self.player as &dyn Node);
         children.push(&self.card as &dyn Node);
+        match self.mana_cost_waiver.as_ref() {
+            Some(waiver) => children.push(waiver as &dyn Node),
+            None => {
+                let none_node = crate::dummy_terminal::TreeNodeDummyTerminal::none_node();
+                children.push(none_node as &dyn Node);
+            }
+        }
         children
     }
 
@@ -55,6 +67,16 @@ where
         out.push_final_branch()?;
         self.card.display(out)?;
         out.pop_branch();
+        out.next_final_branch()?;
+        write!(out, "mana cost waiver:")?;
+        match self.mana_cost_waiver.as_ref() {
+            Some(waiver) => {
+                out.push_final_branch()?;
+                waiver.display(out)?;
+                out.pop_branch();
+            }
+            None => write!(out, " none")?,
+        }
         out.pop_branch();
         Ok(())
     }
@@ -82,6 +104,7 @@ where
         Self {
             player: Default::default(),
             card: Default::default(),
+            mana_cost_waiver: Default::default(),
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }

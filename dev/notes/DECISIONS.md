@@ -6573,3 +6573,48 @@ the choice is a step in the resolution of a spell or ability.
   (Misthollow Griffin) is the obvious sibling and is *not* included: `Cast` holds a `PassiveSpell`
   and "that card" is a card, so that wording needs a cast deed over a card first.
 - Measured with D-157: 12686 -> 12744 cards, 32724 -> 32818 abilities, frontier +4907.
+
+## D-159 · "without paying its mana cost" is a tail on the cast/play deed, not a cost modification
+
+"Without paying its mana cost" is written **624 times** in the corpus, and almost always in the
+same place: directly after the object of a `cast` or a `play`. "When the last is removed, you may
+cast it without paying its mana cost." (59), "...cast it as a sorcery on a later turn without
+paying its mana cost." (38), "you may cast this card from exile without paying its mana cost."
+(34), "you may cast spells from your hand without paying their mana costs." (Omniscience),
+"until end of turn, you may play that card without paying its mana cost.". Before this change the
+clause had no rule at all, so every one of them failed at the word "without".
+
+- **It is not a `CostModification`.** `CostModificationEffect` is a static effect *about an
+  object* -- "creature spells you cast cost {1} less to cast" changes what the spell costs for
+  everybody, for as long as the effect lasts. CR 118.9's "without paying its mana cost" changes
+  nothing about the card: this one performance of the deed skips one payment, every other cost is
+  still paid, and the next time the same card is cast its mana cost is back. So the waiver belongs
+  to the *deed*, and a `CostModification::WithoutPayingManaCost` variant (which the iteration-120
+  handover offered as one option) would have put a per-event fact in a node whose other variants
+  are all per-object.
+- **So a new node `deed::mana_cost_waiver::ManaCostWaiver`**, held as
+  `Option<ManaCostWaiver>` appended last on both `Cast<Q>` and `Play<Q>`. `None` is rendered the
+  way `PlayerAttack::attack_with` renders it, through the dummy `none` terminal, so the child
+  count is fixed and no existing index moves.
+- **It is a marker with no data.** The corpus writes the clause in exactly two forms, "without
+  paying its mana cost" and "without paying their mana costs", and the difference between them is
+  number agreement with the object the deed has *already* read -- one spell for "its", any number
+  for "their". There is nothing left to record, so the rule is generated once per possessive
+  rather than read as two different things. ("mana cost", "mana costs", "mana value" and "mana
+  values" are already one lexer token, `CardProperty::ManaValue`.)
+- **The tail attaches to the finished deed**, as `[DeedCastActive, ManaCostWaiver] =>
+  DeedCastActive` and its three siblings (both verbs x both agreements). That is what makes four
+  rules cover every subject and every object wording the deeds already read, instead of
+  re-spelling the clause inside each of the eight deed rules.
+- **The two permission rules are the exception, and have to repeat it.** `deed_may_happen.rs`
+  reads "<player> may cast <spell>" whole because the modal auxiliary sits between the subject and
+  the verb (D-117), so there is no deed node between "may" and the waiver for the waiver to attach
+  to. Those two wordings therefore get a second rule each, with the waiver read in the same go.
+- A new `NodeKind::ManaCostWaiver`, appended last.
+- **What still does not parse, and is the next thing here.** "You may cast that card without
+  paying its mana cost." fails at "card", not at "without": `Cast.spell` is a `PassiveSpell` and
+  "that card" / "this card from exile" is a `CardPassive`, so the ~45 "cast <card>" wordings need
+  a cast deed over a card first (iteration 120 noted the same thing). "You may cast spells from
+  your hand without paying their mana costs." fails for a second, unrelated reason: "spells from
+  your hand" is not a `SpellPassive` -- a zone specifier on a spell has no rule, while the bare
+  "you may cast spells without paying their mana costs." parses.

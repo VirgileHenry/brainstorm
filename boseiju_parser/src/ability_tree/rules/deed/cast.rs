@@ -34,6 +34,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     deed: boseiju_tree::ability_tree::deed::cast::Cast {
                         caster: player.clone(),
                         spell: spell.clone(),
+                        mana_cost_waiver: None,
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&spell.span()),
                     },
@@ -57,6 +58,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     deed: boseiju_tree::ability_tree::deed::cast::Cast {
                         caster: player.clone(),
                         spell: spell.clone(),
+                        mana_cost_waiver: None,
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&spell.span()),
                     },
@@ -104,6 +106,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     deed: boseiju_tree::ability_tree::deed::cast::Cast {
                         caster: player.clone(),
                         spell: spell.clone(),
+                        mana_cost_waiver: None,
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&spell.span()),
                     },
@@ -153,6 +156,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     deed: boseiju_tree::ability_tree::deed::cast::Cast {
                         caster: player.clone(),
                         spell: spell.clone(),
+                        mana_cost_waiver: None,
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&spell.span()),
                     },
@@ -160,6 +164,45 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<cast deed> without paying its mana cost" is the same cast, with the mana cost
+         * waived: "you may cast it without paying its mana cost.", "you may cast that card
+         * from exile without paying its mana cost."
+         *
+         * The tail attaches to the finished deed rather than being read inside each of the
+         * four clause rules above, so every subject and every agreement takes it once the
+         * waiver node `deed/mana_cost_waiver.rs` builds exists. */
+        rule! {
+            [
+                ParserNode::DeedCastActive { deed },
+                ParserNode::ManaCostWaiver { waiver },
+            ] => ParserNode::DeedCastActive { deed } => {
+                Ok(ParserNode::DeedCastActive {
+                    deed: boseiju_tree::ability_tree::deed::cast::Cast {
+                        caster: deed.caster.clone(),
+                        spell: deed.spell.clone(),
+                        mana_cost_waiver: Some(waiver.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: deed.span().merge(&waiver.span()),
+                    },
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::DeedCastPassive { deed },
+                ParserNode::ManaCostWaiver { waiver },
+            ] => ParserNode::DeedCastPassive { deed } => {
+                Ok(ParserNode::DeedCastPassive {
+                    deed: boseiju_tree::ability_tree::deed::cast::Cast {
+                        caster: deed.caster.clone(),
+                        spell: deed.spell.clone(),
+                        mana_cost_waiver: Some(waiver.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: deed.span().merge(&waiver.span()),
+                    },
+                })
+            }
         },
     ]
     .into_iter()

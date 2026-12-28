@@ -245,6 +245,7 @@ fn rules_for_auxiliary(aux: Token) -> impl Iterator<Item = ParserRule> {
                     deed: deed::Deed::Cast(deed::cast::Cast {
                         caster: player.clone(),
                         spell: spell.clone(),
+                        mana_cost_waiver: None,
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&spell.span()),
                     }),
@@ -275,6 +276,7 @@ fn rules_for_auxiliary(aux: Token) -> impl Iterator<Item = ParserRule> {
                     deed: deed::Deed::Play(deed::play::Play {
                         player: player.clone(),
                         card: card.clone(),
+                        mana_cost_waiver: None,
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&card.span()),
                     }),

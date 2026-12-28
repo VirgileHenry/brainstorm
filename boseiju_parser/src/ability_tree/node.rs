@@ -509,6 +509,10 @@ pub enum ParserNode {
     ManaCost {
         mana_cost: ManaCost,
     },
+    /// The "without paying its mana cost" tail of a cast or a play deed.
+    ManaCostWaiver {
+        waiver: deed::mana_cost_waiver::ManaCostWaiver,
+    },
     ManaToAdd {
         mana: deed::add_mana::ManaToAdd,
     },
