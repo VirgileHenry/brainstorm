@@ -10,6 +10,13 @@ where
 {
     pub player: crate::ability_tree::player::PlayerReference<Q>,
     pub amount: crate::ability_tree::number::Number,
+    /// What kind of card is discarded: "a card", "a creature card", "a nonland card".
+    ///
+    /// The count lives in [`Self::amount`], so this is the bare noun phrase without it. A
+    /// discard with no kind written at all still gets one here, the plain
+    /// [`crate::ability_tree::object::kind::CardKind::Card`], because "discard a card" says
+    /// exactly that.
+    pub card: crate::ability_tree::object::specified_object::SpecifiedCard,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -26,6 +33,7 @@ where
         let mut children = arrayvec::ArrayVec::new_const();
         children.push(&self.player as &dyn Node);
         children.push(&self.amount as &dyn Node);
+        children.push(&self.card as &dyn Node);
         children
     }
 
@@ -37,10 +45,15 @@ where
         out.push_final_branch()?;
         self.player.display(out)?;
         out.pop_branch();
-        out.next_final_branch()?;
+        out.next_inter_branch()?;
         write!(out, "amount:")?;
         out.push_final_branch()?;
         self.amount.display(out)?;
+        out.pop_branch();
+        out.next_final_branch()?;
+        write!(out, "card:")?;
+        out.push_final_branch()?;
+        self.card.display(out)?;
         out.pop_branch();
         out.pop_branch();
         Ok(())
@@ -70,6 +83,7 @@ where
         Self {
             player: Default::default(),
             amount: Default::default(),
+            card: Default::default(),
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }

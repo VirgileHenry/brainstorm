@@ -6691,3 +6691,33 @@ life." parsed.
   can't be regenerated." Here "they" is the *creatures*, not a player, and the ability now fails
   one token later, on `Be`. Reading it needs an object anaphor for a plural the previous sentence
   established, which is a different node (`object::PreviouslyMentionned`) and a different rule.
+
+## D-162 · the discard deed carries the card it discards, as a `SpecifiedCard`
+
+`Discard<Q>` held only `{ player, amount }`, and all six rules in `rules/deed/discard.rs` read
+the noun as the bare lexer token `GameTerm::Card`. So "discard a card." parsed and "discard a
+creature card" did not -- the type word had nowhere to go and no rule to consume it. That gap is
+the shared root cause of two top-20 error groups: the `Creature` group's "{t}, discard a creature
+card: draw a card." (Selhoff Entomber, Dralnu's Pet) and the `Land` group's "{1}, discard a land
+card: draw a card." (Trade Routes, Soul of Windgrace) and "whenever you discard a land card, add
+{b}{b}." (Bone Miser).
+
+- **One new child on `Discard<Q>`: `card: SpecifiedCard`** (additive, 2 children of 12 before, 3
+  after). Every other deed that takes an object already holds it -- `Sacrifice<Q>` holds a whole
+  `PassivePermanent` -- so this brings `discard` in line rather than inventing a shape.
+- **`SpecifiedCard`, not `PassiveCard`.** A `PassiveCard` is quantifier-plus-noun and `amount`
+  already holds the count, so a `PassiveCard` would carry a second copy of the "a".
+  `SpecifiedCard` is exactly kind-plus-specifiers, the part that varies.
+- **Not an `Option`.** "card" on its own is already `CardKind::Card`, so the plain wording has a
+  perfectly good kind to record and every rule can fill the field. An `Option` would make
+  "discard a card" and "discard a creature card" two shapes where they are one construction with
+  one noun phrase in it.
+- **The six rules now read `SpecifiedCard` instead of `GameTerm::Card`, they were not duplicated
+  alongside the old ones.** `GameTerm::Card -> CardKind::Card -> SpecifiedCard` is an existing
+  two-step path, so the new element strictly subsumes the old one: keeping both would have given
+  every bare "discard a card" two derivations of the same node over the same span, which the
+  Earley table resolves by insertion order -- i.e. a tree that flips between runs for no gain.
+- What this buys beyond the examples, because `SpecifiedCard` is the general noun phrase: "discard
+  a nonland card", "discard an artifact card", "discard an instant or sorcery card" and
+  "target player discards a creature card" all parse now, none of them written as a rule.
+- Rewritten with `rule!`: 330 lines of longhand became 193 for the same six rules.
