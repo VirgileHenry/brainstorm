@@ -74,6 +74,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 controller: None,
                                 state: None,
                                 until: None,
+                        counters: Default::default(),
                                 #[cfg(feature = "spanned_tree")]
                                 span: put_span.merge(&to_zone.span()),
                             },
@@ -109,6 +110,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 controller: None,
                                 state: None,
                                 until: None,
+                        counters: Default::default(),
                                 #[cfg(feature = "spanned_tree")]
                                 span: put_span.merge(&to_zone.span()),
                             },
@@ -170,6 +172,67 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        })
+        .collect::<Vec<_>>();
+
+    /* "<active move card deed> with <counters> on <pronoun>" says what counters the object has
+     * once it has moved: "return target creature card from your graveyard to the battlefield with
+     * a finality counter on it.", "exile ~ with three time counters on it.", "return this card
+     * from your graveyard to the battlefield tapped with two +1/+1 counters on it." -- the last
+     * one by chaining onto the "tapped" rule above, whose output is a move card deed again.
+     *
+     * Written over the finished deed for the reason the status and the "under <player>'s control"
+     * rules are: the clause follows the whole move however the move was spelled. The counters
+     * themselves are the `CounterOnPermanent` node `deed/put_counters.rs` builds, which is what
+     * keeps this to two rules instead of one per counter kind (D-179).
+     *
+     * Two rules, one per pronoun, because the id a rule is keyed on is the id of the *value* in
+     * the token: the plural "on them" is written when the move took several objects at once
+     * ("return those cards to the battlefield with a +1/+1 counter on them"). */
+    let counter_pronouns = [
+        intermediate::EnglishPronoun::It {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::EnglishPronoun::Them {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+    ];
+    let counter_rules = counter_pronouns
+        .into_iter()
+        .map(|pronoun| {
+            rule! {
+                [
+                    ParserNode::DeedMoveCardActive { deed },
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::With {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _with_span,
+                    })),
+                    ParserNode::CounterOnPermanent { counters },
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::On {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _on_span,
+                    })),
+                    /* The id depends on which pronoun this rule was generated for, and the
+                     * pattern below only binds it -- hence the explicit id expression. */
+                    ParserNode::LexerToken(Token::EnglishPronoun(pronoun))
+                        = ParserNode::LexerToken(Token::EnglishPronoun(pronoun)),
+                ] => ParserNode::DeedMoveCardActive { deed } => {
+                    let mut moved_counters = deed.counters.clone();
+                    moved_counters
+                        .try_push(counters.clone())
+                        .map_err(|_| "A move card deed cannot name that many kinds of counter")?;
+                    Ok(ParserNode::DeedMoveCardActive {
+                        deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                            counters: moved_counters,
+                            #[cfg(feature = "spanned_tree")]
+                            span: deed.span().merge(&pronoun.span()),
+                            ..deed.clone()
+                        },
+                    })
+                }
+            }
         })
         .collect::<Vec<_>>();
 
@@ -243,6 +306,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 controller: None,
                                 state: None,
                                 until: None,
+                        counters: Default::default(),
                                 #[cfg(feature = "spanned_tree")]
                                 span: permanent.span().merge(&to_zone.span()),
                             },
@@ -281,6 +345,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 controller: None,
                                 state: None,
                                 until: None,
+                        counters: Default::default(),
                                 #[cfg(feature = "spanned_tree")]
                                 span: card.span().merge(&to_zone.span()),
                             },
@@ -368,6 +433,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         controller: None,
                         state: None,
                         until: None,
+                        counters: Default::default(),
                         #[cfg(feature = "spanned_tree")]
                         span: to_zone.span().merge(return_span),
                     },
@@ -415,6 +481,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         controller: None,
                         state: None,
                         until: None,
+                        counters: Default::default(),
                         #[cfg(feature = "spanned_tree")]
                         span: return_span.merge(&to_zone.span()),
                     },
@@ -475,6 +542,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         controller: None,
                         state: None,
                         until: None,
+                        counters: Default::default(),
                         #[cfg(feature = "spanned_tree")]
                         span: to_zone.span().merge(return_span),
                     },
@@ -523,6 +591,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         controller: None,
                         state: None,
                         until: None,
+                        counters: Default::default(),
                         #[cfg(feature = "spanned_tree")]
                         span: permanent.span().merge(exile_span),
                     },
@@ -565,6 +634,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         controller: None,
                         state: None,
                         until: None,
+                        counters: Default::default(),
                         #[cfg(feature = "spanned_tree")]
                         span: card.span().merge(exile_span),
                     },
@@ -609,6 +679,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         controller: None,
                         state: None,
                         until: None,
+                        counters: Default::default(),
                         #[cfg(feature = "spanned_tree")]
                         span: card.span().merge(exile_span),
                     },
@@ -645,6 +716,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         controller: None,
                         state: None,
                         until: None,
+                        counters: Default::default(),
                         #[cfg(feature = "spanned_tree")]
                         span: permanent.span().merge(exile_span),
                     },
@@ -714,6 +786,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         controller: None,
                         state: None,
                         until: None,
+                        counters: Default::default(),
                         #[cfg(feature = "spanned_tree")]
                         span: zone.span().merge(exile_span),
                     },
@@ -830,6 +903,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     .chain(put_rules)
     .chain(put_into_rules)
     .chain(state_rules)
+    .chain(counter_rules)
 }
 
 /// The status a moved object can be written as having, paired with the permanent state node it

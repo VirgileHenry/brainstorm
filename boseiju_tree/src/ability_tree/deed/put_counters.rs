@@ -99,6 +99,17 @@ pub struct CounterOnPermanent {
     pub span: boseiju_span::Span,
 }
 
+impl Default for CounterOnPermanent {
+    fn default() -> Self {
+        Self {
+            amount: Default::default(),
+            counter: Default::default(),
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
+    }
+}
+
 impl crate::Node for CounterOnPermanent {
     fn node_id(&self) -> crate::NodeKind {
         crate::NodeKind::CounterOnPermanent

@@ -1,6 +1,10 @@
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
 
+/// How many kinds of counter a single move may name, which is `MAX_CHILDREN_PER_NODE` minus the
+/// six participants every move has.
+const MAX_MOVED_COUNTER_KINDS: usize = MAX_CHILDREN_PER_NODE - 6;
+
 /// An imperative for returning an object from one zone to another.
 ///
 /// The imperative is called "return" as it's usually how it's phrased in cards,
@@ -47,6 +51,17 @@ where
     /// Boxed because a passive deed can itself be a `MoveCard`, which would make this type
     /// infinitely sized.
     pub until: Option<Box<crate::ability_tree::deed::Deed<crate::ability_tree::deed::form::PassiveForm>>>,
+    /// What counters the object has once it has moved: "return it to the battlefield **with a
+    /// finality counter on it**".
+    ///
+    /// Only a permanent has counters put on it this way, so like `controller` and `state` this is
+    /// only ever written on a move onto the battlefield -- with the one exception the Oracle text
+    /// spells out anyway, "exile it with three time counters on it".
+    ///
+    /// A list rather than an option because the text may name two kinds at once: "return that card
+    /// to the battlefield with a hexproof counter and an indestructible counter on it". Empty is
+    /// "the text did not say", not "no counters".
+    pub counters: crate::HeapArrayVec<crate::ability_tree::deed::put_counters::CounterOnPermanent, MAX_MOVED_COUNTER_KINDS>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -84,6 +99,9 @@ where
                 let none_node = crate::dummy_terminal::TreeNodeDummyTerminal::none_node();
                 children.push(none_node as &dyn Node);
             }
+        }
+        for counter in self.counters.iter() {
+            children.push(counter as &dyn Node);
         }
         children
     }
@@ -126,7 +144,7 @@ where
             }
             None => write!(out, "with status: none")?,
         }
-        out.next_final_branch()?;
+        out.next_inter_branch()?;
         match self.until.as_ref() {
             Some(until) => {
                 write!(out, "until:")?;
@@ -135,6 +153,21 @@ where
                 out.pop_branch();
             }
             None => write!(out, "until: none")?,
+        }
+        out.next_final_branch()?;
+        if self.counters.is_empty() {
+            write!(out, "with counters: none")?;
+        } else {
+            write!(out, "with counters:")?;
+            for (i, counter) in self.counters.iter().enumerate() {
+                if i == self.counters.len() - 1 {
+                    out.push_final_branch()?;
+                } else {
+                    out.push_inter_branch()?;
+                }
+                counter.display(out)?;
+                out.pop_branch();
+            }
         }
         out.pop_branch();
         Ok(())
@@ -168,6 +201,7 @@ where
             controller: None,
             state: None,
             until: None,
+            counters: Default::default(),
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }

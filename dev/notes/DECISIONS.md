@@ -7196,3 +7196,42 @@ second spell each turn, proliferate." (111 printings of "cast(s) your/their `<or
   printings). There the ordinal selects an object a continuous effect then modifies, with no
   trigger condition to hang a frequency on, so it needs an ordinal *specifier* on the spell
   reference rather than this.
+
+## D-179 · A move onto the battlefield carries the counters the object arrives with
+
+"return target creature card from your graveyard to the battlefield **with a finality counter on
+it**" is the single most common unparsed counter wording in the corpus: 511 failing abilities end
+in a "with `<n>` `<counter>` counters on it" tail, 68 of them on a move onto the battlefield and
+another 18 on "`<permanent>` enters tapped with …". The tail was readable in exactly one place --
+`replacement_effect/etb_replacement.rs` builds `EtbModifier::WithCounters` for the bare
+"`<permanent>` enters with `<n>` `<counter>` on it" -- and nowhere else.
+
+- **`MoveCard` gains a seventh child, `counters`.** The counters are part of how the object
+  arrives, the same kind of statement `state` ("put it onto the battlefield tapped") and
+  `controller` ("under its owner's control") already make, so they belong on the move rather than
+  on a replacement effect the move does not have. It is a `HeapArrayVec<CounterOnPermanent, 6>`
+  rather than an `Option` because the text may list two kinds at once ("with a hexproof counter
+  and an indestructible counter on it"); empty is "the text did not say", which is every move that
+  is not onto the battlefield. Six is `MAX_CHILDREN_PER_NODE` minus the six children `MoveCard`
+  already has.
+- **`CounterOnPermanent` becomes a parser node of its own.** "`<number>` `<counter>`" was spelled
+  out inline in every rule that needed it, which costs one generated rule per counter kind *per
+  wording* -- 504 of them, and the corpus wants this phrase in at least three more places. One
+  generated family in `rules/deed/put_counters.rs` reduces "`<number>` `<counter>`" to
+  `ParserNode::CounterOnPermanent`, and each consumer is then a single rule. The existing
+  `etb_with_counter` and `put_counters` families are left as they are: they work, and rewriting
+  them through the new node is a change to code the corpus already depends on.
+- **The consumers are postfix rules over the finished deed**, the shape `move_card.rs` already
+  uses for "tapped", "under `<player>`'s control" and "until `<event>`": the tail follows the whole
+  move however the move was spelled, so one rule covers every spelling of it. That makes "exile ~
+  with three time counters on it." and "return this card from your graveyard to the battlefield
+  tapped with two +1/+1 counters on it." fall out for free, the second by chaining onto the
+  "tapped" rule's output.
+- **"`<permanent>` enters tapped with `<n>` `<counter>` on it" is one rule, not a postfix.** The
+  `EtbReplacementEffect`'s modifier list can hold the state and the counters together, but
+  `ReplacementEffect` is an enum and a postfix rule over it would have to `Err` on every variant
+  that is not `Etb` -- which fails the whole card. So the combined wording is spelled out as its
+  own rule and the modifier list is built with both entries.
+- Not covered: "with an **additional** +1/+1 counter on it" (26 failing abilities, the `Additional`
+  group). "Additional" is not a number, it is a statement about counters the object would already
+  have arrived with, and no node carries that.

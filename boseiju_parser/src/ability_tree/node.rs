@@ -153,6 +153,13 @@ pub enum ParserNode {
     CounteredSpell {
         spell: deed::counter::CounteredSpell,
     },
+    /// "`<number>` `<counter>`", the amount and kind of counters a permanent is given: "a finality
+    /// counter", "two +1/+1 counters". Every clause that puts counters on something spells this
+    /// phrase, so it is a node rather than a run of tokens each of those rules has to generate
+    /// over all 504 counter kinds itself.
+    CounterOnPermanent {
+        counters: deed::put_counters::CounterOnPermanent,
+    },
     CounterSpecifier {
         specifier: CounterSpecifier,
     },

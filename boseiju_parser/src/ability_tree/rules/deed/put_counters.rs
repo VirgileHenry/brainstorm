@@ -2,6 +2,7 @@ use crate::ability_tree::rules::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_lexer::terminal;
@@ -146,5 +147,40 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         })
         .collect::<Vec<_>>();
 
-    [put_counters_rules].into_iter().flatten()
+    /* "<number> <counter>" is the amount and kind of counters a permanent is given: "a finality
+     * counter", "two +1/+1 counters", "x oil counters".
+     *
+     * The two rules above spell this phrase out inline, which costs them one generated rule per
+     * counter kind each. The corpus wants the same phrase after a move ("return it to the
+     * battlefield with a finality counter on it") and after an etb ("~ enters tapped with six stun
+     * counters on it"), so it is reduced to a node of its own here and each of those consumers is
+     * then a single rule rather than another 504. See `## D-179`.
+     *
+     * The rules above are left as they are: they work, and rewriting them through this node is a
+     * change to code the corpus already depends on. */
+    let counter_on_permanent_rules = terminal::Counter::all()
+        .map(|counter| {
+            rule! {
+                [
+                    ParserNode::Number { number },
+                    /* The id depends on which counter this rule was generated for, and the
+                     * pattern below only binds it -- hence the explicit id expression. */
+                    ParserNode::LexerToken(Token::Counter(counter)) = ParserNode::LexerToken(Token::Counter(counter)),
+                ] => ParserNode::CounterOnPermanent { counters } => {
+                    Ok(ParserNode::CounterOnPermanent {
+                        counters: boseiju_tree::ability_tree::deed::put_counters::CounterOnPermanent {
+                            amount: number.clone(),
+                            counter: boseiju_tree::ability_tree::deed::put_counters::CounterKind::NewCounter(
+                                counter.clone(),
+                            ),
+                            #[cfg(feature = "spanned_tree")]
+                            span: number.span().merge(&counter.span),
+                        },
+                    })
+                }
+            }
+        })
+        .collect::<Vec<_>>();
+
+    [put_counters_rules, counter_on_permanent_rules].into_iter().flatten()
 }
