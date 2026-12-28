@@ -9409,7 +9409,15 @@ What the reviewer said:
   - `cargo fmt -p …` rewrites files you have read, and the harness then makes you `Read` them
     again before editing. Run `cargo fmt` *last*, after the edits to a file are finished.
 - Corpus: both builds ok, rule registration ok (31 unregistered modules, untouched by me),
-  `cargo fmt --check` clean on the three crates. **CORPUS_COUNTS_PLACEHOLDER**
+  `cargo fmt --check` clean on the three crates. All three counters up:
+  **cards parsed 13651 -> 13692 (+41)**, **abilities parsed 34052 -> 34111 (+59)**,
+  **parse frontier 2136674 -> 2140971 (+4297)**. The ability gain is below the ~86 the two
+  families measure, because most of the "to the battlefield with counters" abilities are long
+  sentences that fail again further along -- which is the normal shape of this work. The corpus
+  step took noticeably longer than the usual five minutes; if a later iteration sees that get
+  worse, the suspect is the 504 new `[Number, Counter] => CounterOnPermanent` rules, whose first
+  element is the very common `Number` node, and the cure is to generate the three consumers
+  per-counter instead (1512 rules, but each keyed on a rare head).
 - Warnings: 51 before, 51 after -- I introduced none and cleared none.
 - Next iteration should: **write the "`<object>` can't be regenerated" rule.** It is the single
   cleanest big family left and it needs **no tree change at all**:
