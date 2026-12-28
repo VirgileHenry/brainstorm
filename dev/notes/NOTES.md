@@ -9577,3 +9577,94 @@ What the reviewer said:
     wanting `_name` or `span: _`. `cargo build 2>&1 | grep "^warning: unused variable" -A 2` lists
     them; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for twelve iterations. Expect
     all three counters to read zero and say so.
+
+## Iteration 135
+- Fixed, two root causes, one commit each:
+  1. **"you may play `<n>` additional land(s)" is a raised land-play allowance, not a permitted
+     deed** (D-181). The handover's target: 33 failing abilities, 19 of them the single wording
+     "you may play an additional land on each of your turns." A new
+     `continuous_effect::modify_rules::AdditionalLandPlaysEffect { player, count }` beside
+     `MaximumHandSizeEffect` (not beside `DeedMayHappenEffect` -- playing a land is already legal,
+     what the wording raises is the per-turn *limit*), two rules in
+     `rules/continuous_effect_kind/modify_rules_effects/additional_land_plays.rs` for the article
+     form and the counted form, plus one generic rule in `rules/continuous_effect.rs` reading the
+     trailing "on each of your turns" into `Condition::ThisIsYourTurn` -- the postfix twin of the
+     fronted "during your turn, `<effect kind>`" rule that was already there.
+  2. **"additional" in front of a count is a reading of the number** (D-182). Spotted while sizing
+     the leftovers of (1): three unrelated families fail on the same word -- "draw an additional
+     card." (14), "enters with an additional +1/+1 counter on it." (~20, the open end of D-179),
+     and the mana/count wordings. `number::AdditionalNumber` wraps a whole `Number` and
+     `Number` gains an `Additional` variant; **one** rule, "`<number>` additional", covers every
+     spelling, because "an" already reduces to `Flat(1)`, "two" to `Flat(2)`, "x" to `X` and "up to
+     three" to `UpTo`. Every consumer that already takes a `Number` got the wording for free.
+- Tried, didn't work:
+  - "each player may play an additional land on each of **their** turns." (3 printings) is left.
+    "their" is `EnglishPossessive::Their` where "your" is `AmbiguousToken::Your`, so it needs its
+    own rule, and the condition it would build does not exist: `ConditionThisIsYourTurn` carries no
+    player, and "their" is an anaphor to the subject rather than to you. A
+    `ConditionThisIsPlayersTurn { player }` would be additive, but nothing reduces a bare "their"
+    to a player reference, so it is two changes, not one.
+  - "as long as you control another elf, you may play an additional land on each of your turns."
+    (Thranduil's Company) cannot work: both clauses want `ContinuousEffect.condition` and the node
+    has one. Not worth a proposal for one printing.
+  - "with an additional **time** counter on it." (1 printing) cannot work either: the lexer is
+    greedy and "additional time" is a real token (54 printings of "copy that spell an additional
+    time").
+- Learned about the codebase:
+  - **A failure-point histogram finds families that no group listing shows.** The whole of this
+    iteration's second fix came out of taking `.text[.outcome.at:]` for every failing ability in
+    `dev/state/oracle.json`, cutting it to 30 characters and counting the duplicates. Thirty
+    seconds, and it ranks the *wordings* rather than the tokens the parse happened to be sitting
+    on. Run it first.
+  - **`Number` is the widest extension point in the tree**, wider than the specifier enums D-180
+    found: every count position in the grammar takes a whole `Number`, so one variant plus one rule
+    reaches a draw deed, an enters-with-counters replacement and a mana amount at once. It already
+    holds four readings that are not quantities (`UpTo`, `OrMore`, `MoreThan`, `AnyNumber`), so a
+    relative or bounded count belongs there and not on the noun.
+  - **`ContinuousEffect.condition` is where a turn scope goes**, and `rules/continuous_effect.rs`
+    already had the fronted "during your turn, `<kind>`" rule to copy. A trailing scope clause on
+    a continuous effect is one generic rule over `ContinuousEffectKind`, not a field on each kind.
+  - `jq` still cannot read `/tmp`, so the fresh oracle dump is unqueryable from the session that
+    wrote it. Plan every measurement against `dev/state/oracle.json` *before* running the corpus
+    check (iteration 134 learned this; it bit again).
+- Corpus: both builds ok, rule registration ok (31 unregistered modules, the pre-existing set).
+  All three counters up: **cards parsed 13808 -> 13846 (+38)**,
+  **abilities parsed 34251 -> 34318 (+67)**, **parse frontier 2149428 -> 2154181 (+4753)**.
+  (Fix 1 alone was +15 / +28 / +1756 at its own intermediate check.)
+- Warnings: 51 before, 51 after -- I introduced none and cleared none.
+- Next iteration should: **take the bare standalone keyword actions.** The failure-point histogram
+  above puts four of them in the top twenty wordings and they are the same shape:
+  `proliferate.` (45 abilities), `you become the monarch.` (42), `the ring tempts you.` (26),
+  `explores.` (23) -- ~136 abilities, and the whole-sentence spelling is the one the corpus writes
+  most ("{1}{g}, sacrifice this creature: proliferate.", "when this creature dies, proliferate.",
+  "destroy target creature, then proliferate.").
+  - **Check the trap first.** `rules/keyword_action/standalone.rs` already maps 13 keywords
+    (Proliferate, Investigate, Populate, Learn, Forage, Shuffle, ...) onto
+    `terminal::StandaloneKeywordAction`, and the tree node it builds
+    (`imperative::KeywordAction` with `ExpandedKeywordAction::Standalone`) is compiled and live in
+    `boseiju_tree`. But the *whole* `rules/keyword_action/**` tree is one of the 31 unregistered
+    modules -- its `mod` line in the parent is commented out -- so none of it is compiled and a
+    grep hit there proves nothing (iteration 1's note). The live grammar for actions is
+    `rules/deed/**`. So the question to answer in the first ten minutes is: does the deed family
+    have a home for a keyword action that takes no argument, or does `Deed`/`DeedKind` need an
+    additive variant? If it needs one, that is a `## D-nnn` and yours to make.
+  - Then, in rough order of size, all re-measurable with the histogram above:
+    - **"spend this mana only to cast `<spell>`"** (75 abilities, the single biggest wording in the
+      corpus). A restriction on mana already added -- "add {b}{b}. spend this mana only to cast
+      creature spells." Check whether `rules/mana.rs` has anywhere to hang it.
+    - **"this ability triggers only once each turn."** (50) -- a standalone sentence qualifying the
+      ability before it. `TriggerFrequency` and `OccurrenceWindow::EachTurn` already exist (D-178),
+      so this may be a postfix rule over a finished triggered ability rather than a new node.
+    - **"where x is ..."** is still the largest group at 689 but it is **P-006, waiting on the
+      user**.
+  - Do not take: `Would` 222 (**iterations 112-117 established it is not a rule**); the
+    untargeted-object families in `Exile`, `Dot` and `return` (**P-007**, immediate compile error);
+    `MayAbility`'s sibling conditions (**P-009**); the `And` group (four unrelated families,
+    iteration 122); the `Creature` group (a grab-bag, no family over ~9 printings).
+  - Still open and **still unwritten after twelve iterations of being recommended**: the
+    `AtomicCost` arms take specific deeds, not the generic `DeedPassiveForm`, so a cost of "discard
+    a card at random" fails (~10 abilities, iteration 124 diagnosed it; the `## P-nnn` is one
+    paragraph). It blocks half the `Or` group too. **Someone should just write the proposal.**
+  - If none of that appeals: **51 unused-binding warnings remain**, all in `boseiju_parser`, all
+    wanting `_name` or `span: _`; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for
+    thirteen iterations. Expect all three counters to read zero and say so.
