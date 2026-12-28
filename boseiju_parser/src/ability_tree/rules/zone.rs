@@ -7,23 +7,48 @@ use boseiju_lexer::intermediate;
 use boseiju_span::Spanned;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
-    let default_rules = vec![/* The battlefield is a zone reference */ rule! {
-        [
-            ParserNode::LexerToken(Token::GlobalZone(intermediate::GlobalZone::TheBattlefield {
-                #[cfg(feature = "spanned_tree")]
-                span,
-            })),
-        ] => ParserNode::ZoneReference { zone } => {
-            Ok(ParserNode::ZoneReference {
-                zone: boseiju_tree::ability_tree::zone::ZoneReference::TheBattlefield(
-                    boseiju_tree::ability_tree::zone::TheBattlefield {
-                        #[cfg(feature = "spanned_tree")]
-                        span: *span,
-                    },
-                ),
-            })
-        }
-    }];
+    let default_rules = vec![
+        /* The battlefield is a zone reference */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::GlobalZone(intermediate::GlobalZone::TheBattlefield {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::ZoneReference { zone } => {
+                Ok(ParserNode::ZoneReference {
+                    zone: boseiju_tree::ability_tree::zone::ZoneReference::TheBattlefield(
+                        boseiju_tree::ability_tree::zone::TheBattlefield {
+                            #[cfg(feature = "spanned_tree")]
+                            span: *span,
+                        },
+                    ),
+                })
+            }
+        },
+        /* "anywhere" names no zone in particular but every one of them at once, which is what a
+         * zone change written without a source zone means: "whenever a creature is put into a
+         * graveyard from anywhere", "exile target card from anywhere". It is the same reference the
+         * move rules already build when the text leaves the source unsaid, only here a word in the
+         * text carries it. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::GlobalZone(intermediate::GlobalZone::Anywhere {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::ZoneReference { zone } => {
+                Ok(ParserNode::ZoneReference {
+                    zone: boseiju_tree::ability_tree::zone::ZoneReference::Anywhere(
+                        boseiju_tree::ability_tree::zone::Anywhere {
+                            #[cfg(feature = "spanned_tree")]
+                            span: *span,
+                        },
+                    ),
+                })
+            }
+        },
+    ];
 
     let owned_zone_rules = [
         boseiju_lexer::terminal::OwnableZone::Graveyard {

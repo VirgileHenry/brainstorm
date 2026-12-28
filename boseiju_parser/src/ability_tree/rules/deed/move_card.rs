@@ -173,7 +173,153 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         })
         .collect::<Vec<_>>();
 
+    /* "<passive permanent> is put into <zone>" and "<passive card> is put into <zone>" are the
+     * passive voice of the "put <active card> into <zone>" rule above, and they are the form
+     * every zone-change trigger is written in: "whenever a creature is put into a graveyard from
+     * the battlefield, ...", "when this card is put into your graveyard from your library, ...".
+     * An event is a passive-form deed, so the trigger needs the move written with the object that
+     * changed zone as the subject of the clause rather than as the object of the verb.
+     *
+     * "put" is its own past participle, so the lexer hands it over in the base form here too and
+     * the passive voice is carried entirely by the "is"/"are" in front of it. A tense is part of
+     * a token's id, so the singular and the plural are two generated rules rather than one rule
+     * matching both.
+     *
+     * Only "into" is generated. "are put on <object>" outnumbers it in the corpus and is not this
+     * deed at all -- it is the counters being put on a permanent, which `deed/put_counters.rs`
+     * reads -- and a move written with "on" names an end of an ordered zone ("on the bottom of
+     * its owner's library"), which the active rules above already carry.
+     *
+     * Where the object came from is left to the "from <zone>" rule below, which fills it in when
+     * the clause names it. What stands here is what the active rules put when nothing names it:
+     * `Anywhere` for a card, which may have been in any zone, and the battlefield for a
+     * permanent, which can only have been there [CR 110.1]. */
+    let put_into_be_verbs = [
+        boseiju_lexer::Tense::ThirdPersonSingularPresent,
+        boseiju_lexer::Tense::BaseForm,
+    ]
+    .map(|tense| intermediate::TensedEnglishVerb {
+        token: intermediate::EnglishVerb::Be {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        tense,
+    });
+    let put_into_rules = put_into_be_verbs
+        .into_iter()
+        .flat_map(|be| {
+            [
+                /* "<passive permanent> is put into <zone>" */
+                rule! {
+                    [
+                        ParserNode::PermanentPassive { permanent },
+                        /* The id depends on the tense this rule was generated for, and the
+                         * pattern below only binds it -- hence the explicit id expression. */
+                        ParserNode::LexerToken(Token::EnglishVerb(_be))
+                            = ParserNode::LexerToken(Token::EnglishVerb(be)),
+                        ParserNode::LexerToken(Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            token: intermediate::ActionKeyword::Put {
+                                #[cfg(feature = "spanned_tree")]
+                                span: put_span,
+                            },
+                            tense: boseiju_lexer::Tense::BaseForm,
+                        })),
+                        ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Into {
+                            #[cfg(feature = "spanned_tree")]
+                            span: _,
+                        })),
+                        ParserNode::ZoneReference { zone: to_zone },
+                    ] => ParserNode::DeedMoveCardPassive { deed } => {
+                        Ok(ParserNode::DeedMoveCardPassive {
+                            deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                                card: permanent.to_card(),
+                                from: boseiju_tree::ability_tree::zone::ZoneReference::TheBattlefield(
+                                    boseiju_tree::ability_tree::zone::TheBattlefield {
+                                        #[cfg(feature = "spanned_tree")]
+                                        span: put_span.empty_at_start(),
+                                    },
+                                ),
+                                to: to_zone.clone(),
+                                controller: None,
+                                state: None,
+                                until: None,
+                                #[cfg(feature = "spanned_tree")]
+                                span: permanent.span().merge(&to_zone.span()),
+                            },
+                        })
+                    }
+                },
+                /* "<passive card> is put into <zone>" */
+                rule! {
+                    [
+                        ParserNode::CardPassive { card },
+                        ParserNode::LexerToken(Token::EnglishVerb(_be))
+                            = ParserNode::LexerToken(Token::EnglishVerb(be)),
+                        ParserNode::LexerToken(Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            token: intermediate::ActionKeyword::Put {
+                                #[cfg(feature = "spanned_tree")]
+                                span: put_span,
+                            },
+                            tense: boseiju_lexer::Tense::BaseForm,
+                        })),
+                        ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Into {
+                            #[cfg(feature = "spanned_tree")]
+                            span: _,
+                        })),
+                        ParserNode::ZoneReference { zone: to_zone },
+                    ] => ParserNode::DeedMoveCardPassive { deed } => {
+                        Ok(ParserNode::DeedMoveCardPassive {
+                            deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                                card: card.clone(),
+                                from: boseiju_tree::ability_tree::zone::ZoneReference::Anywhere(
+                                    boseiju_tree::ability_tree::zone::Anywhere {
+                                        #[cfg(feature = "spanned_tree")]
+                                        span: put_span.empty_at_start(),
+                                    },
+                                ),
+                                to: to_zone.clone(),
+                                controller: None,
+                                state: None,
+                                until: None,
+                                #[cfg(feature = "spanned_tree")]
+                                span: card.span().merge(&to_zone.span()),
+                            },
+                        })
+                    }
+                },
+            ]
+        })
+        .collect::<Vec<_>>();
+
     [
+        /* "<passive move card deed> from <zone>" names the zone the object was moved out of:
+         * "is put into a graveyard from the battlefield", "is put into your graveyard from your
+         * library", "is put into a graveyard from anywhere".
+         *
+         * Written over the finished deed, the way the "under <player>'s control" and the status
+         * word clauses below are: the source clause follows the whole move however the move was
+         * spelled, and `..deed.clone()` keeps the rest. The deed the text wrote without the
+         * clause carries the unsaid source its own rule chose, so this rule replaces it with the
+         * one the text names. */
+        rule! {
+            [
+                ParserNode::DeedMoveCardPassive { deed },
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::From {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _,
+                })),
+                ParserNode::ZoneReference { zone: from_zone },
+            ] => ParserNode::DeedMoveCardPassive { deed } => {
+                Ok(ParserNode::DeedMoveCardPassive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        from: from_zone.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: deed.span().merge(&from_zone.span()),
+                        ..deed.clone()
+                    },
+                })
+            }
+        },
         /* "return <active permanent> to <zone>" is an active move card deed */
         ParserRule {
             expanded: RuleLhs::new(&[
@@ -637,6 +783,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     ]
     .into_iter()
     .chain(put_rules)
+    .chain(put_into_rules)
     .chain(state_rules)
 }
 
