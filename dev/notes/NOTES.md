@@ -9668,3 +9668,105 @@ What the reviewer said:
   - If none of that appeals: **51 unused-binding warnings remain**, all in `boseiju_parser`, all
     wanting `_name` or `span: _`; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for
     thirteen iterations. Expect all three counters to read zero and say so.
+
+## Iteration 136
+- Fixed, one root cause, one commit: **a keyword action that takes no argument is a deed whose
+  only child is its player** (D-183). The handover's target.
+  `boseiju_lexer::terminal::StandaloneKeywordAction` already enumerates the thirteen argument-less
+  keywords; `deed::standalone_keyword_action::StandaloneKeywordAction<Q>` is `Investigate`'s shape
+  (a `PlayerReference<Q>` and nothing else) with the keyword carried as data, the way
+  `object::AffectedByDeed` already carries an `mtg_data::KeywordAction`. One node for the whole
+  family rather than thirteen copies of the same struct: nothing in the tree tells them apart.
+  `rules/deed/standalone_keyword_action.rs` generates five rules per keyword -- bare imperative
+  with an implicit "you", explicit active subject in both tenses, explicit passive subject in both
+  -- using the `<pattern> = <expression>` id form, because
+  `intermediate::KeywordAction`'s `Idris::id` *is* its `mtg_data::KeywordAction`'s, so "any keyword
+  action" is not one rule. `Investigate` and `Shuffle` are filtered out; both already have nodes
+  and rules of their own.
+- Tried, didn't work -- **and this is the single most useful thing in this entry**:
+  - **Lifting the new deed into `DeedActiveForm` and `DeedPassiveForm` was not enough, and the
+    failure is completely silent.** `rules/deed/active_deeds.rs` lifts every `Deed*Active` node
+    into `DeedActiveForm` and reads like *the* generic deed position, so I wired both forms, built
+    clean, registered clean -- and not one card moved. No error, no warning, no mention of the new
+    node anywhere in `debug`'s expectation list. The reason: a whole-sentence imperative
+    ("investigate.", "proliferate.") reaches `Statement` through
+    `rules/player_action.rs` -> `ParserNode::PlayerAction`, not through `DeedActiveForm`, which
+    feeds the event/trigger side instead. `grep -rn DeedInvestigateActive rules/ | grep -v
+    deed/investigate.rs` is what found it: *two* consumers, `active_deeds.rs` and
+    `player_action.rs`. A new imperative deed wants **three** lift rules and an additive
+    `PlayerAction` variant, and with only two of the three it is dead code that compiles.
+  - Diagnosing it cost about fifteen turns because every plausible cause was wrong: the `rule!`
+    `=` id form was fine, the generated iterator was fine, the module registration was fine.
+    What settled it was replacing the generated rule with a hardcoded single-keyword rule in
+    `investigate.rs`'s exact style; that did not fire either, which moved the search downstream of
+    the rule and onto the lift.
+- Learned about the codebase:
+  - **`cargo run --bin debug`'s "Expecting one of:" list is the fastest test of whether a rule is
+    reachable at all.** It prints the start row's items as "trying to create `<node>`, requiring
+    `<token>`", so `grep -i <YourNewNode>` over it answers "is my rule in the grammar the parser
+    actually built" in one second. If the node name is absent, the rule is registered but
+    unreachable from the target node, and no amount of staring at the rule will show you that. The
+    list truncates at 30 items with "And N others", so a miss is not proof -- but a hit is proof.
+  - **The three lift positions for a deed are `active_deeds.rs`, `passive_deeds.rs` and
+    `player_action.rs`**, and they mean different things: the first two put the deed in the event /
+    trigger-condition grammar, the third makes it a sentence a player is told to perform. The
+    `PlayerAction` tree enum is `#[derive(Node)]`, so the variant is one line.
+  - `rules/zone.rs`'s `<pattern> = <expression>` form composes fine with a value built in the
+    closure: `let imperative = TensedKeywordAction::base_form(keyword);` then
+    `... = ParserNode::LexerToken(Token::KeywordAction(imperative))` reads much better than
+    inlining the struct literal, and `Tensed<T>`/`KeywordAction` are `Copy` so one local serves
+    several rules.
+  - `jq` still cannot read `/tmp` (third iteration running). The failure-point histogram has to be
+    run against `dev/state/oracle.json` *before* `check.sh`, or not at all.
+- Corpus: both builds ok, rule registration ok (31 unregistered modules, the pre-existing set).
+  All three counters up: **cards parsed 13846 -> 13972 (+126)**,
+  **abilities parsed 34318 -> 34479 (+161)**, **parse frontier 2154181 -> 2158650 (+4469)**.
+- Warnings: 51 before, 51 after -- I introduced none and cleared none.
+- Next iteration should: **take "you become the monarch." (45 abilities) and "the ring tempts
+  you." (42).** They are the same family as this iteration's fix and, now that D-183 has mapped the
+  lift path, close to a one-sitting diff -- ~87 abilities, the 2nd and 6th biggest wordings left in
+  the corpus.
+  - Both are **single whole-sentence lexer tokens with no rule anywhere**:
+    `Token::PlayerAction(Tensed { tense: BaseForm, token: PlayerAction::YouBecomeTheMonarch })` and
+    `... TheRingTemptsYou` (there is also a `SimplePast` arm, "the ring has tempted you").
+    `grep -rn YouBecomeTheMonarch boseiju_parser/` returns nothing: the lexer knows the words, the
+    grammar has never heard of them.
+  - Every printing is the bare sentence in a larger one: "when this creature enters, you become the
+    monarch.", "draw a card. the ring tempts you.", "destroy target creature. the ring tempts
+    you.", "{3}, {t}: you become the monarch." -- i.e. exactly the `PlayerAction` slot
+    `rules/player_action.rs` fills.
+  - **Unlike this iteration's family these are not deeds**, because the subject is baked into the
+    token ("*you* become the monarch", "the ring tempts *you*"): there is no player to put in a
+    `PlayerReference` child and no passive form to build. So the clean shape is a childless node
+    per sentence (`player_action::BecomeTheMonarch`, `player_action::RingTemptsYou`, or one
+    `player_action::FixedPlayerAction` carrying the lexer's `PlayerAction` as data) plus one rule
+    each straight to `ParserNode::PlayerAction`. That is additive -- a `## D-nnn` and yours to
+    make. `#[derive(Node)]` with `no_span` is the thing to reach for; look at how the nine
+    `object/kind/*Kind` enums spell a span-only variant before picking.
+  - Then, in rough order of size:
+    - **"`<player action>` `<number>` times" is a repetition of a whole action** -- "proliferate x
+      times." (Expansion Algorithm), "populate x times.", "investigate three times." (Confirm
+      Suspicions), "manifest dread x times". It is the open end of both D-183 and `Investigate`,
+      and one rule over `PlayerAction` + `Number` + "times" closes it for every action at once.
+      Size it against the `NumberLiteral` group (251) and the `Proliferate`/`Populate` remainders.
+    - **"this ability triggers only once each turn."** (50) -- a standalone sentence qualifying the
+      ability before it; `TriggerFrequency` and `OccurrenceWindow::EachTurn` already exist (D-178),
+      so this may be a postfix rule over a finished triggered ability rather than a new node.
+    - **"spend this mana only to cast `<spell>`"** (75) -- a restriction on mana already added.
+      Check whether `rules/mana.rs` has anywhere to hang it.
+    - **"explores." / "it explores."** (42) is *not* in this iteration's family: CR 701.40 gives
+      explore a *creature* subject, not a player, so it wants a creature-subject deed rather than a
+      `PlayerReference`. Worth doing, but it is a different shape -- do not try to extend
+      `StandaloneKeywordAction` to it.
+  - Do not take: `Where` 692 (**P-006, waiting on the user**); `Would` 222 (**iterations 112-117
+    established it is not a rule**); the untargeted-object families in `Exile`, `Dot` and `return`
+    (**P-007**, immediate compile error); `MayAbility`'s sibling conditions (**P-009**); the `And`
+    group (four unrelated families, iteration 122); the `Creature` group (a grab-bag, no family
+    over ~9 printings).
+  - Still open and **still unwritten after thirteen iterations of being recommended**: the
+    `AtomicCost` arms take specific deeds, not the generic `DeedPassiveForm`, so a cost of "discard
+    a card at random" fails (~10 abilities, iteration 124 diagnosed it; the `## P-nnn` is one
+    paragraph). It blocks half the `Or` group too. **Someone should just write the proposal.**
+  - If none of that appeals: **51 unused-binding warnings remain**, all in `boseiju_parser`, all
+    wanting `_name` or `span: _`; `deed/deal_damages.rs` (7) is the fattest file. Unchanged for
+    fourteen iterations. Expect all three counters to read zero and say so.
