@@ -107,6 +107,13 @@ pub enum OccurrenceWindow {
         #[cfg(feature = "spanned_tree")]
         span: boseiju_span::Span,
     },
+    /// The whole game: "this ability triggers only once." -- the window never starts over, so the
+    /// ability answers its event at most once per game. Appended last so that no existing
+    /// occurrence window id moves.
+    EachGame {
+        #[cfg(feature = "spanned_tree")]
+        span: boseiju_span::Span,
+    },
 }
 
 impl Node for OccurrenceWindow {
@@ -124,6 +131,7 @@ impl Node for OccurrenceWindow {
             Self::EachTurn { .. } => write!(out, "each turn"),
             Self::EachOfYourTurns { .. } => write!(out, "each of your turns"),
             Self::EachOfTheirTurns { .. } => write!(out, "each of their turns"),
+            Self::EachGame { .. } => write!(out, "each game"),
         }
     }
 
@@ -139,6 +147,7 @@ impl boseiju_span::Spanned for OccurrenceWindow {
             Self::EachTurn { span } => *span,
             Self::EachOfYourTurns { span } => *span,
             Self::EachOfTheirTurns { span } => *span,
+            Self::EachGame { span } => *span,
         }
     }
 }

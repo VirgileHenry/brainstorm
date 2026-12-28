@@ -7408,3 +7408,29 @@ heard of either (`grep -rn YouBecomeTheMonarch boseiju_parser/` returned nothing
 - Not covered: "as long as you're the monarch, …" (`Be` group) and "~ is your ring-bearer"
   (`Your`), which are states rather than deeds and are what the remaining monarch/Ring cards fail
   on next.
+
+## D-185 · "this ability triggers only once each turn." is the `TriggerFrequency` it already has
+
+148 printings write the limit as a sentence of its own after the ability it qualifies -- "whenever
+another dwarf or equipment you control enters, draw a card. **this ability triggers only once each
+turn.**" -- and 7 more write it without a window, "this ability triggers only once."
+
+- **No new node.** It says exactly what D-178's
+  `ability::triggered::TriggerFrequency` already means: the ability answers the first occurrence of
+  its own event inside a repeating window, which is how "whenever you gain life for the first time
+  each turn" is already read. So `occurrence: 1`, `window: EachTurn`, and
+  `TriggerCondition::frequency` is the field it lands in. The only tree change is one appended
+  `OccurrenceWindow::EachGame` variant for the windowless spelling, where the window is the whole
+  game and never starts over.
+- **A `ParserNode::TriggerFrequency` of its own, so the ability rule takes one element.** The
+  sentence is seven tokens with the window and five without, and folding it into the ability rule
+  would have meant two near-identical eleven-token rules. `rules/triggered_condition.rs` builds
+  the node (it is where every other frequency is built) and `rules/triggered_ability.rs` hangs it
+  on the ability.
+- **Written over `<trigger condition>, <spell ability>. <frequency>`, not over a finished
+  `WrittenAbility`.** The postfix reading is the tempting one -- one rule, every opener for free --
+  but a `WrittenAbility` can be static or activated, and a reduction with no triggered ability to
+  put the frequency on would have to return `Err`, which fails the whole card rather than just that
+  derivation. Taking the trigger condition itself leaves nothing to reject. The cost is that an
+  ability reaching `WrittenAbility` by some other route does not get the clause; the corpus check
+  says the main route covers the group.

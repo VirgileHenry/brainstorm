@@ -480,8 +480,123 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     ]
     .into_iter()
     .chain(trigger_frequency_rules())
+    .chain(standalone_frequency_rules())
     .chain(ordinal_draw_rules())
     .chain(ordinal_cast_rules())
+}
+
+/* "this ability triggers only once each turn." and "this ability triggers only once." are the same
+ * frequency limit written as a sentence of its own, after the ability it qualifies, instead of
+ * inside the trigger condition the way "for the first time each turn" is: "whenever another dwarf
+ * or equipment you control enters, draw a card. this ability triggers only once each turn." (148
+ * printings), "when you cast your second noncreature spell in a turn, conjure a card named mox
+ * sapphire into your hand. this ability triggers only once." (7).
+ *
+ * It says exactly what `TriggerFrequency` already means -- the ability answers the first occurrence
+ * of its event inside a window -- so these build that node and nothing new, and
+ * `super::triggered_ability` hangs it on the finished ability. Building a `ParserNode` of its own
+ * rather than folding it into the ability rule keeps the two windows to one element there instead
+ * of two near-identical eleven-token rules.
+ *
+ * "only once" with no window is the whole game, `OccurrenceWindow::EachGame`. */
+fn standalone_frequency_rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
+    use boseiju_tree::ability_tree::ability::triggered::OccurrenceWindow;
+    use boseiju_tree::ability_tree::ability::triggered::TriggerFrequency;
+    use boseiju_tree::ability_tree::number::FlatNumber;
+
+    [
+        /* "this ability triggers only once each turn" is a once-per-turn frequency */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
+                    #[cfg(feature = "spanned_tree")]
+                    span: this_span,
+                })),
+                ParserNode::LexerToken(Token::AbilityKind(intermediate::AbilityKind::Ability {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _ability_span,
+                })),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Trigger {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _trigger_span,
+                })),
+                ParserNode::LexerToken(Token::AdverbialRestrictive(intermediate::AdverbialRestrictive::Only {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _only_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Once {
+                    #[cfg(feature = "spanned_tree")]
+                    span: once_span,
+                })),
+                ParserNode::LexerToken(Token::CountSpecifier(intermediate::CountSpecifier::All {
+                    #[cfg(feature = "spanned_tree")]
+                    span: each_span,
+                })),
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Turn {
+                    #[cfg(feature = "spanned_tree")]
+                    span: turn_span,
+                })),
+            ] => ParserNode::TriggerFrequency { frequency } => {
+                Ok(ParserNode::TriggerFrequency {
+                    frequency: TriggerFrequency {
+                        occurrence: FlatNumber {
+                            number: 1,
+                            #[cfg(feature = "spanned_tree")]
+                            span: *once_span,
+                        },
+                        window: OccurrenceWindow::EachTurn {
+                            #[cfg(feature = "spanned_tree")]
+                            span: each_span.merge(turn_span),
+                        },
+                        #[cfg(feature = "spanned_tree")]
+                        span: this_span.merge(turn_span),
+                    },
+                })
+            }
+        },
+        /* "this ability triggers only once" names no window, so the window is the whole game */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::This {
+                    #[cfg(feature = "spanned_tree")]
+                    span: this_span,
+                })),
+                ParserNode::LexerToken(Token::AbilityKind(intermediate::AbilityKind::Ability {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _ability_span,
+                })),
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Trigger {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _trigger_span,
+                })),
+                ParserNode::LexerToken(Token::AdverbialRestrictive(intermediate::AdverbialRestrictive::Only {
+                    #[cfg(feature = "spanned_tree")]
+                    span: only_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Once {
+                    #[cfg(feature = "spanned_tree")]
+                    span: once_span,
+                })),
+            ] => ParserNode::TriggerFrequency { frequency } => {
+                Ok(ParserNode::TriggerFrequency {
+                    frequency: TriggerFrequency {
+                        occurrence: FlatNumber {
+                            number: 1,
+                            #[cfg(feature = "spanned_tree")]
+                            span: *once_span,
+                        },
+                        window: OccurrenceWindow::EachGame {
+                            #[cfg(feature = "spanned_tree")]
+                            span: only_span.merge(once_span),
+                        },
+                        #[cfg(feature = "spanned_tree")]
+                        span: this_span.merge(once_span),
+                    },
+                })
+            }
+        },
+    ]
+    .into_iter()
 }
 
 /* "<trigger condition> for the first time <window>" limits a triggered ability to one occurrence

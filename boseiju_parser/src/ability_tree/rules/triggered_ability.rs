@@ -109,6 +109,45 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: super::ParserRuleDeclarationLocation::here(),
         },
+        /* "<trigger_cond>, <spell ability>. <trigger frequency>" is the same triggered ability with
+         * the frequency limit its trailing sentence states: "whenever another dwarf or equipment
+         * you control enters, draw a card. this ability triggers only once each turn."
+         *
+         * Written over the pieces rather than over a finished `WrittenAbility`, because a
+         * reduction that cannot build what it was asked for has to return `Err` and that fails the
+         * whole card: taking the condition itself leaves nothing to reject. */
+        boseiju_derive::rule! {
+            [
+                ParserNode::TriggerCondition { condition },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::SpellAbility { ability: effect },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Dot {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _dot_span,
+                })),
+                ParserNode::TriggerFrequency { frequency },
+            ] => ParserNode::WrittenAbility { ability } => {
+                Ok(ParserNode::WrittenAbility {
+                    ability: boseiju_tree::ability_tree::ability::WrittenAbility::Triggered(
+                        boseiju_tree::ability_tree::ability::triggered::TriggeredAbility {
+                            trigger_condition: boseiju_tree::ability_tree::ability::triggered::TriggerCondition {
+                                frequency: Some(frequency.clone()),
+                                #[cfg(feature = "spanned_tree")]
+                                span: condition.span.merge(&frequency.span),
+                                ..condition.clone()
+                            },
+                            effect: effect.clone(),
+                            condition: None,
+                            #[cfg(feature = "spanned_tree")]
+                            span: condition.span.merge(&frequency.span),
+                        },
+                    ),
+                })
+            }
+        },
     ]
     .into_iter()
 }

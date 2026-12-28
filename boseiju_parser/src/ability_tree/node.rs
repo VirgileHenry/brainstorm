@@ -786,6 +786,12 @@ pub enum ParserNode {
     TriggerCondition {
         condition: TriggerCondition,
     },
+    /// "this ability triggers only once each turn." -- a frequency limit written as its own
+    /// sentence after the ability it qualifies, rather than inside the trigger condition the way
+    /// "for the first time each turn" is.
+    TriggerFrequency {
+        frequency: boseiju_tree::ability_tree::ability::triggered::TriggerFrequency,
+    },
     TypeSpecifier {
         specifier: TypeSpecifier,
     },
