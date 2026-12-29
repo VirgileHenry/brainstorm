@@ -12295,3 +12295,130 @@ What the reviewer said:
   `Have`) needs a reference holding a player *and* an object set, which `SeveralPlayers` is
   not; and **"you and another target player each draw a card."** (Splinter) fails because
   "another target player" does not reduce to a player reference at all.
+
+## Iteration 159
+- Took the handover's target, the `Have` group (124 abilities), but **not** its first lead. The
+  handover pointed at "`<object or spell>` has `<keyword ability>`"; I dumped all 124 abilities of
+  the group with one `jq` over the report and the keyword-ability lead is **4 abilities in the
+  whole corpus** ("that has convoke" ×3, "that has flash" ×1 -- `grep -oiE 'that (has|have)
+  <keyword>'`). The group's real mass is two past-tense families, and I did both.
+- Fixed (two commits, one per root cause):
+  1. **"`<permanent>` had `<counters>` on it" as a condition (`D-217`)**, ~33 abilities, the
+     group's largest family. The dies-trigger idiom: "when this creature dies, if it had a +1/+1
+     counter on it, draw a card", "whenever a creature you control leaves the battlefield, if it
+     had counters on it, put those counters on ~". `permanent_has_counters.rs` had deliberately
+     left "had" out -- a condition node carries no tense, so the present rule would say the
+     counters are there *now* -- so this is a sibling node, the way `ConditionEventOccured` sits
+     beside `ConditionEventHappens`. New `ConditionPermanentHadCounters { permanent, amount,
+     counter }`, new `Condition::PermanentHadCounters` appended last, rules in
+     `rules/conditional/permanent_had_counters.rs`. Three things the present rule does not read,
+     all of them wordings only the past idiom writes: **no kind at all** ("had counters on it",
+     12 of the 33 -- the bare plural lexes as `AmbiguousToken::Counter`, not `terminal::Counter`,
+     hence a new two-variant `ConditionCounterKind` child), **no count at all** (implicit
+     `Number::OrMore` over a flat 1, spanned empty at the counter word), and **a count of none**
+     ("had no counters on it" -- `EnglishNegation::No` is not a `Number` anywhere in the grammar,
+     so the two negated shapes are their own rules reading it as a flat zero rather than making
+     "no" a number globally).
+  2. **"`<player>` had `<event>` this turn" as the causative frame of `EventOccured` (`D-218`)**,
+     21 abilities, the landfall family. Two separate things were missing: the ETB deed had **no
+     controller at all**, so even "whenever a land enters the battlefield under your control"
+     failed on the preposition, and the frame itself had no rule. `EntersTheBattlefield` gains
+     `controller: Option<ActivePlayerReference>` -- the same child and the same name
+     `deed::move_card::MoveCard` already carries -- filled by three rules in `rules/deed/etb.rs`
+     written over the finished `DeedEtb` so both "enters the battlefield" and the bare "enters"
+     take the clause for free. Then `ConditionPlayerHadEventOccur { player, event, timeframe }`,
+     one rule, reading the same `Event` + `BackwardDuration::ThisTurn` pair `event_occured.rs`
+     reads. The subject is kept rather than dropped because "their" in "under their control" is a
+     `PlayerReference::Them` anaphor pointing at it and nothing else.
+- Result, `dev/harness/check.sh`: **cards 15037 -> 15077 (+40)**, **abilities 35967 -> 36015
+  (+48)**, **frontier 2304652 -> 2309454 (+4802)**. Measured after commit 1 alone: +8 cards, +15
+  abilities, +1317 frontier, so commit 2 is +32/+33/+3485 -- the ETB controller clause unblocked
+  more than its own family. Both builds ok, rule registration ok, and **0 warnings from clippy in
+  both feature configurations** (both commands, empty output), checked before the corpus run.
+- Tried, didn't work: nothing was reverted. Two things measured and left alone:
+  - **"that has `<keyword ability>`" is 4 abilities, not a family.** `grep -oE 'that (has|have)
+    [a-z0-9+/ ]{0,28}' dev/state/oracle.json | sort | uniq -c` gives the whole distribution: 35
+    abilities over a dozen unrelated bodies ("an adventure" 5, "a creature type in common" 4,
+    "convoke" 3, "different names" 2, "a fate counter on it" 2, singletons for the rest). The
+    general fix -- "that has `<X>`" as the relative-clause form of the "with `<X>`" specifier --
+    needs one rule per (object family × specifier body) because each body rule consumes the
+    "with" itself, and the bodies do not generalise. Not worth it at that count.
+  - **"an opponent" does not reduce to a player reference at all.** "an opponent had an artifact
+    enter the battlefield under their control this turn" still fails, before the new frame; "an
+    opponent draws a card." fails the same way on its own, measured. "target opponent" and "that
+    player" both go through the new rule. Same shape as the Splinter note below.
+- Learned about the codebase:
+  - **Whether a card parses is *not* always stable run to run.** PROMPT_WORKER.md says only the
+    tree shape is ambiguous; it is not so. "when this creature dies, if it had a +1/+1 counter on
+    it, draw a card." came back `parse @37 PlusOnePlusOne` on one `debug_many` invocation and `ok`
+    on the next five, with the *present* tense rule too, before my change. So **a single
+    `debug_many` failure on a short card is not evidence**: re-run it, by passing the same text
+    under several names in one invocation. The three corpus counts are still stable.
+  - `Option<T>` children are well established in the tree (20-odd of them) and
+    `deed/move_card.rs` is the model for an optional `controller`, including the three "under
+    `<player>`'s control" spellings -- `<player>` + `'s`, `AmbiguousToken::Your`, and
+    `EnglishPossessive::Their`. `PlayerReference::Them` is the node for the bare anaphor, as in
+    `rules/zone.rs`'s "their graveyard".
+  - **`EntersTheBattlefield::node_id()` returns `DeedNodeKind::PayLife`.** A copy-paste bug, and
+    it is why that deed shows up as a pay-life in the urza exports. Left alone: changing a node's
+    `NodeKind` moves ids in a read-only consumer's output, so it belongs in PROPOSALS, not in a
+    rule iteration. Someone should file it.
+  - `BackwardDuration` has exactly two variants, `ThisTurn` and `ThisGame`. "last turn" is not one
+    of them, which is why `event_occured.rs` hard-codes `ThisTurn` and why the one "under your
+    control last turn" ability stays out of reach.
+  - The `rule!` macro takes `= <expression>` on a whole-token element, not just on a field:
+    `ParserNode::LexerToken(_had) = ParserNode::LexerToken(had())` is how to key a rule on a token
+    built by a helper function. Used in both new modules.
+  - The shell guard refuses a two-operation command, so `jq ... | wc -l` is out but a bare
+    `jq -r '...' dev/state/oracle.json` is fine and is how to dump a whole error group's text in
+    one call. **Do that before trusting the handover's reading of a group** -- it is one command
+    and it is what showed the keyword-ability lead was four abilities.
+- Next iteration should: **take the `Where` group (749 abilities, the largest by a wide margin)
+  only if `P-006` has been answered -- otherwise take the `Dot` group's "`<objects>` are
+  `<type>`" family, which is the best-shaped thing left in the top five.** Wordings, straight
+  from the group's examples: "all mountains are plains." (Glaciers), "nonbasic lands are
+  islands." (Harbinger of the Seas), "enchanted land is snow." (Glittering Frost), "enchanted
+  creature has ~." (Fear). These are type-changing continuous effects -- a whole object set is
+  *declared* to be a type rather than gaining one -- and
+  `rules/continuous_effect_kind/object_mods/object_set_card_type.rs` already exists and is in the
+  module tree (it is where `EnglishPossessive::Their` turned up in my grep), so **read that file
+  first**: the blocker may be only the copula, which would make this one or two rules over nodes
+  that are already there. Measure with `cargo run --release --bin debug_many -- --group Dot 40`
+  and with `grep -oE '(are|is) (plains|islands|swamps|mountains|forests|snow|basic lands)'` over
+  the report before writing anything.
+  - **Second candidate, and the one with the clearest shape: "... in any order".** Unchanged from
+    the last handover and still unmeasured -- 165 occurrences, clustering as "the rest on the
+    bottom of your library in any order" (84, mostly blocked on their front half), "look at the
+    top N cards of your library, then put them back in any order" (21, a self-contained sentence
+    and the one to try first), "put those cards on the bottom of your library in any order" (9),
+    "from your hand on top of your library in any order" (7). Fails in the `In` group at the
+    preposition.
+  - **Third: the rest of `Have`.** The group is down to about 70 and its two leaders are now
+    "`<objects you cast from a zone>` have `<keyword>`" ("instant and sorcery spells you cast
+    from your hand have cascade", Maelstrom Muse/Imoti/Hoarding Broodlord/Party Thrasher --
+    check `continuous_effect_kind/object_gains_abilities_rules/` first, and check whether the
+    blocker is the subject rather than the predicate) and "`<object>` can't have `<counters>` put
+    on it" (Melira's Keepers, Blightbeetle, Solemnity-likes, ~5 abilities, and
+    `continuous_effect/modify_rules/deed_cant_happen.rs` is where that one belongs).
+- **Do not take**, carried forward with this iteration's families struck off: **the `Have` group's
+  two past-tense families are done** (`D-217`, `D-218`); what is left of it is the three leads
+  above. **"that has `<keyword ability>`" is four abilities** -- measured, do not re-walk it.
+  **"an opponent" as a player reference** is a real gap but it is the article, not any of these
+  families. **`In` is largely done** (`D-215`, `D-216`); `And`'s three conjunctions are done
+  (`D-212`, `D-213`, `D-214`); `Next` is finished and its remainder is `Would` (iteration 156);
+  `Where` 749 (**P-006**); `Would` 228 (iterations 112-117); `MayAbility`'s sibling conditions
+  (**P-009**); `Creature`, `Be`, and `A` (grab-bags -- `A` mixes "gift a `<thing>`", "champion a
+  `<subtype>`" and the planeswalker disjunction); `Or` 247 (four unrelated families); "`<player
+  action>` `<number>` times" (137); the cost-verb sweep (141); the subtype groups (144/145); the
+  arity probes (146); counter-kind runs. `Exile`/`Dot`/`Land`'s untargeted objects: **P-007**.
+  The "- `<flavor word>` - `<effect>`" mode and spree's "+ `<cost>` - `<effect>`": **P-011**.
+  `ManaSymbol` 163 is two blocked families. The multi faced layouts (847 graded records) are
+  **P-013**, the data is not exposed. The four supplemental single faced frames are **D-209**:
+  zero graded records, do not write the arms. `Level` is done (**D-210**); `New`,
+  `BasePowerAndToughness`, `prototype`, the build's warnings (0 in both configurations,
+  re-verified here) and the `const COUNT` audit are done. Two wordings that look like they belong
+  to a closed family but do not: **"you and permanents you control have hexproof."** (Sigarda,
+  Lazotep Plating, Gor Muldrak, Serra's Emissary) needs a reference holding a player *and* an
+  object set, which `SeveralPlayers` is not; and **"you and another target player each draw a
+  card."** (Splinter) fails because "another target player" does not reduce to a player reference
+  at all.
