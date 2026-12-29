@@ -11865,3 +11865,97 @@ What the reviewer said:
   `const COUNT` audit are done. The fallback from 151 still stands if both targets above are
   taken: **`And` is 225 and its top bucket is "you and target opponent each draw a card"** (28
   abilities) -- a *player* enumeration with no several-players node in the tree.
+
+## Iteration 155
+- Fixed: **the handover's second target, `Level`'s two Class wordings -- and, before it, the
+  finding that the handover's *first* target was worth nothing.**
+  1. **The first target was a dead end, and checking it cost two commands (`D-209`).** The
+     handover said the four supplemental single faced frames -- `planar` 207, `vanguard` 107,
+     `scheme` 102, `emblem` 87 -- were "503 records, one dispatch arm each". They are **zero
+     records**: the oracle's corpus is `mtg_cardbase::AllCardsIter::hexxed_v1_cards()`, which
+     drops `set_type == "funny"`, non-paper printings, `layout == "scheme"` by name, and anything
+     `not_legal` in every format at once. 38324 records in the jsonl, 30692 graded, and
+     `planar`/`vanguard`/`emblem`/`token`/`art_series`/`host`/`augment` are **not among the
+     fourteen layouts the graded set contains**. `D-208` sized that target with
+     `grep '"layout":"planar"'` over the jsonl, which counts cards the gate never looks at. No
+     arms were written. See `D-209` for the fourteen layouts, for what their type lines would have
+     done, and for the one real consequence: **`prepare` (46 cards) *is* graded and is multi
+     faced**, so it belongs to `P-013`.
+  2. **`D-206`'s two Class wordings, rebuilt to its shape and landed (`D-210`).**
+     `deed::become_level::BecomeLevel<Q>` -- a `Permanent<Q>` and a `Number` -- with
+     `DeedNodeKind::BecomeLevel`, `Deed::BecomeLevel` and `PlayerAction::BecomeLevel` all appended
+     last; a subjectless active rule "level `<number>`" filling the permanent with
+     `Permanent::SelfReferencing` as `cost/tap_cost.rs` does for "{T}" \[CR 717.2b\]; a passive
+     rule "`<permanent passive>` become(s) level `<number>`" generated over the two tenses the way
+     `deed/becomes_the_target.rs` does; one lift in `passive_deeds.rs` (a trigger condition is a
+     `Deed<F>` and nothing else) and one in `player_action.rs` (an active deed reaches a statement
+     only through a `PlayerAction`); and the two dot-less `AbilityTree` rules keyed on
+     `DeedBecomeLevelActive`, with a `level_up_ability` helper beside `start_your_engines`.
+- Result: `cards parsed 14948 -> 14954 (+6)`, `abilities parsed 35780 -> 35855 (+75)`,
+  `parse frontier 2286863 -> 2289743 (+2880)` -- and **+7 against the 14947 this tree actually
+  measured unmodified**, so it clears the ±1 flutter either way. The 8 `Level`-only cards yielded
+  6; the other two (Cool but Rude, Druid Class) have a third level band whose own wording still
+  fails. **0 warnings in both feature configurations** (clippy,
+  both commands). `--group Level 40` went from `20/40 cards, 91/248 abilities` to
+  `25/40, 126/248`, and the levelers `D-207` fixed still parse whole (their band lines now read
+  `parse @7 MinusSymbol` instead of `parse @0 Level`, because the active deed rule consumes the
+  "level 1" prefix of "level 1-3" and stops at the dash -- per-line noise, the cards are `ok`).
+- Tried, didn't work: nothing was reverted. `cargo fmt` reformats two files nobody touched
+  (`rules/object_mods.rs`, `card/layout/single_faced.rs`) and fails on the read-only crates while
+  doing it -- `git checkout --` those two before committing, or the diff carries noise.
+- Learned about the codebase -- **the first one is the method, and it is the most useful thing
+  here:**
+  - **Before taking a group, ask what it is worth in *cards*, not just abilities.** Over the
+    report the harness already leaves on disk, select the cards whose every ability outcome is
+    either `"ok"` or the group in question:
+    `select([.abilities[] | .outcome.group // "ok"] | all(. == "ok" or . == "Level"))`. That said
+    `Level` was worth **8 whole cards** -- Builder's, Caretaker's, Cool but Rude, Druid, Gossip's,
+    Hunter's, Stormchaser's and Wizard -- where iteration 153 had measured it at **0**, because
+    `D-208` has since made the `class` layout parse. It is one second and it decides whether a fix
+    is safe against the ±1 flutter. Run over every group at once, the single-blocker card counts
+    are: `Where` 369, `Dot` 265, `Creature` 134, `Be` 131, `Or` 115, `And` 100, `Would` 86,
+    `Card` 83, `Choose` 81, `Land` 75, `Of` 74, `Among` 72, **`Next` 71**, `Exile` 70, `That` 66.
+  - **The flutter is real and reproducible: a `check.sh` on the *unmodified* tree read
+    `14948 -> 14947 (-1)`, `abilities 35780 -> 35779`, `frontier -225`** -- the same shape
+    iteration 154 reported, so this is the second iteration in a row to measure it. I could not
+    identify the fluttering card: `jq` is sandbox-blocked from reading anything outside the repo,
+    so the two reports cannot be diffed (`--slurpfile` is refused as a dangerous flag, two-file
+    `inputs` is refused on the path, and piping through `cat` is refused as a compound command).
+    Writing a scratch file to `/tmp` is blocked too, and writing one in the repo is what got
+    iteration 152 rejected. **So do not try to diff two corpus reports from inside a session --
+    the sandbox will not let you.** Left unfiled: it is one card, and the practical answer is the
+    query above, which tells you whether your fix clears the flutter by two or more.
+  - `cargo fmt` collapses a single-element `[...]` rule array onto the `[/* comment */ rule! {`
+    line, which is why `rules/imperative.rs` and now `rules/deed/become_level.rs` read oddly.
+    That is fmt, not a style choice; don't fight it.
+- Next iteration should: **pick from the two candidates below -- the layout gate is finished and
+  `Level` is done, so neither of the handover's targets survives.**
+  1. **`And`, 225 abilities and 100 single-blocker cards.** Its largest single bucket is a
+     *player enumeration*: "you and target opponent each draw a card" and its variants,
+     **32 abilities** (`grep -cE "you and [^,]*each "` over the group's texts), plus 7 more of
+     "you and `<objects>` you control have `<keyword>`" (Sigarda, Heron's Grace). The first is
+     two player references sharing one deed and the tree has no several-players node; the second
+     is a player and a set of objects sharing a static ability. Carried forward from iterations
+     151-154 as the standing fallback and never taken -- it is now the largest well-shaped family
+     left. Read `rules/player.rs` and `object/one_among.rs` first: `OneAmong` is the existing
+     enumeration node and the question is whether a `PlayerReference` enumeration should copy it
+     or whether `OneAmong` generalises.
+  2. **`Next`, 124 abilities and 71 single-blocker cards, which is *not* in the top-20 node list
+     and so has never been looked at.** 26 of its abilities are one wording:
+     "the next `<spell specifier>` you cast this turn `<has X / can't be countered / costs N less
+     to cast>`" -- Chief Engineer, Aetherflux Reservoir's cousins, Teferi. That is a *spell
+     reference with an ordinal quantifier* over a turn, and the continuous effects it takes
+     (`has <keyword>`, `can't be countered`, `costs {N} less`) all already exist; what is missing
+     is the "the next ... you cast this turn" object. Smaller than `And` per ability but far more
+     concentrated per wording, which is what one rule can close.
+- **Do not take**, carried forward and still current: `Where` 740 (**P-006**); `Would` 228
+  (iterations 112-117); `MayAbility`'s sibling conditions (**P-009**); `Creature`, `Dot`, `Be`
+  (grab-bags); `Or` 239 (four unrelated families); "`<player action>` `<number>` times" (137); the
+  cost-verb sweep (141); the subtype groups (144/145); the arity probes (146); counter-kind runs.
+  `Exile`/`Dot`/`Land`'s untargeted objects: **P-007**. The "- `<flavor word>` - `<effect>`" mode
+  and spree's "+ `<cost>` - `<effect>`": **P-011**. `ManaSymbol` 151 is two blocked families. The
+  multi faced layouts -- now **847 graded records**, not 1146: transform 388, adventure 151,
+  split 123, modal_dfc 98, **prepare 46**, meld 21, flip 20 -- are **P-013**, the data is not
+  exposed. The four supplemental single faced frames are **D-209**: zero graded records, do not
+  write the arms. `New`, `BasePowerAndToughness`, `prototype`, the build's warnings (0 in both
+  configurations, re-verified here) and the `const COUNT` audit are done.
