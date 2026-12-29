@@ -487,6 +487,9 @@ pub enum NodeKind {
     /* "the next spell you cast this turn has convoke" -- the ordinal quantifier, which picks an
      * object that does not exist yet rather than counting one that does. */
     QuantifierNext,
+    /* "you and target opponent each draw a card" -- several players named together and sharing
+     * one deed, the conjunctive counterpart of `OneAmong`. */
+    SeveralPlayers,
 }
 
 #[derive(idris_derive::Idris)]

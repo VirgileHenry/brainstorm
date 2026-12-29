@@ -939,6 +939,42 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<active player> and <active player> each" names both players at once and hands them
+         * the one deed that follows, as in "you and target opponent each draw a card." and
+         * "you and that player each gain that much life."
+         *
+         * The distributive "each" lexes as the `All` count specifier, the same word that makes
+         * "each player" exhaustive, but here it does not count a set of its own: it says that
+         * the deed happens once per member of the conjunction the two references already name.
+         * So it is consumed as the marker of the conjunction and contributes no quantifier,
+         * which is why the node that comes out is a `Several` reference rather than a counted
+         * one.
+         *
+         * Nothing else is needed to reach the deeds: a plural subject takes the bare infinitive,
+         * and every deed that has a "<player> <base form verb>" rule -- written for the
+         * causative "have target player draw a card" -- reads this reference with it. */
+        rule! {
+            [
+                ParserNode::PlayerActive { player: first },
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _,
+                })),
+                ParserNode::PlayerActive { player: second },
+                ParserNode::LexerToken(Token::CountSpecifier(intermediate::CountSpecifier::All {
+                    #[cfg(feature = "spanned_tree")]
+                    span: each_span,
+                })),
+            ] => ParserNode::PlayerActive { player } => {
+                Ok(ParserNode::PlayerActive {
+                    player: player::PlayerReference::Several(player::SeveralPlayers {
+                        players: [first.clone(), second.clone()].into_iter().collect(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: first.span().merge(each_span),
+                    }),
+                })
+            }
+        },
     ]
     .into_iter()
 }

@@ -8524,3 +8524,42 @@ properties that narrow a noun, where it would then have to be read back out by e
 that wants to know how many. A `CountQuantifier { number: 1 }` would have made "the next spell"
 and "a spell" the same tree. Both lose the distinction silently, which is the thing "Changing the
 tree" says not to do.
+
+## D-212 · several players sharing one deed is a player reference, not a deed shape
+
+"you and target opponent each draw a card." (`And`, 41 of the group's 234 abilities) names two
+players and gives them one deed. The tree had no way to say that: every deed carries a single
+`PlayerReference` as its subject.
+
+**`SeveralPlayers`, appended last to `PlayerReference`.** `player::SeveralPlayers<Q>` holds a
+`HeapArrayVec<PlayerReference<Q>, MAX_CHILDREN_PER_NODE>` -- the shape
+`object::MultipleObjectReferences` and `object::OneAmong` already have -- with
+`NodeKind::SeveralPlayers` and a `Several(..)` variant appended last to `PlayerReference` so that
+no existing player reference id moves. It is deliberately *not* `OneAmong`: that node is a
+disjunction ("target artifact or enchantment" picks one), and "each" says the opposite -- every
+member takes the action. Each member keeps its own count, so "you and *target* opponent" targets
+exactly one player while naming two, and a consumer that wants the targets looks inside rather
+than at the reference as a whole.
+
+**Why the subject and not the deed.** The alternative was a deed-level "distributed over several
+players" wrapper, or a second player child on each deed. Both would have needed one change per
+deed family. Putting the conjunction in the reference costs **one rule** in `rules/player.rs`,
+keyed on the token sequence `[<active player>, "and", <active player>, "each"]`, and every deed
+reads it with a rule it already has: a plural subject takes the **bare infinitive**, and the
+`"<player> <base form verb>"` rule written for the causative "have target player draw a card"
+exists in fifteen deed modules already (draw, discard, mill, scry, surveil, amass, deal damages,
+shuffle, discover, recruit, investigate, cast, play, …). Measured: draw, gain life, sacrifice,
+discard and create-token wordings all parse off the single rule, with no deed module touched.
+
+**Why "each" contributes no quantifier.** The word lexes as `CountSpecifier::All`, the same token
+that makes "each player" exhaustive, but in this position it does not count a set of its own --
+the two references already name the set, and "each" only says the deed happens once per member.
+So the rule consumes it as the marker of the conjunction and the node that comes out carries no
+count. Reading it as an `All` quantifier over a player noun would have made "you and target
+opponent each draw" and "each player draws" the same tree, which they are not.
+
+**What this does not reach.** "you and permanents you control have hexproof." (Sigarda, Heron's
+Grace; ~5 abilities) names a player *and a set of objects* sharing one static ability. That needs
+a reference that can hold both, which `SeveralPlayers` is not; it is left for a later iteration.
+"you and another target player each draw a card." (Splinter, Aging Champion) still fails, on the
+unrelated gap that "another target player" does not reduce to a player reference at all.

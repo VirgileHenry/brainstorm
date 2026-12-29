@@ -2,6 +2,7 @@ mod defending_player;
 mod object_controller;
 mod object_owner;
 mod player_kind;
+mod several_players;
 mod specified_player;
 mod them;
 mod you;
@@ -12,6 +13,7 @@ pub use defending_player::DefendingPlayer;
 pub use object_controller::ObjectController;
 pub use object_owner::ObjectOwner;
 pub use player_kind::PlayerKind;
+pub use several_players::SeveralPlayers;
 pub use specified_player::SpecifiedPlayer;
 pub use them::Them;
 pub use you::You;
@@ -37,6 +39,9 @@ where
     /// The anaphoric "that player", which names no count of its own and points
     /// back at a player the surrounding text already picked out.
     PreviouslyMentionned(crate::ability_tree::object::PreviouslyMentionned),
+    /// Several players at once, sharing the one deed the sentence names: "you and target
+    /// opponent each draw a card." Appended last so that no existing player reference id moves.
+    Several(SeveralPlayers<Q>),
 }
 
 impl<Q> Node for PlayerReference<Q>
@@ -57,6 +62,7 @@ where
             Self::You(child) => children.push(child as &dyn Node),
             Self::Them(child) => children.push(child as &dyn Node),
             Self::PreviouslyMentionned(child) => children.push(child as &dyn Node),
+            Self::Several(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -73,6 +79,7 @@ where
             Self::You(child) => child.display(out)?,
             Self::Them(child) => child.display(out)?,
             Self::PreviouslyMentionned(child) => child.display(out)?,
+            Self::Several(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -97,6 +104,7 @@ where
             Self::You(child) => child.span(),
             Self::Them(child) => child.span(),
             Self::PreviouslyMentionned(child) => child.span(),
+            Self::Several(child) => child.span(),
         }
     }
 }
