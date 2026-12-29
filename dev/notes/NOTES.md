@@ -13174,3 +13174,38 @@ What the reviewer said:
   `Box<Statement>`, which is one more wrapper layer on the deepest path through `SpellAbility`.
   It compiles — the two `export_for_urza` binaries still build — so there is **more headroom under
   the limit than `P-014` suggests**, but it is spent one box at a time and this took some of it.
+- Learned about the codebase:
+  - **An unreachable node is invisible in the error list and looks like a lexer gap.** The whole
+    `Where` group failed *at the word "where"*, which reads as "the clause is unparsed", when in
+    fact the clause had a complete rule and nothing above it predicted the node it built. The tell
+    is the handover's: grep the `ParserNode` variant for *consumers*, not producers, and check
+    whether the consumers are in their parent's `mod` list. Iteration 165 found this; acting on it
+    was a single rule.
+  - **Measure between the two halves of a group, not after.** `D-234` and `D-235` are the same
+    clause at two heights and `D-236`/`D-237` are complements it names; none of the last three was
+    visible until the one before it landed and `--group Where` was re-run. Running `check.sh`, then
+    `debug_many --group <name>` against the fresh report, is a 5-minute loop that finds the next
+    rule for you.
+  - **`debug_many --group` reads the fresh report `check.sh` leaves in `$TMPDIR`**, not
+    `dev/state/oracle.json`. After the final `check.sh` the command returned ten cards for `Where`
+    rather than the 150 asked for, which *is* the measurement: the group had shrunk to ten. Before
+    the first `check.sh` of the session it still reports the stale list, and the card count it
+    prints is then the stale group's size, not yours.
+  - **`jq` over `$TMPDIR/boseiju_oracle.json` is refused** (allowed-directory check), as iteration
+    165 recorded — but `jq` over **`dev/state/oracle.json` works**, since that is inside the
+    working directory. It is one corpus pass stale, which is irrelevant for the thing it is best
+    at: counting how a wording is spelled across the corpus. `grep -oP 'where x is [^.,"]*' | sort
+    | uniq -c | sort -rn` over its failing abilities is what sized `D-236` and `D-237` before a
+    line of either was written, and it is how to pick the *next* complement rather than guessing.
+  - **Two rules producing the same node over the same span is an ambiguity, not a conflict.**
+    `D-234` and `D-235` both fire on a one-sentence ability ending on the clause. Both reductions
+    are total, so the only effect is which of two equally valid trees gets rebuilt, and the card
+    count is unchanged by it. Only a reduction that can return `Err` is a regression.
+  - **`rule!`'s `<pattern> = <expression>` form composes with nested `flat_map`.** `D-236` generates
+    4 superlatives × 4 characteristics = 16 rules with *two* value-keyed token slots in one rule,
+    and `D-237` 7 properties × 2 shapes; both work with the pattern binding the value on the left
+    and the same expression repeated on the right. `rules/ability.rs`'s flavor-word rule was the
+    model for one slot and it extends without trouble.
+  - **The superlative is two tokens.** The lexer fuses "the number" into one `Number::ThatNumber`
+    but has no fused token for "the greatest", so a superlative rule matches `EnglishArticle::The`
+    itself. A rule copied from the "the number of" family will silently never fire without it.
