@@ -477,12 +477,82 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: super::ParserRuleDeclarationLocation::here(),
         },
+        /* "<trigger condition> and <trigger condition>" is one ability answering either of them,
+         * as in "when this enchantment enters and whenever an army you control attacks, amass
+         * orcs 1." and "at the beginning of your upkeep and whenever you cast a black spell, put
+         * a charge counter on this artifact."
+         *
+         * Written over two *finished* trigger conditions, the way the frequency clause below is,
+         * so every opening word combines with every other: "when … and at the beginning of …",
+         * "at the beginning of … and whenever …", and the conditional and "during your turn"
+         * forms, all for free.
+         *
+         * The conjunction is stored as a `OneAmong`, not because the text says "or" -- it says
+         * "and" -- but because that is what the ability does: each condition triggers it by
+         * itself, so what the two name together is a set of *occasions*, one of which happens.
+         * That is the same reading `OneAmong` already carries under a single trigger for the
+         * event disjunction of "whenever this creature enters or attacks". */
+        rule! {
+            [
+                ParserNode::TriggerCondition { condition: first },
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _,
+                })),
+                ParserNode::TriggerCondition { condition: second },
+            ] => ParserNode::TriggerCondition { condition } => {
+                Ok(ParserNode::TriggerCondition {
+                    condition: either_condition(first, second)?,
+                })
+            }
+        },
     ]
     .into_iter()
     .chain(trigger_frequency_rules())
     .chain(standalone_frequency_rules())
     .chain(ordinal_draw_rules())
     .chain(ordinal_cast_rules())
+}
+
+/* Join two trigger conditions into the one condition that answers either of them, flattening a
+ * left-hand side that is itself a join so that "when A and when B and when C" stays one list
+ * rather than nesting -- the shape `object/creature/one_among.rs` builds for "or".
+ *
+ * The join carries no condition and no frequency of its own: an "if" clause or a "for the first
+ * time each turn" written after the second condition belongs to that condition, and the
+ * standalone "this ability triggers only once each turn." is hung on the finished ability by
+ * `super::triggered_ability`, above this node. */
+fn either_condition(
+    first: &boseiju_tree::ability_tree::ability::triggered::TriggerCondition,
+    second: &boseiju_tree::ability_tree::ability::triggered::TriggerCondition,
+) -> Result<boseiju_tree::ability_tree::ability::triggered::TriggerCondition, &'static str> {
+    use boseiju_tree::ability_tree::ability::triggered::TriggerCondition;
+    use boseiju_tree::ability_tree::ability::triggered::TriggerConditionKind;
+
+    const TOO_MANY: &str = "Too many alternatives for a single trigger condition";
+
+    let mut alternatives = boseiju_tree::HeapArrayVec::new();
+    match (&first.kind, &first.condition, &first.frequency) {
+        (TriggerConditionKind::OneAmong(joined), None, None) => {
+            for alternative in joined.references.iter() {
+                alternatives.try_push(alternative.clone()).map_err(|_| TOO_MANY)?;
+            }
+        }
+        _ => alternatives.try_push(first.clone()).map_err(|_| TOO_MANY)?,
+    }
+    alternatives.try_push(second.clone()).map_err(|_| TOO_MANY)?;
+
+    Ok(TriggerCondition {
+        kind: TriggerConditionKind::OneAmong(boseiju_tree::ability_tree::object::OneAmong {
+            references: alternatives,
+            #[cfg(feature = "spanned_tree")]
+            span: first.span().merge(&second.span()),
+        }),
+        condition: None,
+        frequency: None,
+        #[cfg(feature = "spanned_tree")]
+        span: first.span().merge(&second.span()),
+    })
 }
 
 /* "this ability triggers only once each turn." and "this ability triggers only once." are the same

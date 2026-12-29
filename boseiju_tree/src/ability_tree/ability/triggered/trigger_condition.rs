@@ -93,6 +93,17 @@ pub enum TriggerConditionKind {
     /// which is why it is its own variant instead of being squeezed into
     /// [`TriggerConditionKind::Event`].
     State(crate::ability_tree::conditional::Condition),
+    /// Two or more trigger conditions printed as one ability: "when this enchantment enters and
+    /// whenever you expend 4, put a stash counter on it.", "at the beginning of your upkeep and
+    /// whenever you cast a black spell, put a charge counter on this artifact."
+    ///
+    /// Each of them triggers the ability on its own, so the "and" of the text is a disjunction of
+    /// *occasions* -- which is the reading
+    /// [`OneAmong`](crate::ability_tree::object::OneAmong) already carries for the event
+    /// disjunction of "whenever this creature enters or attacks". The alternatives are whole
+    /// trigger conditions rather than bare events, because each brings its own opening word and
+    /// its own subject, and may bring its own "if" clause.
+    OneAmong(crate::ability_tree::object::OneAmong<TriggerCondition>),
 }
 
 impl Default for TriggerConditionKind {

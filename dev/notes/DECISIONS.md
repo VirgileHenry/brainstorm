@@ -8563,3 +8563,34 @@ Grace; ~5 abilities) names a player *and a set of objects* sharing one static ab
 a reference that can hold both, which `SeveralPlayers` is not; it is left for a later iteration.
 "you and another target player each draw a card." (Splinter, Aging Champion) still fails, on the
 unrelated gap that "another target player" does not reduce to a player reference at all.
+
+## D-213 · two trigger conditions printed as one ability are a `OneAmong` of occasions
+
+"when this enchantment enters and whenever you expend 4, put a stash counter on it." (`And`, 44
+of the group's 234 abilities, and the group's largest single family) prints two trigger
+conditions in front of one effect. The tree held exactly one `TriggerCondition` per
+`TriggeredAbility` and had no way to say "either of these".
+
+**`TriggerConditionKind::OneAmong`, appended last.** The new variant holds
+`object::OneAmong<TriggerCondition>` -- an existing node with an existing `NodeKind`, so this
+change adds no node kind at all. `OneAmong` is right even though the text says "and": each
+condition triggers the ability *by itself*, so what the two name together is a set of occasions,
+one of which happens. That is the reading `OneAmong` already carries one level down, for the
+event disjunction of "whenever this creature enters or attacks", which the deed rules build as
+`OneAmong<PassiveDeed>` under a single trigger.
+
+**Why whole conditions and not bare events.** Each half brings its own opening word ("when" /
+"whenever" / "at the beginning of ..."), its own subject, and possibly its own "if" clause, so
+the alternatives have to be full `TriggerCondition`s. The corpus mixes the openings freely --
+"when ... and at the beginning of ...", "at the beginning of ... and whenever ..." -- and because
+the single rule in `rules/triggered_condition.rs` is written over two *finished* trigger
+conditions, every opening combines with every other without a rule of its own. That is the same
+reason the "for the first time each turn" frequency clause is written over the finished condition.
+
+**What the join does not carry.** Its own `condition` and `frequency` are `None`: an "if" clause
+or a "for the first time each turn" written after the second condition belongs to that condition,
+and the standalone "this ability triggers only once each turn." is hung on the finished *ability*
+by `rules/triggered_ability.rs`, above this node -- measured working on "when ~ enters and
+whenever you gain life, surveil 1. this ability triggers only once each turn." (MACH-1). The
+helper flattens a left-hand side that is already a join, the way
+`object/creature/one_among.rs` does for "or", so three conditions stay one list.
