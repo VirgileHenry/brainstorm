@@ -509,6 +509,9 @@ pub enum NodeKind {
     /* "put them back in any order" -- the zone a move took the object out of, named as the one
      * it goes back to. */
     ZoneReferenceOriginZone,
+    /* "put the rest on the bottom of your library" -- the anaphor naming what is left of a set
+     * the sentence before it introduced, beside `PreviouslyMentionned`, which names all of it. */
+    TheRest,
 }
 
 #[derive(idris_derive::Idris)]

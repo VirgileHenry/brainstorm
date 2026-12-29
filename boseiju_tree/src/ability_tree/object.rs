@@ -12,6 +12,7 @@ mod permanent;
 mod previously_mentionned;
 mod self_referencing;
 mod spell;
+mod the_rest;
 
 pub mod kind;
 pub mod reference;
@@ -33,6 +34,7 @@ pub use permanent::Permanent;
 pub use previously_mentionned::PreviouslyMentionned;
 pub use self_referencing::SelfReferencing;
 pub use spell::Spell;
+pub use the_rest::TheRest;
 
 pub type ActiveArtifact = Artifact<crate::ability_tree::quantifier::ActiveQuantifier>;
 pub type PassiveArtifact = Artifact<crate::ability_tree::quantifier::PassiveQuantifier>;

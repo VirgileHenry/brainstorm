@@ -8832,3 +8832,39 @@ the id of the value in the token.
 the third-person-singular form of the deed has no rule anywhere, which is a separate gap from this
 one. "put one back and the rest into that player's graveyard" (Portent-likes) is the conjunction
 of two moves sharing one verb, also out of scope here.
+
+## D-220 · "the rest" is a card anaphor of its own, beside `PreviouslyMentionned`
+
+"put the rest on the bottom of your library in any order." is written in about 170 failing
+abilities as a self-contained sentence and in about 110 more as the second half of a conjunction,
+and "the rest" had no rule anywhere: the parse stopped on it four characters in. The lexer hands
+it over as one token, `Token::Number(Number::TheRest)`, which no rule in the grammar read.
+
+**A new `Card::TheRest(TheRest)` variant**, appended last so that no existing variant moves, with
+a new `NodeKind::TheRest` appended last for the same reason, and two rules in
+`rules/object/card.rs` beside the "that card"/"those cards" demonstratives -- active and passive,
+the same two readings those get, because the clause around the anaphor decides whether the cards
+are being acted on or only described.
+
+**Why not `PreviouslyMentionned`.** The two anaphors point at different things. "those cards" is
+the whole antecedent; "the rest" is the antecedent *minus* the part the clause before it already
+took ("put all goblin cards revealed this way into your hand **and the rest** on the bottom of
+your library"). Reducing it to `PreviouslyMentionned` would say the whole set goes to the bottom
+of the library, which is the opposite of what the card does, and a reader of the tree would have
+no way to recover the difference. It carries no children for the reason that one does not: both
+the set and the part already taken are written by the sentences around it.
+
+**On the token family.** `Number::TheRest` living under `Number` is a statement about how the
+lexer groups the words, not about the tree: no rule reads it as a count and no card writes it as
+one. "for the rest of the game" is a single `ForwardDuration::Forever` token, so the phrase that
+*does* follow "the rest" with something never reaches these rules; "the rest of the revealed
+cards" (12 abilities) does reach them and still fails, on the "of", which is a partitive this does
+not claim to read.
+
+**What this unblocks and what it does not.** The standalone sentence parses now -- "put the rest on
+the bottom of your library in any order.", "put the rest into your graveyard." -- which is the
+third sentence of every look-at-N-and-keep-one card. The conjunction form, "put all goblin cards
+revealed this way into your hand **and** the rest on the bottom of your library in any order."
+(Goblin Ringleader, Mulch, Enshrined Memories, ~110 abilities), still fails at the preposition
+after "the rest": two destinations sharing one verb is a deed-level conjunction and a separate
+rule from this one.

@@ -107,6 +107,56 @@ fn demonstrative_anaphor_rules() -> [ParserRule; 4] {
     ]
 }
 
+/// "the rest" is the anaphor naming what is left of a set after the clause before it took part of
+/// it: "reveal the top four cards of your library. put all goblin cards revealed this way into
+/// your hand and the rest on the bottom of your library in any order." (Goblin Ringleader), "look
+/// at the top four cards of your library. you may reveal a creature card from among them and put
+/// it into your hand. put the rest on the bottom of your library in any order." (Foul Emissary).
+///
+/// Written here beside the demonstratives above, and for the same reasons: the lexer hands "the
+/// rest" over as one token with nothing under it, an anaphor names no count, and the clause around
+/// it decides whether the cards are being acted on or only described -- hence the same two
+/// readings, active and passive.
+///
+/// `Token::Number` is the family the word lexes into, which is a statement about the English and
+/// not about the tree: no rule in the grammar reads `Number::TheRest` as a count, and no card
+/// writes it as one. "for the rest of the game" is a `ForwardDuration` token of its own, so it
+/// never reaches here.
+fn the_rest_rules() -> [ParserRule; 2] {
+    [
+        rule! {
+            [
+                ParserNode::LexerToken(Token::Number(intermediate::Number::TheRest {
+                    #[cfg(feature = "spanned_tree")]
+                    span: the_rest_span,
+                })),
+            ] => ParserNode::CardActive { card } => {
+                Ok(ParserNode::CardActive {
+                    card: object::Card::TheRest(object::TheRest {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *the_rest_span,
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::Number(intermediate::Number::TheRest {
+                    #[cfg(feature = "spanned_tree")]
+                    span: the_rest_span,
+                })),
+            ] => ParserNode::CardPassive { card } => {
+                Ok(ParserNode::CardPassive {
+                    card: object::Card::TheRest(object::TheRest {
+                        #[cfg(feature = "spanned_tree")]
+                        span: *the_rest_span,
+                    }),
+                })
+            }
+        },
+    ]
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     let default_card_rules = vec![
         /* "<quantifier active> <specified card>" is an active card */
@@ -505,6 +555,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
         default_card_rules,
         demonstrative_anaphor_rules().into_iter().collect::<Vec<_>>(),
+        the_rest_rules().into_iter().collect::<Vec<_>>(),
         top_cards_of_library::rules().collect::<Vec<_>>(),
     ]
     .into_iter()

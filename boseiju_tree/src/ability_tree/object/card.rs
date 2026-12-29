@@ -10,6 +10,7 @@ use crate::ability_tree::object::AttachedObject;
 use crate::ability_tree::object::OneAmong;
 use crate::ability_tree::object::PreviouslyMentionned;
 use crate::ability_tree::object::SelfReferencing;
+use crate::ability_tree::object::TheRest;
 use crate::ability_tree::object::reference::CardReference;
 
 /// An object reference is a way to refer to one or more objects in the game.
@@ -32,6 +33,9 @@ where
     TopCardsOfLibrary(TopCardsOfLibrary),
     /// "the exiled card", appended last so that no existing variant moves.
     AffectedByDeed(AffectedByDeed),
+    /// "put the rest on the bottom of your library in any order", appended last for the same
+    /// reason.
+    TheRest(TheRest),
 }
 
 impl<Q> crate::Node for Card<Q>
@@ -53,6 +57,7 @@ where
             Self::SelfReferencing(child) => children.push(child as &dyn Node),
             Self::Reference(child) => children.push(child as &dyn Node),
             Self::TopCardsOfLibrary(child) => children.push(child as &dyn Node),
+            Self::TheRest(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -70,6 +75,7 @@ where
             Self::SelfReferencing(child) => child.display(out)?,
             Self::Reference(child) => child.display(out)?,
             Self::TopCardsOfLibrary(child) => child.display(out)?,
+            Self::TheRest(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -95,6 +101,7 @@ where
             Self::SelfReferencing(child) => child.span(),
             Self::Reference(child) => child.span(),
             Self::TopCardsOfLibrary(child) => child.span(),
+            Self::TheRest(child) => child.span(),
         }
     }
 }
