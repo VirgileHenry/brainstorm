@@ -30,6 +30,8 @@ mod imperative_list;
 mod instant;
 mod keyword_ability;
 // mod keyword_action;
+mod level_band;
+mod level_range;
 mod mana;
 mod number;
 mod object;
@@ -118,6 +120,8 @@ pub fn default_rules() -> impl Iterator<Item = ParserRule> {
         Box::new(instant::rules()),
         Box::new(keyword_ability::rules()),
         // Box::new(keyword_action::rules()),
+        Box::new(level_band::rules()),
+        Box::new(level_range::rules()),
         Box::new(mana::rules()),
         Box::new(number::rules()),
         Box::new(object::rules()),

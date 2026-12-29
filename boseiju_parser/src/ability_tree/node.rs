@@ -5,6 +5,8 @@ use boseiju_tree::AbilityTree;
 use boseiju_tree::ability_tree::ability::ability_word::ExpandedAbilityWord;
 use boseiju_tree::ability_tree::ability::activated::ActivationRestriction;
 use boseiju_tree::ability_tree::ability::keyword_ability::ProtectionQuality;
+use boseiju_tree::ability_tree::ability::level_band::LevelBandAbility;
+use boseiju_tree::ability_tree::ability::level_band::LevelRange;
 use boseiju_tree::ability_tree::ability::saga_chapter::SagaChapters;
 use boseiju_tree::ability_tree::ability::spell::SpellAbility;
 use boseiju_tree::ability_tree::ability::statik::cost_modification_effect::CostModification;
@@ -591,6 +593,16 @@ pub enum ParserNode {
     },
     LandSpecifiers {
         specifiers: Specifiers<LandSpecifier>,
+    },
+    /// A Level Up creature's level band, read across the newline that separates its range from
+    /// its power and toughness. It is its own grammar symbol rather than a
+    /// [`ParserNode::Ability`] because a band carries no closing period, so it reaches an
+    /// ability tree by a rule of its own. See `D-207`.
+    LevelBand {
+        band: LevelBandAbility,
+    },
+    LevelRange {
+        range: LevelRange,
     },
     LexerToken(boseiju_lexer::Token),
     LookedAtObject {

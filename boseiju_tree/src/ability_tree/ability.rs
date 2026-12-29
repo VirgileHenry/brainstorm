@@ -1,6 +1,7 @@
 pub mod ability_word;
 pub mod activated;
 pub mod keyword_ability;
+pub mod level_band;
 pub mod saga_chapter;
 pub mod spell;
 pub mod statik;
@@ -33,6 +34,9 @@ pub enum Ability {
     /// An ability whose whole text is the word, with no "— `<ability>`" after it: "Start your
     /// engines!". See `D-202`.
     StandaloneAbilityWord(ability_word::ExpandedAbilityWord),
+    /// A Level Up creature's level band: "LEVEL 1-3" and the "4/4" on the line under it.
+    /// See `D-207`.
+    LevelBand(level_band::LevelBandAbility),
 }
 
 impl Ability {
@@ -45,6 +49,7 @@ impl Ability {
             Self::SagaChapter(ability) => ability.display(out),
             Self::Written(ability) => ability.display(out),
             Self::StandaloneAbilityWord(word) => word.display(out),
+            Self::LevelBand(band) => band.display(out),
         }
     }
 }

@@ -478,6 +478,12 @@ pub enum NodeKind {
      * effect before it has just made. */
     RetargetedObject,
     CreatedCopies,
+    /* "LEVEL 1-3" and the "4/4" under it -- a Level Up creature's level band, the range of
+     * levels it covers and the two shapes that range is written in. */
+    LevelBandAbility,
+    LevelRange,
+    LevelRangeBounded,
+    LevelRangeOrMore,
 }
 
 #[derive(idris_derive::Idris)]

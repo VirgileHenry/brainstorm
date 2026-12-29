@@ -237,6 +237,40 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<ability tree>\n<level band>" appends a Level Up creature's band to the abilities
+         * already read.
+         *
+         * A band is two lines -- "level 1-3" and the "4/4" under it -- and neither carries a
+         * closing dot, so like "Start your engines!" above it cannot reach a tree through the
+         * `Ability` + `Dot` rule. It is keyed on `ParserNode::LevelBand`, a symbol only
+         * `rules/level_band.rs` produces, so the dot-less path it opens cannot widen to any
+         * other ability. See `D-207`.
+         *
+         * There is no standalone "<level band>" rule beside it: a leveler's text always opens
+         * with its "level up <cost>" keyword ability [CR 711.1], so a band is never the first
+         * line of a card. */
+        rule! {
+            [
+                ParserNode::AbilityTree { tree },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::NewLine {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _new_line_span,
+                })),
+                ParserNode::LevelBand { band },
+            ] => ParserNode::AbilityTree { tree } => {
+                let mut abilities = tree.abilities.clone();
+                abilities
+                    .try_push(boseiju_tree::ability_tree::ability::Ability::LevelBand(band.clone()))
+                    .map_err(|_| "Too many abilities on a single card")?;
+                Ok(ParserNode::AbilityTree {
+                    tree: boseiju_tree::AbilityTree {
+                        abilities,
+                        #[cfg(feature = "spanned_tree")]
+                        span: tree.span().merge(&band.span()),
+                    },
+                })
+            }
+        },
     ]
     .into_iter()
 }

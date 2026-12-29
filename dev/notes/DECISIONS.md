@@ -8317,3 +8317,52 @@ abilities than a node can hold children is a rule that does not apply rather tha
 **Still undone: the band headers, 50 abilities.** "level 1-3" followed by "4/4" on its own line is
 one ability of a Level Up creature \[CR 711\] split across two lines, and the `4/4` half is the
 `BarSymbol` group; there is no level-band node.
+
+## D-207 · a Level Up creature's band is one ability: `Ability::LevelBand`
+
+A leveler [CR 711] writes its bands as level symbols printed down the card, and Oracle text puts
+each band's two halves on two lines of their own: `"level up {2}{g}"` / `"level 1-3"` / `"4/4"` /
+`"level 4+"` / `"6/6"` / `"trample"`. Neither half of a band carries a closing period, and
+neither means anything without the other, so a band is **one** ability of the card [CR 711.2]
+assembled **across** the newline that separates its range from its power and toughness. 26 cards
+in the corpus, 50 band headers and the 50 power/toughness lines under them.
+
+**The node.** `ability::level_band::LevelBandAbility` holds a `LevelRange` and the
+`PowerToughness` that `rules/power_toughness.rs` already builds, and is appended to `Ability` as
+`Ability::LevelBand`. `LevelRange` is an enum of two struct variants rather than one struct with
+an optional upper bound: the last band of every leveler is open ended ("level 4+") and every band
+before it names both ends ("level 1-3"), and a single struct would have to carry a highest level
+the card never printed. Four `NodeKind` variants appended last (`LevelBandAbility`, `LevelRange`,
+`LevelRangeBounded`, `LevelRangeOrMore`); the `Ability` variant needs no `NodeKind` of its own
+because the whole enum answers `NodeKind::AbilityKind`. All four tree nodes are
+`#[derive(Node)]`, following `SagaChapterAbility`, which is the other labelled ability and the
+one derived struct node already in the tree.
+
+**What the band does *not* carry: the abilities printed in it.** Guul Draz Assassin's
+`"{b}, {t}: target creature gets -2/-2 until end of turn."` sits under its band's power and
+toughness and, by the rules, is granted by that band. It is read as an ability of its own, by the
+ordinary dotted-line joining rule, and the band says only its range and its power and toughness.
+Two reasons. Each such line *is* a complete ability — it parses today, unchanged — so nothing is
+lost but which band granted it. And pulling the following lines into the band would mean a rule
+competing with the general `<ability tree> \n <ability> .` joiner over the same span, which is a
+top-level ambiguity, which `parse_ability_tree` reports as a failure: the band would cost more
+cards than it gained. Widening `LevelBandAbility` with the abilities it grants stays open as a
+later, additive change.
+
+**The rules.** `rules/level_range.rs` reads `level <number> - <number>` and `level <number> +`
+off the lexer — the dash is the same `NumberOperation::MinusSymbol` as in "-1/-1" and the plus
+the same `PlusSymbol`, because a range is written with no word between its ends.
+`rules/level_band.rs` joins a range, a newline and a power/toughness into `ParserNode::LevelBand`.
+That is a grammar symbol of its own rather than a `ParserNode::Ability` for the same reason
+`D-202` gave "Start your engines!": an `Ability` only closes into a tree with a `Dot` after it,
+and a band has none. The lift is one rule in `rules/ability_tree.rs`,
+`<ability tree> \n <level band>` → `AbilityTree`, keyed on `LevelBand` so the dot-less path it
+opens cannot reach any other ability. There is no standalone `<level band>` → `AbilityTree` rule
+beside it: a leveler's text always opens with its "level up `<cost>`" keyword ability [CR 711.1],
+so a band is never a card's first line, and a rule for it would be dead.
+
+**Measured.** 20 of the 26 levelers parse whole where none did; the other six fail on blockers
+of their own (`Source` on Hedron-Field Purists, `Everything` on Hexdrinker, `Not` on Lighthouse
+Chronologist, `Except` on Zulaport Enforcer). The *ability* count does not move: the harness
+grades one newline-separated line at a time and a band is two of them, so neither line scores
+even though the card now parses. That is the one case where the card count is the honest number.
