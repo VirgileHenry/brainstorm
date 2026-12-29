@@ -11401,3 +11401,125 @@ What the reviewer said:
       the single biggest thing any proposal answer would unlock (~245 printings).
     - The "• `<flavor word>` — `<effect>`" mode: **P-011**, and the spree "+ `<cost>` — `<effect>`"
       mode is the same wall (51 more lines over 21 cards). Neither before the user answers.
+
+## Iteration 151
+- Fixed: **the attack deeds now carry what was attacked and which creatures made the attack**, as
+  two commits over `rules/deed/attack.rs` and `boseiju_tree`'s `deed/attack.rs`. Both are the
+  handover's target, but not the fix the handover described -- see the first "learned" bullet.
+  - **`fix(deed)`: "`<player>` attacks with `<creature reference>`".** Four rules read
+    "`<subject>` attacks" and stopped; "whenever you attack with one or more creatures" built the
+    player attack deed and died on the preposition (41 abilities, the plurality of `With`).
+    **No tree change was needed**: `PlayerAttack` already declares
+    `attack_with: Option<PassiveCreature>` and all four existing rules passed `None` -- the slot
+    had been built and never filled. Two new rules, the active and passive readings, written over
+    `PlayerActive`/`PlayerPassive` so "whenever a player attacks with" and "whenever an opponent
+    attacks with" come free.
+  - **`feat(deed)`: the attacked player (D-203).** "whenever you attack a player" and "whenever
+    one or more Merfolk you control attack a player" -- 40 abilities, scattered over the `A`,
+    `And`, `Commander`, `Enters`, `It` and `Put` groups, because the token the parse sat on
+    depended on what followed the article. Additive tree change: an
+    `attacked: Option<PassivePlayerReference>` child appended last on `CreatureAttack<Q>` (1 -> 2
+    children) and `PlayerAttack<Q>` (2 -> 3). Five rules: creature/player x active/passive, plus
+    "`<player>` attacks `<player>` with `<creature>`" filling both slots.
+  - **Corpus, against the iteration-150 baseline (`dev/harness/check.sh`), measured twice:**
+    - after the `attack_with` rules alone: `cards 14857 -> 14876 (+19)`,
+      `abilities 35728 -> 35759 (+31)`, `frontier 2278488 -> 2282558 (+4070)`.
+    - after both: `cards parsed 14857 -> 14888 (+31)`, `abilities parsed 35728 -> 35779 (+51)`,
+      `parse frontier 2278488 -> 2284708 (+6220)`. So the second commit is worth +12 cards and
+      +20 abilities on its own. Build clean and **0 warnings** in both feature configurations;
+      `cargo fmt --check` clean except the pre-existing `rules/object_mods.rs` diff.
+- Tried, didn't work / sized and dropped:
+  - **"whenever this creature attacks and isn't blocked" (26 abilities, the biggest bucket of
+    `And`) is two walls, not one.** Measured after my change: "whenever this creature isn't
+    blocked, draw a card." is `parse @23 BeNot` -- there is **no negated passive deed at all**, so
+    the right half of the conjunction cannot be built before the conjunction can be. And the
+    conjunction itself is missing independently: "whenever this creature attacks and deals combat
+    damage, draw a card." is `parse @31 And` even though both halves exist. Note the asymmetry --
+    "whenever this creature enters or attacks, draw a card." is **`ok`**, so the `or` form of the
+    shared-subject conjunction is wired and the `and` form is not. Start from the `and` rule, not
+    from "isn't blocked".
+  - **"attacks a battle" / "attacks a planeswalker you control" (3 abilities)** -- out of scope of
+    D-203 on purpose. A creature can be declared attacking a player, a planeswalker or a battle
+    [CR 506.2], but there is **no player-or-permanent reference node in the tree**, and inventing
+    one for three abilities is not worth it. If that node ever appears for another reason, widening
+    `attacked` from `PassivePlayerReference` to it is a one-line change on two structs.
+  - **"with one or more equipped creatures" / "with your commander"** -- the rules are written over
+    `CreaturePassive` and these are not creature references it builds. ~4 abilities.
+- Learned about the codebase:
+  - **The iteration-150 handover scoped this fix off dead code, and I spent eight turns writing a
+    rule that was never consulted.** It said to add a child to `action::PlayerAttacksAction` and
+    put the rule in `rules/event/player_performs_action/player_attacks_action.rs`. **The whole of
+    `rules/event/` is missing from its parent's `mod` list** -- `rules/event.rs` has no `mod`
+    declarations at all, only one rule building an `Event` from a `DeedPassiveForm` -- so that file
+    is not compiled, and `boseiju_tree`'s `action::PlayerAttacksAction` and
+    `event::Event::PlayerPerformsAction` are reachable from **no live rule**. The live grammar
+    routes attacks through `deed::attack::Attack`, built in `rules/deed/attack.rs`. AGENT.md warns
+    that a grep hit in an unregistered file proves nothing; the sharper form of the warning is:
+    **a node type's shape proves nothing either, if the only rule that builds it is in a dead
+    file.** Before scoping a tree change, check that the rule file you read is in its parent's
+    `mod` list, and that the node you are about to extend is built from a file that is.
+  - The giveaway is cheap and I missed it: `boseiju_tree`'s `event/player_action_event/` and
+    `action/player_action/` both define a `PlayerAttacksAction`, two different structs for the same
+    thing, which is what a half-migrated design looks like. `git log` on the live
+    `rules/deed/attack.rs` is a better guide to which half is current than either file's contents.
+  - **`Span::merge` takes `&Span`.** `player.span().merge(attack_span)` compiles in the old
+    hand-written rules because `attack_span` is already bound by reference in the `&[...]` pattern;
+    inside a `rule!` body `creature.span()` is a value, so it is `.merge(&creature.span())`. Two
+    compile errors and no mystery, but the two spellings sit three lines apart in the same file.
+  - **Adding a field to a node used by `rule!` and by hand-written rules alike costs seven call
+    sites, and `rustc` names every one.** `CreatureAttack` is built in `rules/deed/attack.rs`,
+    `rules/deed/shared_subject.rs`, `rules/deed/active_shared_subject.rs` and both of
+    `rules/continuous_effect_kind/modify_rules_effects/deed_{cant,must}_happen.rs`. All five are
+    live, which is a useful negative check on the dead-file problem above: if a file you expect to
+    break does not appear in the error list, it is not compiled.
+  - **`jq` over `dev/state/oracle.json` works and is the right sizing tool**, confirming iteration
+    150. The query that paid off this time is not the prefix bucket but a **regex over the text of
+    every failing ability, ignoring the group**: select `.outcome.group != null`, then
+    `select(.text | test("attacks? a (player|battle|planeswalker)"))`, and print
+    `"\(.outcome.group)|\(.text)"`. That is what showed the attack-a-defender family was
+    **40 abilities across six groups**, which no per-group view would have shown: `A` held 25 of
+    them and `And` held 0 -- its "whenever this creature attacks a…" bucket of 26 was
+    "attacks **and** isn't blocked". **A construction is not a group. Size families by regex over
+    the text, then pick the group to report.**
+- Next iteration should: **write the `and` form of the shared-subject deed conjunction** --
+  "whenever `<subject>` `<deed>` and `<deed>`", where the second deed's subject is elided.
+  - **The measurement.** 26 abilities on "whenever this creature attacks and isn't blocked" alone,
+    the largest bucket of `And` (222). Widen it with the regex query described above --
+    `test("(attacks|enters|dies|blocks) and (isn't|is|deals|becomes)")` over every failing
+    ability's text -- before committing to a shape; the `And` group's other buckets include
+    "when this enchantment enters and…" (11), "when this creature enters and wh…" (5), "at the
+    beginning of your upkeep and…" (6+2) and "when this artifact enters and wh…" (2), which look
+    like the **same** construction at a glance and are worth counting together.
+  - **What exists and what does not**, verified with `debug_many` this iteration:
+    - "whenever this creature enters or attacks, draw a card." → **`ok`**. So the `or` form is
+      already wired end to end.
+    - "whenever this creature attacks and deals combat damage, draw a card." → `parse @31 And`,
+      with **both halves already buildable**. That is the whole fix: one rule, no tree change.
+    - "whenever this creature isn't blocked, draw a card." → `parse @23 BeNot`. A separate, larger
+      gap -- no negated passive deed exists. **Do not start here**: the `and` rule is worth the
+      frontier on all 26 on its own, and this one is needed for maybe half of them to close.
+  - **Where it goes.** `ParserNode::DeedPassiveFormSharedSubject` is built by
+    `rules/deed/shared_subject.rs` (registered, lines 47 and 104 of `rules/deed.rs`) and its doc
+    comment at `node.rs:335` says "the only rule that consumes it is the `<passive deed> or
+    <shared subject deed>` one". **Find that rule first** -- grepping the node name outside
+    `shared_subject.rs` finds only `deed_cant_happen.rs:435`, which is the *active* twin, so the
+    passive `or` rule is either generated over a list of deed kinds or spelled some other way.
+    Whatever it is, the `and` rule is its sibling keyed on `ControlFlow`'s `And` instead of `Or`,
+    and belongs in the same module. Confirm the `or` rule's location by reading it, not by grepping
+    the node name -- and check the module is in its parent's `mod` list before trusting it.
+  - **Do not take**, carried forward and updated:
+    - `Where` 739 (**P-006**); `Would` 228 (iterations 112-117); `MayAbility`'s sibling conditions
+      (**P-009**); `Creature`, `Dot`, `Be` (grab-bags, tallied in 142); `Or` 239 (four unrelated
+      families, measured in 145); "`<player action>` `<number>` times" (137); the cost-verb sweep
+      (141); the subtype groups (144/145); the arity probes (146); counter-kind runs. **`New`,
+      `BasePowerAndToughness`, `prototype`, the build's warnings (0 in both configurations,
+      re-verified here) and the `const COUNT` audit are all done.**
+    - **`A` (130) is a grab-bag and is now smaller.** Its remaining families after D-203:
+      "gift a card/food/treasure" and "champion a goblin/faerie/kithkin" (keyword abilities taking
+      an object argument, ~15 abilities, and the cleanest thing left in it), "if you've discarded a
+      card this turn" (a condition sweep), "a source of your choice".
+    - `Exile`/`Dot`/`Land`'s untargeted objects: **P-007**, unchanged; still the single biggest
+      thing any proposal answer would unlock (~245 printings).
+    - The "• `<flavor word>` — `<effect>`" mode: **P-011**, and the spree "+ `<cost>` — `<effect>`"
+      mode is the same wall. Neither before the user answers.
+    - **`ManaSymbol` (151)** is two families and both are blocked (measured in 150).
