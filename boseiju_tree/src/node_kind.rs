@@ -740,6 +740,7 @@ pub enum TerminalNodeKind {
 
 #[derive(idris_derive::Idris)]
 #[derive(idris_derive::ConstVariants)]
+#[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum LayoutNodeKind {
     Normal,
@@ -761,4 +762,6 @@ pub enum LayoutNodeKind {
     Token,
     DoubleFaced,
     Emblem,
+    /* appended last so that no existing layout kind id moves */
+    Saga,
 }

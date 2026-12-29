@@ -15,6 +15,7 @@ pub use ability_tree::AbilityTree;
 pub use card::Card;
 pub use heap_array_vec::HeapArrayVec;
 pub use node_data::AbTreeNodeData;
+pub use node_kind::LayoutNodeKind;
 pub use node_kind::NodeKind;
 
 mod dummy_terminal;

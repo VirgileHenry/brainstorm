@@ -1,6 +1,9 @@
-mod leveler;
 mod normal;
+mod single_faced;
 mod token;
+
+use boseiju_tree::LayoutNodeKind;
+use single_faced::parse_single_faced;
 
 impl crate::card::Parse for boseiju_tree::card::layout::Layout {
     type Source = mtg_cardbase::Card;
@@ -11,11 +14,27 @@ impl crate::card::Parse for boseiju_tree::card::layout::Layout {
             "normal" => Ok(Self::Normal {
                 layout: boseiju_tree::card::layout::NormalLayout::parse(from)?,
             }),
-            /* A leveler is a single faced card whose frame prints its level bands in the
-             * text box: the fields a normal card parses are the fields it parses, and the
-             * bands are abilities. See `D-208`. */
+            /* The single faced frames. Each of them has the fields a normal card has and
+             * says what its frame adds in its Oracle text -- a Saga's chapters, a leveler's
+             * bands, a Class's levels -- so each reads as a `SingleFacedLayout` carrying the
+             * frame it was printed in. See `D-208`. */
+            "saga" => Ok(Self::Saga {
+                layout: parse_single_faced(from, LayoutNodeKind::Saga)?,
+            }),
             "leveler" => Ok(Self::Leveler {
-                layout: boseiju_tree::card::layout::LevelerLayout::parse(from)?,
+                layout: parse_single_faced(from, LayoutNodeKind::Leveler)?,
+            }),
+            "class" => Ok(Self::Class {
+                layout: parse_single_faced(from, LayoutNodeKind::Class)?,
+            }),
+            "case" => Ok(Self::Case {
+                layout: parse_single_faced(from, LayoutNodeKind::Case)?,
+            }),
+            "mutate" => Ok(Self::Mutate {
+                layout: parse_single_faced(from, LayoutNodeKind::Mutate)?,
+            }),
+            "prototype" => Ok(Self::Prototype {
+                layout: parse_single_faced(from, LayoutNodeKind::Prototype)?,
             }),
             "token" => Ok(Self::Token {
                 layout: boseiju_tree::card::layout::TokenLayout::parse(from)?,

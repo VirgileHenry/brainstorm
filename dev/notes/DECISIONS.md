@@ -8381,30 +8381,42 @@ This was found the hard way: `D-207` made 20 of the 26 levelers parse their text
 of them printing `ok` under `debug_many`, and `check.sh` reported **+1 card**. The layout gate was
 the reason.
 
-**The fix for levelers.** A leveler [CR 711] is a single faced card: `mana_cost`, `type_line` and
-`oracle_text` are the same top-level fields a normal card has, and what the frame adds is the
-level symbols printed down the text box, which `D-207` now reads as abilities. So
-`card::layout::LevelerLayout` holds the same three parsed parts as `NormalLayout` and answers
-`NodeKind::Layout(LayoutNodeKind::Leveler)`, the variant `node_kind.rs` already reserved for it;
-`Layout::Leveler {}` gains that layout as its field and its three `unimplemented!()` /
-placeholder arms become real ones. It is written out by hand rather than derived because a layout
-node fills six fixed child slots in the order `NormalLayout::children` documents, which
-`#[derive(Node)]` does not express -- so this follows `normal.rs`, which is the shape of the
-thing, rather than copying an ability node.
+**The fix: one node for every single faced frame.** A leveler [CR 711], a Saga, a Class, a Case,
+a mutating creature and a prototype card all have exactly the fields a normal card has -- one
+`mana_cost`, one `type_line`, one `oracle_text` -- and what each frame adds is said in the Oracle
+text and read by the ability tree: a Saga's chapters, a leveler's bands, a Class's levels. So
+there is one `card::layout::SingleFacedLayout` holding the same three parsed parts as
+`NormalLayout` plus **the frame it was printed in**, answering `NodeKind::Layout(self.frame)`.
+Six copies of `normal.rs` would have been six identical files differing in one string.
 
-It is not folded into `NormalLayout`: `Layout::root()` is what the exports and the webdemo walk,
-and a leveler returning a node that calls itself `Normal` would lose the one fact the `Layout`
-enum exists to carry.
+It is written out by hand rather than derived because a layout node fills six fixed child slots
+in the order `NormalLayout::children` documents, which `#[derive(Node)]` does not express -- so
+it follows `normal.rs`, which is the shape of the thing, rather than copying an ability node.
 
-**Measured: +19 cards** (14889 -> 14908), the 20 levelers `D-207` unblocked less one the count
-flutters by, with `abilities parsed` unmoved at +1 -- the harness grades one newline-separated
-line at a time and a band is two of them, so a band scores nothing even when the card parses.
+The frame is carried rather than dropped because `Layout::root()` is what the exports and the
+webdemo walk: a Saga returning a node that calls itself `Normal` would lose the one fact the
+`Layout` enum exists to carry. That is also why `LayoutNodeKind` is now `pub use`d from
+`boseiju_tree` -- the parser's dispatch names the frame -- and derives serde, because the node
+stores one.
 
-**Left undone, and it is large.** Every other layout is still `UnknownLayout`. The single faced
-ones -- `saga` (194 cards), `planar` (207), `vanguard` (107), `scheme` (102), `class` (38),
-`mutate` (34), `prototype` (21), `case` (15) -- have the same top-level fields as a normal card
-and need the same small amount of work this entry did, gated only on their text parsing. Nine
-copies of `normal.rs` is not the way to write them; one `SingleFacedLayout` carrying the frame it
-was printed in as data, shared by those variants, is. The multi faced ones (`transform`,
-`modal_dfc`, `split`, `flip`, `adventure`, `meld`, `double_faced_token`) keep their text in
-`card_faces` rather than `oracle_text` and are a different, bigger job.
+`Layout` gains the field on `Leveler`, `Class`, `Case`, `Mutate` and `Prototype`, whose
+`unimplemented!()` and placeholder arms become real ones, plus a new `Saga { layout }` variant
+appended last: a Saga was the one single faced frame the enum had no variant for at all, and
+`LayoutNodeKind::Saga` is likewise appended last so no existing layout id moves. The parser's
+`layout.rs` gains one dispatch arm per frame, all six calling the same
+`single_faced::parse_single_faced(from, frame)`.
+
+**Measured: +59 cards** (14889 -> 14948), with `abilities parsed` unmoved at +1 -- the harness
+grades one newline-separated line at a time and a band is two of them, so `D-207`'s bands score
+nothing even when the card parses. Nothing can regress here: a card with one of these layouts
+could not parse at all before, so the worst this does is move its failure from the layout to its
+text, and the text pass already ran on every card whatever its layout.
+
+**Left undone.** The remaining single faced frames are the supplemental ones -- `planar` (207
+cards), `vanguard` (107), `scheme` (102), `emblem` (87) -- which have no mana cost and type lines
+("Plane — Zendikar", "Vanguard", "Ongoing Scheme", "Emblem") that `TypeLine::parse` may not read;
+they are one dispatch arm each once that is checked. The multi faced ones (`transform` 401,
+`front_card` 291, `adventure` 170, `split` 137, `modal_dfc` 100, `flip` 26, `meld` 21) keep their
+text in `card_faces` rather than in `oracle_text` and have more than one of each field, so they
+need a layout node that is genuinely new -- a bigger job, and the largest single block of cards
+left in the corpus.
