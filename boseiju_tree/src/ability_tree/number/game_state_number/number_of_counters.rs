@@ -8,6 +8,7 @@ use crate::Node;
 /// build the same node.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct NumberOfCounters {
     pub counter: boseiju_lexer::terminal::Counter,
     /* Boxed because a permanent reference can itself hold a number, which closes a layout
@@ -55,16 +56,5 @@ impl Node for NumberOfCounters {
 impl boseiju_span::Spanned for NumberOfCounters {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for NumberOfCounters {
-    fn default() -> Self {
-        Self {
-            counter: Default::default(),
-            object: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

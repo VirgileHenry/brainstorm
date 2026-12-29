@@ -6,6 +6,7 @@ use crate::Node;
 /// This condition will mostly appear silently with sentences like "when X during your turn".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ConditionThisIsYourTurn {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
@@ -34,14 +35,5 @@ impl crate::Node for ConditionThisIsYourTurn {
 impl boseiju_span::Spanned for ConditionThisIsYourTurn {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ConditionThisIsYourTurn {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

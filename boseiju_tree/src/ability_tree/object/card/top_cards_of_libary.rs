@@ -4,6 +4,7 @@ use crate::Node;
 /// Card reference that references the top X cards of one's library.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct TopCardsOfLibrary {
     pub amount: crate::ability_tree::number::Number,
     pub player: crate::ability_tree::player::ActivePlayerReference,
@@ -50,16 +51,5 @@ impl Node for TopCardsOfLibrary {
 impl boseiju_span::Spanned for TopCardsOfLibrary {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for TopCardsOfLibrary {
-    fn default() -> Self {
-        Self {
-            amount: Default::default(),
-            player: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

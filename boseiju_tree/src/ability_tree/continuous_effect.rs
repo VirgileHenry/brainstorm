@@ -14,6 +14,7 @@ use crate::Node;
 /// See also <https://mtg.fandom.com/wiki/Continuous_effect>
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ContinuousEffect {
     pub kind: ContinuousEffectKind,
     pub condition: Option<crate::ability_tree::conditional::Conditional>,
@@ -62,17 +63,6 @@ impl crate::Node for ContinuousEffect {
 impl boseiju_span::Spanned for ContinuousEffect {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ContinuousEffect {
-    fn default() -> Self {
-        Self {
-            kind: Default::default(),
-            condition: None,
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }
 

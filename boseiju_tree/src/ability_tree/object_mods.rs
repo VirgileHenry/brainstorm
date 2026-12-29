@@ -12,6 +12,7 @@ pub const MAX_OBJECT_MODIFICATIONS: usize = MAX_CHILDREN_PER_NODE - 1;
 /// A continuous effect that grants abilities to objects.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ObjectModsEffect {
     pub object: crate::ability_tree::object::ActivePermanent,
     pub modifications: crate::HeapArrayVec<object_mod::ObjectMod, MAX_OBJECT_MODIFICATIONS>,
@@ -65,16 +66,5 @@ impl Node for ObjectModsEffect {
 impl boseiju_span::Spanned for ObjectModsEffect {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ObjectModsEffect {
-    fn default() -> Self {
-        Self {
-            object: Default::default(),
-            modifications: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

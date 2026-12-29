@@ -4,6 +4,7 @@ use crate::Node;
 /// An imperative for tapping an object.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct XFromGameState {
     pub x_value: crate::ability_tree::number::GameStateNumber,
     #[cfg(feature = "spanned_tree")]
@@ -39,15 +40,5 @@ impl crate::Node for XFromGameState {
 impl boseiju_span::Spanned for XFromGameState {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for XFromGameState {
-    fn default() -> Self {
-        Self {
-            x_value: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

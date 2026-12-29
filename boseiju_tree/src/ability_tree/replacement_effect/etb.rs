@@ -16,6 +16,7 @@ const MAX_ETB_MODIFIERS: usize = MAX_CHILDREN_PER_NODE - 1;
 /// effects may come from the permanent itself if they affect only that permanent\[.\]
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct EtbReplacementEffect {
     pub etb_event: crate::ability_tree::deed::etb::EntersTheBattlefield,
     pub etb_modifiers: crate::HeapArrayVec<EtbModifier, MAX_ETB_MODIFIERS>,
@@ -69,16 +70,5 @@ impl Node for EtbReplacementEffect {
 impl boseiju_span::Spanned for EtbReplacementEffect {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for EtbReplacementEffect {
-    fn default() -> Self {
-        Self {
-            etb_event: Default::default(),
-            etb_modifiers: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

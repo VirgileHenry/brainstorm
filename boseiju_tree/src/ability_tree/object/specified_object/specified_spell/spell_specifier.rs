@@ -56,6 +56,7 @@ impl Default for SpellSpecifier {
 /// A specifier for who casts a spell.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CasterSpecifier {
     pub caster: crate::ability_tree::player::PassivePlayerReference,
     #[cfg(feature = "spanned_tree")]
@@ -91,15 +92,5 @@ impl Node for CasterSpecifier {
 impl boseiju_span::Spanned for CasterSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for CasterSpecifier {
-    fn default() -> Self {
-        Self {
-            caster: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

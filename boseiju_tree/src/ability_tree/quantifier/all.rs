@@ -3,6 +3,7 @@ use crate::Node;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct All {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
@@ -41,14 +42,5 @@ impl idris::Idris for All {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for All {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

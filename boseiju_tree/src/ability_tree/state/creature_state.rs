@@ -30,7 +30,7 @@ impl Node for CreatureState {
     }
 
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
-        let child_id = crate::NodeKind::CreatureState(self.clone());
+        let child_id = crate::NodeKind::CreatureState(*self);
         let child = crate::dummy_terminal::TreeNodeDummyTerminal::new(child_id);
 
         let mut children = arrayvec::ArrayVec::new_const();

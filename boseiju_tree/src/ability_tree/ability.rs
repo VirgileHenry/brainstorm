@@ -60,6 +60,7 @@ impl Default for Ability {
 /// From the comprehensive rules 113:
 /// 1. Text on an object that explains what that object does or can do.
 /// 2. An activated or triggered ability on the stack. This kind of ability is an object.
+///
 /// See rule 113, “Abilities,” and section 6, “Spells, Abilities, and Effects.”
 ///
 /// See also <https://mtg.fandom.com/wiki/Ability>
@@ -109,6 +110,7 @@ impl Default for WrittenAbility {
 /// See also <https://mtg.fandom.com/wiki/Keyword_ability>
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct KeywordAbility {
     pub keyword: keyword_ability::ExpandedKeywordAbility,
     pub ability: WrittenAbility,
@@ -153,17 +155,6 @@ impl boseiju_span::Spanned for KeywordAbility {
     }
 }
 
-impl Default for KeywordAbility {
-    fn default() -> Self {
-        Self {
-            keyword: Default::default(),
-            ability: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 /// An ability word.
 ///
 /// An ability word is a word that thematically groups cards with a common functionality,
@@ -172,6 +163,7 @@ impl Default for KeywordAbility {
 /// See also <https://mtg.fandom.com/wiki/Ability_word>
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct AbilityWordAbility {
     pub word: ability_word::ExpandedAbilityWord,
     pub ability: WrittenAbility,
@@ -213,17 +205,6 @@ impl Node for AbilityWordAbility {
 impl boseiju_span::Spanned for AbilityWordAbility {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for AbilityWordAbility {
-    fn default() -> Self {
-        Self {
-            word: Default::default(),
-            ability: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }
 

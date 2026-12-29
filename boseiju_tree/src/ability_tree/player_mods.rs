@@ -14,21 +14,11 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "modify player effect", label = "player gains abilities effect")]
+#[derive(Default)]
 pub struct PlayerGainsAbilitiesEffect {
     pub player: crate::ability_tree::player::ActivePlayerReference,
     #[node(label = "gained abilities")]
     pub abilities: crate::AbilityTree,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for PlayerGainsAbilitiesEffect {
-    fn default() -> Self {
-        Self {
-            player: Default::default(),
-            abilities: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

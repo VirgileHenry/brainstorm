@@ -17,19 +17,10 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "choice specifier", label = "choice specifier")]
+#[derive(Default)]
 pub struct ChoiceSpecifier {
     #[node(label = "chooser")]
     pub chooser: crate::ability_tree::player::PassivePlayerReference,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for ChoiceSpecifier {
-    fn default() -> Self {
-        Self {
-            chooser: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

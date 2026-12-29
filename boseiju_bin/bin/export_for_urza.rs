@@ -6,7 +6,7 @@ use std::io::Write;
 
 fn main() -> std::io::Result<()> {
     let cards = mtg_cardbase::AllCardsIter::hexxed_v1_cards();
-    const OUTPUT_FILE: &'static str = "boseiju_export.json";
+    const OUTPUT_FILE: &str = "boseiju_export.json";
 
     let cards_vec: Vec<_> = cards.iter().collect();
     let num_threads = rayon::current_num_threads();
@@ -45,7 +45,7 @@ fn main() -> std::io::Result<()> {
                     last_shown_percentage = progress;
                 }
 
-                if let Ok(parsed) = boseiju_parser::parse_card(*card) {
+                if let Ok(parsed) = boseiju_parser::parse_card(card) {
                     local.push(parsed);
                 }
             }

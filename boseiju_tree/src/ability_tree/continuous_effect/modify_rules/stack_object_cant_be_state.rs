@@ -17,20 +17,10 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "modify rule effect", label = "stack object can't be state effect")]
+#[derive(Default)]
 pub struct StackObjectCantBeStateEffect {
     pub stack_obj: crate::ability_tree::object::PassiveSpell,
     pub state: crate::ability_tree::state::StackObjectState,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for StackObjectCantBeStateEffect {
-    fn default() -> Self {
-        Self {
-            stack_obj: Default::default(),
-            state: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

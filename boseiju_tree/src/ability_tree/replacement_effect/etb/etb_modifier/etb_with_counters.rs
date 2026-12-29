@@ -3,6 +3,7 @@ use crate::Node;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct EtbWithCounters {
     pub counter_kind: boseiju_lexer::terminal::Counter,
     pub amount: crate::ability_tree::number::Number,
@@ -48,16 +49,5 @@ impl Node for EtbWithCounters {
 impl boseiju_span::Spanned for EtbWithCounters {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for EtbWithCounters {
-    fn default() -> Self {
-        Self {
-            counter_kind: Default::default(),
-            amount: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

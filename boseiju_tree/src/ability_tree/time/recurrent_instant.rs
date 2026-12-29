@@ -5,6 +5,7 @@ use crate::Node;
 /// For instance, "the beginning of your turn".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct RecurrentInstant {
     pub step_or_phase: crate::ability_tree::time::StepOrPhase,
     pub owner: crate::ability_tree::player::PassivePlayerReference,
@@ -47,16 +48,5 @@ impl Node for RecurrentInstant {
 impl boseiju_span::Spanned for RecurrentInstant {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for RecurrentInstant {
-    fn default() -> Self {
-        Self {
-            step_or_phase: Default::default(),
-            owner: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

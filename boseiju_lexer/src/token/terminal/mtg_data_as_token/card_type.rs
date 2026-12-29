@@ -47,7 +47,7 @@ impl idris::Idris for CardType {
 impl<'src> TryFrom<&crate::LexerSpan<'src>> for CardType {
     type Error = ();
     fn try_from(span: &crate::LexerSpan) -> Result<Self, ()> {
-        if let Ok(card_type) = crate::parsing::from_str_singular_or_plural(&span.text) {
+        if let Ok(card_type) = crate::parsing::from_str_singular_or_plural(span.text) {
             Ok(Self {
                 card_type,
                 #[cfg(feature = "spanned_tree")]

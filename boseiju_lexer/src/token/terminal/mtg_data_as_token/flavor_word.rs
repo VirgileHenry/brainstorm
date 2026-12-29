@@ -38,7 +38,7 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for FlavorWord {
     type Error = ();
     fn try_from(span: &crate::LexerSpan) -> Result<Self, ()> {
         use std::str::FromStr;
-        if let Ok(flavor_word) = mtg_data::FlavorWord::from_str(&span.text) {
+        if let Ok(flavor_word) = mtg_data::FlavorWord::from_str(span.text) {
             Ok(Self {
                 flavor_word,
                 #[cfg(feature = "spanned_tree")]

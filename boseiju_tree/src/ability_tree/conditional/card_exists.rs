@@ -16,18 +16,9 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "condition", label = "there is a card")]
+#[derive(Default)]
 pub struct ConditionCardExists {
     pub card: crate::ability_tree::object::PassiveCard,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for ConditionCardExists {
-    fn default() -> Self {
-        Self {
-            card: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

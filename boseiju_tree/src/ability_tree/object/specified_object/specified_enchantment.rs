@@ -10,6 +10,7 @@ use crate::ability_tree::object::specified_object::Specifiers;
 /// A specified Enchantment.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct SpecifiedEnchantment {
     pub kind: EnchantmentKind,
     pub specifiers: Option<Specifiers<EnchantmentSpecifier>>,
@@ -87,16 +88,5 @@ impl Node for SpecifiedEnchantment {
 impl boseiju_span::Spanned for SpecifiedEnchantment {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for SpecifiedEnchantment {
-    fn default() -> Self {
-        Self {
-            kind: Default::default(),
-            specifiers: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

@@ -13,6 +13,7 @@ use crate::Node;
 /// and carries its count the same way. See D-020.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct Them {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
@@ -51,14 +52,5 @@ impl idris::Idris for Them {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for Them {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

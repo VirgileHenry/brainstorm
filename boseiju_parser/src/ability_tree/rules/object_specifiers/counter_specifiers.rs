@@ -65,7 +65,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                         Ok(ParserNode::CounterSpecifier {
                             specifier: specified_object::CounterSpecifier {
                                 amount: number.clone(),
-                                counter: counter.clone(),
+                                counter: *counter,
                                 #[cfg(feature = "spanned_tree")]
                                 span: start_span.merge(&_pronoun.span()),
                             },

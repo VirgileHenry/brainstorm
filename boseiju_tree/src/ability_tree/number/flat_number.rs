@@ -4,6 +4,7 @@ use crate::Node;
 /// A literal number in an ability, such as "1", "two", "10"
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct FlatNumber {
     pub number: u32,
     #[cfg(feature = "spanned_tree")]
@@ -47,15 +48,5 @@ impl idris::Idris for FlatNumber {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for FlatNumber {
-    fn default() -> Self {
-        Self {
-            number: 0,
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

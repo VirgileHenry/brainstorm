@@ -8,23 +8,13 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "modify rule effect", label = "maximum hand size effect")]
+#[derive(Default)]
 pub struct MaximumHandSizeEffect {
     pub player: crate::ability_tree::player::ActivePlayerReference,
     #[node(label = "maximum hand size")]
     pub size: MaximumHandSize,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for MaximumHandSizeEffect {
-    fn default() -> Self {
-        Self {
-            player: Default::default(),
-            size: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }
 
 /// What a player's maximum hand size becomes.
@@ -55,16 +45,8 @@ impl Default for MaximumHandSize {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "modify rule effect", label = "no maximum hand size")]
+#[derive(Default)]
 pub struct NoMaximumHandSize {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for NoMaximumHandSize {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

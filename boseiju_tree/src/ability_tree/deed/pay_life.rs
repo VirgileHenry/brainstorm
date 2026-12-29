@@ -4,6 +4,7 @@ use crate::Node;
 /// Deed to pay life.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct PayLife {
     pub amount: crate::ability_tree::number::Number,
     #[cfg(feature = "spanned_tree")]
@@ -42,15 +43,5 @@ impl crate::Node for PayLife {
 impl boseiju_span::Spanned for PayLife {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for PayLife {
-    fn default() -> Self {
-        Self {
-            amount: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

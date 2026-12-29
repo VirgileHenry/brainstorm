@@ -3,6 +3,7 @@ use crate::Node;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct MegamorphKeywordAbility {
     pub cost: crate::ability_tree::cost::Cost,
     #[cfg(feature = "spanned_tree")]
@@ -47,15 +48,5 @@ impl idris::Idris for MegamorphKeywordAbility {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for MegamorphKeywordAbility {
-    fn default() -> Self {
-        Self {
-            cost: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

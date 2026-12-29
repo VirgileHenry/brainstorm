@@ -47,7 +47,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     /* enchantment subtypes can be used in place of the "enchantment" marker, adding a specifier */
     let subtype_to_enchantment_specifiers = boseiju_lexer::terminal::EnchantmentSubtype::all().map(|subtype| ParserRule {
         expanded: RuleLhs::new(&[
-            ParserNode::LexerToken(Token::EnchantmentSubtype(subtype.clone())).id(),
+            ParserNode::LexerToken(Token::EnchantmentSubtype(subtype)).id(),
             ParserNode::EnchantmentSpecifiers {
                 specifiers: Default::default(),
             }
@@ -70,7 +70,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     specifiers: Some(
                         specifiers.add_factor_specifier(object::specified_object::EnchantmentSpecifier::Subtype(
                             object::specified_object::EnchantmentSubtypeSpecifier {
-                                subtype: subtype.clone(),
+                                subtype: *subtype,
                                 #[cfg(feature = "spanned_tree")]
                                 span: subtype.span(),
                             },

@@ -18,6 +18,7 @@ use crate::Node;
 /// something the text does not.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct LeavesTheBattlefield {
     /// The permanent that leaves the battlefield.
     ///
@@ -59,15 +60,5 @@ impl crate::Node for LeavesTheBattlefield {
 impl boseiju_span::Spanned for LeavesTheBattlefield {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for LeavesTheBattlefield {
-    fn default() -> Self {
-        Self {
-            permanent: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

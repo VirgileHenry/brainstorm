@@ -17,6 +17,7 @@ use crate::Node;
 /// holds. There is therefore nothing left to record once the clause is read.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ManaCostWaiver {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
@@ -45,14 +46,5 @@ impl Node for ManaCostWaiver {
 impl boseiju_span::Spanned for ManaCostWaiver {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ManaCostWaiver {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

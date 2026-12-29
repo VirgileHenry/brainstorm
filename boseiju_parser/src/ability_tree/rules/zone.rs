@@ -65,7 +65,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
-    .map(|zone| {
+    .flat_map(|zone| {
         [
             /* For zones, ambiguous token "your" is valid */
             rule! {
@@ -82,7 +82,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     Ok(ParserNode::ZoneReference {
                         zone: boseiju_tree::ability_tree::zone::ZoneReference::OwnedZone(
                             boseiju_tree::ability_tree::zone::OwnedZone {
-                                zone: zone.clone(),
+                                zone: *zone,
                                 owner: boseiju_tree::ability_tree::player::PlayerReference::You(
                                     boseiju_tree::ability_tree::player::You {
                                         #[cfg(feature = "spanned_tree")]
@@ -110,7 +110,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     Ok(ParserNode::ZoneReference {
                         zone: boseiju_tree::ability_tree::zone::ZoneReference::OwnedZone(
                             boseiju_tree::ability_tree::zone::OwnedZone {
-                                zone: zone.clone(),
+                                zone: *zone,
                                 owner: boseiju_tree::ability_tree::player::PlayerReference::Them(
                                     boseiju_tree::ability_tree::player::Them {
                                         #[cfg(feature = "spanned_tree")]
@@ -138,7 +138,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     Ok(ParserNode::ZoneReference {
                         zone: boseiju_tree::ability_tree::zone::ZoneReference::AnyOwnerZone(
                             boseiju_tree::ability_tree::zone::AnyOwnerZone {
-                                zone: zone.clone(),
+                                zone: *zone,
                                 #[cfg(feature = "spanned_tree")]
                                 span: article_span.merge(&zone.span()),
                             },
@@ -160,7 +160,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     Ok(ParserNode::ZoneReference {
                         zone: boseiju_tree::ability_tree::zone::ZoneReference::AnyOwnerZone(
                             boseiju_tree::ability_tree::zone::AnyOwnerZone {
-                                zone: zone.clone(),
+                                zone: *zone,
                                 #[cfg(feature = "spanned_tree")]
                                 span: determiner_span.merge(&zone.span()),
                             },
@@ -182,7 +182,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     Ok(ParserNode::ZoneReference {
                         zone: boseiju_tree::ability_tree::zone::ZoneReference::ImplicitOwnerZone(
                             boseiju_tree::ability_tree::zone::ImplicitOwnerZone {
-                                zone: zone.clone(),
+                                zone: *zone,
                                 #[cfg(feature = "spanned_tree")]
                                 span: zone.span(),
                             },
@@ -204,7 +204,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     Ok(ParserNode::ZoneReference {
                         zone: boseiju_tree::ability_tree::zone::ZoneReference::OwnedZone(
                             boseiju_tree::ability_tree::zone::OwnedZone {
-                                zone: zone.clone(),
+                                zone: *zone,
                                 owner: player.clone(),
                                 #[cfg(feature = "spanned_tree")]
                                 span: player.span().merge(&zone.span()),
@@ -215,7 +215,6 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
         ]
     })
-    .flatten()
     .collect::<Vec<_>>();
 
     /* "the top of <zone>" and "the bottom of <zone>" name one end of an ordered zone, and they
@@ -238,7 +237,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ]
     .into_iter()
-    .map(|positional| {
+    .flat_map(|positional| {
         [
             /* "the <end> of <zone>", the form that keeps the article */
             rule! {
@@ -294,7 +293,6 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
         ]
     })
-    .flatten()
     .collect::<Vec<_>>();
 
     [default_rules, owned_zone_rules, position_in_zone_rules]

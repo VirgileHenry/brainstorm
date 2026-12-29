@@ -107,6 +107,7 @@ pub type DealDamagesPassive = DealDamages<crate::ability_tree::quantifier::Passi
 /// or anything that was mentionned in a single damage dealing action.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct DamagesDealt {
     pub to: crate::ability_tree::object::DamageReceiver,
     pub amount: crate::ability_tree::number::Number,
@@ -159,18 +160,6 @@ impl Node for DamagesDealt {
 impl boseiju_span::Spanned for DamagesDealt {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for DamagesDealt {
-    fn default() -> Self {
-        Self {
-            to: Default::default(),
-            amount: Default::default(),
-            kind: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }
 

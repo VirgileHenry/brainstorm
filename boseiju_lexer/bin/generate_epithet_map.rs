@@ -3,11 +3,11 @@
 use std::collections::BTreeMap;
 
 /* For boundaries, we use either any non alphabetic character (\W) or start / end flags (^ / $) */
-const START_BOUNDARY: &'static str = r"(^|\W)";
-const END_BOUNDARY: &'static str = r"($|\W)";
+const START_BOUNDARY: &str = r"(^|\W)";
+const END_BOUNDARY: &str = r"($|\W)";
 
 /// List of excluded word for space separated epithet
-const EXCLUDED_WORDS: &'static [&'static str] = &[
+const EXCLUDED_WORDS: &[&str] = &[
     "+2",
     "The",
     "This",
@@ -18,7 +18,7 @@ const EXCLUDED_WORDS: &'static [&'static str] = &[
     "Hanweir",   /* Hanweir meld */
 ];
 
-const HARD_CODED_EPITHETS: &'static [(&'static str, &'static str)] = &[
+const HARD_CODED_EPITHETS: &[(&str, &str)] = &[
     ("Rosie Cotton of South Lane", "Rosie Cotton"),
     ("Sidar Jabari of Zhalfir", "Sidar Jabari"),
     ("General Kudro of Drannith", "General Kudro"),
@@ -113,43 +113,43 @@ fn is_name_without_epithet(card_name: &str, name_without_epithet: &str, oracle_t
 
     /* Words that are recognized mtg keywords can't be epithet without being ambiguous */
     let parse_test = name_without_epithet.to_lowercase();
-    if let Ok(_) = mtg_data::AbilityWord::from_str(&parse_test) {
+    if mtg_data::AbilityWord::from_str(&parse_test).is_ok() {
         return false;
     }
-    if let Ok(_) = mtg_data::FlavorWord::from_str(&parse_test) {
+    if mtg_data::FlavorWord::from_str(&parse_test).is_ok() {
         return false;
     }
-    if let Ok(_) = mtg_data::ArtifactType::from_str(&parse_test) {
+    if mtg_data::ArtifactType::from_str(&parse_test).is_ok() {
         return false;
     }
-    if let Ok(_) = mtg_data::BattleType::from_str(&parse_test) {
+    if mtg_data::BattleType::from_str(&parse_test).is_ok() {
         return false;
     }
-    if let Ok(_) = mtg_data::CardType::from_str(&parse_test) {
+    if mtg_data::CardType::from_str(&parse_test).is_ok() {
         return false;
     }
-    if let Ok(_) = mtg_data::CreatureType::from_str(&parse_test) {
+    if mtg_data::CreatureType::from_str(&parse_test).is_ok() {
         return false;
     }
-    if let Ok(_) = mtg_data::EnchantmentType::from_str(&parse_test) {
+    if mtg_data::EnchantmentType::from_str(&parse_test).is_ok() {
         return false;
     }
-    if let Ok(_) = mtg_data::KeywordAbility::from_str(&parse_test) {
+    if mtg_data::KeywordAbility::from_str(&parse_test).is_ok() {
         return false;
     }
-    if let Ok(_) = mtg_data::KeywordAction::from_str(&parse_test) {
+    if mtg_data::KeywordAction::from_str(&parse_test).is_ok() {
         return false;
     }
-    if let Ok(_) = mtg_data::LandType::from_str(&parse_test) {
+    if mtg_data::LandType::from_str(&parse_test).is_ok() {
         return false;
     }
-    if let Ok(_) = mtg_data::PlaneswalkerType::from_str(&parse_test) {
+    if mtg_data::PlaneswalkerType::from_str(&parse_test).is_ok() {
         return false;
     }
-    if let Ok(_) = mtg_data::SpellType::from_str(&parse_test) {
+    if mtg_data::SpellType::from_str(&parse_test).is_ok() {
         return false;
     }
-    if let Ok(_) = mtg_data::Supertype::from_str(&parse_test) {
+    if mtg_data::Supertype::from_str(&parse_test).is_ok() {
         return false;
     }
 
@@ -159,5 +159,5 @@ fn is_name_without_epithet(card_name: &str, name_without_epithet: &str, oracle_t
         .expect("No issue shall arise during regex building, or the name is weird");
 
     /* For an epithet to be valid, the epithet shall be used and not the full name. */
-    return without_epithet_regex.is_match(oracle_text) && !name_regex.is_match(oracle_text);
+    without_epithet_regex.is_match(oracle_text) && !name_regex.is_match(oracle_text)
 }

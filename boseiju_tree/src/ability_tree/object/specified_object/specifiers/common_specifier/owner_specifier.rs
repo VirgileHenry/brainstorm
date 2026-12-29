@@ -4,6 +4,7 @@ use crate::Node;
 /// A specifier for who owns a card.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct OwnerSpecifier {
     pub owner: crate::ability_tree::player::PassivePlayerReference,
     pub owned: bool,
@@ -44,16 +45,5 @@ impl Node for OwnerSpecifier {
 impl boseiju_span::Spanned for OwnerSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for OwnerSpecifier {
-    fn default() -> Self {
-        Self {
-            owner: Default::default(),
-            owned: false,
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

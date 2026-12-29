@@ -48,7 +48,7 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for ArtifactSubtype {
     type Error = ();
     fn try_from(span: &crate::LexerSpan) -> Result<Self, ()> {
         Ok(Self {
-            artifact_subtype: crate::parsing::from_str_singular_or_plural(&span.text)?,
+            artifact_subtype: crate::parsing::from_str_singular_or_plural(span.text)?,
             #[cfg(feature = "spanned_tree")]
             span: span.into(),
         })

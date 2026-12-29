@@ -47,7 +47,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     /* creature subtypes can be used in place of the "creature" marker, adding a specifier */
     let subtype_to_creature_specifiers = boseiju_lexer::terminal::CreatureSubtype::all().map(|subtype| ParserRule {
         expanded: RuleLhs::new(&[
-            ParserNode::LexerToken(Token::CreatureSubtype(subtype.clone())).id(),
+            ParserNode::LexerToken(Token::CreatureSubtype(subtype)).id(),
             ParserNode::CreatureSpecifiers {
                 specifiers: Default::default(),
             }
@@ -70,7 +70,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     specifiers: Some(
                         specifiers.add_factor_specifier(object::specified_object::CreatureSpecifier::Subtype(
                             object::specified_object::CreatureSubtypeSpecifier {
-                                subtype: subtype.clone(),
+                                subtype: *subtype,
                                 #[cfg(feature = "spanned_tree")]
                                 span: subtype.span(),
                             },

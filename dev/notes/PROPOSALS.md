@@ -587,3 +587,37 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   push to both or silently desynchronise. Worth the ask instead.
 - Raised by: iteration 149. The iteration-148 handover scoped this and ran out of turns before
   filing it; iteration 149 confirmed the two verdicts above and the 235/98 count, then filed it.
+
+---
+
+## P-012 · open · the tree's node enums are 1.4 KB wide because one variant carries a `Conditional`
+
+- Problem: 23 of the tree's node enums trip `clippy::large_enum_variant`. Every
+  one has the same shape: a single recursive variant carries a whole subtree
+  while its siblings carry tens of bytes, so the enum -- and therefore every
+  `Vec`, `HeapArrayVec` and match temporary holding one -- is as wide as its
+  largest variant. Since an enum is passed and stored at that width regardless
+  of which variant it holds, the common small variants pay the large one's cost
+  on every move.
+- Evidence (sizes are clippy's own, from `cargo clippy -p boseiju_tree`):
+  - `ActivationRestriction` is **at least 1456 bytes**: `Conditional(Conditional)`
+    is 1456, the second-largest variant (`Frequency`) is 56.
+    `boseiju_tree/src/ability_tree/ability/activated/activation_restriction.rs:13`
+  - the same pattern in `Ability` (two sites), `PlayerAction`, `EtbModifier`,
+    `Card<Q>`, `CastRestriction` and 16 more -- `cargo clippy --workspace
+    --all-targets` lists them all under `large_enum_variant`.
+- Proposed change: box the oversized variant in each of the 23 enums
+  (`Conditional(Box<Conditional>)` and so on). This is **not** additive under
+  "Changing the tree": it changes the shape of an existing variant, so every
+  construction site and every match arm in `boseiju_parser` that touches one has
+  to gain a `Box::new` or a deref, and `#[derive(Node)]`/the `Idris` derive both
+  walk these types. It also trades a wide move for an allocation per node, and
+  which way that lands on the parser's hot path is **unmeasured** -- a corpus
+  timing run should decide it, not a lint.
+- Interim state: `boseiju_tree/src/lib.rs` carries
+  `#![allow(clippy::large_enum_variant)]` with a comment pointing here, so that
+  the rest of the workspace can hold at zero warnings and a warning a worker
+  introduces is visible again. That allow is the thing to delete if this
+  proposal is accepted.
+- Raised by: the warning cleanup of 2026-12-29 (user-requested, outside the
+  iteration loop), which cleared every other warning in the workspace.

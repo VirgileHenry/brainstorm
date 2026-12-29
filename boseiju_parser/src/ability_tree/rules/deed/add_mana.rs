@@ -660,7 +660,7 @@ fn symbols_to_mana_to_add(nodes: &[ParserNode]) -> Result<ParserNode, &'static s
     let symbols = nodes
         .iter()
         .map(|node| match node {
-            ParserNode::LexerToken(boseiju_lexer::Token::ManaSymbol(mana_symbol)) => Ok(mana_symbol.clone()),
+            ParserNode::LexerToken(boseiju_lexer::Token::ManaSymbol(mana_symbol)) => Ok(*mana_symbol),
             _ => Err("Provided tokens do not match rule definition"),
         })
         .collect::<Result<Vec<_>, _>>()?;

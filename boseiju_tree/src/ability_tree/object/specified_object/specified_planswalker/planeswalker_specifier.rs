@@ -30,6 +30,7 @@ impl Default for PlaneswalkerSpecifier {
 /// The  creature has subtype specifiers.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct PlaneswalkerSubtypeSpecifier {
     pub subtype: boseiju_lexer::terminal::PlaneswalkerSubtype,
     #[cfg(feature = "spanned_tree")]
@@ -65,15 +66,5 @@ impl crate::Node for PlaneswalkerSubtypeSpecifier {
 impl boseiju_span::Spanned for PlaneswalkerSubtypeSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.subtype.span()
-    }
-}
-
-impl Default for PlaneswalkerSubtypeSpecifier {
-    fn default() -> Self {
-        Self {
-            subtype: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

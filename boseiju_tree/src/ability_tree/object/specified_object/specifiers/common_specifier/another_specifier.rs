@@ -5,6 +5,7 @@ use crate::Node;
 /// which means "any that is not myself".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct AnotherObjectSpecifier {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
@@ -34,15 +35,6 @@ impl Node for AnotherObjectSpecifier {
 impl boseiju_span::Spanned for AnotherObjectSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for AnotherObjectSpecifier {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }
 

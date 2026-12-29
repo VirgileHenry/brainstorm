@@ -6,6 +6,7 @@ use crate::Node;
 /// See also <https://mtg.fandom.com/wiki/Mana_cost>
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ManaCost {
     pub symbols: crate::HeapArrayVec<boseiju_lexer::terminal::ManaSymbol, MAX_CHILDREN_PER_NODE>,
     #[cfg(feature = "spanned_tree")]
@@ -62,15 +63,5 @@ impl std::ops::Deref for ManaCost {
 impl std::ops::DerefMut for ManaCost {
     fn deref_mut(&mut self) -> &mut Self::Target {
         self.symbols.as_mut_slice()
-    }
-}
-
-impl Default for ManaCost {
-    fn default() -> Self {
-        Self {
-            symbols: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

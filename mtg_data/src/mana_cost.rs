@@ -2,6 +2,7 @@
 #[derive(idris_derive::ConstVariants)]
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Default)]
 pub enum ManaSymbol {
     X,
     Any(AnyMana),
@@ -10,6 +11,7 @@ pub enum ManaSymbol {
     MonocoloredHybrid(MonocoloredHybridMana),
     Phyrexian(PhyrexianMana),
     HybridPhyrexian(HybridPhyrexianMana),
+    #[default]
     Snow,
 }
 
@@ -84,12 +86,6 @@ impl std::fmt::Display for ManaSymbol {
             ManaSymbol::Phyrexian(mana) => write!(f, "{mana}"),
             ManaSymbol::HybridPhyrexian(mana) => write!(f, "{mana}"),
         }
-    }
-}
-
-impl Default for ManaSymbol {
-    fn default() -> Self {
-        Self::Snow
     }
 }
 
@@ -295,7 +291,7 @@ impl std::fmt::Display for ManaSingleSymbol {
 
 impl ManaSingleSymbol {
     fn parse_symbol(input: &str) -> Result<ManaSingleSymbol, ManaSymbolParseError> {
-        return match input {
+        match input {
             "w" | "W" => Ok(ManaSingleSymbol::Colored(crate::Color::White)),
             "b" | "B" => Ok(ManaSingleSymbol::Colored(crate::Color::Black)),
             "r" | "R" => Ok(ManaSingleSymbol::Colored(crate::Color::Red)),
@@ -311,7 +307,7 @@ impl ManaSingleSymbol {
                     symbol: input.to_string(),
                 }),
             },
-        };
+        }
     }
 }
 

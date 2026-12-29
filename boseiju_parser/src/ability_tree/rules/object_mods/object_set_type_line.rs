@@ -469,7 +469,7 @@ fn still_clause_rules() -> Vec<crate::ability_tree::rules::ParserRule> {
                     span: _in_addition_span,
                 })),
                 ParserNode::LexerToken(Token::EnglishPossessive(_possessive))
-                    = ParserNode::LexerToken(Token::EnglishPossessive(possessive.clone())),
+                    = ParserNode::LexerToken(Token::EnglishPossessive(possessive)),
                 ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Other {
                     #[cfg(feature = "spanned_tree")]
                     span: _other_span,

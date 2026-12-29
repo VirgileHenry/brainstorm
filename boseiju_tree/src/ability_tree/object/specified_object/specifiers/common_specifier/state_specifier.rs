@@ -13,6 +13,7 @@ use crate::Node;
 /// The state is boxed because `PermanentState::Targeted` holds a spell reference, which can reach
 /// back to a specifier through the object it specifies; without the box the crate fails to compile
 /// with a layout cycle.
+#[derive(Default)]
 pub struct StateSpecifier {
     pub state: Box<crate::ability_tree::state::PermanentState>,
     #[cfg(feature = "spanned_tree")]
@@ -48,15 +49,5 @@ impl Node for StateSpecifier {
 impl boseiju_span::Spanned for StateSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for StateSpecifier {
-    fn default() -> Self {
-        Self {
-            state: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

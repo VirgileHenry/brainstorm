@@ -9,6 +9,7 @@ use crate::ability_tree::imperative::Imperative;
 /// "Draw two cards. Then discard a card unless you attacked this turn."
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ImperativeList {
     pub imperatives: crate::HeapArrayVec<Imperative, MAX_CHILDREN_PER_NODE>,
     #[cfg(feature = "spanned_tree")]
@@ -52,15 +53,5 @@ impl Node for ImperativeList {
 impl boseiju_span::Spanned for ImperativeList {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ImperativeList {
-    fn default() -> Self {
-        Self {
-            imperatives: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

@@ -115,6 +115,7 @@ impl Default for ManaToAdd {
 /// - {B}{R}{G}
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ManaToAddSymbols {
     pub symbols: crate::HeapArrayVec<boseiju_lexer::terminal::ManaSymbol, MAX_CHILDREN_PER_NODE>,
     #[cfg(feature = "spanned_tree")]
@@ -157,21 +158,12 @@ impl boseiju_span::Spanned for ManaToAddSymbols {
     }
 }
 
-impl Default for ManaToAddSymbols {
-    fn default() -> Self {
-        Self {
-            symbols: crate::HeapArrayVec::new(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 /// A mana of any color to add.
 ///
 /// This is the equivalent of "<amount> mana of any color"
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ManaToAddOfAnyColor {
     pub amount: crate::ability_tree::number::Number,
     #[cfg(feature = "spanned_tree")]
@@ -213,16 +205,6 @@ impl boseiju_span::Spanned for ManaToAddOfAnyColor {
     }
 }
 
-impl Default for ManaToAddOfAnyColor {
-    fn default() -> Self {
-        Self {
-            amount: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 /// Several mana, all of a single color of the player's choosing.
 ///
 /// This is the equivalent of "<amount> mana of any one color".
@@ -232,6 +214,7 @@ impl Default for ManaToAddOfAnyColor {
 /// color, where "add three mana of any color" lets each mana be any color.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ManaToAddOfAnyOneColor {
     pub amount: crate::ability_tree::number::Number,
     #[cfg(feature = "spanned_tree")]
@@ -273,16 +256,6 @@ impl boseiju_span::Spanned for ManaToAddOfAnyOneColor {
     }
 }
 
-impl Default for ManaToAddOfAnyOneColor {
-    fn default() -> Self {
-        Self {
-            amount: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 /// Several mana, all of the characteristic a [`super::choose::Choose`] deed picked out
 /// earlier on the card: "add one mana of the chosen color" (Temple of the Dragon Queen),
 /// "add {W} or one mana of the chosen color" (Citadel Gate).
@@ -295,6 +268,7 @@ impl Default for ManaToAddOfAnyOneColor {
 /// else, and reading them the same way is what keeps the two halves of the wording in step.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ManaToAddOfChosenCharacteristic {
     pub amount: crate::ability_tree::number::Number,
     pub characteristic: crate::ability_tree::characteristic::Characteristic,
@@ -337,16 +311,5 @@ impl crate::Node for ManaToAddOfChosenCharacteristic {
 impl boseiju_span::Spanned for ManaToAddOfChosenCharacteristic {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ManaToAddOfChosenCharacteristic {
-    fn default() -> Self {
-        Self {
-            amount: Default::default(),
-            characteristic: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

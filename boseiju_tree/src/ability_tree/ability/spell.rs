@@ -12,6 +12,7 @@ use crate::Node;
 /// Spell abilities are represented as a list of statements that are all of the spell effects.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct SpellAbility {
     pub effects: crate::HeapArrayVec<crate::ability_tree::statement::Statement, MAX_CHILDREN_PER_NODE>,
     #[cfg(feature = "spanned_tree")]
@@ -55,15 +56,5 @@ impl crate::Node for SpellAbility {
 impl boseiju_span::Spanned for SpellAbility {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for SpellAbility {
-    fn default() -> Self {
-        Self {
-            effects: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

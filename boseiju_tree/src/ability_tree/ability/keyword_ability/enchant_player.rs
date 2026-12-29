@@ -10,6 +10,7 @@ use crate::Node;
 /// "target" the wording leaves out is built into the reference the same way.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct EnchantPlayerKeywordAbility {
     pub enchantable_player: crate::ability_tree::player::ActivePlayerReference,
     #[cfg(feature = "spanned_tree")]
@@ -56,15 +57,5 @@ impl idris::Idris for EnchantPlayerKeywordAbility {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for EnchantPlayerKeywordAbility {
-    fn default() -> Self {
-        Self {
-            enchantable_player: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

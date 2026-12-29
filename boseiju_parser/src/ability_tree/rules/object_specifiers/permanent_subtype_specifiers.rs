@@ -36,7 +36,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                     specifier: object::specified_object::PermanentSpecifier::Subtype(
                         object::specified_object::PermanentSubtypeSpecifier::Artifact(
                             object::specified_object::ArtifactSubtypeSpecifier {
-                                subtype: subtype.clone(),
+                                subtype: *subtype,
                                 #[cfg(feature = "spanned_tree")]
                                 span: boseiju_span::Spanned::span(subtype),
                             },
@@ -61,7 +61,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                     specifier: object::specified_object::PermanentSpecifier::Subtype(
                         object::specified_object::PermanentSubtypeSpecifier::Creature(
                             object::specified_object::CreatureSubtypeSpecifier {
-                                subtype: subtype.clone(),
+                                subtype: *subtype,
                                 #[cfg(feature = "spanned_tree")]
                                 span: boseiju_span::Spanned::span(subtype),
                             },
@@ -86,7 +86,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                     specifier: object::specified_object::PermanentSpecifier::Subtype(
                         object::specified_object::PermanentSubtypeSpecifier::Enchantment(
                             object::specified_object::EnchantmentSubtypeSpecifier {
-                                subtype: subtype.clone(),
+                                subtype: *subtype,
                                 #[cfg(feature = "spanned_tree")]
                                 span: boseiju_span::Spanned::span(subtype),
                             },
@@ -111,7 +111,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                     specifier: object::specified_object::PermanentSpecifier::Subtype(
                         object::specified_object::PermanentSubtypeSpecifier::Land(
                             object::specified_object::LandSubtypeSpecifier {
-                                subtype: subtype.clone(),
+                                subtype: *subtype,
                                 #[cfg(feature = "spanned_tree")]
                                 span: boseiju_span::Spanned::span(subtype),
                             },
@@ -136,7 +136,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                     specifier: object::specified_object::PermanentSpecifier::Subtype(
                         object::specified_object::PermanentSubtypeSpecifier::Planeswalker(
                             object::specified_object::PlaneswalkerSubtypeSpecifier {
-                                subtype: subtype.clone(),
+                                subtype: *subtype,
                                 #[cfg(feature = "spanned_tree")]
                                 span: boseiju_span::Spanned::span(subtype),
                             },

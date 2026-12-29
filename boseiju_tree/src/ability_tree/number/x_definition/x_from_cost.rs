@@ -4,6 +4,7 @@ use crate::Node;
 /// An imperative for tapping an object.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct XFromCost {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
@@ -33,14 +34,5 @@ impl crate::Node for XFromCost {
 impl boseiju_span::Spanned for XFromCost {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for XFromCost {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

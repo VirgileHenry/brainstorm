@@ -12,6 +12,7 @@ use crate::Node;
 /// reference, not to the count.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct NumberOfActiveCards {
     pub card: crate::ability_tree::object::ActiveCard,
     #[cfg(feature = "spanned_tree")]
@@ -47,15 +48,5 @@ impl Node for NumberOfActiveCards {
 impl boseiju_span::Spanned for NumberOfActiveCards {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for NumberOfActiveCards {
-    fn default() -> Self {
-        Self {
-            card: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

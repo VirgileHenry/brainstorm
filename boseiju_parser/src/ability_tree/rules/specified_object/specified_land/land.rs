@@ -37,7 +37,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
 
     /* land subtypes can be used in place of the "land" marker, adding a specifier */
     let subtype_to_land_specifiers = boseiju_lexer::terminal::LandSubtype::all().map(|subtype| ParserRule {
-        expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::LandSubtype(subtype.clone())).id()]),
+        expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::LandSubtype(subtype)).id()]),
         merged: ParserNode::SpecifiedLand {
             land: Default::default(),
         }
@@ -51,7 +51,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     },
                     specifiers: Some(object::specified_object::Specifiers::Single(
                         object::specified_object::LandSpecifier::Subtype(object::specified_object::LandSubtypeSpecifier {
-                            subtype: subtype.clone(),
+                            subtype: *subtype,
                             #[cfg(feature = "spanned_tree")]
                             span: subtype.span(),
                         }),

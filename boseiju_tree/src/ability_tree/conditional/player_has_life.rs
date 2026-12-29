@@ -13,21 +13,11 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "condition", label = "player has life")]
+#[derive(Default)]
 pub struct ConditionPlayerHasLife {
     pub player: crate::ability_tree::player::PassivePlayerReference,
     #[node(label = "life")]
     pub amount: crate::ability_tree::number::Number,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for ConditionPlayerHasLife {
-    fn default() -> Self {
-        Self {
-            player: Default::default(),
-            amount: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

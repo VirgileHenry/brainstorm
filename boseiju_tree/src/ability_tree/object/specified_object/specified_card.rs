@@ -10,6 +10,7 @@ use crate::ability_tree::object::specified_object::Specifiers;
 /// A specified card.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct SpecifiedCard {
     pub kind: CardKind,
     pub specifiers: Option<Specifiers<CardSpecifier>>,
@@ -87,16 +88,5 @@ impl Node for SpecifiedCard {
 impl boseiju_span::Spanned for SpecifiedCard {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for SpecifiedCard {
-    fn default() -> Self {
-        Self {
-            kind: Default::default(),
-            specifiers: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

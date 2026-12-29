@@ -112,7 +112,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 Ok(ParserNode::PreventDamageEffect {
                     effect: prevent_damage::PreventDamageEffect {
                         amount: amount.clone(),
-                        kind: damage_kind.clone(),
+                        kind: *damage_kind,
                         to: None,
                         by: None,
                         #[cfg(feature = "spanned_tree")]

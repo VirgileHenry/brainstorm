@@ -80,7 +80,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                     damages: std::iter::once(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
                                         to: receiver.clone(),
                                         amount: number.clone(),
-                                        kind: damage_kind.clone(),
+                                        kind: *damage_kind,
                                         #[cfg(feature = "spanned_tree")]
                                         span: number.span().merge(&receiver.span()),
                                     })
@@ -175,7 +175,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                     damages: std::iter::once(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
                                         to: receiver.clone(),
                                         amount: number.clone(),
-                                        kind: damage_kind.clone(),
+                                        kind: *damage_kind,
                                         #[cfg(feature = "spanned_tree")]
                                         span: number.span().merge(&receiver.span()),
                                     })
@@ -269,7 +269,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                     damages: std::iter::once(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
                                         to: receiver.clone(),
                                         amount: number.clone(),
-                                        kind: damage_kind.clone(),
+                                        kind: *damage_kind,
                                         #[cfg(feature = "spanned_tree")]
                                         span: receiver.span().merge(&number.span()),
                                     })
@@ -338,7 +338,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                                 span: damage_kind.span().empty_at_start(),
                                             },
                                         ),
-                                        kind: damage_kind.clone(),
+                                        kind: *damage_kind,
                                         #[cfg(feature = "spanned_tree")]
                                         span: damage_kind.span().merge(&receiver.span()),
                                     })
@@ -397,7 +397,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                                 span: damage_kind.span().empty_at_start(),
                                             },
                                         ),
-                                        kind: damage_kind.clone(),
+                                        kind: *damage_kind,
                                         #[cfg(feature = "spanned_tree")]
                                         span: damage_kind.span(),
                                     })
@@ -413,7 +413,6 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 ]
             })
         })
-        .into_iter()
         .chain(passive_source_rules())
         .chain(is_dealt_damages_rules())
         .chain(coordinated_damages_rules())
@@ -436,7 +435,7 @@ fn append_damages_dealt(
         .try_push(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
             to: to.clone(),
             amount: amount.clone(),
-            kind: kind.clone(),
+            kind: *kind,
             #[cfg(feature = "spanned_tree")]
             span: amount.span().merge(&to.span()),
         })
@@ -553,7 +552,7 @@ fn is_dealt_damages_rules() -> impl Iterator<Item = crate::ability_tree::rules::
                                         span: damage_kind.span().empty_at_start(),
                                     },
                                 ),
-                                kind: damage_kind.clone(),
+                                kind: *damage_kind,
                                 #[cfg(feature = "spanned_tree")]
                                 span: permanent.span().merge(&damage_kind.span()),
                             },
@@ -592,7 +591,7 @@ fn is_dealt_damages_rules() -> impl Iterator<Item = crate::ability_tree::rules::
                             deed: boseiju_tree::ability_tree::deed::deal_damages::IsDealtDamages {
                                 object: permanent.clone(),
                                 amount: number.clone(),
-                                kind: damage_kind.clone(),
+                                kind: *damage_kind,
                                 #[cfg(feature = "spanned_tree")]
                                 span: permanent.span().merge(&damage_kind.span()),
                             },
@@ -662,7 +661,7 @@ fn passive_source_rules() -> impl Iterator<Item = crate::ability_tree::rules::Pa
                                 damages: std::iter::once(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
                                     to: receiver.clone(),
                                     amount: number.clone(),
-                                    kind: damage_kind.clone(),
+                                    kind: *damage_kind,
                                     #[cfg(feature = "spanned_tree")]
                                     span: number.span().merge(&receiver.span()),
                                 })
@@ -719,7 +718,7 @@ fn passive_source_rules() -> impl Iterator<Item = crate::ability_tree::rules::Pa
                                 damages: std::iter::once(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
                                     to: receiver.clone(),
                                     amount: number.clone(),
-                                    kind: damage_kind.clone(),
+                                    kind: *damage_kind,
                                     #[cfg(feature = "spanned_tree")]
                                     span: number.span().merge(&receiver.span()),
                                 })
@@ -776,7 +775,7 @@ fn passive_source_rules() -> impl Iterator<Item = crate::ability_tree::rules::Pa
                                 damages: std::iter::once(boseiju_tree::ability_tree::deed::deal_damages::DamagesDealt {
                                     to: receiver.clone(),
                                     amount: number.clone(),
-                                    kind: damage_kind.clone(),
+                                    kind: *damage_kind,
                                     #[cfg(feature = "spanned_tree")]
                                     span: receiver.span().merge(&number.span()),
                                 })
@@ -825,7 +824,7 @@ fn passive_source_rules() -> impl Iterator<Item = crate::ability_tree::rules::Pa
                                             span: damage_kind.span().empty_at_start(),
                                         },
                                     ),
-                                    kind: damage_kind.clone(),
+                                    kind: *damage_kind,
                                     #[cfg(feature = "spanned_tree")]
                                     span: damage_kind.span().merge(&receiver.span()),
                                 })
@@ -872,7 +871,7 @@ fn passive_source_rules() -> impl Iterator<Item = crate::ability_tree::rules::Pa
                                             span: damage_kind.span().empty_at_start(),
                                         },
                                     ),
-                                    kind: damage_kind.clone(),
+                                    kind: *damage_kind,
                                     #[cfg(feature = "spanned_tree")]
                                     span: damage_kind.span(),
                                 })

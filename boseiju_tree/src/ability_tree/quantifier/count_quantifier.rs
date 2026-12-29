@@ -6,6 +6,7 @@ use crate::Node;
 /// Examples are, "if you attacked this turn" or "if a creature died this turn".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CountQuantifier {
     pub number: crate::ability_tree::number::Number,
     #[cfg(feature = "spanned_tree")]
@@ -51,15 +52,5 @@ impl idris::Idris for CountQuantifier {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for CountQuantifier {
-    fn default() -> Self {
-        Self {
-            number: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

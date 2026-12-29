@@ -3,6 +3,7 @@ use crate::Node;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct AffinityKeywordAbility {
     pub for_object: crate::ability_tree::object::PassivePermanent,
     #[cfg(feature = "spanned_tree")]
@@ -47,15 +48,5 @@ impl idris::Idris for AffinityKeywordAbility {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for AffinityKeywordAbility {
-    fn default() -> Self {
-        Self {
-            for_object: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

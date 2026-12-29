@@ -15,6 +15,7 @@ use crate::Node;
 /// reference, not to the count.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct NumberOfActivePlayers {
     pub player: crate::ability_tree::player::ActivePlayerReference,
     #[cfg(feature = "spanned_tree")]
@@ -50,15 +51,5 @@ impl Node for NumberOfActivePlayers {
 impl boseiju_span::Spanned for NumberOfActivePlayers {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for NumberOfActivePlayers {
-    fn default() -> Self {
-        Self {
-            player: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

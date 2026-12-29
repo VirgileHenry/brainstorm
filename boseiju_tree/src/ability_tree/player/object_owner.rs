@@ -5,6 +5,7 @@ type Object = crate::ability_tree::object::Card<crate::ability_tree::quantifier:
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ObjectOwner {
     pub object: Box<Object>,
     #[cfg(feature = "spanned_tree")]
@@ -50,15 +51,5 @@ impl idris::Idris for ObjectOwner {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for ObjectOwner {
-    fn default() -> Self {
-        Self {
-            object: Box::new(Default::default()),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

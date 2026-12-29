@@ -14,18 +14,9 @@
 #[derive(boseiju_derive::Node)]
 /* The derive writes the colon after a struct's label itself, so the label does not carry one. */
 #[node(tag = "specifier", label = "without keyword ability specifier")]
+#[derive(Default)]
 pub struct WithoutKeywordAbilitySpecifier {
     pub keyword_ability: Box<crate::ability_tree::ability::KeywordAbility>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for WithoutKeywordAbilitySpecifier {
-    fn default() -> Self {
-        Self {
-            keyword_ability: Box::new(Default::default()),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

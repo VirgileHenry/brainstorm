@@ -38,7 +38,7 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for Color {
     fn try_from(span: &crate::LexerSpan) -> Result<Self, ()> {
         use std::str::FromStr;
         Ok(Self {
-            color: mtg_data::Color::from_str(&span.text).map_err(|_| ())?,
+            color: mtg_data::Color::from_str(span.text).map_err(|_| ())?,
             #[cfg(feature = "spanned_tree")]
             span: span.into(),
         })

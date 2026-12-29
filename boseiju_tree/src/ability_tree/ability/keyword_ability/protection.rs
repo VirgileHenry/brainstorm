@@ -10,6 +10,7 @@ use crate::Node;
 /// quality, like [`super::EnchantKeywordAbility`] holds what it enchants.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ProtectionKeywordAbility {
     pub quality: ProtectionQuality,
     #[cfg(feature = "spanned_tree")]
@@ -56,16 +57,6 @@ impl idris::Idris for ProtectionKeywordAbility {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for ProtectionKeywordAbility {
-    fn default() -> Self {
-        Self {
-            quality: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }
 

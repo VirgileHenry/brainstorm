@@ -53,6 +53,7 @@ impl Default for DamageReceiver {
 /// Any target for damage receiver.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct AnyTarget {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
@@ -82,14 +83,5 @@ impl Node for AnyTarget {
 impl boseiju_span::Spanned for AnyTarget {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for AnyTarget {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

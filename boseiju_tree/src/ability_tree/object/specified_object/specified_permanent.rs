@@ -12,6 +12,7 @@ use crate::ability_tree::object::specified_object::Specifiers;
 /// A specified permanent.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct SpecifiedPermanent {
     pub kind: PermanentKind,
     pub specifiers: Option<Specifiers<PermanentSpecifier>>,
@@ -89,16 +90,5 @@ impl Node for SpecifiedPermanent {
 impl boseiju_span::Spanned for SpecifiedPermanent {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for SpecifiedPermanent {
-    fn default() -> Self {
-        Self {
-            kind: Default::default(),
-            specifiers: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

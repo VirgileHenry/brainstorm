@@ -2,10 +2,16 @@ use std::ops::{Deref, DerefMut};
 
 pub struct AllCardsIter(Vec<crate::Card>);
 
+impl Default for AllCardsIter {
+    fn default() -> Self {
+        Self::new()
+    }
+}
+
 impl AllCardsIter {
     pub fn new() -> Self {
         /* All possible serach paths ? */
-        const SEARCH_PATHS: &[&'static str] = &[
+        const SEARCH_PATHS: &[&str] = &[
             /* Cargo bin run the executables from the workspaces */
             "mtg_cardbase/data/cards.jsonl",
             /* Cargo test run them from the crates, so we need to go back */
@@ -27,7 +33,7 @@ impl AllCardsIter {
         let cards_json = cards_json.expect("Missing json card database!");
         let all_cards: Vec<crate::Card> = cards_json
             .lines()
-            .map(|card_json| serde_json::from_str(card_json))
+            .map(serde_json::from_str)
             .collect::<Result<Vec<_>, _>>()
             .expect("Invalid json for provided card list");
 
@@ -91,7 +97,7 @@ impl AllCardsIter {
                 return false;
             }
 
-            return true;
+            true
         }
 
         let commander_legal_cards = cards.0.into_iter().filter(filter);
@@ -100,6 +106,10 @@ impl AllCardsIter {
 
     pub fn len(&self) -> usize {
         self.0.len()
+    }
+
+    pub fn is_empty(&self) -> bool {
+        self.0.is_empty()
     }
 }
 

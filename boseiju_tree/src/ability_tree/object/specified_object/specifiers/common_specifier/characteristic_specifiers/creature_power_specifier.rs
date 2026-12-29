@@ -4,6 +4,7 @@ use crate::Node;
 /// The  creature has subtype specifiers.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CreaturePowerSpecifier {
     pub power: crate::ability_tree::number::Number,
     #[cfg(feature = "spanned_tree")]
@@ -39,15 +40,5 @@ impl crate::Node for CreaturePowerSpecifier {
 impl boseiju_span::Spanned for CreaturePowerSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for CreaturePowerSpecifier {
-    fn default() -> Self {
-        Self {
-            power: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

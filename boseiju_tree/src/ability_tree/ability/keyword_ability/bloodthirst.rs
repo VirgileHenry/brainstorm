@@ -3,6 +3,7 @@ use crate::Node;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct BloodthirstKeywordAbility {
     pub amount: crate::ability_tree::number::Number,
     #[cfg(feature = "spanned_tree")]
@@ -47,15 +48,5 @@ impl idris::Idris for BloodthirstKeywordAbility {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for BloodthirstKeywordAbility {
-    fn default() -> Self {
-        Self {
-            amount: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

@@ -13,6 +13,7 @@ use crate::Node;
 /// Since FDN, self referencing can be done through "this card / creature / etc".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Default)]
 pub struct PreviouslyMentionned {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
@@ -53,14 +54,5 @@ impl idris::Idris for PreviouslyMentionned {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for PreviouslyMentionned {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

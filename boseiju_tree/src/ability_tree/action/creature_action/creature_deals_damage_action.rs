@@ -4,6 +4,7 @@ use crate::Node;
 /// An action for when a creature deals damage.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CreatureDealsDamageAction {
     pub creature: crate::ability_tree::object::PassiveCreature,
     pub damage_kind: boseiju_lexer::terminal::DamageKind,
@@ -64,17 +65,5 @@ impl crate::Node for CreatureDealsDamageAction {
 impl boseiju_span::Spanned for CreatureDealsDamageAction {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for CreatureDealsDamageAction {
-    fn default() -> Self {
-        Self {
-            creature: Default::default(),
-            damage_kind: Default::default(),
-            to_player: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

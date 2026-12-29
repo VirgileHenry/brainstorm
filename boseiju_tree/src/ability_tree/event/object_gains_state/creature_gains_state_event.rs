@@ -4,6 +4,7 @@ use crate::Node;
 /// An event for when a creature gains a creature state.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CreatureGainsStateEvent {
     pub creature: crate::ability_tree::object::PassiveCreature,
     pub state: crate::ability_tree::state::CreatureState,
@@ -49,16 +50,5 @@ impl crate::Node for CreatureGainsStateEvent {
 impl boseiju_span::Spanned for CreatureGainsStateEvent {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for CreatureGainsStateEvent {
-    fn default() -> Self {
-        Self {
-            creature: Default::default(),
-            state: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

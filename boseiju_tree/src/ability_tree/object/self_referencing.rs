@@ -13,6 +13,7 @@ use crate::Node;
 /// Since FDN, self referencing can be done through "this card / creature / etc".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Default)]
 pub struct SelfReferencing {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
@@ -42,14 +43,5 @@ impl Node for SelfReferencing {
 impl boseiju_span::Spanned for SelfReferencing {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for SelfReferencing {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

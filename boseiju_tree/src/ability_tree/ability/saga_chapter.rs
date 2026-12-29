@@ -35,6 +35,7 @@ pub struct SagaChapterAbility {
 /// shape for the same reason.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct SagaChapters {
     pub chapters: crate::HeapArrayVec<boseiju_lexer::terminal::SagaChapterNumber, MAX_CHILDREN_PER_NODE>,
     #[cfg(feature = "spanned_tree")]
@@ -78,15 +79,5 @@ impl Node for SagaChapters {
 impl boseiju_span::Spanned for SagaChapters {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for SagaChapters {
-    fn default() -> Self {
-        Self {
-            chapters: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

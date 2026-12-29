@@ -6,6 +6,7 @@ use crate::Node;
 /// This is always an event, and can optionnaly have conditions for the event to happen.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct TriggerCondition {
     pub kind: TriggerConditionKind,
     pub condition: Option<crate::ability_tree::conditional::Conditional>,
@@ -65,18 +66,6 @@ impl Node for TriggerCondition {
 impl boseiju_span::Spanned for TriggerCondition {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for TriggerCondition {
-    fn default() -> Self {
-        Self {
-            kind: Default::default(),
-            condition: None,
-            frequency: None,
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }
 

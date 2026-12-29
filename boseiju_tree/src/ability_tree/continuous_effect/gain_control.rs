@@ -18,6 +18,7 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "gain control effect", label = "gain control")]
+#[derive(Default)]
 pub struct GainControlEffect {
     /// Who ends up controlling the permanent: "you" for the imperative, "target player" for
     /// "target player gains control of ~.".
@@ -27,15 +28,4 @@ pub struct GainControlEffect {
     pub object: crate::ability_tree::object::ActivePermanent,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for GainControlEffect {
-    fn default() -> Self {
-        Self {
-            controller: Default::default(),
-            object: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

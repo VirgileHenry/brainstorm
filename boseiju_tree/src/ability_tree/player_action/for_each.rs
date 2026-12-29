@@ -13,6 +13,7 @@ use crate::Node;
 /// count the very same thing.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ForEachAction {
     pub action: Box<crate::ability_tree::player_action::PlayerAction>,
     pub count: crate::ability_tree::number::GameStateNumber,
@@ -58,16 +59,5 @@ impl Node for ForEachAction {
 impl boseiju_span::Spanned for ForEachAction {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ForEachAction {
-    fn default() -> Self {
-        Self {
-            action: Box::new(Default::default()),
-            count: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

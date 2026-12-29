@@ -4,6 +4,7 @@ use crate::Node;
 /// Classic layout for cards, "normal" layout
 #[derive(Debug, Clone)]
 #[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Default)]
 pub struct NormalLayout {
     pub mana_cost: Option<crate::ability_tree::mana_cost::ManaCost>,
     pub card_type: crate::ability_tree::type_line::TypeLine,
@@ -75,18 +76,6 @@ impl Node for NormalLayout {
 
     fn node_tag(&self) -> &'static str {
         "normal layout"
-    }
-}
-
-impl Default for NormalLayout {
-    fn default() -> Self {
-        Self {
-            mana_cost: Default::default(),
-            card_type: Default::default(),
-            abilities: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }
 

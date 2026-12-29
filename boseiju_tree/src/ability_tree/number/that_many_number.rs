@@ -11,6 +11,7 @@ use crate::Node;
 /// What it refers back to is read from the ability around it.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ThatManyNumber {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
@@ -49,14 +50,5 @@ impl idris::Idris for ThatManyNumber {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for ThatManyNumber {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

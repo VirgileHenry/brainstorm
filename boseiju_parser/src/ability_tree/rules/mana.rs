@@ -18,7 +18,7 @@ fn append_symbol(
 ) -> Result<boseiju_tree::ability_tree::mana_cost::ManaCost, &'static str> {
     let mut symbols = cost.symbols.clone();
     symbols
-        .try_push(symbol.clone())
+        .try_push(*symbol)
         .map_err(|_| "Too many mana symbols in a single mana cost")?;
 
     Ok(boseiju_tree::ability_tree::mana_cost::ManaCost {
@@ -37,7 +37,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             ] => ParserNode::ManaCost { mana_cost } => {
                 Ok(ParserNode::ManaCost {
                     mana_cost: boseiju_tree::ability_tree::mana_cost::ManaCost {
-                        symbols: std::iter::once(symbol.clone()).collect(),
+                        symbols: std::iter::once(*symbol).collect(),
                         #[cfg(feature = "spanned_tree")]
                         span: symbol.span(),
                     },

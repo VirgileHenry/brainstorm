@@ -4,6 +4,7 @@ use crate::Node;
 /// A literal number in an ability, such as "1", "two", "10"
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct AnyNumber {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
@@ -42,14 +43,5 @@ impl idris::Idris for AnyNumber {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for AnyNumber {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

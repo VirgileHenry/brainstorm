@@ -4,6 +4,7 @@ use crate::Node;
 /// The  creature has subtype specifiers.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct KeywordAbilitySpecifier {
     pub keyword_ability: Box<crate::ability_tree::ability::KeywordAbility>, /* Fixme: overkill ? */
     #[cfg(feature = "spanned_tree")]
@@ -39,15 +40,5 @@ impl crate::Node for KeywordAbilitySpecifier {
 impl boseiju_span::Spanned for KeywordAbilitySpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for KeywordAbilitySpecifier {
-    fn default() -> Self {
-        Self {
-            keyword_ability: Box::new(Default::default()),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

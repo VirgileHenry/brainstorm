@@ -13,6 +13,7 @@ use crate::Node;
 /// discards a card" or "if you draw a card".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ConditionEventHappens {
     pub event: crate::ability_tree::event::Event,
     #[cfg(feature = "spanned_tree")]
@@ -48,15 +49,5 @@ impl crate::Node for ConditionEventHappens {
 impl boseiju_span::Spanned for ConditionEventHappens {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ConditionEventHappens {
-    fn default() -> Self {
-        Self {
-            event: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

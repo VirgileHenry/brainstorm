@@ -25,7 +25,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     action: boseiju_tree::ability_tree::player_action::PlayerAction::GenerateContinuousEffect(
                         boseiju_tree::ability_tree::player_action::generate_continuous_effect::GenerateContinuousEffect {
                             effect: effect.clone(),
-                            duration: duration.clone(),
+                            duration: *duration,
                             #[cfg(feature = "spanned_tree")]
                             span: duration.span().merge(&effect.span()),
                         },
@@ -71,7 +71,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     action: boseiju_tree::ability_tree::player_action::PlayerAction::GenerateContinuousEffect(
                         boseiju_tree::ability_tree::player_action::generate_continuous_effect::GenerateContinuousEffect {
                             effect: effect.clone(),
-                            duration: duration.clone(),
+                            duration: *duration,
                             #[cfg(feature = "spanned_tree")]
                             span: effect.span().merge(&duration.span()),
                         },

@@ -1,4 +1,4 @@
-pub const EPITHETS: &'static [(&'static str, &'static str)] = &[
+pub const EPITHETS: &[(&str, &str)] = &[
     ("aang, a lot to learn", "aang"),
     ("aang, airbending master", "aang"),
     ("aang, the last airbender", "aang"),

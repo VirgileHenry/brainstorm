@@ -15,20 +15,10 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "condition", label = "card is of kind")]
+#[derive(Default)]
 pub struct ConditionCardIsOfKind {
     pub card: crate::ability_tree::object::PassiveCard,
     pub kind: crate::ability_tree::object::specified_object::SpecifiedCard,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for ConditionCardIsOfKind {
-    fn default() -> Self {
-        Self {
-            card: Default::default(),
-            kind: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

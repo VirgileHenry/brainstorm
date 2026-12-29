@@ -17,22 +17,11 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "condition", label = "permanent has counters")]
+#[derive(Default)]
 pub struct ConditionPermanentHasCounters {
     pub permanent: crate::ability_tree::object::PassivePermanent,
     pub amount: crate::ability_tree::number::Number,
     pub counter: boseiju_lexer::terminal::Counter,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for ConditionPermanentHasCounters {
-    fn default() -> Self {
-        Self {
-            permanent: Default::default(),
-            amount: Default::default(),
-            counter: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

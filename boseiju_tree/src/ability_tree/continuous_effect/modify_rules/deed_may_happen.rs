@@ -28,19 +28,10 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "modify rule effect", label = "deed may happen effect:")]
+#[derive(Default)]
 pub struct DeedMayHappenEffect {
     #[node(label = "deed")]
     pub deed: Box<crate::ability_tree::deed::ActiveFormDeed>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for DeedMayHappenEffect {
-    fn default() -> Self {
-        Self {
-            deed: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

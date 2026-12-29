@@ -13,6 +13,7 @@ pub const MAX_CHOICES: usize = MAX_CHILDREN_PER_NODE - 1;
 /// This is common in modal effects.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ModalAction {
     pub mode_count: crate::ability_tree::number::Number,
     pub can_choose_same_mode: bool,
@@ -75,17 +76,5 @@ impl Node for ModalAction {
 impl boseiju_span::Spanned for ModalAction {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ModalAction {
-    fn default() -> Self {
-        Self {
-            mode_count: Default::default(),
-            can_choose_same_mode: false,
-            modes: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

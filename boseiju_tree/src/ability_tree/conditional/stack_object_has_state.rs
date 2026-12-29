@@ -6,6 +6,7 @@ use crate::Node;
 /// For example, "if it is a zombie card".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ConditionStackObjectHasState {
     pub stack_obj: crate::ability_tree::object::PassiveSpell, /* Fixme: stack object */
     pub state: crate::ability_tree::state::StackObjectState,
@@ -50,17 +51,5 @@ impl crate::Node for ConditionStackObjectHasState {
 impl boseiju_span::Spanned for ConditionStackObjectHasState {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ConditionStackObjectHasState {
-    fn default() -> Self {
-        Self {
-            stack_obj: Default::default(),
-            state: Default::default(),
-            has_state: false,
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

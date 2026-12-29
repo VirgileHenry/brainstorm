@@ -143,7 +143,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                     boseiju_tree::ability_tree::deed::remove_counters::RemovableCounterOnPermanent {
                                         amount: number.clone(),
                                         counter: boseiju_tree::ability_tree::deed::remove_counters::RemovableCounterKind::NewCounter(
-                                            counter.clone(),
+                                            *counter,
                                         ),
                                         #[cfg(feature = "spanned_tree")]
                                         span: number.span().merge(&counter.span),
@@ -182,7 +182,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                     boseiju_tree::ability_tree::deed::remove_counters::RemovableCounterOnPermanent {
                                         amount: number.clone(),
                                         counter: boseiju_tree::ability_tree::deed::remove_counters::RemovableCounterKind::NewCounter(
-                                            counter.clone(),
+                                            *counter,
                                         ),
                                         #[cfg(feature = "spanned_tree")]
                                         span: number.span().merge(&counter.span),

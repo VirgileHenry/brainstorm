@@ -16,6 +16,7 @@ use crate::Node;
 /// trigger condition this hangs off.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct TriggerFrequency {
     /// Which occurrence inside the window the ability answers. "The first time"
     /// is the only ordinal the corpus prints today, but it is written out as a
@@ -73,17 +74,6 @@ impl idris::Idris for TriggerFrequency {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for TriggerFrequency {
-    fn default() -> Self {
-        Self {
-            occurrence: Default::default(),
-            window: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }
 

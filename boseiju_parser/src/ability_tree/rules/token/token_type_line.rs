@@ -24,9 +24,9 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             }
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
-                &[ParserNode::LexerToken(Token::CreatureSubtype(subtype))] => Ok(ParserNode::CreatureSubtype {
-                    subtype: subtype.clone(),
-                }),
+                &[ParserNode::LexerToken(Token::CreatureSubtype(subtype))] => {
+                    Ok(ParserNode::CreatureSubtype { subtype: *subtype })
+                }
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),

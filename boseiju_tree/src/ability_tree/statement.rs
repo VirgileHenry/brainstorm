@@ -49,6 +49,7 @@ impl Default for Statement {
 /// Fixme: own file
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct MayAbility {
     pub player: crate::ability_tree::player::ActivePlayerReference,
     pub action: crate::ability_tree::imperative_list::ImperativeList,
@@ -131,20 +132,6 @@ impl boseiju_span::Spanned for MayAbility {
     }
 }
 
-impl Default for MayAbility {
-    fn default() -> Self {
-        Self {
-            player: Default::default(),
-            action: Default::default(),
-            if_it_is_done: None,
-            if_not_done: None,
-            condition: None,
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 /// "<action>. When you do, <effect>" — a reflexive triggered ability [CR 603.11].
 ///
 /// The stack-using sibling of [`MayAbility::if_it_is_done`]. "you may pay {1}. if you do, draw a
@@ -163,23 +150,13 @@ impl Default for MayAbility {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "reflexive trigger")]
+#[derive(Default)]
 pub struct ReflexiveTrigger {
     pub action: Box<Statement>,
     #[node(label = "when it is done")]
     pub effect: Box<Statement>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for ReflexiveTrigger {
-    fn default() -> Self {
-        Self {
-            action: Default::default(),
-            effect: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }
 
 /// Replacable imperatives are a list of imperatives that can be replaced by another
@@ -190,6 +167,7 @@ impl Default for ReflexiveTrigger {
 /// Fixme: own file
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ConditionalImperative {
     pub condition: crate::ability_tree::conditional::Conditional,
     pub condition_met_clause: crate::ability_tree::imperative_list::ImperativeList,
@@ -251,17 +229,5 @@ impl crate::Node for ConditionalImperative {
 impl boseiju_span::Spanned for ConditionalImperative {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ConditionalImperative {
-    fn default() -> Self {
-        Self {
-            condition_met_clause: Default::default(),
-            condition: Default::default(),
-            cond_not_met_clause: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

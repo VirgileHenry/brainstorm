@@ -4,6 +4,7 @@ use crate::Node;
 /// Deed to pay mana.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct PayMana {
     /// The player who pays, when the text names one.
     ///
@@ -67,16 +68,5 @@ impl crate::Node for PayMana {
 impl boseiju_span::Spanned for PayMana {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for PayMana {
-    fn default() -> Self {
-        Self {
-            player: None,
-            amount: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

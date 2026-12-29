@@ -19,11 +19,11 @@ pub fn rust_string_to_ptr(s: String) -> *const u8 {
 /// the lifetime is tied to the one of the pointer.
 pub fn ptr_len_to_str(ptr: *const u8, len: usize) -> &'static str {
     let slice = unsafe { std::slice::from_raw_parts(ptr, len) };
-    let result = match std::str::from_utf8(slice) {
+
+    (match std::str::from_utf8(slice) {
         Ok(card_name) => card_name,
         Err(err) => panic!("Invalid utf-8: {err}"),
-    };
-    result
+    }) as _
 }
 
 /// Get the name of an enum implementing the idris trait
@@ -62,7 +62,7 @@ pub fn parser_error_to_json(error: boseiju_parser::ParserError) -> String {
         }
         boseiju_parser::ParserError::UnexpectedToken { found, expecting, .. } => {
             let mut message = format!("Unexpected token {} at position {}", found.name, found.position);
-            message.push_str(&format!("\nExpecting one of:"));
+            message.push_str("\nExpecting one of:");
             for expecting in expecting.iter().take(10) {
                 let node_name = <boseiju_parser::ParserNode as idris::Idris>::name_from_id(expecting.for_node);
                 message.push_str(&format!("\n - token \"{node_name}\" to create nodes"));

@@ -14,19 +14,10 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "creature can only do action", label = "creature can only do action")]
+#[derive(Default)]
 pub struct CreatureCanOnlyDoAction {
     #[node(label = "action")]
     pub action: crate::ability_tree::action::CreatureAction,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for CreatureCanOnlyDoAction {
-    fn default() -> Self {
-        Self {
-            action: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

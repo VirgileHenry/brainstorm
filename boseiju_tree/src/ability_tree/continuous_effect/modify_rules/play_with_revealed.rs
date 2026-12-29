@@ -23,6 +23,7 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "modify rule effect", label = "play with revealed effect")]
+#[derive(Default)]
 pub struct PlayWithRevealedEffect {
     #[node(label = "player")]
     pub player: crate::ability_tree::player::ActivePlayerReference,
@@ -30,15 +31,4 @@ pub struct PlayWithRevealedEffect {
     pub revealed: crate::ability_tree::deed::reveal::RevealedObject,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for PlayWithRevealedEffect {
-    fn default() -> Self {
-        Self {
-            player: Default::default(),
-            revealed: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

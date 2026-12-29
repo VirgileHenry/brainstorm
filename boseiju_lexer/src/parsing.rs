@@ -34,10 +34,10 @@ pub fn parse_num(input: &str) -> Result<u32, ()> {
 pub fn from_str_singular_or_plural<T: std::str::FromStr>(source: &str) -> Result<T, ()> {
     if let Ok(value) = T::from_str(source) {
         return Ok(value);
-    } else if let Some(singular) = source.strip_suffix('s') {
-        if let Ok(value) = T::from_str(singular) {
-            return Ok(value);
-        }
+    } else if let Some(singular) = source.strip_suffix('s')
+        && let Ok(value) = T::from_str(singular)
+    {
+        return Ok(value);
     }
     Err(())
 }

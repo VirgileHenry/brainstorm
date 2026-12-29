@@ -11,7 +11,7 @@ impl<'out> TreeFormatter<'out> {
     }
 
     pub fn push_inter_branch(&mut self) -> std::io::Result<()> {
-        writeln!(self.output, "")?;
+        writeln!(self.output)?;
         write!(self.output, "{}├─", self.padding)?;
         self.padding.push_str("│ ");
         Ok(())
@@ -23,7 +23,7 @@ impl<'out> TreeFormatter<'out> {
     }
 
     pub fn push_final_branch(&mut self) -> std::io::Result<()> {
-        writeln!(self.output, "")?;
+        writeln!(self.output)?;
         write!(self.output, "{}╰─", self.padding)?;
         self.padding.push_str("  ");
         Ok(())
@@ -35,7 +35,7 @@ impl<'out> TreeFormatter<'out> {
     }
 
     pub fn new_line(&mut self) -> std::io::Result<()> {
-        writeln!(self.output, "")?;
+        writeln!(self.output)?;
         write!(self.output, "{}", self.padding)?;
         Ok(())
     }

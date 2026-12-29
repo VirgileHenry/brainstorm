@@ -158,12 +158,12 @@ pub struct StandaloneKeywordAbility {
 
 impl Node for StandaloneKeywordAbility {
     fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::ExpandedKeywordAbility(self.keyword_ability.clone())
+        crate::NodeKind::ExpandedKeywordAbility(self.keyword_ability)
     }
 
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
         let mut children = arrayvec::ArrayVec::new_const();
-        let child_id = crate::NodeKind::ExpandedKeywordAbility(self.keyword_ability.clone());
+        let child_id = crate::NodeKind::ExpandedKeywordAbility(self.keyword_ability);
         let child = crate::dummy_terminal::TreeNodeDummyTerminal::new(child_id);
         children.push(child as &dyn Node);
         children

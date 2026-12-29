@@ -4,6 +4,7 @@ use crate::Node;
 /// Permanent enters the battlfield deed.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct EntersTheBattlefield {
     /// The permanent that enters the battlfield.
     ///
@@ -45,15 +46,5 @@ impl crate::Node for EntersTheBattlefield {
 impl boseiju_span::Spanned for EntersTheBattlefield {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for EntersTheBattlefield {
-    fn default() -> Self {
-        Self {
-            permanent: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

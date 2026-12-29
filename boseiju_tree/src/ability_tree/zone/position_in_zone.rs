@@ -84,6 +84,7 @@ impl Default for ZonePositionKind {
 /// Boxed because `ZoneReference` reaches back to itself through this node.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct PositionInZone {
     pub position: ZonePositionKind,
     pub zone: Box<super::ZoneReference>,
@@ -137,16 +138,5 @@ impl idris::Idris for PositionInZone {
     }
     fn name_from_id(_: usize) -> &'static str {
         "position in zone"
-    }
-}
-
-impl Default for PositionInZone {
-    fn default() -> Self {
-        Self {
-            position: Default::default(),
-            zone: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

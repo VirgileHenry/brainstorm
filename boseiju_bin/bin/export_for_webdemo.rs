@@ -52,7 +52,7 @@ fn main() {
             }
         }
 
-        result.sort_by(|a, b| b.score.cmp(&a.score));
+        result.sort_by_key(|b| std::cmp::Reverse(b.score));
     }
 
     println!("const EXAMPLE_CARDS = [");

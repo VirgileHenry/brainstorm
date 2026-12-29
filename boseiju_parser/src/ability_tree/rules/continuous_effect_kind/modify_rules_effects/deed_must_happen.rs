@@ -58,7 +58,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                         #[cfg(feature = "spanned_tree")]
                         span: creature.span().merge(attack_span),
                     })),
-                    duration.clone(),
+                    *duration,
                     #[cfg(feature = "spanned_tree")]
                     if_able_span,
                 ))
@@ -89,7 +89,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                         #[cfg(feature = "spanned_tree")]
                         span: creature.span().merge(block_span),
                     }),
-                    duration.clone(),
+                    *duration,
                     #[cfg(feature = "spanned_tree")]
                     if_able_span,
                 ))

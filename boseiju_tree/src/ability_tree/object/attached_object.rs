@@ -7,6 +7,7 @@ use crate::Node;
 /// be attached to objects, and this references those objects.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Default)]
 pub struct AttachedObject {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
@@ -35,14 +36,5 @@ impl Node for AttachedObject {
 impl boseiju_span::Spanned for AttachedObject {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for AttachedObject {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

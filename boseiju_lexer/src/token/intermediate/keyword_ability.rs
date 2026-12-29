@@ -17,7 +17,7 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for KeywordAbility {
     type Error = ();
     fn try_from(span: &crate::LexerSpan) -> Result<Self, ()> {
         use std::str::FromStr;
-        if let Ok(keyword_ability) = mtg_data::KeywordAbility::from_str(&span.text) {
+        if let Ok(keyword_ability) = mtg_data::KeywordAbility::from_str(span.text) {
             Ok(Self {
                 keyword_ability,
                 #[cfg(feature = "spanned_tree")]

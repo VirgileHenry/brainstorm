@@ -24,6 +24,7 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "modify rule effect", label = "deed must happen effect:")]
+#[derive(Default)]
 pub struct DeedMustHappenEffect {
     #[node(label = "deed")]
     pub deed: Box<crate::ability_tree::deed::ActiveFormDeed>,
@@ -31,15 +32,4 @@ pub struct DeedMustHappenEffect {
     pub duration: boseiju_lexer::terminal::ForwardDuration,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for DeedMustHappenEffect {
-    fn default() -> Self {
-        Self {
-            deed: Default::default(),
-            duration: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

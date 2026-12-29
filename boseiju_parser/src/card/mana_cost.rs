@@ -10,7 +10,7 @@ impl crate::card::Parse for boseiju_tree::ability_tree::mana_cost::ManaCost {
                 .expect("Failed to compile the mana cost iterator regex: {e}");
         );
 
-        for capture in mana_cost_regex.find_iter(&from) {
+        for capture in mana_cost_regex.find_iter(from) {
             let span = boseiju_lexer::LexerSpan {
                 start: capture.start(),
                 length: capture.len(),
@@ -23,7 +23,7 @@ impl crate::card::Parse for boseiju_tree::ability_tree::mana_cost::ManaCost {
         Ok(Self {
             symbols,
             #[cfg(feature = "spanned_tree")]
-            span: boseiju_span::Span::from_str(from),
+            span: boseiju_span::Span::covering(from),
         })
     }
 }

@@ -11,6 +11,7 @@ type Object = crate::ability_tree::object::Permanent<crate::ability_tree::quanti
 /// objects match a reference, this one names a single object and reads one of its amounts.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ObjectCharacteristicValue {
     /* Boxed as the object reference can itself hold a number, as
      * [`crate::ability_tree::player::ObjectController`] boxes it for the same reason. */
@@ -52,16 +53,5 @@ impl Node for ObjectCharacteristicValue {
 impl boseiju_span::Spanned for ObjectCharacteristicValue {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ObjectCharacteristicValue {
-    fn default() -> Self {
-        Self {
-            object: Default::default(),
-            characteristic: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

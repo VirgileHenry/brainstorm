@@ -10,6 +10,7 @@ use crate::Node;
 /// struct.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ControlSpecifier {
     pub controller: super::ControllerReference,
     pub controlled: bool,
@@ -50,16 +51,5 @@ impl Node for ControlSpecifier {
 impl boseiju_span::Spanned for ControlSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ControlSpecifier {
-    fn default() -> Self {
-        Self {
-            controller: Default::default(),
-            controlled: false,
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

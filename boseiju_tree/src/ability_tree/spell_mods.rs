@@ -18,21 +18,11 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "modify spell effect", label = "spell gains abilities effect")]
+#[derive(Default)]
 pub struct SpellGainsAbilitiesEffect {
     pub spell: crate::ability_tree::object::ActiveSpell,
     #[node(label = "gained abilities")]
     pub abilities: crate::AbilityTree,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for SpellGainsAbilitiesEffect {
-    fn default() -> Self {
-        Self {
-            spell: Default::default(),
-            abilities: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

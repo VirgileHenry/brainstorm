@@ -52,6 +52,7 @@ impl Default for Conditional {
 /// "If" variant of the [`Conditional`].
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ConditionalIf {
     pub condition: Condition,
     #[cfg(feature = "spanned_tree")]
@@ -90,19 +91,10 @@ impl boseiju_span::Spanned for ConditionalIf {
     }
 }
 
-impl Default for ConditionalIf {
-    fn default() -> Self {
-        Self {
-            condition: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 /// "Unless" variant of the [`Conditional`].
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ConditionalUnless {
     pub condition: Condition,
     #[cfg(feature = "spanned_tree")]
@@ -138,16 +130,6 @@ impl Node for ConditionalUnless {
 impl boseiju_span::Spanned for ConditionalUnless {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ConditionalUnless {
-    fn default() -> Self {
-        Self {
-            condition: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }
 

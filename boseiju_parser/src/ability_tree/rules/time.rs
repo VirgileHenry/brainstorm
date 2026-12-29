@@ -24,9 +24,9 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             }
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
-                &[ParserNode::LexerToken(Token::ForwardDuration(duration))] => Ok(ParserNode::ForwardDuration {
-                    duration: duration.clone(),
-                }),
+                &[ParserNode::LexerToken(Token::ForwardDuration(duration))] => {
+                    Ok(ParserNode::ForwardDuration { duration: *duration })
+                }
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
@@ -45,9 +45,9 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             }
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
-                &[ParserNode::LexerToken(Token::ForwardDuration(duration))] => Ok(ParserNode::ForwardDuration {
-                    duration: duration.clone(),
-                }),
+                &[ParserNode::LexerToken(Token::ForwardDuration(duration))] => {
+                    Ok(ParserNode::ForwardDuration { duration: *duration })
+                }
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
@@ -71,9 +71,9 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             }
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
-                &[ParserNode::LexerToken(Token::ForwardDuration(duration))] => Ok(ParserNode::ForwardDuration {
-                    duration: duration.clone(),
-                }),
+                &[ParserNode::LexerToken(Token::ForwardDuration(duration))] => {
+                    Ok(ParserNode::ForwardDuration { duration: *duration })
+                }
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),

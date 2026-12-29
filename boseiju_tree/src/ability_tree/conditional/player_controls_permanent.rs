@@ -6,6 +6,7 @@ use crate::Node;
 /// Examples are, "if you attacked this turn" or "if a creature died this turn".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ConditionPlayerControlsPermanent {
     pub player: crate::ability_tree::player::PassivePlayerReference,
     pub permanent: crate::ability_tree::object::PassivePermanent,
@@ -48,16 +49,5 @@ impl crate::Node for ConditionPlayerControlsPermanent {
 impl boseiju_span::Spanned for ConditionPlayerControlsPermanent {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ConditionPlayerControlsPermanent {
-    fn default() -> Self {
-        Self {
-            player: Default::default(),
-            permanent: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

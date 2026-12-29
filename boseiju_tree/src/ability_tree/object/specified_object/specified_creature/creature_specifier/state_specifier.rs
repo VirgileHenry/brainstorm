@@ -9,6 +9,7 @@ use crate::Node;
 /// specifier rather than a common one.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CreatureStateSpecifier {
     pub state: crate::ability_tree::state::CreatureState,
     #[cfg(feature = "spanned_tree")]
@@ -44,15 +45,5 @@ impl Node for CreatureStateSpecifier {
 impl boseiju_span::Spanned for CreatureStateSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for CreatureStateSpecifier {
-    fn default() -> Self {
-        Self {
-            state: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

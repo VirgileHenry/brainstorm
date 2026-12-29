@@ -23,9 +23,9 @@ enum EarleyBackpointer<'r> {
 ///
 /// From the Earley algorithm, an Earley item is an object that contains:
 /// - A rule to match for. This item is responsible for trying to match that rule
-/// on the given input stream, at the given start position.
+///   on the given input stream, at the given start position.
 /// - A start index, this is where the item started to match the tokens with
-/// the given rule.
+///   the given rule.
 /// - a position index, indicating how many of the rule tokens have been matched already.
 ///
 /// The rule is generally noted `(A -> a b . c, 2)` where the dot represent the position index.
@@ -173,7 +173,7 @@ impl<'r> EarleyRow<'r> {
         }
 
         while let Some(item) = queue.pop() {
-            if let Some(new_items) = predictor_step(&rules, 0, &item) {
+            if let Some(new_items) = predictor_step(rules, 0, &item) {
                 for new_item in new_items {
                     let item = Arc::new(new_item.clone());
                     if start_row.insert(item.clone()) {
@@ -346,12 +346,12 @@ pub fn parse_impl(tokens: &[boseiju_lexer::Token]) -> Result<boseiju_tree::Abili
         .filter(|item| item.rule.merged == target_node_id)
         .collect::<Vec<_>>();
 
-    match completed_items.as_slice() {
+    match *completed_items.as_slice() {
         /* No item completed, create a parse error from the earley table */
-        &[] => Err(ParserError::from_earley_table(&earley_table, tokens)),
+        [] => Err(ParserError::from_earley_table(&earley_table, tokens)),
         /* A single item is complete: we have a condidate for merging */
-        &[complete_item] => match complete_item.reduce(&nodes)? {
-            ParserNode::AbilityTree { tree } => return Ok(tree),
+        [complete_item] => match complete_item.reduce(&nodes)? {
+            ParserNode::AbilityTree { tree } => Ok(tree),
             _ => unreachable!(),
         },
         _ => Err(ParserError::AmbiguousCandidates),

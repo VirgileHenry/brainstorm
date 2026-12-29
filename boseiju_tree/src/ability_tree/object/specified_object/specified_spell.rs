@@ -12,6 +12,7 @@ use crate::ability_tree::object::specified_object::Specifiers;
 /// A specified spell.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct SpecifiedSpell {
     pub kind: SpellKind,
     pub specifiers: Option<Specifiers<SpellSpecifier>>,
@@ -89,16 +90,5 @@ impl Node for SpecifiedSpell {
 impl boseiju_span::Spanned for SpecifiedSpell {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for SpecifiedSpell {
-    fn default() -> Self {
-        Self {
-            kind: Default::default(),
-            specifiers: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

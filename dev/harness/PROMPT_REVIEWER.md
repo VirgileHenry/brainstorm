@@ -52,11 +52,20 @@ Reject if any of these hold:
 - dead code, swallowed errors, silenced warnings, a `#[cfg(feature =
   "spanned_tree")]` block dropped from a node that needs one. "Silenced" means
   `#[allow]`, a swallowed `Err`, or a `#[cfg]` block deleted so its warning goes
-  away -- not an unused binding renamed to `_name` or matched as `_`. Workers are
-  asked to clear the build's warnings as they go, and that is the correct fix for
-  an unused `rule!` pattern binding: the field must still be matched, so the
-  binding is what changes. Do not reject that, and do not reject a diff for
+  away -- not an unused binding renamed to `_name` or matched as `_`. That
+  rename is the *correct* fix for an unused `rule!` pattern binding, since the
+  field must still be matched: do not reject it, and do not reject a diff for
   carrying a few such cleanups alongside its rule.
+  The workspace is at **zero warnings** -- `cargo build` and `cargo clippy` both,
+  in both feature configurations, since the cleanup of 2026-12-29 -- and workers
+  are told to leave none behind. You cannot run a build, so you cannot count
+  them; what you can do is read the diff for the shapes that produce one (a new
+  `rule!` binding nothing uses, an import left behind by a deleted rule, a `let`
+  that goes nowhere) and say in your reasons that it looks like it warns. Flag
+  it; do not reject on it alone unless the diff also reaches for `#[allow]` to
+  cover it. A new `#[allow]` anywhere in the diff is a reject: the one in
+  `boseiju_tree/src/lib.rs` (`clippy::large_enum_variant`, P-012) is the user's
+  and is not a precedent.
 - an additive tree change (a new node type, variant or child) with no
   DECISIONS.md entry — these are allowed, but they must be written down
 - a subtractive or structural tree change with no PROPOSALS.md entry: a node,

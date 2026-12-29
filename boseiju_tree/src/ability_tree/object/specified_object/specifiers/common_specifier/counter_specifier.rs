@@ -13,6 +13,7 @@ use crate::Node;
 /// a different count, instead of three unrelated shapes.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CounterSpecifier {
     pub amount: crate::ability_tree::number::Number,
     pub counter: boseiju_lexer::terminal::Counter,
@@ -58,16 +59,5 @@ impl crate::Node for CounterSpecifier {
 impl boseiju_span::Spanned for CounterSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for CounterSpecifier {
-    fn default() -> Self {
-        Self {
-            amount: Default::default(),
-            counter: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

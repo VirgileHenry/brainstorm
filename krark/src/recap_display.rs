@@ -125,27 +125,27 @@ impl<'out, W: std::io::Write, const N: usize> TableDisplay<'out, W, N> {
     }
 
     fn separator_line(&mut self, first: &str, columns: &[(&str, &str); N]) -> std::io::Result<()> {
-        self.output.write(first.as_bytes())?;
+        self.output.write_all(first.as_bytes())?;
         for ((column_line, column_end), size) in columns.iter().zip(self.column_sizes.iter()) {
             for _ in 0..*size {
-                self.output.write(column_line.as_bytes())?;
+                self.output.write_all(column_line.as_bytes())?;
             }
-            self.output.write(column_end.as_bytes())?;
+            self.output.write_all(column_end.as_bytes())?;
         }
-        self.output.write("\n".as_bytes())?;
+        self.output.write_all("\n".as_bytes())?;
         Ok(())
     }
 
     fn result_line(&mut self, first: &str, columns: &[(&str, &str); N]) -> std::io::Result<()> {
-        self.output.write(first.as_bytes())?;
+        self.output.write_all(first.as_bytes())?;
         for ((column_value, end_sep), size) in columns.iter().zip(self.column_sizes.iter()) {
-            self.output.write(column_value.as_bytes())?;
+            self.output.write_all(column_value.as_bytes())?;
             for _ in terminal_str_len(column_value)..*size {
-                self.output.write(" ".as_bytes())?;
+                self.output.write_all(" ".as_bytes())?;
             }
-            self.output.write(end_sep.as_bytes())?;
+            self.output.write_all(end_sep.as_bytes())?;
         }
-        self.output.write("\n".as_bytes())?;
+        self.output.write_all("\n".as_bytes())?;
         Ok(())
     }
 }

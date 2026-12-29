@@ -12,6 +12,7 @@ use crate::Node;
 /// See also <https://mtg.fandom.com/wiki/Static_ability>
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct StaticAbility {
     pub effect: crate::ability_tree::continuous_effect::ContinuousEffect,
     #[cfg(feature = "spanned_tree")]
@@ -47,15 +48,5 @@ impl Node for StaticAbility {
 impl boseiju_span::Spanned for StaticAbility {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for StaticAbility {
-    fn default() -> Self {
-        Self {
-            effect: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

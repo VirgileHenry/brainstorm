@@ -13,8 +13,8 @@ impl crate::card::Parse for boseiju_tree::card::layout::TokenLayout {
                 Some(oracle_text) => {
                     let preprocessed = boseiju_lexer::preprocess(&from.name, oracle_text);
                     let tokens = boseiju_lexer::lex(&preprocessed)?;
-                    let abilities = crate::parse_ability_tree(tokens.as_slice())?;
-                    abilities
+
+                    crate::parse_ability_tree(tokens.as_slice())?
                 }
                 None => boseiju_tree::AbilityTree::empty(),
             },

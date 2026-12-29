@@ -13,6 +13,7 @@ use crate::Node;
 /// the player to do something (discard a card, sacrifice a creature...)
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct Cost {
     pub costs: crate::HeapArrayVec<atomic_cost::AtomicCost, MAX_CHILDREN_PER_NODE>,
     #[cfg(feature = "spanned_tree")]
@@ -56,15 +57,5 @@ impl Node for Cost {
 impl boseiju_span::Spanned for Cost {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for Cost {
-    fn default() -> Self {
-        Self {
-            costs: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

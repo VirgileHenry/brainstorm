@@ -41,7 +41,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         boseiju_tree::ability_tree::deed::choose_new_targets::CreatedCopies {
                             count: boseiju_tree::ability_tree::deed::choose_new_targets::CreatedCopiesCount::One,
                             #[cfg(feature = "spanned_tree")]
-                            span: the_span.merge(&copy_span),
+                            span: the_span.merge(copy_span),
                         },
                     ),
                 })
@@ -67,7 +67,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         boseiju_tree::ability_tree::deed::choose_new_targets::CreatedCopies {
                             count: boseiju_tree::ability_tree::deed::choose_new_targets::CreatedCopiesCount::Several,
                             #[cfg(feature = "spanned_tree")]
-                            span: the_span.merge(&copy_span),
+                            span: the_span.merge(copy_span),
                         },
                     ),
                 })
@@ -94,7 +94,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         boseiju_tree::ability_tree::deed::choose_new_targets::CreatedCopies {
                             count: boseiju_tree::ability_tree::deed::choose_new_targets::CreatedCopiesCount::One,
                             #[cfg(feature = "spanned_tree")]
-                            span: that_span.merge(&copy_span),
+                            span: that_span.merge(copy_span),
                         },
                     ),
                 })
@@ -120,7 +120,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         boseiju_tree::ability_tree::deed::choose_new_targets::CreatedCopies {
                             count: boseiju_tree::ability_tree::deed::choose_new_targets::CreatedCopiesCount::Several,
                             #[cfg(feature = "spanned_tree")]
-                            span: those_span.merge(&copy_span),
+                            span: those_span.merge(copy_span),
                         },
                     ),
                 })

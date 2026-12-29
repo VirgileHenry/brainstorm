@@ -206,7 +206,7 @@ fn counter_count_rules() -> impl Iterator<Item = crate::ability_tree::rules::Par
                         ParserNode::PermanentActive { permanent },
                     ] => Ok(ParserNode::GameStateNumber {
                         number: number::GameStateNumber::NumberOfCounters(number::game_state_number::NumberOfCounters {
-                            counter: counter.clone(),
+                            counter: *counter,
                             object: Box::new(permanent.clone()),
                             #[cfg(feature = "spanned_tree")]
                             span: permanent.span().merge(start_span),
@@ -252,7 +252,7 @@ fn counter_count_rules() -> impl Iterator<Item = crate::ability_tree::rules::Par
                         ParserNode::PermanentActive { permanent },
                     ] => Ok(ParserNode::GameStateNumber {
                         number: number::GameStateNumber::NumberOfCounters(number::game_state_number::NumberOfCounters {
-                            counter: counter.clone(),
+                            counter: *counter,
                             object: Box::new(permanent.clone()),
                             #[cfg(feature = "spanned_tree")]
                             span: permanent.span().merge(start_span),

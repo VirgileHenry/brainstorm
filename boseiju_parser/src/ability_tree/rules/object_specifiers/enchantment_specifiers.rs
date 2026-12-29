@@ -15,7 +15,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
     /* <enchantment subtype> is a enchantment "subtype" specifier */
     let subtypes_to_specifiers = boseiju_lexer::terminal::EnchantmentSubtype::all()
         .map(|subtype| ParserRule {
-            expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::EnchantmentSubtype(subtype.clone())).id()]),
+            expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::EnchantmentSubtype(subtype)).id()]),
             merged: ParserNode::EnchantmentSpecifier {
                 specifier: Default::default(),
             }
@@ -24,7 +24,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                 &[ParserNode::LexerToken(Token::EnchantmentSubtype(subtype))] => Ok(ParserNode::EnchantmentSpecifier {
                     specifier: object::specified_object::EnchantmentSpecifier::Subtype(
                         object::specified_object::EnchantmentSubtypeSpecifier {
-                            subtype: subtype.clone(),
+                            subtype: *subtype,
                             #[cfg(feature = "spanned_tree")]
                             span: subtype.span(),
                         },

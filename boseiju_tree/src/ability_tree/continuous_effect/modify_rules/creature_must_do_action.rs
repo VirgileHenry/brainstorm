@@ -35,6 +35,7 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "modify rule effect", label = "creature must do action:")]
+#[derive(Default)]
 pub struct CreatureMustDoAction {
     #[node(label = "action")]
     pub action: crate::ability_tree::action::CreatureAction,
@@ -42,15 +43,4 @@ pub struct CreatureMustDoAction {
     pub duration: boseiju_lexer::terminal::ForwardDuration,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for CreatureMustDoAction {
-    fn default() -> Self {
-        Self {
-            action: Default::default(),
-            duration: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

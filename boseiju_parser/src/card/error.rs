@@ -29,17 +29,17 @@ impl std::error::Error for CardParseError {}
 
 #[derive(Debug)]
 pub enum CardJsonError {
-    InvalidColors(crate::card::colors::ColorsParseError),
-    InvalidLegality(crate::card::legalities::LegalitiesParseError),
-    InvalidUuid(uuid::Error),
+    Colors(crate::card::colors::ColorsParseError),
+    Legality(crate::card::legalities::LegalitiesParseError),
+    Uuid(uuid::Error),
 }
 
 impl std::fmt::Display for CardJsonError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            Self::InvalidColors(error) => write!(f, "Invalid colors: {error}"),
-            Self::InvalidLegality(error) => write!(f, "Invalid legality: {error}"),
-            Self::InvalidUuid(error) => write!(f, "Invalid UUID: {error}"),
+            Self::Colors(error) => write!(f, "Invalid colors: {error}"),
+            Self::Legality(error) => write!(f, "Invalid legality: {error}"),
+            Self::Uuid(error) => write!(f, "Invalid UUID: {error}"),
         }
     }
 }

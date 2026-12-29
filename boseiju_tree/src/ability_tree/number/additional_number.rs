@@ -15,6 +15,7 @@ use crate::Node;
 /// out after the word.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct AdditionalNumber {
     pub amount: Box<crate::ability_tree::number::Number>,
     #[cfg(feature = "spanned_tree")]
@@ -60,15 +61,5 @@ impl idris::Idris for AdditionalNumber {
     }
     fn name_from_id(_: usize) -> &'static str {
         "additional"
-    }
-}
-
-impl Default for AdditionalNumber {
-    fn default() -> Self {
-        Self {
-            amount: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

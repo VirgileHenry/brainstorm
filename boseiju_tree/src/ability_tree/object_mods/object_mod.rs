@@ -42,6 +42,7 @@ impl Default for ObjectMod {
 /// An object modification that grants a new ability to that object.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ObjectGainAbility {
     pub ability: crate::AbilityTree,
     #[cfg(feature = "spanned_tree")]
@@ -80,16 +81,6 @@ impl boseiju_span::Spanned for ObjectGainAbility {
     }
 }
 
-impl Default for ObjectGainAbility {
-    fn default() -> Self {
-        Self {
-            ability: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 /// An object modification that takes an ability away from that object.
 ///
 /// The negative of [`ObjectGainAbility`], and the same shape: "enchanted creature loses flying."
@@ -101,20 +92,11 @@ impl Default for ObjectGainAbility {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "object modification", label = "object loses ability")]
+#[derive(Default)]
 pub struct ObjectLoseAbility {
     pub ability: crate::AbilityTree,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for ObjectLoseAbility {
-    fn default() -> Self {
-        Self {
-            ability: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }
 
 /// An object modification that takes *every* ability away from that object.
@@ -128,18 +110,10 @@ impl Default for ObjectLoseAbility {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "object modification", label = "object loses all abilities")]
+#[derive(Default)]
 pub struct ObjectLoseAllAbilities {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for ObjectLoseAllAbilities {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }
 
 /// An object modification that sets the object's colors.
@@ -151,20 +125,11 @@ impl Default for ObjectLoseAllAbilities {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "object modification", label = "object becomes colors")]
+#[derive(Default)]
 pub struct ObjectSetColors {
     pub colors: crate::ability_tree::colors::Colors,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for ObjectSetColors {
-    fn default() -> Self {
-        Self {
-            colors: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }
 
 /// An object modification that gives the object a land type.
@@ -214,7 +179,7 @@ impl ObjectSetLandType {
     /// card, and "in addition to its other types" twice over means no more than once.
     pub fn in_addition_to_other_types(&self) -> Self {
         match self {
-            Self::Replacing(subtype) | Self::InAdditionToOtherTypes(subtype) => Self::InAdditionToOtherTypes(subtype.clone()),
+            Self::Replacing(subtype) | Self::InAdditionToOtherTypes(subtype) => Self::InAdditionToOtherTypes(*subtype),
         }
     }
 }
@@ -271,7 +236,7 @@ impl ObjectSetCreatureType {
     /// them. Idempotent for the reason [`ObjectSetLandType::in_addition_to_other_types`] is.
     pub fn in_addition_to_other_types(&self) -> Self {
         match self {
-            Self::Replacing(subtype) | Self::InAdditionToOtherTypes(subtype) => Self::InAdditionToOtherTypes(subtype.clone()),
+            Self::Replacing(subtype) | Self::InAdditionToOtherTypes(subtype) => Self::InAdditionToOtherTypes(*subtype),
         }
     }
 }

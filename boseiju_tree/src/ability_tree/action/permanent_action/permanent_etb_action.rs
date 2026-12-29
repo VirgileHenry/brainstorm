@@ -4,6 +4,7 @@ use crate::Node;
 /// An action for when a permanent enters the battlefield.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct PermanentEtbAction {
     pub permanent: crate::ability_tree::object::PassivePermanent,
     #[cfg(feature = "spanned_tree")]
@@ -42,15 +43,5 @@ impl crate::Node for PermanentEtbAction {
 impl boseiju_span::Spanned for PermanentEtbAction {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for PermanentEtbAction {
-    fn default() -> Self {
-        Self {
-            permanent: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

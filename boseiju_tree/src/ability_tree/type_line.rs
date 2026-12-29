@@ -244,6 +244,7 @@ impl Default for TypeLine {
 /// without the full card type line.
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Default)]
 pub struct SimplifiedCardTypes {
     pub artifact: bool,
     pub battle: bool,
@@ -267,21 +268,6 @@ impl From<&TypeLine> for SimplifiedCardTypes {
             land: type_line.card_types[mtg_data::CardType::Land.id()],
             planeswalker: type_line.card_types[mtg_data::CardType::Planeswalker.id()],
             sorcery: type_line.card_types[mtg_data::CardType::Sorcery.id()],
-        }
-    }
-}
-
-impl Default for SimplifiedCardTypes {
-    fn default() -> Self {
-        Self {
-            artifact: false,
-            battle: false,
-            creature: false,
-            enchantment: false,
-            instant: false,
-            land: false,
-            planeswalker: false,
-            sorcery: false,
         }
     }
 }

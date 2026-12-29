@@ -51,20 +51,11 @@ impl Default for CastRestriction {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "cast restriction", label = "only during")]
+#[derive(Default)]
 pub struct CastDuringStepOrPhase {
     pub step_or_phase: crate::ability_tree::time::StepOrPhase,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for CastDuringStepOrPhase {
-    fn default() -> Self {
-        Self {
-            step_or_phase: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }
 
 /// "cast this spell only after combat." — the spell may be cast only once that
@@ -74,18 +65,9 @@ impl Default for CastDuringStepOrPhase {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "cast restriction", label = "only after")]
+#[derive(Default)]
 pub struct CastAfterStepOrPhase {
     pub step_or_phase: crate::ability_tree::time::StepOrPhase,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for CastAfterStepOrPhase {
-    fn default() -> Self {
-        Self {
-            step_or_phase: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

@@ -111,22 +111,12 @@ pub type PutCountersPassive = PutCounters<crate::ability_tree::quantifier::Passi
 /// An amount and a kind of counters to be put on a permanent.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CounterOnPermanent {
     pub amount: crate::ability_tree::number::Number,
     pub counter: CounterKind,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for CounterOnPermanent {
-    fn default() -> Self {
-        Self {
-            amount: Default::default(),
-            counter: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }
 
 impl crate::Node for CounterOnPermanent {

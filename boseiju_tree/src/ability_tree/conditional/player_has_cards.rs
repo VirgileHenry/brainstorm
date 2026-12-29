@@ -19,20 +19,10 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "condition", label = "player has cards")]
+#[derive(Default)]
 pub struct ConditionPlayerHasCards {
     pub player: crate::ability_tree::player::PassivePlayerReference,
     pub card: crate::ability_tree::object::PassiveCard,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for ConditionPlayerHasCards {
-    fn default() -> Self {
-        Self {
-            player: Default::default(),
-            card: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

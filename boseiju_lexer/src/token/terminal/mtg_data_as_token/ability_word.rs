@@ -29,7 +29,7 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for AbilityWord {
     fn try_from(span: &crate::LexerSpan) -> Result<Self, ()> {
         use std::str::FromStr;
         Ok(Self {
-            ability_word: mtg_data::AbilityWord::from_str(&span.text).map_err(|_| ())?,
+            ability_word: mtg_data::AbilityWord::from_str(span.text).map_err(|_| ())?,
             #[cfg(feature = "spanned_tree")]
             span: span.into(),
         })

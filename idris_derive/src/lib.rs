@@ -86,7 +86,7 @@ pub fn idris_derive(stream: proc_macro::TokenStream) -> proc_macro::TokenStream 
                         Self::#ident ( inner ) => (#current_offset + inner.id())
                     });
                     name_match_arms.push(quote::quote! {
-                        if (#current_offset) <= id && id < (#current_offset) + < #inner_ty as idris::Idris >::COUNT {
+                        if ((#current_offset)..(#current_offset) + < #inner_ty as idris::Idris >::COUNT).contains(&id) {
                             return < #inner_ty as idris::Idris >::name_from_id(id - ( #current_offset ));
                         }
                     });
@@ -189,7 +189,7 @@ pub fn const_variants_derive(stream: proc_macro::TokenStream) -> proc_macro::Tok
                     .map(|f| {
                         let name = f.ident.as_ref().unwrap();
                         let ty = &f.ty;
-                        quote::quote! { #name: <#ty>::zero() }
+                        quote::quote! { #name: <#ty>::ZERO }
                     })
                     .collect();
                 let ctor = quote::quote! { Self::#ident { #( #field_inits, )* } };

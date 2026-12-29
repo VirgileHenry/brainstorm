@@ -24,6 +24,7 @@ impl Default for IncomingInstant {
 /// An instant represented by the next step or next phase.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct IncomingNextStepOrPhase {
     pub step_or_phase: crate::ability_tree::time::StepOrPhase,
     pub owner: crate::ability_tree::player::PassivePlayerReference,
@@ -63,20 +64,10 @@ impl boseiju_span::Spanned for IncomingNextStepOrPhase {
     }
 }
 
-impl Default for IncomingNextStepOrPhase {
-    fn default() -> Self {
-        Self {
-            step_or_phase: Default::default(),
-            owner: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 /// An instant represented by the next step or next phase.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct IncomingStepInNextTurn {
     pub step_or_phase: crate::ability_tree::time::StepOrPhase,
     pub owner: crate::ability_tree::player::PassivePlayerReference,
@@ -113,16 +104,5 @@ impl Node for IncomingStepInNextTurn {
 impl boseiju_span::Spanned for IncomingStepInNextTurn {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for IncomingStepInNextTurn {
-    fn default() -> Self {
-        Self {
-            step_or_phase: Default::default(),
-            owner: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

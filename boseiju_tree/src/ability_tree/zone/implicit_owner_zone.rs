@@ -16,6 +16,7 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "implicit owner zone", label = "implicit owner zone", kind = ZoneReferenceImplicitOwnerZone)]
+#[derive(Default)]
 pub struct ImplicitOwnerZone {
     pub zone: boseiju_lexer::terminal::OwnableZone,
     #[cfg(feature = "spanned_tree")]
@@ -29,15 +30,5 @@ impl idris::Idris for ImplicitOwnerZone {
     }
     fn name_from_id(_: usize) -> &'static str {
         "implicit owner zone"
-    }
-}
-
-impl Default for ImplicitOwnerZone {
-    fn default() -> Self {
-        Self {
-            zone: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

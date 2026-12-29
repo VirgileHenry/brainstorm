@@ -1,3 +1,13 @@
+// The tree's node enums are deliberately not uniform in size: a variant like
+// `ActivationRestriction::Conditional` carries a whole `Conditional` (~1456
+// bytes) while its siblings carry tens of bytes. Boxing the large variants is
+// the lint's fix, but it is a structural change to the tree -- it rewrites
+// every construction site and match arm in `boseiju_parser`, and its effect on
+// the parser's hot path is unmeasured in either direction. Filed as P-012 for
+// the user to decide; until then the lint is off rather than papered over
+// node-by-node.
+#![allow(clippy::large_enum_variant)]
+
 pub mod ability_tree;
 pub mod card;
 

@@ -15,6 +15,7 @@ use crate::Node;
 /// and, through the kind enums' own "<kind> or <kind>" rule, "target instant or sorcery card".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct NonPermanentKind {
     pub card_type: boseiju_lexer::terminal::CardType,
     #[cfg(feature = "spanned_tree")]
@@ -50,15 +51,5 @@ impl Node for NonPermanentKind {
 impl boseiju_span::Spanned for NonPermanentKind {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for NonPermanentKind {
-    fn default() -> Self {
-        Self {
-            card_type: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

@@ -18,7 +18,7 @@ fn with_color(
     colors: &boseiju_tree::ability_tree::colors::Colors,
     color: &boseiju_lexer::terminal::Color,
 ) -> boseiju_tree::ability_tree::colors::Colors {
-    let grown = boseiju_tree::ability_tree::colors::Colors::from_iter(colors.iter().chain(std::iter::once(color.color.clone())));
+    let grown = boseiju_tree::ability_tree::colors::Colors::from_iter(colors.iter().chain(std::iter::once(color.color)));
     #[cfg(feature = "spanned_tree")]
     let grown = grown.with_span(colors.span().merge(&color.span()));
     grown
@@ -35,7 +35,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[ParserNode::LexerToken(Token::Color(color))] => Ok(ParserNode::Colors {
                     colors: {
-                        let colors = boseiju_tree::ability_tree::colors::Colors::from_iter([color.color.clone()].into_iter());
+                        let colors = boseiju_tree::ability_tree::colors::Colors::from_iter([color.color]);
                         #[cfg(feature = "spanned_tree")]
                         let colors = colors.with_span(color.span());
                         colors
@@ -48,8 +48,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         .collect::<Vec<_>>();
 
     let dual_color_to_colors = boseiju_lexer::terminal::Color::all()
-        .map(move |color_1| boseiju_lexer::terminal::Color::all().map(move |color_2| (color_1.clone(), color_2)))
-        .flatten()
+        .flat_map(move |color_1| boseiju_lexer::terminal::Color::all().map(move |color_2| (color_1, color_2)))
         .filter(|(c1, c2)| c1 != c2)
         .map(|(c1, c2)| ParserRule {
             expanded: RuleLhs::new(&[
@@ -72,7 +71,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     ParserNode::LexerToken(Token::Color(c2)),
                 ] => Ok(ParserNode::Colors {
                     colors: {
-                        let colors = boseiju_tree::ability_tree::colors::Colors::from_iter([c1.color, c2.color].into_iter());
+                        let colors = boseiju_tree::ability_tree::colors::Colors::from_iter([c1.color, c2.color]);
                         #[cfg(feature = "spanned_tree")]
                         let colors = colors.with_span(c1.span().merge(&c2.span()));
                         colors

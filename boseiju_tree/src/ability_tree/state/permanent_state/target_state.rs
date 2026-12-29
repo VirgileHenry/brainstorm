@@ -4,6 +4,7 @@ use crate::ability_tree::quantifier::PassiveQuantifier;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct PermanentTargetedState {
     pub spell: crate::ability_tree::object::Spell<PassiveQuantifier>,
     #[cfg(feature = "spanned_tree")]
@@ -39,15 +40,5 @@ impl Node for PermanentTargetedState {
 impl boseiju_span::Spanned for PermanentTargetedState {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for PermanentTargetedState {
-    fn default() -> Self {
-        Self {
-            spell: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

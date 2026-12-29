@@ -10,6 +10,7 @@ use crate::Node;
 /// "each" lexes as the active [`crate::ability_tree::quantifier::All`].
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct NumberOfActivePermanents {
     pub permanent: crate::ability_tree::object::ActivePermanent,
     #[cfg(feature = "spanned_tree")]
@@ -45,15 +46,5 @@ impl Node for NumberOfActivePermanents {
 impl boseiju_span::Spanned for NumberOfActivePermanents {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for NumberOfActivePermanents {
-    fn default() -> Self {
-        Self {
-            permanent: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

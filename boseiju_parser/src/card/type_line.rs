@@ -12,7 +12,7 @@ impl crate::card::Parse for boseiju_tree::ability_tree::type_line::TypeLine {
         );
 
         let mut spans = tokens_regex
-            .find_iter(&from)
+            .find_iter(from)
             .map(|m| boseiju_lexer::LexerSpan {
                 start: m.start(),
                 length: m.len(),
@@ -55,113 +55,113 @@ impl crate::card::Parse for boseiju_tree::ability_tree::type_line::TypeLine {
         }
 
         /* Parse subtypes, only allow them if the associated type is found */
-        while let Some(token) = spans.next() {
-            if result.card_types[mtg_data::CardType::Artifact.id()] {
-                if let Ok(new_subtype) = boseiju_lexer::terminal::ArtifactSubtype::try_from(&token) {
-                    if result.artifact[new_subtype.id()] {
-                        return Err(TypeLineParseError::DuplicateElem {
-                            duplicate: new_subtype.to_string(),
-                        });
-                    } else {
-                        result.artifact[new_subtype.id()] = true;
-                        continue;
-                    }
+        for token in spans {
+            if result.card_types[mtg_data::CardType::Artifact.id()]
+                && let Ok(new_subtype) = boseiju_lexer::terminal::ArtifactSubtype::try_from(&token)
+            {
+                if result.artifact[new_subtype.id()] {
+                    return Err(TypeLineParseError::DuplicateElem {
+                        duplicate: new_subtype.to_string(),
+                    });
+                } else {
+                    result.artifact[new_subtype.id()] = true;
+                    continue;
                 }
             }
-            if result.card_types[mtg_data::CardType::Battle.id()] {
-                if let Ok(new_subtype) = boseiju_lexer::terminal::BattleSubtype::try_from(&token) {
-                    if result.battle[new_subtype.id()] {
-                        return Err(TypeLineParseError::DuplicateElem {
-                            duplicate: new_subtype.to_string(),
-                        });
-                    } else {
-                        result.battle[new_subtype.id()] = true;
-                        continue;
-                    }
+            if result.card_types[mtg_data::CardType::Battle.id()]
+                && let Ok(new_subtype) = boseiju_lexer::terminal::BattleSubtype::try_from(&token)
+            {
+                if result.battle[new_subtype.id()] {
+                    return Err(TypeLineParseError::DuplicateElem {
+                        duplicate: new_subtype.to_string(),
+                    });
+                } else {
+                    result.battle[new_subtype.id()] = true;
+                    continue;
                 }
             }
-            if result.card_types[mtg_data::CardType::Creature.id()] {
-                if let Ok(new_subtype) = boseiju_lexer::terminal::CreatureSubtype::try_from(&token) {
-                    if result.creature[new_subtype.id()] {
-                        return Err(TypeLineParseError::DuplicateElem {
-                            duplicate: new_subtype.to_string(),
-                        });
-                    } else {
-                        result.creature[new_subtype.id()] = true;
-                        continue;
-                    }
+            if result.card_types[mtg_data::CardType::Creature.id()]
+                && let Ok(new_subtype) = boseiju_lexer::terminal::CreatureSubtype::try_from(&token)
+            {
+                if result.creature[new_subtype.id()] {
+                    return Err(TypeLineParseError::DuplicateElem {
+                        duplicate: new_subtype.to_string(),
+                    });
+                } else {
+                    result.creature[new_subtype.id()] = true;
+                    continue;
                 }
             }
-            if result.card_types[mtg_data::CardType::Enchantment.id()] {
-                if let Ok(new_subtype) = boseiju_lexer::terminal::EnchantmentSubtype::try_from(&token) {
-                    if result.enchantment[new_subtype.id()] {
-                        return Err(TypeLineParseError::DuplicateElem {
-                            duplicate: new_subtype.to_string(),
-                        });
-                    } else {
-                        result.enchantment[new_subtype.id()] = true;
-                        continue;
-                    }
+            if result.card_types[mtg_data::CardType::Enchantment.id()]
+                && let Ok(new_subtype) = boseiju_lexer::terminal::EnchantmentSubtype::try_from(&token)
+            {
+                if result.enchantment[new_subtype.id()] {
+                    return Err(TypeLineParseError::DuplicateElem {
+                        duplicate: new_subtype.to_string(),
+                    });
+                } else {
+                    result.enchantment[new_subtype.id()] = true;
+                    continue;
                 }
             }
-            if result.card_types[mtg_data::CardType::Instant.id()] {
-                if let Ok(new_subtype) = boseiju_lexer::terminal::InstantSorcerySubtype::try_from(&token) {
-                    if result.instant[new_subtype.id()] {
-                        return Err(TypeLineParseError::DuplicateElem {
-                            duplicate: new_subtype.to_string(),
-                        });
-                    } else {
-                        result.instant[new_subtype.id()] = true;
-                        continue;
-                    }
+            if result.card_types[mtg_data::CardType::Instant.id()]
+                && let Ok(new_subtype) = boseiju_lexer::terminal::InstantSorcerySubtype::try_from(&token)
+            {
+                if result.instant[new_subtype.id()] {
+                    return Err(TypeLineParseError::DuplicateElem {
+                        duplicate: new_subtype.to_string(),
+                    });
+                } else {
+                    result.instant[new_subtype.id()] = true;
+                    continue;
                 }
             }
-            if result.card_types[mtg_data::CardType::Kindred.id()] {
-                if let Ok(new_subtype) = boseiju_lexer::terminal::CreatureSubtype::try_from(&token) {
-                    if result.kindred[new_subtype.id()] {
-                        return Err(TypeLineParseError::DuplicateElem {
-                            duplicate: new_subtype.to_string(),
-                        });
-                    } else {
-                        result.kindred[new_subtype.id()] = true;
-                        continue;
-                    }
+            if result.card_types[mtg_data::CardType::Kindred.id()]
+                && let Ok(new_subtype) = boseiju_lexer::terminal::CreatureSubtype::try_from(&token)
+            {
+                if result.kindred[new_subtype.id()] {
+                    return Err(TypeLineParseError::DuplicateElem {
+                        duplicate: new_subtype.to_string(),
+                    });
+                } else {
+                    result.kindred[new_subtype.id()] = true;
+                    continue;
                 }
             }
-            if result.card_types[mtg_data::CardType::Land.id()] {
-                if let Ok(new_subtype) = boseiju_lexer::terminal::LandSubtype::try_from(&token) {
-                    if result.land[new_subtype.id()] {
-                        return Err(TypeLineParseError::DuplicateElem {
-                            duplicate: new_subtype.to_string(),
-                        });
-                    } else {
-                        result.land[new_subtype.id()] = true;
-                        continue;
-                    }
+            if result.card_types[mtg_data::CardType::Land.id()]
+                && let Ok(new_subtype) = boseiju_lexer::terminal::LandSubtype::try_from(&token)
+            {
+                if result.land[new_subtype.id()] {
+                    return Err(TypeLineParseError::DuplicateElem {
+                        duplicate: new_subtype.to_string(),
+                    });
+                } else {
+                    result.land[new_subtype.id()] = true;
+                    continue;
                 }
             }
-            if result.card_types[mtg_data::CardType::Planeswalker.id()] {
-                if let Ok(new_subtype) = boseiju_lexer::terminal::PlaneswalkerSubtype::try_from(&token) {
-                    if result.planeswalker[new_subtype.id()] {
-                        return Err(TypeLineParseError::DuplicateElem {
-                            duplicate: new_subtype.to_string(),
-                        });
-                    } else {
-                        result.planeswalker[new_subtype.id()] = true;
-                        continue;
-                    }
+            if result.card_types[mtg_data::CardType::Planeswalker.id()]
+                && let Ok(new_subtype) = boseiju_lexer::terminal::PlaneswalkerSubtype::try_from(&token)
+            {
+                if result.planeswalker[new_subtype.id()] {
+                    return Err(TypeLineParseError::DuplicateElem {
+                        duplicate: new_subtype.to_string(),
+                    });
+                } else {
+                    result.planeswalker[new_subtype.id()] = true;
+                    continue;
                 }
             }
-            if result.card_types[mtg_data::CardType::Sorcery.id()] {
-                if let Ok(new_subtype) = boseiju_lexer::terminal::InstantSorcerySubtype::try_from(&token) {
-                    if result.sorcery[new_subtype.id()] {
-                        return Err(TypeLineParseError::DuplicateElem {
-                            duplicate: new_subtype.to_string(),
-                        });
-                    } else {
-                        result.sorcery[new_subtype.id()] = true;
-                        continue;
-                    }
+            if result.card_types[mtg_data::CardType::Sorcery.id()]
+                && let Ok(new_subtype) = boseiju_lexer::terminal::InstantSorcerySubtype::try_from(&token)
+            {
+                if result.sorcery[new_subtype.id()] {
+                    return Err(TypeLineParseError::DuplicateElem {
+                        duplicate: new_subtype.to_string(),
+                    });
+                } else {
+                    result.sorcery[new_subtype.id()] = true;
+                    continue;
                 }
             }
             /* If we arrive here, no type managed to validated the given subtype, that's an error! */

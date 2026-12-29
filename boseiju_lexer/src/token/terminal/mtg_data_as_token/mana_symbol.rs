@@ -1,6 +1,7 @@
 /// Wrapper around the mana symbol type.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Default)]
 pub struct ManaSymbol {
     pub mana_symbol: mtg_data::ManaSymbol,
     #[cfg(feature = "spanned_tree")]
@@ -10,16 +11,6 @@ pub struct ManaSymbol {
 impl ManaSymbol {
     pub fn mana_value(&self) -> usize {
         self.mana_symbol.mana_value()
-    }
-}
-
-impl Default for ManaSymbol {
-    fn default() -> Self {
-        Self {
-            mana_symbol: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }
 

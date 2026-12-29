@@ -6,7 +6,8 @@ pub struct LexerSpan<'src> {
 }
 
 impl<'src> LexerSpan<'src> {
-    pub fn from_str(str: &'src str) -> Self {
+    /// Creates a span covering the whole of `str`.
+    pub fn covering(str: &'src str) -> Self {
         Self {
             start: 0,
             length: str.len(),

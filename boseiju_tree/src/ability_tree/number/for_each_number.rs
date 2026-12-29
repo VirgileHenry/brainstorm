@@ -7,6 +7,7 @@ use crate::Node;
 /// so the value of the number is the product of the two.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ForEachNumber {
     /* Both children are boxed because `Number` reaches back to itself through either of them
      * (an amount is a `Number`, and a counted reference can hold one), which is a layout cycle
@@ -65,16 +66,5 @@ impl idris::Idris for ForEachNumber {
     }
     fn name_from_id(_: usize) -> &'static str {
         "for each"
-    }
-}
-
-impl Default for ForEachNumber {
-    fn default() -> Self {
-        Self {
-            amount: Default::default(),
-            per: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

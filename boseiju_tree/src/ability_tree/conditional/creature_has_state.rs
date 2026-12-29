@@ -6,6 +6,7 @@ use crate::Node;
 /// For example, "as long as it's attacking" or "if that creature is blocking".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ConditionCreatureHasState {
     pub creature: crate::ability_tree::object::PassiveCreature,
     pub state: crate::ability_tree::state::CreatureState,
@@ -50,17 +51,5 @@ impl crate::Node for ConditionCreatureHasState {
 impl boseiju_span::Spanned for ConditionCreatureHasState {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ConditionCreatureHasState {
-    fn default() -> Self {
-        Self {
-            creature: Default::default(),
-            state: Default::default(),
-            has_state: false,
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

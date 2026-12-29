@@ -10,6 +10,7 @@ use crate::ability_tree::object::specified_object::Specifiers;
 /// A specified Artifact.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct SpecifiedArtifact {
     pub kind: ArtifactKind,
     pub specifiers: Option<Specifiers<ArtifactSpecifier>>,
@@ -87,16 +88,5 @@ impl Node for SpecifiedArtifact {
 impl boseiju_span::Spanned for SpecifiedArtifact {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for SpecifiedArtifact {
-    fn default() -> Self {
-        Self {
-            kind: Default::default(),
-            specifiers: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

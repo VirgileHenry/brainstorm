@@ -209,7 +209,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             let mut modifiers = boseiju_tree::HeapArrayVec::new();
                             modifiers.push(replacement_effect::etb::EtbModifier::WithCounters(
                                 replacement_effect::etb::EtbWithCounters {
-                                    counter_kind: counter.clone(),
+                                    counter_kind: *counter,
                                     amount: number.clone(),
                             #[cfg(feature = "spanned_tree")]
                                     span: counter.span().merge(with_span) },

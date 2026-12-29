@@ -19,21 +19,12 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "mana restriction", label = "mana spend restriction")]
+#[derive(Default)]
 pub struct ManaSpendRestriction {
     #[node(label = "spend only")]
     pub purpose: ManaSpendPurpose,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for ManaSpendRestriction {
-    fn default() -> Self {
-        Self {
-            purpose: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }
 
 /// The one thing the restricted mana is allowed to pay for.

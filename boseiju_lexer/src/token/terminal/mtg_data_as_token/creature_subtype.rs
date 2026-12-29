@@ -50,7 +50,7 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for CreatureSubtype {
     fn try_from(span: &crate::LexerSpan) -> Result<Self, ()> {
         Ok(Self {
             creature_subtype: {
-                if let Ok(subtype) = crate::parsing::from_str_singular_or_plural(&span.text) {
+                if let Ok(subtype) = crate::parsing::from_str_singular_or_plural(span.text) {
                     Ok(subtype)
                 } else {
                     match span.text {

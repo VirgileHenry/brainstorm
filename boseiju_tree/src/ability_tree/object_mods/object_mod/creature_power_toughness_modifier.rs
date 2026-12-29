@@ -4,6 +4,7 @@ use crate::Node;
 /// A modification to the power / toughness of a creature.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CreaturePowerToughnessModifier {
     pub modifier: crate::ability_tree::power_toughness::PowerToughnessModifiers,
     #[cfg(feature = "spanned_tree")]
@@ -39,15 +40,5 @@ impl Node for CreaturePowerToughnessModifier {
 impl boseiju_span::Spanned for CreaturePowerToughnessModifier {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for CreaturePowerToughnessModifier {
-    fn default() -> Self {
-        Self {
-            modifier: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

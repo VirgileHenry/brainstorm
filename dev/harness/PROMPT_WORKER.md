@@ -30,17 +30,21 @@ fix everything.
    fix does what you think. Use `cargo run --bin debug` on one card when you need
    the tokens and the tree.
 5. Take the next group only if you still have clear room (see "Budget"). If you
-   have some room but not a group's worth, clear a few of the build's warnings
-   instead (see "The build's warnings").
+   have some room but not a group's worth, clear a warning or two instead (see
+   "Warnings: the tree is at zero, and it stays there").
 6. Commit once per root cause: `fix(<area>): <the rule you implemented>`.
-7. Run `dev/harness/check.sh` before you stop. It is one command and about five
+7. Check you added no warnings, with the two `cargo clippy` commands in
+   "Warnings: the tree is at zero, and it stays there". The tree is at zero, so
+   anything either command prints is yours. Do this before `check.sh`, while you
+   still have the turns to fix it.
+8. Run `dev/harness/check.sh` before you stop. It is one command and about five
    minutes, and it is the only thing that tells you whether the rule is reached
    and whether anything regressed — the gate runs the same corpus afterwards and
    reverts the iteration if the card count dropped. Put its numbers in your
    notes. It also leaves the whole pass in `$TMPDIR/boseiju_oracle.json`, one
    record per card and per ability, so any breakdown it did not print is a `jq`
    query away instead of another five minutes.
-8. Append your entry to `dev/notes/NOTES.md` using the template at its top, and
+9. Append your entry to `dev/notes/NOTES.md` using the template at its top, and
    commit it. Put real care into "Next iteration should": it is handed to the
    next session as its starting target, so it is the single most useful thing
    you leave behind.
@@ -94,38 +98,65 @@ the current design blocks the fix — then make the best clean local fix, or ski
 the group. The user reviews proposals; they survive a rejected iteration, so
 check whether yours is already filed before writing it again.
 
-## The build's warnings
-The workspace builds clean of errors and noisy with warnings: **93 of them as of
-iteration 118** -- 75 unused variables and 18 unused imports, every one in
-`boseiju_parser`. They have accumulated across the run, and the cost is not the
-warnings themselves but that they hide the next one: a warning your change
-introduces arrives in a list nobody can scan. Treat that number as a dated
-measurement, not a fact about the tree you have -- run the build and count.
+## Warnings: the tree is at zero, and it stays there
 
-Please clear some as you go, and leave none behind that you introduced yourself.
+As of the cleanup of 2026-12-29 the workspace emits **no warnings at all** --
+not from `cargo build`, and not from `cargo clippy` either, in both feature
+configurations. That is a new state. For most of this run the build carried a
+standing pile (93 of them at iteration 118, all in `boseiju_parser`), workers
+were asked to chip away at it, and the number is now zero.
 
-This is a request, not a requirement. The gate does not count warnings and will
-not reject you for any number of them, so do not trade your fix for them: if the
-rule and the cleanup both want the same turns, the rule wins. But if you have
-room at the end, spend it here rather than on a second error group. **Clearing
-warnings and nothing else is a perfectly good iteration** -- if the handover
-points you here, or you open the build and judge the list is the most useful
-thing you can fix, take it. Say so in your notes, and expect all three counters
-to read zero; that is the expected result, not a stall.
+**So the rule is no longer "clear some". It is: leave none behind.**
 
-Two practical notes:
+A warning your change introduces is now the only warning in the list, which
+makes it impossible to miss and trivial to attribute -- that is the whole value
+of being at zero, and one careless iteration spends it. Check before you stop:
 
-- `check.sh` will not show them to you. It builds with `--quiet` and captures
-  stderr, printing it only when the build *fails*. Run `cargo build --release`
-  directly to see the list. Everything warning-bearing is in one crate, so any
-  edit under `boseiju_parser/` makes the next build re-emit all of them.
-- Fix the binding, not the diagnostic. Most of these are unused pattern bindings
-  in a `rule!` left-hand side, like `span: mana_value_span` where the body merges
-  a different span. The field still has to be matched, so rename the binding to
-  `_mana_value_span` or match it as `span: _`. Do **not** reach for `#[allow]`,
-  and do **not** delete the `#[cfg(feature = "spanned_tree")]` block to make the
-  warning go away -- that drops the field from the spanned build and the reviewer
-  rejects it. An unused *import* is the one case where deleting is right.
+```sh
+# Warnings, both configurations -- the same split as the two build commands,
+# feature-on via boseiju_wasm and feature-off over the three crates. Prints
+# nothing when the tree is clean.
+cargo clippy --workspace --all-targets 2>&1 | grep -E '^(warning|error)'
+cargo clippy --all-targets -p boseiju_parser -p boseiju_lexer -p boseiju_tree \
+  2>&1 | grep -E '^(warning|error)'
+```
+
+Anything either prints under `boseiju_parser/`, `boseiju_lexer/` or
+`boseiju_tree/` is yours to fix. A warning in a read-only crate is not: note it
+in `PROPOSALS.md` in one line and move on, the same as a missing `mtg_data`
+keyword.
+
+Run `cargo clippy`, not just `cargo build`. Nearly every warning the cleanup
+removed was a clippy lint that a plain build never prints, so "it built quiet"
+is not evidence of anything. Note that clippy over `boseiju_parser` takes about
+three minutes, so run it once at the end rather than per edit, and run it
+*before* `check.sh` -- if it finds something you want to know while you still
+have turns to fix it.
+
+Fix the cause, not the diagnostic:
+
+- Most unused-binding warnings here are unused pattern bindings in a `rule!`
+  left-hand side, like `span: mana_value_span` where the body merges a different
+  span. The field still has to be matched, so rename the binding to
+  `_mana_value_span` or match it as `span: _`.
+- An unused *import* is the one case where deleting is right.
+- Do **not** reach for `#[allow]`, and do **not** delete the
+  `#[cfg(feature = "spanned_tree")]` block to make a warning go away -- that
+  drops the field from the spanned build, and the reviewer rejects it.
+- One lint is switched off on purpose: `clippy::large_enum_variant`, at the top
+  of `boseiju_tree/src/lib.rs`. Boxing those variants is a structural tree
+  change, so it is filed as P-012 and is the user's call. Leave that `allow`
+  alone; it is not a precedent for adding another.
+
+The gate still does not count warnings, so this will not get you reverted on its
+own. The reviewer does read for it, and a diff that adds warnings is a diff that
+was not checked before it was committed.
+
+If you find a warning you did not introduce, clear it -- that is a good use of
+leftover turns, and **clearing warnings and nothing else is still a perfectly
+good iteration**. Say so in your notes and expect all three counters to read
+zero; that is the expected result, not a stall. But the floor is your own diff:
+whatever else you do, do not hand the next session a list to scan.
 
 ## Rules
 - Leaving errors unfixed is fine. Leaving code broken or half-changed is not.

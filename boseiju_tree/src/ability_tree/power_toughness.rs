@@ -4,6 +4,7 @@ use crate::Node;
 /// A power and toughness.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct PowerToughness {
     pub power: crate::ability_tree::number::Number,
     pub toughness: crate::ability_tree::number::Number,
@@ -54,17 +55,6 @@ impl boseiju_span::Spanned for PowerToughness {
     }
 }
 
-impl Default for PowerToughness {
-    fn default() -> Self {
-        Self {
-            power: Default::default(),
-            toughness: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 impl idris::Idris for PowerToughness {
     const COUNT: usize = 1;
     fn id(&self) -> usize {
@@ -103,6 +93,7 @@ impl Default for PowerToughnessModifiers {
 /// A +X/+X power and toughness modifier.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct PowerToughnessModifiersPlusPlus {
     pub power_mod: crate::ability_tree::number::Number,
     pub toughness_mod: crate::ability_tree::number::Number,
@@ -153,17 +144,6 @@ impl boseiju_span::Spanned for PowerToughnessModifiersPlusPlus {
     }
 }
 
-impl Default for PowerToughnessModifiersPlusPlus {
-    fn default() -> Self {
-        Self {
-            power_mod: Default::default(),
-            toughness_mod: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 impl idris::Idris for PowerToughnessModifiersPlusPlus {
     const COUNT: usize = 1;
     fn id(&self) -> usize {
@@ -177,6 +157,7 @@ impl idris::Idris for PowerToughnessModifiersPlusPlus {
 /// A +X/-X power and toughness modifier.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct PowerToughnessModifiersPlusMinus {
     pub power_mod: crate::ability_tree::number::Number,
     pub toughness_mod: crate::ability_tree::number::Number,
@@ -227,17 +208,6 @@ impl boseiju_span::Spanned for PowerToughnessModifiersPlusMinus {
     }
 }
 
-impl Default for PowerToughnessModifiersPlusMinus {
-    fn default() -> Self {
-        Self {
-            power_mod: Default::default(),
-            toughness_mod: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 impl idris::Idris for PowerToughnessModifiersPlusMinus {
     const COUNT: usize = 1;
     fn id(&self) -> usize {
@@ -251,6 +221,7 @@ impl idris::Idris for PowerToughnessModifiersPlusMinus {
 /// A -X/-X power and toughness modifier.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct PowerToughnessModifiersMinusMinus {
     pub power_mod: crate::ability_tree::number::Number,
     pub toughness_mod: crate::ability_tree::number::Number,
@@ -301,17 +272,6 @@ impl boseiju_span::Spanned for PowerToughnessModifiersMinusMinus {
     }
 }
 
-impl Default for PowerToughnessModifiersMinusMinus {
-    fn default() -> Self {
-        Self {
-            power_mod: Default::default(),
-            toughness_mod: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 impl idris::Idris for PowerToughnessModifiersMinusMinus {
     const COUNT: usize = 1;
     fn id(&self) -> usize {
@@ -325,6 +285,7 @@ impl idris::Idris for PowerToughnessModifiersMinusMinus {
 /// A -X/-X power and toughness modifier.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct PowerToughnessModifiersMinusPlus {
     pub power_mod: crate::ability_tree::number::Number,
     pub toughness_mod: crate::ability_tree::number::Number,
@@ -375,17 +336,6 @@ impl boseiju_span::Spanned for PowerToughnessModifiersMinusPlus {
     }
 }
 
-impl Default for PowerToughnessModifiersMinusPlus {
-    fn default() -> Self {
-        Self {
-            power_mod: Default::default(),
-            toughness_mod: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 impl idris::Idris for PowerToughnessModifiersMinusPlus {
     const COUNT: usize = 1;
     fn id(&self) -> usize {
@@ -399,6 +349,7 @@ impl idris::Idris for PowerToughnessModifiersMinusPlus {
 /// A -X/-X power and toughness modifier.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct PowerToughnessModifiersSet {
     pub power: crate::ability_tree::number::Number,
     pub toughness: crate::ability_tree::number::Number,
@@ -447,17 +398,6 @@ impl boseiju_span::Spanned for PowerToughnessModifiersSet {
     }
 }
 
-impl Default for PowerToughnessModifiersSet {
-    fn default() -> Self {
-        Self {
-            power: Default::default(),
-            toughness: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 impl idris::Idris for PowerToughnessModifiersSet {
     const COUNT: usize = 1;
     fn id(&self) -> usize {
@@ -478,21 +418,12 @@ impl idris::Idris for PowerToughnessModifiersSet {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "power / toughness modifiers", label = "power set mod")]
+#[derive(Default)]
 pub struct PowerToughnessModifiersSetPower {
     #[node(label = "power set to")]
     pub power: crate::ability_tree::number::Number,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for PowerToughnessModifiersSetPower {
-    fn default() -> Self {
-        Self {
-            power: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }
 
 impl idris::Idris for PowerToughnessModifiersSetPower {
@@ -513,21 +444,12 @@ impl idris::Idris for PowerToughnessModifiersSetPower {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "power / toughness modifiers", label = "toughness set mod")]
+#[derive(Default)]
 pub struct PowerToughnessModifiersSetToughness {
     #[node(label = "toughness set to")]
     pub toughness: crate::ability_tree::number::Number,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for PowerToughnessModifiersSetToughness {
-    fn default() -> Self {
-        Self {
-            toughness: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }
 
 impl idris::Idris for PowerToughnessModifiersSetToughness {

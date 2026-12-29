@@ -4,6 +4,7 @@ use crate::Node;
 /// An action for when a creature blocks.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CreatureBlocksAction {
     pub creature: crate::ability_tree::object::PassiveCreature,
     pub blocked_creature: Option<crate::ability_tree::object::PassiveCreature>,
@@ -60,16 +61,5 @@ impl crate::Node for CreatureBlocksAction {
 impl boseiju_span::Spanned for CreatureBlocksAction {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for CreatureBlocksAction {
-    fn default() -> Self {
-        Self {
-            creature: Default::default(),
-            blocked_creature: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

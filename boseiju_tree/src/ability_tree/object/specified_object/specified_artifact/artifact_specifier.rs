@@ -59,6 +59,7 @@ impl Default for ArtifactSpecifier {
 /// The artifact has subtype specifiers.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ArtifactSubtypeSpecifier {
     pub subtype: boseiju_lexer::terminal::ArtifactSubtype,
     #[cfg(feature = "spanned_tree")]
@@ -94,15 +95,5 @@ impl crate::Node for ArtifactSubtypeSpecifier {
 impl boseiju_span::Spanned for ArtifactSubtypeSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.subtype.span()
-    }
-}
-
-impl Default for ArtifactSubtypeSpecifier {
-    fn default() -> Self {
-        Self {
-            subtype: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

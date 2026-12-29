@@ -11,6 +11,7 @@ use crate::ability_tree::object::specified_object::Specifiers;
 /// A specified land.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct SpecifiedLand {
     pub kind: LandKind,
     pub specifiers: Option<Specifiers<LandSpecifier>>,
@@ -88,16 +89,5 @@ impl Node for SpecifiedLand {
 impl boseiju_span::Spanned for SpecifiedLand {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for SpecifiedLand {
-    fn default() -> Self {
-        Self {
-            kind: Default::default(),
-            specifiers: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

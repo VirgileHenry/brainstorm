@@ -7,6 +7,7 @@
       "TodoWrite",
       "Bash(cargo build:*)",
       "Bash(cargo check:*)",
+      "Bash(cargo clippy:*)",
       "Bash(cargo fmt:*)",
       "Bash(cargo tree:*)",
       "Bash(cargo run --bin debug:*)",

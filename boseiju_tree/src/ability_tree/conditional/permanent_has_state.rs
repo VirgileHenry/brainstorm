@@ -6,6 +6,7 @@ use crate::Node;
 /// For example, "as long as it's untapped" or "if that artifact is tapped".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ConditionPermanentHasState {
     pub permanent: crate::ability_tree::object::PassivePermanent,
     pub state: crate::ability_tree::state::PermanentState,
@@ -50,17 +51,5 @@ impl crate::Node for ConditionPermanentHasState {
 impl boseiju_span::Spanned for ConditionPermanentHasState {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ConditionPermanentHasState {
-    fn default() -> Self {
-        Self {
-            permanent: Default::default(),
-            state: Default::default(),
-            has_state: false,
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

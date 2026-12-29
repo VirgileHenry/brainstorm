@@ -15,7 +15,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
     /* <land subtype> is a land subtype specifier */
     let subtypes_to_specifiers = boseiju_lexer::terminal::LandSubtype::all()
         .map(|subtype| ParserRule {
-            expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::LandSubtype(subtype.clone())).id()]),
+            expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::LandSubtype(subtype)).id()]),
             merged: ParserNode::LandSpecifier {
                 specifier: Default::default(),
             }
@@ -23,7 +23,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[ParserNode::LexerToken(Token::LandSubtype(subtype))] => Ok(ParserNode::LandSpecifier {
                     specifier: object::specified_object::LandSpecifier::Subtype(object::specified_object::LandSubtypeSpecifier {
-                        subtype: subtype.clone(),
+                        subtype: *subtype,
                         #[cfg(feature = "spanned_tree")]
                         span: subtype.span(),
                     }),

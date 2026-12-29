@@ -7,6 +7,7 @@ use crate::Node;
 /// At the structure level, an imperative is a deed with an active form.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct Imperative {
     pub action: crate::ability_tree::player_action::PlayerAction,
     #[cfg(feature = "spanned_tree")]
@@ -45,15 +46,5 @@ impl Node for Imperative {
 impl boseiju_span::Spanned for Imperative {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for Imperative {
-    fn default() -> Self {
-        Self {
-            action: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

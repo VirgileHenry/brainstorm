@@ -73,7 +73,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             boseiju_lexer::terminal::LandSubtype::all().map(move |subtype| ParserRule {
                 expanded: RuleLhs::new(&[
                     ParserNode::LexerToken(article.clone()).id(),
-                    ParserNode::LexerToken(Token::LandSubtype(subtype.clone())).id(),
+                    ParserNode::LexerToken(Token::LandSubtype(subtype)).id(),
                 ]),
                 merged: ParserNode::ObjectSetLandType {
                     modification: Default::default(),
@@ -84,7 +84,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         ParserNode::LexerToken(Token::EnglishArticle(_)),
                         ParserNode::LexerToken(Token::LandSubtype(subtype)),
                     ] => Ok(ParserNode::ObjectSetLandType {
-                        modification: object_mod::ObjectSetLandType::Replacing(subtype.clone()),
+                        modification: object_mod::ObjectSetLandType::Replacing(*subtype),
                     }),
                     _ => Err("Provided tokens do not match rule definition"),
                 },

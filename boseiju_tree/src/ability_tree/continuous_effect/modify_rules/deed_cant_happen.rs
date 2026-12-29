@@ -36,6 +36,7 @@
 /// in "at the beginning of your upkeep" is.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct DeedCantHappenEffect {
     pub deed: Box<crate::ability_tree::deed::ActiveFormDeed>,
     pub restricted_to: Option<crate::ability_tree::time::Instant>,
@@ -89,16 +90,5 @@ impl crate::Node for DeedCantHappenEffect {
 impl boseiju_span::Spanned for DeedCantHappenEffect {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for DeedCantHappenEffect {
-    fn default() -> Self {
-        Self {
-            deed: Default::default(),
-            restricted_to: None,
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

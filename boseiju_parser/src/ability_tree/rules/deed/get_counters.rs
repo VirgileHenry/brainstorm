@@ -58,7 +58,7 @@ fn counted_rules() -> impl Iterator<Item = ParserRule> {
                                     player: player.clone(),
                                     amount: number.clone(),
                                     counter: boseiju_tree::ability_tree::deed::put_counters::CounterKind::NewCounter(
-                                        counter.clone(),
+                                        *counter,
                                     ),
                                     #[cfg(feature = "spanned_tree")]
                                     span: player.span().merge(&counter.span),
@@ -81,7 +81,7 @@ fn counted_rules() -> impl Iterator<Item = ParserRule> {
                                     player: player.clone(),
                                     amount: number.clone(),
                                     counter: boseiju_tree::ability_tree::deed::put_counters::CounterKind::NewCounter(
-                                        counter.clone(),
+                                        *counter,
                                     ),
                                     #[cfg(feature = "spanned_tree")]
                                     span: player.span().merge(&counter.span),
@@ -238,7 +238,7 @@ fn counter_run(nodes: &[ParserNode]) -> Result<CounterRun, &'static str> {
             #[cfg(feature = "spanned_tree")]
             span,
         }),
-        counter: boseiju_tree::ability_tree::deed::put_counters::CounterKind::NewCounter(first.clone()),
+        counter: boseiju_tree::ability_tree::deed::put_counters::CounterKind::NewCounter(*first),
         #[cfg(feature = "spanned_tree")]
         span,
     })

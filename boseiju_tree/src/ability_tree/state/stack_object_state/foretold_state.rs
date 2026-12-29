@@ -4,6 +4,7 @@ use crate::Node;
 /// The "foretold" state for stack objects.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ForetoldState {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
@@ -42,14 +43,5 @@ impl idris::Idris for ForetoldState {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for ForetoldState {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

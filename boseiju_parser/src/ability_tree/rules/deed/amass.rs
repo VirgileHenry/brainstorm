@@ -36,7 +36,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 span: amass_span.empty_at_start(),
                             },
                         ),
-                        army_type: subtype.clone(),
+                        army_type: *subtype,
                         amount: number.clone(),
                         #[cfg(feature = "spanned_tree")]
                         span: amass_span.merge(&number.span()),
@@ -62,7 +62,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 Ok(ParserNode::DeedAmassActive {
                     deed: boseiju_tree::ability_tree::deed::amass::AmassActive {
                         player: player.clone(),
-                        army_type: subtype.clone(),
+                        army_type: *subtype,
                         amount: number.clone(),
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&number.span()),
@@ -90,7 +90,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 Ok(ParserNode::DeedAmassActive {
                     deed: boseiju_tree::ability_tree::deed::amass::AmassActive {
                         player: player.clone(),
-                        army_type: subtype.clone(),
+                        army_type: *subtype,
                         amount: number.clone(),
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&number.span()),
@@ -116,7 +116,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 Ok(ParserNode::DeedAmassPassive {
                     deed: boseiju_tree::ability_tree::deed::amass::AmassPassive {
                         player: player.clone(),
-                        army_type: subtype.clone(),
+                        army_type: *subtype,
                         amount: number.clone(),
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&number.span()),
@@ -142,7 +142,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 Ok(ParserNode::DeedAmassPassive {
                     deed: boseiju_tree::ability_tree::deed::amass::AmassPassive {
                         player: player.clone(),
-                        army_type: subtype.clone(),
+                        army_type: *subtype,
                         amount: number.clone(),
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&number.span()),

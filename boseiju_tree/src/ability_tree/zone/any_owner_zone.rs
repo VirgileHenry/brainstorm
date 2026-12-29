@@ -10,6 +10,7 @@ use crate::Node;
 /// has no owner to begin with.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct AnyOwnerZone {
     pub zone: boseiju_lexer::terminal::OwnableZone,
     #[cfg(feature = "spanned_tree")]
@@ -56,15 +57,5 @@ impl idris::Idris for AnyOwnerZone {
     }
     fn name_from_id(_: usize) -> &'static str {
         "any owner zone"
-    }
-}
-
-impl Default for AnyOwnerZone {
-    fn default() -> Self {
-        Self {
-            zone: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

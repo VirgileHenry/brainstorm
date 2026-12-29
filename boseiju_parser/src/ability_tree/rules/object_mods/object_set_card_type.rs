@@ -87,13 +87,13 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         .flat_map(|card_type| {
             possessives().into_iter().flat_map(move |possessive| {
                 let with_article = articles().map(|article| {
-                    let (card_type, possessive) = (card_type, possessive.clone());
+                    let (card_type, possessive) = (card_type, possessive);
                     rule! {
                         [
                             /* Each of the three ids below depends on the value this rule was
                              * generated for, and the patterns only bind them. */
                             ParserNode::LexerToken(Token::EnglishArticle(_article))
-                                = ParserNode::LexerToken(Token::EnglishArticle(article.clone())),
+                                = ParserNode::LexerToken(Token::EnglishArticle(article)),
                             ParserNode::LexerToken(Token::CardType(card_type))
                                 = ParserNode::LexerToken(Token::CardType(card_type)),
                             ParserNode::LexerToken(Token::AdverbialAdditive(intermediate::AdverbialAdditive::InAdditionTo {
@@ -101,7 +101,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 span: _in_addition_span,
                             })),
                             ParserNode::LexerToken(Token::EnglishPossessive(_possessive))
-                                = ParserNode::LexerToken(Token::EnglishPossessive(possessive.clone())),
+                                = ParserNode::LexerToken(Token::EnglishPossessive(possessive)),
                             ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Other {
                                 #[cfg(feature = "spanned_tree")]
                                 span: _other_span,
@@ -121,7 +121,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 /* The same complement with no article, which is how a plural subject writes it:
                  * "all permanents are artifacts in addition to their other types." */
                 let without_article = {
-                    let (card_type, possessive) = (card_type, possessive.clone());
+                    let (card_type, possessive) = (card_type, possessive);
                     rule! {
                         [
                             ParserNode::LexerToken(Token::CardType(card_type))
@@ -131,7 +131,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 span: _in_addition_span,
                             })),
                             ParserNode::LexerToken(Token::EnglishPossessive(_possessive))
-                                = ParserNode::LexerToken(Token::EnglishPossessive(possessive.clone())),
+                                = ParserNode::LexerToken(Token::EnglishPossessive(possessive)),
                             ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Other {
                                 #[cfg(feature = "spanned_tree")]
                                 span: _other_span,

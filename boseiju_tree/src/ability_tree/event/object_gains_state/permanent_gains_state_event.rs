@@ -4,6 +4,7 @@ use crate::Node;
 /// An event for when a permanent gains a permanent state.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct PermanentGainsStateEvent {
     pub permanent: crate::ability_tree::object::PassivePermanent,
     pub state: crate::ability_tree::state::PermanentState,
@@ -49,16 +50,5 @@ impl crate::Node for PermanentGainsStateEvent {
 impl boseiju_span::Spanned for PermanentGainsStateEvent {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for PermanentGainsStateEvent {
-    fn default() -> Self {
-        Self {
-            permanent: Default::default(),
-            state: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

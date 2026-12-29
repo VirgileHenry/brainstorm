@@ -89,6 +89,7 @@ impl boseiju_span::Spanned for TriggeredAbility {
 /// Fixme: doc
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct DelayedTriggerAbility {
     pub instant: crate::ability_tree::time::IncomingInstant,
     pub effect: crate::ability_tree::ability::spell::SpellAbility,
@@ -134,16 +135,5 @@ impl Node for DelayedTriggerAbility {
 impl boseiju_span::Spanned for DelayedTriggerAbility {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for DelayedTriggerAbility {
-    fn default() -> Self {
-        Self {
-            instant: Default::default(),
-            effect: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

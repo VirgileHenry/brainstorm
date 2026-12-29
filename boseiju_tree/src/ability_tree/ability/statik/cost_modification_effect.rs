@@ -4,6 +4,7 @@ use crate::Node;
 /// Modification of the cost of objects.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CostModificationEffect {
     pub applies_to: crate::ability_tree::object::PassiveSpell,
     pub modification: CostModification,
@@ -49,17 +50,6 @@ impl boseiju_span::Spanned for CostModificationEffect {
     }
 }
 
-impl Default for CostModificationEffect {
-    fn default() -> Self {
-        Self {
-            applies_to: Default::default(),
-            modification: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 /// Modification of a cost.
 /// Either an additional cost, a reduction cost or a "set to" cost.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -87,6 +77,7 @@ impl Default for CostModification {
 /// An "additionnal cost" cost modification.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CostModificationCostMore {
     pub more: crate::ability_tree::mana_cost::ManaCost,
     #[cfg(feature = "spanned_tree")]
@@ -124,19 +115,10 @@ impl boseiju_span::Spanned for CostModificationCostMore {
     }
 }
 
-impl Default for CostModificationCostMore {
-    fn default() -> Self {
-        Self {
-            more: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 /// A "cost less" cost modification.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CostModificationCostLess {
     pub less: crate::ability_tree::mana_cost::ManaCost,
     #[cfg(feature = "spanned_tree")]
@@ -174,16 +156,6 @@ impl boseiju_span::Spanned for CostModificationCostLess {
     }
 }
 
-impl Default for CostModificationCostLess {
-    fn default() -> Self {
-        Self {
-            less: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 /// An additional cost that is not a mana cost.
 ///
 /// "As an additional cost to cast this spell, discard a card." [CR 601.2b]
@@ -191,6 +163,7 @@ impl Default for CostModificationCostLess {
 /// same [`crate::ability_tree::cost::Cost`] an activated ability carries.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CostModificationAdditionalCost {
     pub additional: crate::ability_tree::cost::Cost,
     #[cfg(feature = "spanned_tree")]
@@ -229,16 +202,6 @@ impl boseiju_span::Spanned for CostModificationAdditionalCost {
     }
 }
 
-impl Default for CostModificationAdditionalCost {
-    fn default() -> Self {
-        Self {
-            additional: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 /// An additional cost the caster may pay but does not have to [CR 601.2b].
 ///
 /// "As an additional cost to cast this spell, you may sacrifice any number of creatures." The
@@ -254,25 +217,17 @@ impl Default for CostModificationAdditionalCost {
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "cost modification: optional additional cost", label = "optional additional cost")]
+#[derive(Default)]
 pub struct CostModificationOptionalAdditionalCost {
     pub additional: crate::ability_tree::cost::Cost,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
 
-impl Default for CostModificationOptionalAdditionalCost {
-    fn default() -> Self {
-        Self {
-            additional: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
-}
-
 /// A "cost set to" cost modification.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CostModificationCostSet {
     pub set: crate::ability_tree::mana_cost::ManaCost,
     #[cfg(feature = "spanned_tree")]
@@ -307,15 +262,5 @@ impl Node for CostModificationCostSet {
 impl boseiju_span::Spanned for CostModificationCostSet {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for CostModificationCostSet {
-    fn default() -> Self {
-        Self {
-            set: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

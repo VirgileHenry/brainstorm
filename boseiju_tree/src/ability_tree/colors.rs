@@ -3,6 +3,7 @@ use crate::Node;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Default)]
 pub struct Colors {
     pub white: bool,
     pub blue: bool,
@@ -50,21 +51,6 @@ impl Colors {
         Self::from_iter(std::iter::once(color))
     }
 
-    pub fn from_iter<I: Iterator<Item = mtg_data::Color>>(colors: I) -> Self {
-        let mut result = Self::empty();
-        for color in colors {
-            match color {
-                mtg_data::Color::Black => result.black = true,
-                mtg_data::Color::Blue => result.blue = true,
-                mtg_data::Color::Green => result.green = true,
-                mtg_data::Color::Red => result.red = true,
-                mtg_data::Color::White => result.white = true,
-                _ => { /* Dafuk ? */ }
-            }
-        }
-        result
-    }
-
     pub fn iter(&self) -> impl Iterator<Item = mtg_data::Color> {
         [
             (self.white, mtg_data::Color::White),
@@ -96,6 +82,23 @@ impl Colors {
         let red = if self.red { 1 << 3 } else { 0 };
         let green = if self.green { 1 << 4 } else { 0 };
         white | blue | black | red | green
+    }
+}
+
+impl FromIterator<mtg_data::Color> for Colors {
+    fn from_iter<I: IntoIterator<Item = mtg_data::Color>>(colors: I) -> Self {
+        let mut result = Self::empty();
+        for color in colors {
+            match color {
+                mtg_data::Color::Black => result.black = true,
+                mtg_data::Color::Blue => result.blue = true,
+                mtg_data::Color::Green => result.green = true,
+                mtg_data::Color::Red => result.red = true,
+                mtg_data::Color::White => result.white = true,
+                _ => { /* Dafuk ? */ }
+            }
+        }
+        result
     }
 }
 
@@ -140,20 +143,6 @@ impl std::fmt::Display for Colors {
             }
         }
         Ok(())
-    }
-}
-
-impl Default for Colors {
-    fn default() -> Self {
-        Self {
-            white: false,
-            blue: false,
-            black: false,
-            red: false,
-            green: false,
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }
 

@@ -9,6 +9,7 @@ pub trait Spanned {
 /// Useful almost only for visual and debugging purpuses.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Default)]
 pub struct Span {
     /// Byte position of the start of the span.
     pub start: usize,
@@ -17,11 +18,10 @@ pub struct Span {
 }
 
 impl Span {
-    pub const fn zero() -> Self {
-        Self { start: 0, end: 0 }
-    }
+    pub const ZERO: Self = Self { start: 0, end: 0 };
 
-    pub fn from_str(source: &str) -> Self {
+    /// Creates a span covering the whole of `source`.
+    pub fn covering(source: &str) -> Self {
         Self {
             start: 0,
             end: source.len(),
@@ -50,11 +50,5 @@ impl Span {
             start: self.end,
             end: self.end,
         }
-    }
-}
-
-impl Default for Span {
-    fn default() -> Self {
-        Self { start: 0, end: 0 }
     }
 }

@@ -175,9 +175,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 object: permanent.clone(),
                                 counters: std::iter::once(boseiju_tree::ability_tree::deed::put_counters::CounterOnPermanent {
                                     amount: number.clone(),
-                                    counter: boseiju_tree::ability_tree::deed::put_counters::CounterKind::NewCounter(
-                                        counter.clone(),
-                                    ),
+                                    counter: boseiju_tree::ability_tree::deed::put_counters::CounterKind::NewCounter(*counter),
                                     #[cfg(feature = "spanned_tree")]
                                     span: number.span().merge(&counter.span),
                                 })
@@ -243,9 +241,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 object: permanent.clone(),
                                 counters: std::iter::once(boseiju_tree::ability_tree::deed::put_counters::CounterOnPermanent {
                                     amount: number.clone(),
-                                    counter: boseiju_tree::ability_tree::deed::put_counters::CounterKind::NewCounter(
-                                        counter.clone(),
-                                    ),
+                                    counter: boseiju_tree::ability_tree::deed::put_counters::CounterKind::NewCounter(*counter),
                                     #[cfg(feature = "spanned_tree")]
                                     span: number.span().merge(&counter.span),
                                 })
@@ -286,7 +282,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         counters: boseiju_tree::ability_tree::deed::put_counters::CounterOnPermanent {
                             amount: number.clone(),
                             counter: boseiju_tree::ability_tree::deed::put_counters::CounterKind::NewCounter(
-                                counter.clone(),
+                                *counter,
                             ),
                             #[cfg(feature = "spanned_tree")]
                             span: number.span().merge(&counter.span),

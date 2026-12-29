@@ -876,20 +876,11 @@ impl From<boseiju_lexer::Token> for ParserNode {
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct MultipleKeywordAbilities {
     pub abilities: boseiju_tree::HeapArrayVec<KeywordAbility, 12 /* Fixme */>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for MultipleKeywordAbilities {
-    fn default() -> Self {
-        Self {
-            abilities: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }
 
 /// The clause stating that a modal action's modes may be reused, as in "you may choose
@@ -946,18 +937,9 @@ impl Default for OtherActiveQuantifier {
 /// appending can report an over long list as a rule that does not apply rather than
 /// panicking.
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct PlayerActionsInModal {
     pub modes: boseiju_tree::HeapArrayVec<SpellAbility, { boseiju_tree::ability_tree::player_action::modal::MAX_CHOICES }>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for PlayerActionsInModal {
-    fn default() -> Self {
-        Self {
-            modes: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

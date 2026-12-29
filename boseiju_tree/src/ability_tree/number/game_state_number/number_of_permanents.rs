@@ -4,6 +4,7 @@ use crate::Node;
 /// Imperative to remove counters on permanents.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct NumberOfPermanents {
     pub permanent: crate::ability_tree::object::PassivePermanent,
     #[cfg(feature = "spanned_tree")]
@@ -39,15 +40,5 @@ impl Node for NumberOfPermanents {
 impl boseiju_span::Spanned for NumberOfPermanents {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for NumberOfPermanents {
-    fn default() -> Self {
-        Self {
-            permanent: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

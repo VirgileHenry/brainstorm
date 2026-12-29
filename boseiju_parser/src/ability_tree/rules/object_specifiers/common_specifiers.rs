@@ -15,7 +15,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     /* "<color>" makes a color specifier */
     let color_to_specifier = terminal::Color::all()
         .map(|color| ParserRule {
-            expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::Color(color.clone())).id()]),
+            expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::Color(color)).id()]),
             merged: ParserNode::ColorSpecifier {
                 specifier: Default::default(),
             }
@@ -23,7 +23,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[ParserNode::LexerToken(Token::Color(color))] => Ok(ParserNode::ColorSpecifier {
                     specifier: boseiju_tree::ability_tree::object::specified_object::ColorSpecifier {
-                        color: color.clone(),
+                        color: *color,
                         #[cfg(feature = "spanned_tree")]
                         span: color.span,
                     },

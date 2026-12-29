@@ -5,6 +5,7 @@ use crate::Node;
 /// or "a creature card in your hand".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ZoneSpecifier {
     pub zone: crate::ability_tree::zone::ZoneReference,
     #[cfg(feature = "spanned_tree")]
@@ -40,15 +41,5 @@ impl Node for ZoneSpecifier {
 impl boseiju_span::Spanned for ZoneSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ZoneSpecifier {
-    fn default() -> Self {
-        Self {
-            zone: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

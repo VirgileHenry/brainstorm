@@ -4,6 +4,7 @@ use crate::Node;
 /// An action for when a creature dies.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CreatureDiesAction {
     pub creature: crate::ability_tree::object::PassiveCreature,
     #[cfg(feature = "spanned_tree")]
@@ -42,15 +43,5 @@ impl crate::Node for CreatureDiesAction {
 impl boseiju_span::Spanned for CreatureDiesAction {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for CreatureDiesAction {
-    fn default() -> Self {
-        Self {
-            creature: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

@@ -73,7 +73,7 @@ impl TreeNodeDummyTerminal {
 
 impl Node for TreeNodeDummyTerminal {
     fn node_id(&self) -> crate::NodeKind {
-        self.node_kind.clone()
+        self.node_kind
     }
 
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {

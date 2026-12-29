@@ -37,7 +37,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
 
     /* planeswalker subtypes can be used in place of the "planeswalker" marker, adding a specifier */
     let subtype_to_planeswalker_specifiers = boseiju_lexer::terminal::PlaneswalkerSubtype::all().map(|subtype| ParserRule {
-        expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::PlaneswalkerSubtype(subtype.clone())).id()]),
+        expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::PlaneswalkerSubtype(subtype)).id()]),
         merged: ParserNode::SpecifiedPlaneswalker {
             planeswalker: Default::default(),
         }
@@ -52,7 +52,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     specifiers: Some(object::specified_object::Specifiers::Single(
                         object::specified_object::PlaneswalkerSpecifier::Subtype(
                             object::specified_object::PlaneswalkerSubtypeSpecifier {
-                                subtype: subtype.clone(),
+                                subtype: *subtype,
                                 #[cfg(feature = "spanned_tree")]
                                 span: subtype.span(),
                             },

@@ -4,6 +4,7 @@ use crate::Node;
 /// An action for when a creature attacks.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CreatureAttacksAction {
     pub creature: crate::ability_tree::object::PassiveCreature,
     pub attacked_player: Option<crate::ability_tree::player::PassivePlayerReference>,
@@ -60,16 +61,5 @@ impl crate::Node for CreatureAttacksAction {
 impl boseiju_span::Spanned for CreatureAttacksAction {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for CreatureAttacksAction {
-    fn default() -> Self {
-        Self {
-            creature: Default::default(),
-            attacked_player: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

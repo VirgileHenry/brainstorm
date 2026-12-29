@@ -292,6 +292,16 @@ cargo build
 # Does it compile without spans, which the gate also checks:
 cargo build -p boseiju_parser -p boseiju_lexer -p boseiju_tree
 
+# Did it add a warning? The whole workspace is at zero, in both configurations,
+# so anything these print in boseiju_parser/lexer/tree is yours. Use clippy, not
+# just build: most of the lints here never show up in a plain build. About three
+# minutes over boseiju_parser, so run it once, at the end.
+cargo clippy --workspace --all-targets 2>&1 | grep -E '^(warning|error)'
+cargo clippy --all-targets -p boseiju_parser -p boseiju_lexer -p boseiju_tree \
+  2>&1 | grep -E '^(warning|error)'
+# A warning in a read-only crate is not yours and you cannot fix it: one line in
+# PROPOSALS.md and move on, the same as a missing mtg_data keyword.
+
 # Did it work, over the whole corpus? Builds both configurations, then reports
 # the three counts against the baseline you started from. One pass over ~30k
 # cards, about five minutes; --nodes adds the new top blockers and is free.
@@ -516,3 +526,11 @@ rules over the same node.
 - New `todo!()`, `unimplemented!()` or `#[ignore]`
 - Swallowing an error so that a card "passes"
 - Card names outside `token/terminal/named_*.rs` and `epithets.rs`
+- Leaving behind a warning your diff introduced. The workspace builds and
+  clippies clean in both feature configurations, so the list is empty until you
+  add to it; check with the `cargo clippy` commands above before you commit.
+  Silencing one with `#[allow]` counts as leaving it -- fix the cause. The one
+  standing exception is `clippy::large_enum_variant`, switched off at the top of
+  `boseiju_tree/src/lib.rs` because boxing those variants is a structural change
+  the user has to approve (P-012); leave that `allow` where it is and do not add
+  another.

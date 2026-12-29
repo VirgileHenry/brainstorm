@@ -36,12 +36,12 @@ pub struct StandaloneAbilityWord {
 
 impl Node for StandaloneAbilityWord {
     fn node_id(&self) -> crate::NodeKind {
-        crate::NodeKind::ExpandedAbilityWord(self.ability_word.clone())
+        crate::NodeKind::ExpandedAbilityWord(self.ability_word)
     }
 
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
         let mut children = arrayvec::ArrayVec::new_const();
-        let child_id = crate::NodeKind::ExpandedAbilityWord(self.ability_word.clone());
+        let child_id = crate::NodeKind::ExpandedAbilityWord(self.ability_word);
         let child = crate::dummy_terminal::TreeNodeDummyTerminal::new(child_id);
         children.push(child as &dyn Node);
         children

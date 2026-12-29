@@ -6,6 +6,7 @@ use crate::Node;
 /// Examples are, "if you attacked this turn" or "if a creature died this turn".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ConditionEventOccured {
     pub event: crate::ability_tree::event::Event,
     pub timeframe: boseiju_lexer::terminal::BackwardDuration,
@@ -48,16 +49,5 @@ impl crate::Node for ConditionEventOccured {
 impl boseiju_span::Spanned for ConditionEventOccured {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ConditionEventOccured {
-    fn default() -> Self {
-        Self {
-            event: Default::default(),
-            timeframe: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

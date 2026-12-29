@@ -3,6 +3,7 @@ use crate::Node;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct SuspendKeywordAbility {
     pub cost: crate::ability_tree::cost::Cost,
     pub amount: crate::ability_tree::number::Number,
@@ -48,16 +49,5 @@ impl idris::Idris for SuspendKeywordAbility {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for SuspendKeywordAbility {
-    fn default() -> Self {
-        Self {
-            cost: Default::default(),
-            amount: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

@@ -37,7 +37,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
 
     /* artifact subtypes can be used in place of the "artifact" marker, adding a specifier */
     let subtype_to_artifact_specifiers = boseiju_lexer::terminal::ArtifactSubtype::all().map(|subtype| ParserRule {
-        expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::ArtifactSubtype(subtype.clone())).id()]),
+        expanded: RuleLhs::new(&[ParserNode::LexerToken(Token::ArtifactSubtype(subtype)).id()]),
         merged: ParserNode::SpecifiedArtifact {
             artifact: Default::default(),
         }
@@ -52,7 +52,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     specifiers: Some(object::specified_object::Specifiers::Single(
                         object::specified_object::ArtifactSpecifier::Subtype(
                             object::specified_object::ArtifactSubtypeSpecifier {
-                                subtype: subtype.clone(),
+                                subtype: *subtype,
                                 #[cfg(feature = "spanned_tree")]
                                 span: subtype.span(),
                             },

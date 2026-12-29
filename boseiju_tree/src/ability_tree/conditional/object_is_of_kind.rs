@@ -6,6 +6,7 @@ use crate::Node;
 /// For example, "if it is a zombie card".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ConditionCreatureMatchSpecifier {
     pub creature: crate::ability_tree::object::PassiveCreature,
     pub specifier: crate::ability_tree::object::specified_object::CreatureSpecifier,
@@ -50,17 +51,5 @@ impl crate::Node for ConditionCreatureMatchSpecifier {
 impl boseiju_span::Spanned for ConditionCreatureMatchSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ConditionCreatureMatchSpecifier {
-    fn default() -> Self {
-        Self {
-            creature: Default::default(),
-            specifier: Default::default(),
-            shall_match: false,
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

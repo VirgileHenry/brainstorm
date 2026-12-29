@@ -49,7 +49,7 @@ impl KrarkHarness {
             recap.add_result(result);
         }
 
-        match recap_display::output_recap(&self, recap) {
+        match recap_display::output_recap(self, recap) {
             Ok(_) => { /* all good */ }
             Err(e) => println!("Failed to output recap: {e}"),
         }
@@ -81,7 +81,7 @@ impl KrarkHarness {
             recap.add_result(result);
         }
 
-        match recap_display::output_recap(&self, recap) {
+        match recap_display::output_recap(self, recap) {
             Ok(_) => { /* all good */ }
             Err(e) => println!("Failed to output recap: {e}"),
         }

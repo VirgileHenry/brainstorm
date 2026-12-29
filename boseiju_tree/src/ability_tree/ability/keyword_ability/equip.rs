@@ -10,6 +10,7 @@ use crate::Node;
 /// quality is optional rather than a second mandatory child.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct EquipKeywordAbility {
     pub cost: crate::ability_tree::cost::Cost,
     pub quality: Option<crate::ability_tree::object::specified_object::SpecifiedPermanent>,
@@ -77,16 +78,5 @@ impl idris::Idris for EquipKeywordAbility {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for EquipKeywordAbility {
-    fn default() -> Self {
-        Self {
-            cost: Default::default(),
-            quality: None,
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

@@ -4,6 +4,7 @@ use crate::Node;
 /// Player action that generates a continuous effect for a given duration.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct GenerateContinuousEffect {
     pub effect: crate::ability_tree::continuous_effect::ContinuousEffect,
     pub duration: boseiju_lexer::terminal::ForwardDuration,
@@ -46,16 +47,5 @@ impl crate::Node for GenerateContinuousEffect {
 impl boseiju_span::Spanned for GenerateContinuousEffect {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for GenerateContinuousEffect {
-    fn default() -> Self {
-        Self {
-            effect: Default::default(),
-            duration: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

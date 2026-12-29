@@ -14,18 +14,9 @@
     kind = GenerateDelayedTriggeredAbilityImperative,
     label = "generate delayed triggered ability"
 )]
+#[derive(Default)]
 pub struct GenerateDelayedTriggeredAbility {
     pub ability: crate::ability_tree::ability::triggered::DelayedTriggerAbility,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for GenerateDelayedTriggeredAbility {
-    fn default() -> Self {
-        Self {
-            ability: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

@@ -26,9 +26,9 @@ impl Parse for boseiju_tree::Card {
 
         Ok(Self {
             name: from.name.to_string(),
-            scryfall_id: uuid::Uuid::from_str(&from.id).map_err(error::CardJsonError::InvalidUuid)?,
-            legalities: Legalities::parse(&from.legalities).map_err(error::CardJsonError::InvalidLegality)?,
-            color_identity: Colors::parse(&from.color_identity).map_err(error::CardJsonError::InvalidColors)?,
+            scryfall_id: uuid::Uuid::from_str(&from.id).map_err(error::CardJsonError::Uuid)?,
+            legalities: Legalities::parse(&from.legalities).map_err(error::CardJsonError::Legality)?,
+            color_identity: Colors::parse(&from.color_identity).map_err(error::CardJsonError::Colors)?,
             layout: Layout::parse(from)?,
             images_uris: from.image_uris.clone(),
         })

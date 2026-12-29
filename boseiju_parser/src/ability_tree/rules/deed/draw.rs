@@ -410,9 +410,9 @@ fn equal_to_rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRu
                 .collect::<Vec<_>>(),
         ),
         merged,
-        reduction: |nodes: &[ParserNode]| match &nodes {
+        reduction: |nodes: &[ParserNode]| match nodes {
             /* The bare imperative: no subject node, so the drawing player is the elided "you". */
-            &[
+            [
                 ParserNode::LexerToken(boseiju_lexer::Token::PlayerAction(intermediate::TensedPlayerAction {
                     /* either agreement, whichever one `expanded` let through */
                     tense: _,
@@ -439,7 +439,7 @@ fn equal_to_rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRu
                     span: draw_span.merge(&number.span()),
                 },
             }),
-            &[
+            [
                 ParserNode::PlayerActive { player },
                 ParserNode::LexerToken(boseiju_lexer::Token::PlayerAction(intermediate::TensedPlayerAction {
                     tense: _,
@@ -459,7 +459,7 @@ fn equal_to_rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRu
                     span: player.span().merge(&number.span()),
                 },
             }),
-            &[
+            [
                 ParserNode::PlayerPassive { player },
                 ParserNode::LexerToken(boseiju_lexer::Token::PlayerAction(intermediate::TensedPlayerAction {
                     tense: _,

@@ -19,21 +19,11 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "modify card effect", label = "card gains abilities effect")]
+#[derive(Default)]
 pub struct CardGainsAbilitiesEffect {
     pub card: crate::ability_tree::object::ActiveCard,
     #[node(label = "gained abilities")]
     pub abilities: crate::AbilityTree,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for CardGainsAbilitiesEffect {
-    fn default() -> Self {
-        Self {
-            card: Default::default(),
-            abilities: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

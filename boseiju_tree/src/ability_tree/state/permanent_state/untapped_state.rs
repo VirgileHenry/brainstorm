@@ -3,6 +3,7 @@ use crate::Node;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
+#[derive(Default)]
 pub struct PermanentUntappedState {
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
@@ -31,14 +32,5 @@ impl Node for PermanentUntappedState {
 impl boseiju_span::Spanned for PermanentUntappedState {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for PermanentUntappedState {
-    fn default() -> Self {
-        Self {
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

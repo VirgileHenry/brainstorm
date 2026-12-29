@@ -4,6 +4,7 @@ use crate::Node;
 /// The color specifiers.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ColorSpecifier {
     pub color: boseiju_lexer::terminal::Color,
     #[cfg(feature = "spanned_tree")]
@@ -39,15 +40,5 @@ impl crate::Node for ColorSpecifier {
 impl boseiju_span::Spanned for ColorSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.color.span()
-    }
-}
-
-impl Default for ColorSpecifier {
-    fn default() -> Self {
-        Self {
-            color: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

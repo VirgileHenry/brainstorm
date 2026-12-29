@@ -59,6 +59,7 @@ impl Default for EnchantmentSpecifier {
 /// The Enchantment has subtype specifiers.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct EnchantmentSubtypeSpecifier {
     pub subtype: boseiju_lexer::terminal::EnchantmentSubtype,
     #[cfg(feature = "spanned_tree")]
@@ -94,15 +95,5 @@ impl crate::Node for EnchantmentSubtypeSpecifier {
 impl boseiju_span::Spanned for EnchantmentSubtypeSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.subtype.span()
-    }
-}
-
-impl Default for EnchantmentSubtypeSpecifier {
-    fn default() -> Self {
-        Self {
-            subtype: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

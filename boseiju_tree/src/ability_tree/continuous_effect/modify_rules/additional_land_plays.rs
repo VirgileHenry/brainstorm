@@ -28,6 +28,7 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "modify rule effect", label = "additional land plays effect:")]
+#[derive(Default)]
 pub struct AdditionalLandPlaysEffect {
     #[node(label = "player")]
     pub player: crate::ability_tree::player::ActivePlayerReference,
@@ -35,15 +36,4 @@ pub struct AdditionalLandPlaysEffect {
     pub count: crate::ability_tree::number::Number,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for AdditionalLandPlaysEffect {
-    fn default() -> Self {
-        Self {
-            player: Default::default(),
-            count: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

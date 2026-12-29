@@ -3,6 +3,7 @@ use crate::Node;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct EtbWithState {
     pub state: crate::ability_tree::state::PermanentState,
     #[cfg(feature = "spanned_tree")]
@@ -38,15 +39,5 @@ impl Node for EtbWithState {
 impl boseiju_span::Spanned for EtbWithState {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for EtbWithState {
-    fn default() -> Self {
-        Self {
-            state: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

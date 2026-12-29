@@ -3,6 +3,7 @@ use crate::Node;
 
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CumulativeUpkeepKeywordAbility {
     pub cost: crate::ability_tree::cost::Cost,
     #[cfg(feature = "spanned_tree")]
@@ -47,15 +48,5 @@ impl idris::Idris for CumulativeUpkeepKeywordAbility {
     }
     fn name_from_id(_: usize) -> &'static str {
         "cumulative upkeep"
-    }
-}
-
-impl Default for CumulativeUpkeepKeywordAbility {
-    fn default() -> Self {
-        Self {
-            cost: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

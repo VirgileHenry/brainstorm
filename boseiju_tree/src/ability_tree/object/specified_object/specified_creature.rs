@@ -10,6 +10,7 @@ use crate::ability_tree::object::specified_object::Specifiers;
 /// A specified creature.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct SpecifiedCreature {
     pub kind: CreatureKind,
     pub specifiers: Option<Specifiers<CreatureSpecifier>>,
@@ -87,16 +88,5 @@ impl Node for SpecifiedCreature {
 impl boseiju_span::Spanned for SpecifiedCreature {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for SpecifiedCreature {
-    fn default() -> Self {
-        Self {
-            kind: Default::default(),
-            specifiers: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

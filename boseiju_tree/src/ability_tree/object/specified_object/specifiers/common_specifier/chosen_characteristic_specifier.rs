@@ -10,6 +10,7 @@ use crate::Node;
 /// *with* -- so only the characteristic is recorded here.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct ChosenCharacteristicSpecifier {
     pub characteristic: crate::ability_tree::characteristic::Characteristic,
     #[cfg(feature = "spanned_tree")]
@@ -45,15 +46,5 @@ impl Node for ChosenCharacteristicSpecifier {
 impl boseiju_span::Spanned for ChosenCharacteristicSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for ChosenCharacteristicSpecifier {
-    fn default() -> Self {
-        Self {
-            characteristic: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

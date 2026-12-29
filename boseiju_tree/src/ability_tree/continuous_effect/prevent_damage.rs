@@ -19,6 +19,7 @@ use crate::Node;
 /// text did not say", which for a prevention means "any", not "nobody".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct PreventDamageEffect {
     pub amount: PreventedDamageAmount,
     pub kind: boseiju_lexer::terminal::DamageKind,
@@ -98,19 +99,6 @@ impl Node for PreventDamageEffect {
 impl boseiju_span::Spanned for PreventDamageEffect {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for PreventDamageEffect {
-    fn default() -> Self {
-        Self {
-            amount: Default::default(),
-            kind: Default::default(),
-            to: None,
-            by: None,
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }
 

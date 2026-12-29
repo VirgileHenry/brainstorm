@@ -22,6 +22,7 @@ use crate::Node;
 /// All events here are the ones encountered in triggered abilities / replacement effects.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct Event {
     pub deed: crate::ability_tree::deed::PassiveFormDeed,
     #[cfg(feature = "spanned_tree")]
@@ -60,15 +61,5 @@ impl crate::Node for Event {
 impl boseiju_span::Spanned for Event {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for Event {
-    fn default() -> Self {
-        Self {
-            deed: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

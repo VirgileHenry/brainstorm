@@ -40,10 +40,10 @@ where
         use boseiju_span::Spanned;
 
         match self {
-            Self::Attached(attached) => Permanent::Attached(attached.clone()),
+            Self::Attached(attached) => Permanent::Attached(*attached),
             Self::AffectedByDeed(affected) => Permanent::AffectedByDeed(*affected),
-            Self::PreviouslyMentionned(attached) => Permanent::PreviouslyMentionned(attached.clone()),
-            Self::SelfReferencing(attached) => Permanent::SelfReferencing(attached.clone()),
+            Self::PreviouslyMentionned(attached) => Permanent::PreviouslyMentionned(*attached),
+            Self::SelfReferencing(attached) => Permanent::SelfReferencing(*attached),
             Self::OneAmong(one_among) => Permanent::OneAmong(OneAmong {
                 references: one_among
                     .references

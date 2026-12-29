@@ -4,6 +4,7 @@ use crate::Node;
 /// An event for when a creature performs a creature action.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CreaturePerformsActionEvent {
     pub action: crate::ability_tree::action::CreatureAction,
     #[cfg(feature = "spanned_tree")]
@@ -42,15 +43,5 @@ impl crate::Node for CreaturePerformsActionEvent {
 impl boseiju_span::Spanned for CreaturePerformsActionEvent {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for CreaturePerformsActionEvent {
-    fn default() -> Self {
-        Self {
-            action: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

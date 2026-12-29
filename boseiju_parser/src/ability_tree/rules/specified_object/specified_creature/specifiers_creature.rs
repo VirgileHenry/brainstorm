@@ -51,7 +51,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 specifiers: Default::default(),
             }
             .id(),
-            ParserNode::LexerToken(Token::CreatureSubtype(subtype.clone())).id(),
+            ParserNode::LexerToken(Token::CreatureSubtype(subtype)).id(),
         ]),
         merged: ParserNode::SpecifiedCreature {
             creature: Default::default(),
@@ -70,7 +70,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     specifiers: Some(
                         specifiers.add_factor_specifier(object::specified_object::CreatureSpecifier::Subtype(
                             object::specified_object::CreatureSubtypeSpecifier {
-                                subtype: subtype.clone(),
+                                subtype: *subtype,
                                 #[cfg(feature = "spanned_tree")]
                                 span: subtype.span(),
                             },

@@ -11,6 +11,7 @@ use crate::Node;
 /// why the specifier keeps the token rather than reducing it to one of those families.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct NonSpecifier {
     pub quality: boseiju_lexer::intermediate::NonKind,
     #[cfg(feature = "spanned_tree")]
@@ -46,15 +47,5 @@ impl Node for NonSpecifier {
 impl boseiju_span::Spanned for NonSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for NonSpecifier {
-    fn default() -> Self {
-        Self {
-            quality: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

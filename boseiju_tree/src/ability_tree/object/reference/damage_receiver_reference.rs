@@ -4,6 +4,7 @@ use crate::Node;
 /// A DamageReceiver reference.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct DamageReceiverReference {
     pub quantifier: crate::ability_tree::quantifier::ActiveQuantifier,
     pub kind: crate::ability_tree::object::kind::DamageReceiverKind, /* Fixme: specified */
@@ -49,16 +50,5 @@ impl Node for DamageReceiverReference {
 impl boseiju_span::Spanned for DamageReceiverReference {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for DamageReceiverReference {
-    fn default() -> Self {
-        Self {
-            quantifier: Default::default(),
-            kind: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

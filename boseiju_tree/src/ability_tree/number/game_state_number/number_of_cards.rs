@@ -10,18 +10,9 @@
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "number of cards", label = "number of cards")]
+#[derive(Default)]
 pub struct NumberOfCards {
     pub card: crate::ability_tree::object::specified_object::SpecifiedCard,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
-}
-
-impl Default for NumberOfCards {
-    fn default() -> Self {
-        Self {
-            card: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
-    }
 }

@@ -4,6 +4,7 @@ use crate::Node;
 /// A number read off the current game state: "the number of creatures you control".
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct GameStateCountNumber {
     /* Boxed because the counted reference can itself hold a number
      * (e.g. "the number of creatures with two or more counters on them"). */
@@ -46,15 +47,5 @@ impl idris::Idris for GameStateCountNumber {
     }
     fn name_from_id(_: usize) -> &'static str {
         "game state count"
-    }
-}
-
-impl Default for GameStateCountNumber {
-    fn default() -> Self {
-        Self {
-            count: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

@@ -25,7 +25,7 @@ impl Node for NumericKeywordAbility {
 
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
         let mut children = arrayvec::ArrayVec::new_const();
-        let keyword_id = crate::NodeKind::ExpandedKeywordAbility(self.keyword_ability.clone());
+        let keyword_id = crate::NodeKind::ExpandedKeywordAbility(self.keyword_ability);
         let keyword = crate::dummy_terminal::TreeNodeDummyTerminal::new(keyword_id);
         children.push(keyword as &dyn Node);
         children.push(&self.amount as &dyn Node);

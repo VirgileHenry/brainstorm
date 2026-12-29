@@ -4,6 +4,7 @@ use crate::Node;
 /// An event for when a spell gains a spell state.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct SpellGainsStateEvent {
     pub spell: crate::ability_tree::object::PassiveSpell,
     pub state: crate::ability_tree::state::StackObjectState, /* Fixme: ambiguous */
@@ -49,16 +50,5 @@ impl crate::Node for SpellGainsStateEvent {
 impl boseiju_span::Spanned for SpellGainsStateEvent {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for SpellGainsStateEvent {
-    fn default() -> Self {
-        Self {
-            spell: Default::default(),
-            state: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

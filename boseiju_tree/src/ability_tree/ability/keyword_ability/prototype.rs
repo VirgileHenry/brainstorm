@@ -8,6 +8,7 @@ use crate::Node;
 /// Every printing of prototype writes both halves [CR 702.160a], and the size is not a
 /// consequence of the cost: the cost is what the spell may be cast for and the p/t is what the
 /// permanent is then printed as. So the node carries both. See `D-201`.
+#[derive(Default)]
 pub struct PrototypeKeywordAbility {
     pub cost: crate::ability_tree::cost::Cost,
     pub power_toughness: crate::ability_tree::power_toughness::PowerToughness,
@@ -59,16 +60,5 @@ impl idris::Idris for PrototypeKeywordAbility {
     }
     fn name_from_id(_: usize) -> &'static str {
         std::any::type_name::<Self>()
-    }
-}
-
-impl Default for PrototypeKeywordAbility {
-    fn default() -> Self {
-        Self {
-            cost: Default::default(),
-            power_toughness: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

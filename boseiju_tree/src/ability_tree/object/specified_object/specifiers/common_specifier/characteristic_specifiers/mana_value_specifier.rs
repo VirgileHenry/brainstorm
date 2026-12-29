@@ -4,6 +4,7 @@ use crate::Node;
 /// The  creature has subtype specifiers.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct CardManaValueSpecifier {
     pub mana_value: crate::ability_tree::number::Number,
     #[cfg(feature = "spanned_tree")]
@@ -39,15 +40,5 @@ impl crate::Node for CardManaValueSpecifier {
 impl boseiju_span::Spanned for CardManaValueSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for CardManaValueSpecifier {
-    fn default() -> Self {
-        Self {
-            mana_value: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

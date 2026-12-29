@@ -783,9 +783,9 @@ fn ordinal_occurrence_openings() -> [(intermediate::EnglishWh, boseiju_lexer::Te
     };
 
     [
-        (whenever.clone(), boseiju_lexer::Tense::BaseForm, your.clone()),
+        (whenever, boseiju_lexer::Tense::BaseForm, your.clone()),
         (whenever, boseiju_lexer::Tense::ThirdPersonSingularPresent, their.clone()),
-        (when.clone(), boseiju_lexer::Tense::BaseForm, your),
+        (when, boseiju_lexer::Tense::BaseForm, your),
         (when, boseiju_lexer::Tense::ThirdPersonSingularPresent, their),
     ]
 }

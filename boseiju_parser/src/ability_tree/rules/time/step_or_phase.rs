@@ -24,7 +24,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                 ParserNode::LexerToken(Token::Step(step)) = ParserNode::LexerToken(Token::Step(*step)),
             ] => ParserNode::StepOrPhase { step_or_phase } => {
                 Ok(ParserNode::StepOrPhase {
-                    step_or_phase: time::StepOrPhase::Step(step.clone()),
+                    step_or_phase: time::StepOrPhase::Step(*step),
                 })
             }
         }
@@ -37,7 +37,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                 ParserNode::LexerToken(Token::Phase(phase)) = ParserNode::LexerToken(Token::Phase(*phase)),
             ] => ParserNode::StepOrPhase { step_or_phase } => {
                 Ok(ParserNode::StepOrPhase {
-                    step_or_phase: time::StepOrPhase::Phase(phase.clone()),
+                    step_or_phase: time::StepOrPhase::Phase(*phase),
                 })
             }
         }

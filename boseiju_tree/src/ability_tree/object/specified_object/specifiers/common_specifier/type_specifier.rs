@@ -11,6 +11,7 @@ use crate::Node;
 /// only the position, which is what this specifier records.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct TypeSpecifier {
     pub card_type: boseiju_lexer::terminal::CardType,
     #[cfg(feature = "spanned_tree")]
@@ -46,15 +47,5 @@ impl Node for TypeSpecifier {
 impl boseiju_span::Spanned for TypeSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.span
-    }
-}
-
-impl Default for TypeSpecifier {
-    fn default() -> Self {
-        Self {
-            card_type: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

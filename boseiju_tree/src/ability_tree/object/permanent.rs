@@ -47,10 +47,10 @@ where
                 #[cfg(feature = "spanned_tree")]
                 span: all_of.span,
             }),
-            Self::Attached(attached) => Card::Attached(attached.clone()),
+            Self::Attached(attached) => Card::Attached(*attached),
             Self::AffectedByDeed(affected) => Card::AffectedByDeed(*affected),
-            Self::PreviouslyMentionned(attached) => Card::PreviouslyMentionned(attached.clone()),
-            Self::SelfReferencing(attached) => Card::SelfReferencing(attached.clone()),
+            Self::PreviouslyMentionned(attached) => Card::PreviouslyMentionned(*attached),
+            Self::SelfReferencing(attached) => Card::SelfReferencing(*attached),
             Self::OneAmong(one_among) => Card::OneAmong(OneAmong {
                 references: one_among.references.iter().map(|permanent| permanent.to_card()).collect(),
                 #[cfg(feature = "spanned_tree")]

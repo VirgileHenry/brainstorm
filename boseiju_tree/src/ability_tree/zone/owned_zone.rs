@@ -4,6 +4,7 @@ use crate::Node;
 /// A zone that is owned by a player: libraries, hands, graveyards.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct OwnedZone {
     pub zone: boseiju_lexer::terminal::OwnableZone,
     pub owner: crate::ability_tree::player::ActivePlayerReference,
@@ -55,16 +56,5 @@ impl idris::Idris for OwnedZone {
     }
     fn name_from_id(_: usize) -> &'static str {
         "owned zone"
-    }
-}
-
-impl Default for OwnedZone {
-    fn default() -> Self {
-        Self {
-            zone: Default::default(),
-            owner: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }

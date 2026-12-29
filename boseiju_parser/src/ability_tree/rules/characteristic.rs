@@ -171,7 +171,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             ] => ParserNode::Characteristic { characteristic } => {
                 Ok(ParserNode::Characteristic {
                     characteristic: boseiju_tree::ability_tree::characteristic::Characteristic::Subtype {
-                        card_type: card_type.clone(),
+                        card_type: *card_type,
                         #[cfg(feature = "spanned_tree")]
                         span: card_type.span.merge(type_span),
                     },

@@ -54,6 +54,7 @@ impl Default for LandSpecifier {
 /// The  creature has subtype specifiers.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
 pub struct LandSubtypeSpecifier {
     pub subtype: boseiju_lexer::terminal::LandSubtype,
     #[cfg(feature = "spanned_tree")]
@@ -89,15 +90,5 @@ impl crate::Node for LandSubtypeSpecifier {
 impl boseiju_span::Spanned for LandSubtypeSpecifier {
     fn span(&self) -> boseiju_span::Span {
         self.subtype.span()
-    }
-}
-
-impl Default for LandSubtypeSpecifier {
-    fn default() -> Self {
-        Self {
-            subtype: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
     }
 }
