@@ -18,12 +18,30 @@ fn deed_cant_happen(
     restricted_to: Option<boseiju_tree::ability_tree::time::Instant>,
     #[cfg(feature = "spanned_tree")] span: boseiju_span::Span,
 ) -> ParserNode {
+    deed_cant_happen_except(
+        deed,
+        restricted_to,
+        None,
+        #[cfg(feature = "spanned_tree")]
+        span,
+    )
+}
+
+/// The same wrapper with the narrower deed the ban lets through, as in "this creature can't be
+/// blocked except by walls." -- see [`blocked_except_by_rule`].
+fn deed_cant_happen_except(
+    deed: deed::ActiveFormDeed,
+    restricted_to: Option<boseiju_tree::ability_tree::time::Instant>,
+    exception: Option<deed::ActiveFormDeed>,
+    #[cfg(feature = "spanned_tree")] span: boseiju_span::Span,
+) -> ParserNode {
     ParserNode::ContinuousEffectKind {
         kind: continuous_effect::ContinuousEffectKind::ModifyRule(
             continuous_effect::modify_rules::ModifyRuleEffect::DeedCantHappen(
                 continuous_effect::modify_rules::DeedCantHappenEffect {
                     deed: Box::new(deed),
                     restricted_to,
+                    exception: exception.map(Box::new),
                     #[cfg(feature = "spanned_tree")]
                     span,
                 },
@@ -69,6 +87,71 @@ fn forbidding_auxiliaries() -> impl Iterator<Item = Token> {
         }),
     ]
     .into_iter()
+}
+
+/// "<active creature> can't be blocked except by <passive creature>" is a forbidden deed with the
+/// narrower deed it lets through named, as in "this creature can't be blocked except by walls."
+/// (Invisibility, Evil Eye of Orms-by-Gore), "this creature can't be blocked except by creatures
+/// with flying." (Treetop Scout, Silhana Ledgewalker, Orchard Spirit, Spire Tracer, ~50 abilities)
+/// and "slivers can't be blocked except by slivers." (Shifting Sliver).
+///
+/// It is **not** the "by <passive creature>" rule with a different preposition: that one bans
+/// blocking *by* the creatures it names, and this one bans blocking by everything *but* them, so
+/// reusing it would record the opposite of what the sentence says. What the exception holds is a
+/// second, narrower deed -- the same `BecomesBlocked` with the blocker filled in -- because that is
+/// what the English names, and `DeedCantHappenEffect::exception` is written for exactly that
+/// (D-226).
+///
+/// The clause is read in one go rather than as a tail over a finished `DeedCantHappen`, for the
+/// same reason every rule in this module reads its clause whole (D-117) and for one more: a tail
+/// would have to reach inside an opaque deed to narrow it, and a reduction that cannot would have
+/// to fail the card.
+#[track_caller]
+fn blocked_except_by_rule(aux: Token) -> ParserRule {
+    rule! {
+        [
+            ParserNode::CreatureActive { creature },
+            ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone()),
+            ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                token: intermediate::EnglishVerb::Be {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _be_span,
+                },
+                tense: boseiju_lexer::Tense::BaseForm,
+            })),
+            ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::Blocks {
+                #[cfg(feature = "spanned_tree")]
+                span: block_span,
+            })),
+            ParserNode::LexerToken(Token::EnglishConditional(intermediate::EnglishConditional::Except {
+                #[cfg(feature = "spanned_tree")]
+                span: _except_span,
+            })),
+            ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::By {
+                #[cfg(feature = "spanned_tree")]
+                span: _by_span,
+            })),
+            ParserNode::CreaturePassive { creature: blocking_creature },
+        ] => ParserNode::ContinuousEffectKind { kind } => {
+            Ok(deed_cant_happen_except(
+                deed::Deed::BecomesBlocked(deed::becomes_blocked::BecomesBlockedActive {
+                    creature: creature.clone(),
+                    blocking_creature: None,
+                    #[cfg(feature = "spanned_tree")]
+                    span: creature.span().merge(block_span),
+                }),
+                None,
+                Some(deed::Deed::BecomesBlocked(deed::becomes_blocked::BecomesBlockedActive {
+                    creature: creature.clone(),
+                    blocking_creature: Some(blocking_creature.clone()),
+                    #[cfg(feature = "spanned_tree")]
+                    span: creature.span().merge(&blocking_creature.span()),
+                })),
+                #[cfg(feature = "spanned_tree")]
+                creature.span().merge(&blocking_creature.span()),
+            ))
+        }
+    }
 }
 
 /// Every "<active subject> <auxiliary> <verb phrase>" reading, for one auxiliary.
@@ -418,7 +501,9 @@ fn rules_for_auxiliary(aux: Token) -> impl Iterator<Item = ParserRule> {
 }
 
 pub fn rules() -> impl Iterator<Item = ParserRule> {
-    let per_auxiliary = forbidding_auxiliaries().flat_map(rules_for_auxiliary);
+    let per_auxiliary = forbidding_auxiliaries()
+        .flat_map(rules_for_auxiliary)
+        .chain(forbidding_auxiliaries().map(blocked_except_by_rule));
 
     let shared = [
         /* "<forbidden deed> or <shared subject deed>" forbids one among those deeds: the

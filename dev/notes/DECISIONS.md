@@ -9033,3 +9033,41 @@ halves are different families; and "remove two +1/+1 counters **from among artif
 (Novijen Sages, Iron Spider, Ooze Flux, Galloping Lizrog) and "add one mana of any color **among**
 legendary permanents you control" (Plaza of Heroes, The Grey Havens) are different constructions
 that happen to share the word.
+
+## D-226 · A forbidden deed can name the narrower deed it lets through
+
+"this creature can't be blocked **except by** creatures with flying." (Treetop Scout, Silhana
+Ledgewalker, Orchard Spirit, Spire Tracer, Noggle Bandit), "... **except by** walls." (Invisibility,
+Evil Eye of Orms-by-Gore, Elven Riders), "slivers can't be blocked **except by** slivers."
+(Shifting Sliver), "... **except by** three or more creatures." (Rampaging Ceratops, Pathrazer of
+Ulamog) is 52 failing abilities and the whole of the "except by" half of the `Except` group. "can't
+be blocked by <creatures>" has had a rule since D-117's family went in; "except by" had none.
+
+**A third child on `DeedCantHappenEffect`, `exception: Option<Box<ActiveFormDeed>>`, appended last,
+and one rule generated per forbidding auxiliary** in
+`rules/continuous_effect_kind/modify_rules_effects/deed_cant_happen.rs`. The ban is
+`BecomesBlocked` with no blocker named and the exception is the same `BecomesBlocked` with the
+blocker filled in.
+
+**Why not the existing "by <passive creature>" rule with another preposition.** That one records a
+ban on being blocked *by* the creatures it names. "except by" bans being blocked by everything *but*
+them. Reusing the node would store the exact opposite of what the card says, which is the one thing
+worse than not parsing it.
+
+**Why the exception is a whole deed.** It is what the English names: a second, narrower version of
+the same deed that *is* allowed. A participant slot on `BecomesBlocked` would have made the
+exception specific to blocking, and the node it hangs off is the general "this deed does not happen"
+effect -- the family already holds `Attack`, `Blocks`, `Untap`, `BecomesTheTarget` and more, and any
+of them can be written with an exception later with no further change.
+
+**Read in one go rather than as a tail over a finished `DeedCantHappen`.** The module reads every
+clause whole because the auxiliary sits between subject and verb (D-117), and here there is a second
+reason: a tail rule would receive an opaque `Deed` and have to reach inside it to build the narrowed
+version, so a deed it did not recognise would have to return `Err` -- and an `Err` from a reduction
+fails the whole card, not just that derivation.
+
+**Not covered**, and left deliberately: "except it's a 1/1" and its relatives (47 abilities, the
+token-copy family), "except for creatures you control with flying" (a set exclusion on a damage
+target, not a ban), "except during its controller's turn" (a cost increase), and "target creature
+can't be blocked this turn except by walls." (Joven's Tools), where a duration sits between the verb
+and the exception.

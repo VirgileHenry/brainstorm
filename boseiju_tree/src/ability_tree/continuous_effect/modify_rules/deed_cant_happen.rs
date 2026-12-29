@@ -34,12 +34,22 @@
 /// grammar already builds out of "<player>'s <step or phase>": the duration of
 /// the step itself is not recorded anywhere, any more than the "beginning of"
 /// in "at the beginning of your upkeep" is.
+///
+/// `exception` is the narrower deed the ban lets through, and is `None` whenever
+/// the text names none. "This creature can't be blocked except by walls." bans
+/// `BecomesBlocked` with no blocker named and permits `BecomesBlocked` by walls:
+/// the exception is a whole deed rather than a participant of the banned one
+/// because that is what the English says -- the sentence names a second, narrower
+/// version of the same deed that *is* allowed -- and because nothing about the
+/// family is specific to blocking (D-226). Appended last so that no existing
+/// child moves.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(Default)]
 pub struct DeedCantHappenEffect {
     pub deed: Box<crate::ability_tree::deed::ActiveFormDeed>,
     pub restricted_to: Option<crate::ability_tree::time::Instant>,
+    pub exception: Option<Box<crate::ability_tree::deed::ActiveFormDeed>>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -59,6 +69,13 @@ impl crate::Node for DeedCantHappenEffect {
                 children.push(none_node as &dyn crate::Node);
             }
         }
+        match self.exception.as_deref() {
+            Some(exception) => children.push(exception as &dyn crate::Node),
+            None => {
+                let none_node = crate::dummy_terminal::TreeNodeDummyTerminal::none_node();
+                children.push(none_node as &dyn crate::Node);
+            }
+        }
         children
     }
 
@@ -67,12 +84,22 @@ impl crate::Node for DeedCantHappenEffect {
         write!(out, "deed can't happen effect")?;
         out.push_inter_branch()?;
         self.deed.display(out)?;
-        out.next_final_branch()?;
+        out.next_inter_branch()?;
         write!(out, "restricted to:")?;
         match self.restricted_to.as_ref() {
             Some(restricted_to) => {
                 out.push_final_branch()?;
                 restricted_to.display(out)?;
+                out.pop_branch();
+            }
+            None => write!(out, " none")?,
+        }
+        out.next_final_branch()?;
+        write!(out, "except:")?;
+        match self.exception.as_deref() {
+            Some(exception) => {
+                out.push_final_branch()?;
+                exception.display(out)?;
                 out.pop_branch();
             }
             None => write!(out, " none")?,
