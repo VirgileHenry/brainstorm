@@ -12542,3 +12542,132 @@ What the reviewer said:
   Gor Muldrak, Serra's Emissary) needs a reference holding a player *and* an object set, which
   `SeveralPlayers` is not; and **"you and another target player each draw a card."** (Splinter)
   fails because "another target player" does not reduce to a player reference at all.
+
+## Iteration 161
+- Chose the handover's first target, the conjunction of two destinations sharing one verb, measured
+  it, and found it is **two gaps, not one** -- the conjunction itself and the partitive "one of
+  them" that most of the same cards write in their first half. Both are fixed, plus the handover's
+  small second candidate.
+- Fixed (three commits, one per root cause):
+  1. **A move whose verb is written once for both halves is two moves, the second verbless
+     (`D-221`)**. "put all goblin cards revealed this way into your hand **and the rest on the
+     bottom of your library in any order**." (Goblin Ringleader, Mulch, Beast Hunt, Vigean
+     Intuition, The Fourteenth Doctor, ~160 abilities) stopped at the preposition after "the rest".
+     **One rule**, generated over the same three destination prepositions as its three siblings in
+     `rules/deed/move_card.rs`: "`<active card>` `<preposition>` `<zone>`", with no verb at all, is
+     an active move card deed. Nothing else was needed -- the conjunction is the imperative list's
+     own "and", and the "in any order" tail, the status word, the counters and the "under
+     `<player>`'s control" clause all apply to the second half for free because every one of them
+     is written over the finished deed. `MoveCard` records no verb, so the gapped conjunct is a
+     complete move and loses nothing.
+  2. **"one of them" is a partitive card reference (`D-222`)**, 219 failing abilities' worth and
+     the other half of the same family: "look at the top three cards of your library. put **one of
+     them** into your hand and the rest into your graveyard." (Strategic Planning, Commune with
+     Evil, Discerning Taste, Stock Up, Glimpse the Cosmos, Experimental Augury, Worldly Counsel,
+     Jar of Eyeballs). New `SomeOf<T>` node under `object/` beside `AllOf<T>`/`OneAmong<T>`
+     (`amount: Number`, `objects: Box<T>`), new `Card::SomeOf` variant and `NodeKind::SomeOf`
+     appended last, two rules (active + passive) beside the "the rest" rules in
+     `rules/object/card.rs`. Keyed on `ParserNode::Number`, so "two of those cards", "up to two of
+     them" and "any number of them" come along with "one of them".
+  3. **A plural subject takes an articleless land type and a plural possessive (`D-223`)**, the
+     handover's second candidate. "all mountains are plains." (Glaciers), "nonbasic lands are
+     islands." (Blood Moon, Magus of the Moon, Harbinger of the Seas, Zhao), "lands you control are
+     plains." (Celestial Dawn) failed at the *dot*, not at the type: the type phrase in
+     `object_mods/object_set_land_type.rs` is generated behind an article and a plural complement
+     is written bare. Generated a third, articleless way over `LandSubtype::all()`, and generated
+     the two "in addition to its other (land) types" tails over **both** possessives instead of
+     only `Its` -- 37 abilities write that phrase with "their" (Stormtide Leviathan, Swampbenders,
+     Dune Chanter).
+- Result, `dev/harness/check.sh`: **cards 15099 -> 15180 (+81)**, **abilities 36040 -> 36148
+  (+108)**, **frontier 2310551 -> 2321490 (+10939)**. Commits 1+2 alone were +74/+100/+10715, so
+  the land-type commit is the remaining +7/+8. Both builds ok, rule registration ok, **0 warnings
+  from clippy in both feature configurations** (both commands, empty output), checked before the
+  corpus run.
+- Tried, didn't work: nothing was reverted.
+- Learned about the codebase:
+  - **`#[derive(Node)]` works on a struct, including a generic one.** `SomeOf<T: Node>` is the
+    first node in the tree built through the derive's struct path, which PROMPT_WORKER flagged as
+    supported but untested. It handled the generic parameter, the `Box<T>` child, per-field
+    `#[node(label = "...")]` and both feature configurations with no help. One thing to know for
+    the next one: **the derive writes the colon after a label itself**, so a label must *not* end
+    in one -- `label = "some of:"` prints as "some of::". Only `Default` had to be written by hand
+    (the derive does not generate it, and a generic struct needs `T: Default`).
+  - **Name your test cards something real in `debug_many`.** A card named "a" or "A" makes
+    `preprocess` replace every "a" in the text with `~`, so "enchanted land is a swamp." lexes as
+    "... is ~ swamp." and reports a failure the parser is not responsible for. I nearly chased that
+    one. Single-letter placeholders are fine only when the text contains no such word.
+  - **An error reported at the final `Dot` means the whole ability was consumed and nothing
+    closed it** -- it is a *complement* that is missing, not the thing before the dot. "all
+    mountains are plains." reported `Dot`, and the missing piece was the articleless "plains".
+    When a group's examples are all `@<end>` with `Dot`, read the sentence as a whole rather than
+    hunting around the last token.
+  - Inner ambiguity is cheap and top-level ambiguity is fatal: `ability_tree.rs:349` errors with
+    `AmbiguousCandidates` only when **two completed items for the whole input** survive, so a loose
+    rule that adds derivations *inside* a sentence costs table size, not correctness. That is what
+    makes D-221's and D-223's deliberate looseness safe, and it is worth knowing before writing a
+    tight five-token rule where a one-token one would do.
+  - `cargo fmt --check` over `boseiju_parser` reports two **pre-existing** diffs that are not
+    yours: `rules/object_mods.rs:1` (a `mod` line out of order) and `card/layout/single_faced.rs:9`.
+    Filter by `git status` before believing it.
+- Next iteration should: **take "the other" as a card anaphor -- 43 abilities, and with D-221 and
+  D-222 in the tree it is the only thing left in them.** "look at the top two cards of your
+  library. put one of them into your hand and **the other** into your graveyard." is now one token
+  pair away from parsing end to end: it lexes as `EnglishArticle(The)` +
+  `EnglishDeterminer(Other)` and the parse stops dead on `Other` (verified this session with
+  `cargo run --bin debug`). Two rules in `rules/object/card.rs`, active and passive, beside the
+  `the_rest_rules` and `partitive_rules` they belong with. **The design call is which node**: "the
+  other" is the complement of what the clause before took, which is exactly what `object::TheRest`
+  means, but it also says the complement is *one* card, which `TheRest` cannot carry. Either
+  reduce to `TheRest` with a comment saying what is dropped, or add a `Card::TheOther` variant
+  beside it (`D-nnn`, additive, yours to make). I would add the variant: the two anaphors are
+  already distinguished in the corpus ("and the other" never appears where more than two cards are
+  in play) and `TheRest` exists precisely because collapsing two anaphors loses what a reader
+  cannot recover. Measure with
+  `cargo run --release --bin debug_many -- --group Other 20` (note the group is *mostly* "a card
+  type other than creature", a different construction -- the anaphor cards are spread across `Of`,
+  `Into` and `On` instead, so grep the report for "and the other" to collect them).
+  - **Second candidate: "from among `<cards>`" as the source of a selection** -- the `Among` group,
+    172 abilities, measured this session with `--group Among 18`. It is three wordings over one
+    missing piece: "you may cast an instant or sorcery spell **from among them** without paying its
+    mana cost." (Bequeathal, Mindclaw Shaman, Etali, Apex of Power, Rona), "remove two +1/+1
+    counters **from among artifacts you control**" (Novijen Sages, Iron Spider), and "you may
+    reveal a creature card **from among them** and put it into your hand." (Tapping at the Window,
+    Foul Emissary). The phrase names the set a selection is drawn out of, which is what `SomeOf`
+    now holds for the "`<number>` of `<cards>`" spelling of the same idea -- so check first whether
+    "a creature card from among them" wants `SomeOf` with a specified card rather than a count, or
+    a specifier of its own. Watch for **P-007** (untargeted objects): "put a creature card from
+    among them into your hand" also fails at "creature" on its own, so part of this family is
+    blocked behind that proposal and part is not.
+  - **Third: "that player ... puts them back in any order"**, carried forward untouched from
+    iteration 160. *Every* "put" rule in `rules/deed/move_card.rs` is keyed on `Tense::BaseForm`;
+    the third-person-singular "puts" has no rule anywhere in that file. Check whether the
+    player-subject path in `rules/player.rs` is supposed to carry it before adding tenses.
+- **Do not take**, carried forward with this iteration's families struck off: **the two-destination
+  conjunction is done** (`D-221`) and **the partitive "`<number>` of them" is done** (`D-222`) --
+  what is left of that family is "the other" above and "the rest **of** those cards" (12
+  abilities, a partitive whose count is `TheRest`, which is a `CardActive` and not a
+  `ParserNode::Number`, so `partitive_rules` does not reach it). **The articleless plural land
+  type is done** (`D-223`), and so is "in addition to their other types"; what is left in that
+  corner is "lands you control **and land cards you own that aren't on the battlefield**" (Dune
+  Chanter, a subject conjunction) and "all lands on the battlefield are islands" as a *condition*
+  (Quicksilver Fountain). **The `Back` group is done** (`D-219`) and **"the rest" as a standalone
+  sentence is done** (`D-220`). **"in any order" is finished** -- the tail rule is over the
+  finished deed, so every ability containing it takes it the moment its front half parses; do not
+  write another rule for it. **"that has `<keyword ability>`" is four abilities** -- measured, do
+  not re-walk. **"an opponent" as a player reference** is a real gap but it is the article.
+  `In`/`And`/`Have`'s past-tense families are done (`D-212` to `D-218`); `Next` is finished and its
+  remainder is `Would`; `Where` 749 (**P-006**); `Would` 228 (iterations 112-117); `MayAbility`'s
+  sibling conditions (**P-009**); `Creature`, `Be`, and `A` (grab-bags -- `A` mixes "gift a
+  `<thing>`", "champion a `<subtype>`" and the planeswalker disjunction); `Or` 248 (four unrelated
+  families); "`<player action>` `<number>` times" (137); the cost-verb sweep (141); the subtype
+  groups (144/145); the arity probes (146); counter-kind runs. `Exile`/`Dot`/`Land`'s untargeted
+  objects: **P-007**. The "- `<flavor word>` - `<effect>`" mode and spree's "+ `<cost>` -
+  `<effect>`": **P-011**. `ManaSymbol` 163 is two blocked families. The multi faced layouts (847
+  graded records) are **P-013**, the data is not exposed. The four supplemental single faced frames
+  are **D-209**: zero graded records, do not write the arms. `Level` is done (**D-210**); `New`,
+  `BasePowerAndToughness`, `prototype`, the build's warnings (0 in both configurations, re-verified
+  here) and the `const COUNT` audit are done. Two wordings that look like they belong to a closed
+  family but do not: **"you and permanents you control have hexproof."** (Sigarda, Lazotep Plating,
+  Gor Muldrak, Serra's Emissary) needs a reference holding a player *and* an object set, which
+  `SeveralPlayers` is not; and **"you and another target player each draw a card."** (Splinter)
+  fails because "another target player" does not reduce to a player reference at all.
