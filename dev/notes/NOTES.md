@@ -12888,3 +12888,124 @@ What the reviewer said:
     untargeted-object family already filed as **P-007**, not a gap in `move_card.rs`.
   - **"exiled with an egg counter on it"** is a different "with" -- a counter, not a doer -- and no
     rule in `affected_with_specifiers.rs` can reach it. Do not read it as a miss in that family.
+
+## Iteration 164
+- Fixed: **the copy exception, "`<copy>`, except `<modification>`" -- the handover's target -- and
+  the contraction that was blocking most of its wordings.**
+  - **D-229 -- "'s" is the fifth characteristic-setting copula.** Measured first, and it reframed
+    the whole target: "it **is** a 4/4 black zombie.", "it **is** a zombie in addition to its other
+    types." and "it **is** an artifact in addition to its other types." all parse today, and the
+    same three written "it**'s**" all fail. The complements were never the gap --
+    `ObjectSetTypeLine`, `ObjectSetCreatureType` and `ObjectSetCardType` already read every one of
+    them -- the gap was that the contracted copula lexes as `AmbiguousToken::ApostropheS`, not as a
+    verb, so none of the six characteristic-setting sentences could reach it.
+    `characteristic_setting_verbs()` now returns five tokens instead of four, which is one edit
+    that reaches the colors, land type, creature type, card type, chosen characteristic and type
+    line sentences *and* the same six as conjunct clauses in `object_mod_clauses.rs`. **The
+    twelve reduction patterns had to be widened in the same commit**: each matched its verb slot as
+    `Token::EnglishVerb(_)` while the id side pinned the token, so a rule keyed on `ApostropheS`
+    would have fallen through to `_ => Err(...)` and failed the whole card. They are bare `_` now.
+  - **D-230 -- a created copy carries the exception the text writes after it.** `CopiedPermanentToken`
+    gains an `exceptions` child, and two rules read the clause in `rules/token/created_token_kind.rs`,
+    one with the comma the usual wording writes and one without (Jace Mirror Mage, Faerie Artisans).
+    The exception is a **`ContinuousEffectKind`**, because the clause is a whole sentence with its own
+    subject and the three wordings reduce to three different effect families -- "it's a 4/4 black
+    zombie" an object mod, "it has haste" a card-gains-abilities, "it enters with an additional
+    +1/+1 counter on it" a replacement effect. Littjara Mirrorlake's third wording parses with no
+    line written for it, which is the test of that choice.
+  - `check.sh`: **cards parsed 15328 -> 15349 (+21), abilities parsed 36350 -> 36375 (+25), parse
+    frontier 2338504 -> 2340940 (+2436)**. Clippy clean in both configurations -- both commands,
+    empty output.
+- Tried, didn't work:
+  - **A list of exceptions.** Written in full -- `HeapArrayVec<ContinuousEffectKind,
+    MAX_CHILDREN_PER_NODE - 1>` on the node, a `ParserNode::CopyExceptions` partial-list node, and
+    four left recursive rules for "except X", "X and Y", "X, Y" and "X, and Y". `boseiju_tree` and
+    `boseiju_parser` both compiled; **`boseiju_bin` did not**, with `error[E0275]: overflow
+    evaluating the requirement MaybeDangling<SpellAbility>: Send` in the two `export_for_urza`
+    binaries, which a worker may not annotate. Reverted to `Option<Box<ContinuousEffectKind>>`,
+    which fits, and filed **P-014** asking for the `recursion_limit` attribute `rustc` itself names.
+  - **"`<token kind>`, except `<exception>`" over the finished description**, which would have been
+    one rule instead of two and would have picked up "tapped" for free. Ruled out before writing:
+    only a copy can carry an exception, so three of the four `CreatedTokenKind` variants would have
+    matched and had nothing to do, and the only way to say so is an `Err` that fails the card.
+    Repeating the seven-token copy prefix is two rules and keeps every reduction total; "tapped"
+    reaches the new form anyway, because it wraps a whole description and this is one.
+- Learned about the codebase:
+  - **There is a type-depth ceiling, it lives in a read-only crate, and the three editable crates
+    will not tell you about it.** `cargo build -p boseiju_parser -p boseiju_lexer -p boseiju_tree`
+    passed while `cargo build` failed, and the failure was `rustc`'s auto trait solver hitting
+    `recursion_limit` on a path through `SpellAbility`, not anything about the node. The culprit is
+    `HeapArrayVec<T, CAP>` = `Box<ArrayVec<T, CAP>>`, which is seven or eight wrapper layers
+    (`Unique`, `NonNull`, `MaybeUninit`, `ManuallyDrop`, `MaybeDangling`) per hop, and a new field
+    that closes a cycle through the ability tree spends that budget fast. **Run the whole-workspace
+    `cargo build`, not the three-crate one, after any tree change that adds a child.**
+  - **`#[derive(Node)]` cannot do a list field**, which is why `ObjectModsEffect` and `CreateToken`
+    are hand-written. Taking an existing derived struct to a list means hand-writing its whole
+    impl; the derive writes `"<label>:"` with the colon included, so copy that or the tree dump
+    changes shape for no reason.
+  - **A generated-over-a-list rule should match its varying slot with `_`, not with the token family
+    it happens to be.** Twelve rules here were keyed on a token the id side pinned and the pattern
+    re-described, and the only effect of the re-description was to make the list unextendable
+    without an `Err`-returning rule. The id *is* the discrimination.
+  - A `cat >> ... <<EOF` heredoc that contains a path under a read-only crate is refused by the
+    path guard even when the file being written is in `dev/notes/`. Spell such paths in prose.
+- Next iteration should: **take "`<object>` is/isn't `<supertype>`" -- 54 abilities, measured here,
+  and the single biggest thing still blocking the copy-exception family.** There is no
+  `ObjectMod` variant for a supertype at all: `SetColors`, `SetLandType`, `SetCreatureType`,
+  `SetCardType`, `SetTypeLine` and `SetChosenCharacteristic` exist and a supertype is none of them.
+  The wording spans four error groups and three of them are *not* about copies, so this is a
+  general modification, not a special case:
+  - `Dot`: "enchanted permanent **is legendary**." (In Bolas's Clutches), "enchanted land **is
+    snow**." (Glittering Frost)
+  - `Legendary`/`BeNot`: "as long as equipped creature **is legendary**, it has menace." (Gimli's
+    Axe), "as long as enchanted creature **isn't legendary**, it doesn't untap during its
+    controller's untap step." (Stunning Strike), "~ **isn't legendary** if it's a token." (Aeve,
+    Progenitor Ooze)
+  - `Except` and its neighbours, where it is now the *only* thing left: "except it **isn't
+    legendary**" (Multiversal Recruitment, Quantum Misalignment, Impostor Syndrome, Osgood, Miirym,
+    Helm of the Host, Tempestra, Yenna), "except it's **not legendary** and it's a 4/4 hero in
+    addition to its other types" (Ember Island Production, Shaun Father of Synths, Loki the
+    Deceiver, Ratadrabik of Urborg, Jace Mirror Mage, Delina Wild Mage).
+  Add an `ObjectMod::SetSupertype` variant (appended last) with a negated form beside it, and
+  generate the complement rule over `mtg_data`'s supertypes the way `object_set_card_type.rs`
+  generates over card types. **It needs no verb work**: the sentence and clause rules are already
+  generated over `characteristic_setting_verbs()`, so registering the new complement node there
+  picks up "is", "are", "becomes", "become" *and* the contraction D-229 just added, which is what
+  "except it's not legendary" needs. The negation is the one new shape -- "isn't" lexes as the
+  `BeNot` token and "'s not" as `ApostropheS` + `Not`, which is why those two groups are named
+  after what they are.
+  - **Second: "the token" and "the copy" as subjects of the exception.** "except **the token** isn't
+    legendary" (Helm of the Host, Miirym), "except **the token** is 1/1" (Endless Evil), "except
+    **the token** has flying and it isn't legendary" (Irenicus's Vile Duplication), "except **the
+    copy** isn't legendary" (Storm of Saruman, Iron Man Bleeding Edge, The Clone Saga, The Sixth
+    Doctor, Jackal Genius Geneticist). Measured here: "it" reduces to an object reference and the
+    other two do not, so the exception slot D-230 built is reached by one subject in three. About
+    nine abilities, and the fix is an anaphor in `rules/object/`, not anything in `create_token`.
+  - **Third: "create a token that's a copy of `<card>`".** The copy rule reads a `PermanentActive`,
+    and "create a token that's a copy of **that card**" (Hashaton Scarab's Fist, Séance, Haunting
+    Imitation, Anikthea), "**of the exiled card**" (Phantom Steed, Tawnos Solemn Survivor, Nexus of
+    Becoming, Dollhouse of Horrors) and "**of target creature card in your graveyard**" (Feldon of
+    the Third Path, Dino DNA, Lazotep Quarry) name a card instead. Measured here: "create a token
+    that's a copy of that card." fails on its own, with no exception clause involved, so it is a
+    second rule in `created_token_kind.rs` over `CardActive` and nothing more -- but
+    `CopiedPermanentToken.copied` is typed `ActivePermanent`, so it needs either a sibling node or
+    a `CopiedObject` enum, which is the one design call in it.
+- **Do not take**: iteration 163's list stands in full, with this session's two families struck off
+  -- **the copy exception clause is done** (`D-230`) and **the contracted copula is done**
+  (`D-229`), beside **"`<spell>` from among `<cards>`"** (`D-227`), **"`<participle>` with
+  `<object>`"** (`D-228`), **"the other"** (`D-224`), **"`<card>` from among `<cards>`"** (`D-225`)
+  and **"can't be blocked except by"** (`D-226`). Three additions measured here:
+  - **The multi-exception copy is blocked by the toolchain, not by the grammar** -- `P-014`. The
+    tree change and the four joiner rules were written and work; they do not compile in
+    `boseiju_bin`. Do not spend a session rediscovering that.
+  - **"it's 1/1." is not a contraction problem and D-229 does not reach it.** "this creature is
+    1/1." fails identically: a bare power and toughness with no type after it is a complement no
+    rule reads. It is a separate, small, self-contained gap, and it sits under "except it's 1/1"
+    (Kinzu of the Bleak Coven, Nightmare Shepherd, Soul Separator, Haunting Imitation, Coiling
+    Rebirth) as well as on its own.
+  - **The remaining `Except` group is now two unrelated families.** The copy half is the four
+    subjects above; the other half is "whenever an opponent draws a card **except the first one
+    they draw** in each of their draw steps" (Orcish Bowmasters, Xyris the Writhing Storm, Leela
+    Sevateem Warrior) and "destroy all creatures **except for** commanders" (Slash the Ranks,
+    Scourglass, Elspeth Tirel, Mageta the Lion, Whelming Wave, Flame Sweep), which is an exclusion
+    on an object set and shares nothing with the copy wording but the word.
