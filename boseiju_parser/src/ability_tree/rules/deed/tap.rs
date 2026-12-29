@@ -2,6 +2,7 @@ use crate::ability_tree::rules::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::intermediate;
 use idris::Idris;
 
@@ -127,8 +128,70 @@ fn becomes_untapped_rule(tense: boseiju_lexer::Tense) -> ParserRule {
     }
 }
 
+/// "tap <passive permanent>" is a passive tap deed.
+///
+/// The cost reading of the bare verb. `cost/atomic_cost.rs` turns a `TapPassive` into an
+/// `AtomicCost`, so "tap two untapped creatures you control:" needs the deed built from the
+/// verb and a *passive* object -- until now the only thing that built `TapPassive` was
+/// "<permanent> becomes tapped", which no cost is written as. `deed/sacrifice.rs` offers the
+/// same pair for its own verb: the active reading above makes "tap target creature." an
+/// imperative, this one makes "tap a creature:" a cost, and the surrounding context picks.
+fn tap_passive_rule() -> ParserRule {
+    rule! {
+        [
+            ParserNode::LexerToken(boseiju_lexer::Token::KeywordAction(intermediate::TensedKeywordAction {
+                tense: boseiju_lexer::Tense::BaseForm,
+                token: intermediate::KeywordAction {
+                    keyword_action: mtg_data::KeywordAction::Tap,
+                    #[cfg(feature = "spanned_tree")]
+                    span: tap_span,
+                },
+            })),
+            ParserNode::PermanentPassive { permanent },
+        ] => ParserNode::TapPassive { deed } => {
+            Ok(ParserNode::TapPassive {
+                deed: boseiju_tree::ability_tree::deed::tap::Tap {
+                    object: permanent.clone(),
+                    #[cfg(feature = "spanned_tree")]
+                    span: permanent.span().merge(tap_span),
+                },
+            })
+        }
+    }
+}
+
+/// "untap <passive permanent>" is a passive untap deed.
+///
+/// The twin of [`tap_passive_rule`], and the one that reads "untap two untapped creatures you
+/// control:" as a cost.
+fn untap_passive_rule() -> ParserRule {
+    rule! {
+        [
+            ParserNode::LexerToken(boseiju_lexer::Token::KeywordAction(intermediate::TensedKeywordAction {
+                tense: boseiju_lexer::Tense::BaseForm,
+                token: intermediate::KeywordAction {
+                    keyword_action: mtg_data::KeywordAction::Untap,
+                    #[cfg(feature = "spanned_tree")]
+                    span: untap_span,
+                },
+            })),
+            ParserNode::PermanentPassive { permanent },
+        ] => ParserNode::UntapPassive { deed } => {
+            Ok(ParserNode::UntapPassive {
+                deed: boseiju_tree::ability_tree::deed::untap::Untap {
+                    object: permanent.clone(),
+                    #[cfg(feature = "spanned_tree")]
+                    span: permanent.span().merge(untap_span),
+                },
+            })
+        }
+    }
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
+        tap_passive_rule(),
+        untap_passive_rule(),
         becomes_tapped_rule(boseiju_lexer::Tense::ThirdPersonSingularPresent),
         becomes_tapped_rule(boseiju_lexer::Tense::BaseForm),
         becomes_untapped_rule(boseiju_lexer::Tense::ThirdPersonSingularPresent),
