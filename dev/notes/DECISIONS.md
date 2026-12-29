@@ -7938,3 +7938,92 @@ creature, so the phrase replaces its subtypes and leaves its card types alone, w
 `ObjectSetTypeLine::Replacing` over a card-type-less `TypeLine` plainly says -- and it opens a
 recursion over every creature subtype in the corpus whose cost to the Earley table has not been
 measured. Both deserve their own entry.
+
+## D-198 · `ObjectSetTypeLine::Replacing` replaces the *rows the line names*, so a subtype-only line is legal
+
+D-197 shipped the two "with base power and toughness `<p>`/`<t>`" tails on `ParserNode::
+ObjectAnimation` and deliberately stopped short of about half the printings, because
+`ParserNode::AnimatedTypeLine` anchors on the literal word "creature" and those printings name no
+card type at all: "{1}{w/b}: this creature becomes a human warrior with base power and toughness
+3/3." (Warden of the First Tree), "enchanted creature is a Turtle with base power and toughness
+0/1." (Retro-Mutation), "{s}{s}: this creature becomes a spirit warrior with base power and
+toughness 2/3." (Ascendant Spirit and the whole Kamigawa flip cycle), "it becomes a kithkin spirit
+warrior avatar with base power and toughness 8/8." The subject of every one of them is already a
+creature, so the sentence names only subtypes.
+
+The rule that finishes them is one line of grammar -- a bare `ParserNode::CreatureSubtype` is a
+whole `AnimatedTypeLine`, and the right-recursive "`<creature subtype>` `<type line>`" rule that
+already exists then stacks the runs, which is what "kithkin spirit warrior avatar" needs. What
+stopped D-197 writing it was not the rule but what the resulting node would *mean*: the line it
+builds sets a creature-subtype bit and **no card type bit**, and `ObjectSetTypeLine::Replacing`'s
+doc said the line "replaces the types the object had", which over a card-type-less line reads as
+"the object's card types are replaced by none".
+
+**That reading is wrong, and the fix is to the documentation rather than to the node.** A
+type-changing effect replaces the rows of the type line it *names* and says nothing about the rows
+it does not [CR 205.1a]: an effect that names subtypes replaces the subtypes of that class, and an
+effect that names card types replaces the card types. So a subtype-only `Replacing` line says "the
+object's creature types become exactly these", which is what "becomes a human warrior" means for an
+object that was already a creature, and it says nothing at all about its card types -- correctly,
+because the sentence does not.
+
+The existing card-type-naming lines are unaffected by saying it this way. "Target land becomes a
+3/3 creature." does make the land stop being a land, and it does lose its land subtypes -- but that
+follows from the *card types* being replaced [CR 205.1a makes subtypes that are no longer relevant
+fall away], not from the subtype row of the line being empty. Reading an unnamed row as "untouched"
+is therefore the only reading under which the two cases are the same statement, and it is also what
+the "still a land" and "in addition to its other types" clauses are for: they are what a card
+writes when it wants the card-type row *added to* rather than replaced.
+
+No node changes: `Replacing`, `InAdditionToOtherTypes` and `TypeLine` are all exactly as they were,
+and `TypeLine::empty()` with one creature bit set is a value the type already represents. This
+entry is the documented meaning the new rule relies on.
+
+**The cost to the Earley table was the other reason to stop**, since `CreatureSubtype` is one of
+the highest-frequency nodes in the corpus and this makes every occurrence of one a candidate
+`AnimatedTypeLine`. It turns out not to add a single ambiguous derivation: an `AnimatedTypeLine`
+only ever reaches an `ObjectAnimation` through a rule that also consumes a power and toughness,
+written either in front of the line or in the "with base power and toughness" tail, and no existing
+rule can derive an `AnimatedTypeLine` over a lone subtype -- so the new items complete spans
+nothing else was competing for. Measured rather than argued: a `debug_many --file` pass over the
+whole corpus after the change reports **zero `table` verdicts and zero `rule` verdicts**, every
+failure being a `parse` or a `lex`. The corpus pass is +12 cards and +20 abilities with no drop.
+
+## D-199 · a flavor word is a node of its own, `Ability::FlavorWord`, not a variant of `ExpandedAbilityWord`
+
+`LongDash` was 202 failing abilities, and the largest family in it is the ability a card names in
+its own fiction: "Dominate Monster — When this creature enters, gain control of target creature for
+as long as you control this creature." (Mind Flayer), "Fabricator Claw Array — Whenever another
+nontoken artifact creature or Vehicle you control enters, draw a card." (Canoptek Spyder),
+"Guardian Protocols — {3}{B}, Sacrifice this creature: ..." (Lychguard), "Displacement — {3}{U}:
+Return this creature to its owner's hand." (Displacer Beast), "Jump — During your turn, ~ has
+flying." (Freya Crescent).
+
+Nothing was missing from the lexer. `Token::FlavorWord` has existed all along, `mtg_data` generates
+the whole list, and "fabricator claw array" lexes to **one** token however many words it runs to.
+`boseiju_tree` even had the `Node` impl and the `MtgDataNodeKind::FlavorWord` id for it. What was
+missing was any rule at all: `grep FlavorWord boseiju_parser` returned nothing, so the parse read
+the word, could do nothing with it, and gave up on the dash that follows.
+
+The rule is the twin of the ability-word rule two lines below it in `rules/ability.rs`:
+"`<flavor word>` — `<written ability>`" is an `Ability`. The word has no game meaning [CR 207.2d],
+so the ability it labels parses exactly as it would without the label, and everything a written
+ability can be -- a triggered ability, an activated ability with a cost, a static ability with a
+duration -- comes free. One rule per flavor word, because the id a `LexerToken` rule is keyed on is
+the id of the value the token carries.
+
+**The tree choice is the only judgement here.** The cheap option was a `Flavor(..)` variant on
+`ability_word::ExpandedAbilityWord`, which would have cost one variant and no new node at all --
+the existing `AbilityWord — WrittenAbility` rule would then have read both. It is the wrong
+grouping. An ability word and a flavor word are both italic and both have no game meaning, but they
+are opposite kinds of label: an **ability word** ties cards together *across* sets, so "landfall"
+means the same thing on all 192 printings of it and a consumer can usefully ask "which cards have
+landfall"; a **flavor word** names *this one card's* ability and appears nowhere else, so the same
+question over it is always "one card". `mtg_data` generates the two lists separately for that
+reason, and collapsing them would have put "Landfall" and "Fabricator Claw Array" in one
+vocabulary.
+
+So: a new `FlavorWordAbility` struct node (`word`, `ability`), a new `Ability::FlavorWord` variant
+and a new `NodeKind::FlavorWordAbility`, all additive. The struct uses `#[derive(Node)]` rather
+than a hand-written impl -- AGENT.md's note that the struct path is untested is now one node less
+true, and the derived `children`/`display`/`Spanned` are what the debug tree prints above.
