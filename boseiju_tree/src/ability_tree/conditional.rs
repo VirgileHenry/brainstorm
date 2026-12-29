@@ -1,4 +1,5 @@
 mod card_exists;
+mod card_is_in_zone;
 mod card_is_of_kind;
 mod creature_has_state;
 mod event_happens;
@@ -13,6 +14,7 @@ mod stack_object_has_state;
 mod this_is_your_turn;
 
 pub use card_exists::ConditionCardExists;
+pub use card_is_in_zone::ConditionCardIsInZone;
 pub use card_is_of_kind::ConditionCardIsOfKind;
 pub use creature_has_state::ConditionCreatureHasState;
 pub use event_happens::ConditionEventHappens;
@@ -155,6 +157,9 @@ pub enum Condition {
     PlayerHasLife(ConditionPlayerHasLife),
     /* The existential "there is <card>", which names no player at all. */
     CardExists(ConditionCardExists),
+    /* The copular "<card> is in <zone>", which takes a card the text already has in hand and
+     * asks where it is. */
+    CardIsInZone(ConditionCardIsInZone),
 }
 
 impl Default for Condition {

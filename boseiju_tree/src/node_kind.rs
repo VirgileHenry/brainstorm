@@ -493,6 +493,9 @@ pub enum NodeKind {
     /* "add two mana in any combination of colors" -- several mana whose color is chosen one by
      * one out of a named set, beside `ManaToAddOfAnyColor` and `ManaToAddOfAnyOneColor`. */
     ManaToAddInAnyCombination,
+    /* "if this card is in your graveyard" -- the copular sibling of `ConditionCardExists`,
+     * which reads the existential "there is <card>". */
+    ConditionCardIsInZone,
 }
 
 #[derive(idris_derive::Idris)]

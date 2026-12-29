@@ -8660,3 +8660,36 @@ abilities) and "{U}, {B}, and/or {R}" (1) need a color set built from `Token::Ma
 by `EnglishConjunction::AndOr`, which nothing builds today -- `custom_tokens.rs` builds `Colors`
 from colour *words* and joins them with "and". Three more of that family are blocked behind
 `Where` (**P-006**) regardless.
+
+## D-216 · "<card> is in <zone>" is a condition of its own, beside the existential
+
+"if this card is in your graveyard, you may pay {B}{B}{B}" (Ghastly Remains), "as long as this
+card is in your graveyard, each human creature you control enters with an additional +1/+1
+counter on it" (Dearly Departed), "this creature has haste as long as a warrior card is in your
+graveyard" (Vengeful Firebrand) -- about 30 abilities, most of the `In` group's second family --
+had no rule. The parse stopped on the preposition every time.
+
+**`ConditionCardIsInZone { card, zone }`**, one new node, one new `NodeKind` appended last, and a
+`Condition::CardIsInZone` variant appended last so no existing condition id moves. Two rules, one
+per copula ("is" and the "'s" contraction), in `rules/conditional/card_is_in_zone.rs`.
+
+**Why not `ConditionCardExists`.** That node reads the existential "there is <card>" and gets its
+place from the zone *specifier* carried by the card reference itself, which is why "as long as
+there are seven or more cards in your graveyard" needs no zone child. Folding this wording into it
+would have been right for "a warrior card is in your graveyard", which really does mean "there is
+a warrior card in your graveyard", and wrong for "this card is in your graveyard", which is 45 of
+the 60 occurrences and whose existential paraphrase is not a sentence. The difference is what the
+subject is: the existential asks whether anything in a zone answers a description, this asks where
+a card the text already has in hand has got to. So the place is a `ZoneReference` child, and every
+zone `rules/zone.rs` builds -- "your graveyard", "a graveyard", "that player's graveyard" -- is a
+zone this condition reads, measured on the first two.
+
+**No plural copula.** "are" is left out deliberately: the corpus writes this sentence about one
+card every time, and a plural subject would need the reference's count to say how many of them
+must be in the zone, which is exactly what the existential already does.
+
+**What is left.** "if this card is in your opening hand, you may begin the game with it on the
+battlefield." (18 abilities, the Leyline cycle) still fails, and now fails on `OpeningHand`:
+"opening hand" lexes as `PlayerProperties::OpeningHand` and not as an `OwnableZone`, so "your
+opening hand" is not a `ZoneReference` and cannot be one without saying that a hand at a
+particular moment is a zone. The second half of those sentences has no rule either.
