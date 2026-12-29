@@ -7828,3 +7828,51 @@ either crate.
   cards and is a statement of its own, not a part of this node. It is the next thing this family
   needs, and three printings of "copy target instant or sorcery spell. you may choose new targets
   for the copy." are still blocked on it alone.
+
+## D-196 · "choose new targets for `<x>`" is a deed, not a statement, and what it retargets is its own node
+
+"you may choose new targets for the copy." is the sentence that follows a `Copy` effect on almost
+every card that copies a spell: the corpus writes it 176 times in the singular and 65 times in the
+plural, and `--group New` showed about thirty failing abilities whose whole text parsed up to the
+"new". Iteration 145's handover proposed it as a `Statement`, the way D-194 took the cast
+restriction. **It is a deed instead**, and the reason is that the sentence has a subject and an
+object where the cast restriction has neither:
+
+- "you may `<imperative list>`" is already read by `MayAbility`, so a deed reaches the whole
+  wording for free -- `ParserNode::DeedChooseNewTargetsActive` needs only the two bridges every
+  active deed needs (`deed/active_deeds.rs` and `player_action.rs`, see D-195) and nothing in
+  `rules/statement/`. A `Statement` would have had to spell the "you may" out itself and would then
+  have been the only statement in the tree that duplicates `MayAbility`.
+- the corpus also writes it bare, as a mode: "• you may choose new targets for target spell." and
+  "• counter target spell." sit in the same `choose one —` list, so whatever reads the second has
+  to read the first. As a deed it does.
+- the verb genuinely is a deed's verb. `deed/choose.rs` reads the same `PlayerAction::Choose`
+  token; the two differ only in what follows it -- a characteristic there ("choose a creature
+  type"), an object on the stack here -- which is the ordinary way two deeds share a verb.
+
+**`RetargetedObject` is a node of its own**, for `CopiedSpell`'s reason: the complement has two
+unrelated readings and the deed does not care which it got.
+- `Spell(ActiveSpell)` -- "target spell", "target spell or ability", "that spell". The same
+  reference `deed/counter.rs` and `deed/copy.rs` already take, so this variant cost one rule.
+- `Copies(CreatedCopies)` -- "the copy", "the copies", "that copy", "those copies". This one could
+  not reuse anything: the copies do not exist until the sentence before it resolves, so there is no
+  object reference to build. `CreatedCopies` therefore has **no children** and carries data only,
+  the way `FixedPlayerAction` does.
+
+**The only data it carries is how many copies the wording names** (`CreatedCopiesCount::One` /
+`Several`). It is the one thing the four wordings say that the tree could record, and the lexer
+hands it over for free: "copy" and "copies" are the same `PlayerAction::Copy` token in two tenses,
+so the plural is read off the tense. The determiner itself ("the" vs "that") is *not* recorded --
+it distinguishes a copy this sentence made from one an earlier sentence made, which is a fact about
+the sentence before it rather than about this node.
+
+**Not included, four wordings and nine printings between them**: "for their copies" / "for their
+copy" (a possessive, 6), "for the copy they control" / "for the copies you control" (a control
+specifier on a phrase that has no object reference to hang it on, 3), "for the additional copy"
+(1), and "for any number of other spells and/or abilities" (1). "for it" (5) lexes fine and still
+fails: the pronoun does not reduce to a spell reference in this position.
+
+**`NodeKind::RetargetedObject`, `NodeKind::CreatedCopies`, `DeedNodeKind::ChooseNewTargets`,
+`Deed::ChooseNewTargets` and `PlayerAction::ChooseNewTargets`** are all appended last, so no
+exported id moves. Only the active form is built: no trigger condition in the corpus reads
+"whenever a player chooses new targets".

@@ -9,6 +9,7 @@ pub mod becomes_the_target;
 pub mod blocks;
 pub mod cast;
 pub mod choose;
+pub mod choose_new_targets;
 pub mod choose_player;
 pub mod copy;
 pub mod counter;
@@ -131,6 +132,10 @@ where
     /// of `Counter`, taking the same spell reference and naming the same two participants.
     /// Appended last so that no existing deed id moves.
     Copy(copy::Copy<F::Quantifier>),
+    /// "you may choose new targets for the copy.", "you may choose new targets for target spell."
+    /// -- the deed that retargets something already on the stack, which almost always follows a
+    /// `Copy` effect. Appended last so that no existing deed id moves.
+    ChooseNewTargets(choose_new_targets::ChooseNewTargets<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -193,6 +198,7 @@ where
             Self::FixedPlayerAction(child) => children.push(child as &dyn Node),
             Self::CreatureKeywordAction(child) => children.push(child as &dyn Node),
             Self::Copy(child) => children.push(child as &dyn Node),
+            Self::ChooseNewTargets(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -251,6 +257,7 @@ where
             Self::FixedPlayerAction(child) => child.display(out)?,
             Self::CreatureKeywordAction(child) => child.display(out)?,
             Self::Copy(child) => child.display(out)?,
+            Self::ChooseNewTargets(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -317,6 +324,7 @@ where
             Self::FixedPlayerAction(child) => child.span(),
             Self::CreatureKeywordAction(child) => child.span(),
             Self::Copy(child) => child.span(),
+            Self::ChooseNewTargets(child) => child.span(),
         }
     }
 }

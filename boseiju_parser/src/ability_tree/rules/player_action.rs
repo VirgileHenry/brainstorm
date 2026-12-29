@@ -246,6 +246,14 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<active retargeting deed>" is a player action */
+        rule! {
+            [ParserNode::DeedChooseNewTargetsActive { deed }] => ParserNode::PlayerAction { action } => {
+                Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::ChooseNewTargets(deed.clone()),
+                })
+            }
+        },
         /* "<active copy deed>" is a player action */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedCopyActive {

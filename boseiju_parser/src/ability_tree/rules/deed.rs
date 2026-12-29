@@ -11,6 +11,7 @@ mod becomes_the_target;
 mod blocks;
 mod cast;
 mod choose;
+mod choose_new_targets;
 mod choose_player;
 mod copy;
 mod counter;
@@ -64,6 +65,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         becomes_the_target::rules().collect::<Vec<_>>(),
         blocks::rules().collect::<Vec<_>>(),
         cast::rules().collect::<Vec<_>>(),
+        choose_new_targets::rules().collect::<Vec<_>>(),
         copy::rules().collect::<Vec<_>>(),
         counter::rules().collect::<Vec<_>>(),
         create_token::rules().collect::<Vec<_>>(),

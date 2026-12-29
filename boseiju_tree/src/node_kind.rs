@@ -472,6 +472,11 @@ pub enum NodeKind {
     /* "copy target instant or sorcery spell.", "whenever you copy a spell" -- what the `Copy`
      * deed copies, the sibling of `CounteredSpell`. */
     CopiedSpell,
+    /* "you may choose new targets for the copy.", "you may choose new targets for target spell."
+     * -- what the `ChooseNewTargets` deed retargets, and the back-reference to the copies the
+     * effect before it has just made. */
+    RetargetedObject,
+    CreatedCopies,
 }
 
 #[derive(idris_derive::Idris)]
@@ -526,6 +531,9 @@ pub enum DeedNodeKind {
     /* "copy target instant or sorcery spell.", "whenever you copy a spell" -- the stack sibling
      * of `Counter`. */
     Copy,
+    /* "you may choose new targets for the copy." -- the deed that retargets something already on
+     * the stack. */
+    ChooseNewTargets,
 }
 
 #[derive(idris_derive::Idris)]

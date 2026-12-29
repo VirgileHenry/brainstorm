@@ -18,8 +18,7 @@ fn with_color(
     colors: &boseiju_tree::ability_tree::colors::Colors,
     color: &boseiju_lexer::terminal::Color,
 ) -> boseiju_tree::ability_tree::colors::Colors {
-    let grown =
-        boseiju_tree::ability_tree::colors::Colors::from_iter(colors.iter().chain(std::iter::once(color.color.clone())));
+    let grown = boseiju_tree::ability_tree::colors::Colors::from_iter(colors.iter().chain(std::iter::once(color.color.clone())));
     #[cfg(feature = "spanned_tree")]
     let grown = grown.with_span(colors.span().merge(&color.span()));
     grown

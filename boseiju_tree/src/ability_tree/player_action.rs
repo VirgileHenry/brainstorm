@@ -80,6 +80,13 @@ pub enum PlayerAction {
     /// sibling of [`Self::Counter`], sitting beside it for the same reason. Appended last so that
     /// no already-exported node kind id moves.
     Copy(crate::ability_tree::deed::copy::CopyActive),
+    /// "you may choose new targets for the copy.", "• you may choose new targets for target
+    /// spell." -- the instruction that retargets something already on the stack. It sits here
+    /// rather than being a statement of its own because the sentence names a subject and an
+    /// object like any other instruction, so the "`<player>` may `<imperative list>`" shape reads
+    /// it without a rule of its own. Appended last so that no already-exported node kind id
+    /// moves.
+    ChooseNewTargets(crate::ability_tree::deed::choose_new_targets::ChooseNewTargetsActive),
 }
 
 impl Default for PlayerAction {

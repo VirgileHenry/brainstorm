@@ -316,6 +316,16 @@ pub enum ParserNode {
     DeedCopyActive {
         deed: deed::copy::CopyActive,
     },
+    /// "choose new targets for the copy", "choose new targets for target spell" -- the deed that
+    /// retargets something already on the stack.
+    DeedChooseNewTargetsActive {
+        deed: deed::choose_new_targets::ChooseNewTargetsActive,
+    },
+    /// "the copy", "the copies", "that copy", "those copies", "target spell" -- what a
+    /// `DeedChooseNewTargetsActive` retargets.
+    RetargetedObject {
+        retargeted: deed::choose_new_targets::RetargetedObject,
+    },
     DeedCopyPassive {
         deed: deed::copy::CopyPassive,
     },
