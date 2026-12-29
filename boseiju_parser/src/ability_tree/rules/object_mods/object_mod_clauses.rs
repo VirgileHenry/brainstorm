@@ -200,6 +200,30 @@ fn clause_rules() -> Vec<ParserRule> {
         }
     });
 
+    /* "is/are/becomes/become/'s <power>/<toughness>", the copular clause of
+     * `creature_has_base_p_t.rs`, which says what the clause above says with the property left
+     * unsaid: "except it's 1/1 and has toxic 1." (Kinzu of the Bleak Coven). */
+    let set_base_power_toughness_copular = super::characteristic_setting_verbs().map(|verb| ParserRule {
+        expanded: RuleLhs::new(&[
+            ParserNode::LexerToken(verb).id(),
+            ParserNode::PowerToughness {
+                power_toughness: Default::default(),
+            }
+            .id(),
+        ]),
+        merged: ParserNode::ObjectModClause {
+            modification: Default::default(),
+        }
+        .id(),
+        reduction: |nodes: &[ParserNode]| match &nodes {
+            &[ParserNode::LexerToken(_), ParserNode::PowerToughness { power_toughness }] => {
+                Ok(clause(super::creature_has_base_p_t::set_base_power_toughness(power_toughness)))
+            }
+            _ => Err("Provided tokens do not match rule definition"),
+        },
+        creation_loc: ParserRuleDeclarationLocation::here(),
+    });
+
     /* "is/are/becomes/become <colors>", the clause of `object_set_colors.rs`. */
     let set_colors = super::characteristic_setting_verbs().map(|verb| ParserRule {
         expanded: RuleLhs::new(&[
@@ -416,6 +440,7 @@ fn clause_rules() -> Vec<ParserRule> {
     [
         power_toughness.to_vec(),
         set_base_power_toughness.to_vec(),
+        set_base_power_toughness_copular.to_vec(),
         gains_ability.to_vec(),
         gains_two_abilities.to_vec(),
         set_colors.to_vec(),

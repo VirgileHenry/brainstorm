@@ -78,9 +78,25 @@ pub(super) fn set_base_power_toughness(power_toughness: &power_toughness::PowerT
     )
 }
 
+/// Builds the whole effect behind "<object> <verb> <power>/<toughness>", with or without the
+/// "base power and toughness" the longer wording spells out.
+fn set_base_power_toughness_effect(
+    permanent: &boseiju_tree::ability_tree::object::ActivePermanent,
+    power_toughness: &power_toughness::PowerToughness,
+) -> ParserNode {
+    ParserNode::ObjectModsEffect {
+        effect: boseiju_tree::ability_tree::object_mods::ObjectModsEffect {
+            object: permanent.clone(),
+            modifications: std::iter::once(set_base_power_toughness(power_toughness)).collect(),
+            #[cfg(feature = "spanned_tree")]
+            span: permanent.span().merge(&power_toughness.span()),
+        },
+    }
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     /* "<object> has/have base power and toughness <power>/<toughness>" */
-    base_power_toughness_setting_verbs().into_iter().map(|verb| {
+    let spelled_out = base_power_toughness_setting_verbs().into_iter().map(|verb| {
         rule! {
             [
                 ParserNode::PermanentActive { permanent },
@@ -93,15 +109,36 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })),
                 ParserNode::PowerToughness { power_toughness },
             ] => ParserNode::ObjectModsEffect { effect } => {
-                Ok(ParserNode::ObjectModsEffect {
-                    effect: boseiju_tree::ability_tree::object_mods::ObjectModsEffect {
-                        object: permanent.clone(),
-                        modifications: std::iter::once(set_base_power_toughness(power_toughness)).collect(),
-                        #[cfg(feature = "spanned_tree")]
-                        span: permanent.span().merge(&power_toughness.span()),
-                    },
-                })
+                Ok(set_base_power_toughness_effect(permanent, power_toughness))
             }
         }
-    })
+    });
+
+    /* "<object> is/are/becomes/become/'s <power>/<toughness>", the same modification with the
+     * property left unsaid: "except it's 1/1." (Nightmare Shepherd, Soul Separator, Coiling
+     * Rebirth), "except the token is 1/1." (Endless Evil), "this creature is 1/1."
+     *
+     * A copula with a bare power and toughness as its complement says what "has base power and
+     * toughness 1/1" says -- the object's power and toughness *are* these [CR 613.4b] -- so it
+     * builds the same `PowerToughnessModifiers::Set` and needs no node of its own. The five
+     * copulas are `super::characteristic_setting_verbs()`, the list every other complement in
+     * this directory is generated over, which is what makes the contraction work: "it's 1/1" and
+     * "it is 1/1" are one sentence.
+     *
+     * The complement is bare, and that is what keeps this from competing with the animations:
+     * "it's a 1/1 green Frog." (Croaking Counterpart) writes an article and a type line, and
+     * `object_set_type_line.rs` reads the power and toughness as part of that line. */
+    let copular = super::characteristic_setting_verbs().map(|verb| {
+        rule! {
+            [
+                ParserNode::PermanentActive { permanent },
+                ParserNode::LexerToken(_verb) = ParserNode::LexerToken(verb.clone()),
+                ParserNode::PowerToughness { power_toughness },
+            ] => ParserNode::ObjectModsEffect { effect } => {
+                Ok(set_base_power_toughness_effect(permanent, power_toughness))
+            }
+        }
+    });
+
+    spelled_out.chain(copular)
 }

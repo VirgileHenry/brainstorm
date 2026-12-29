@@ -9335,3 +9335,26 @@ three of those tokens." (Swarming Goblins) still fail, on the `SomeOf`-shaped co
 anaphor rather than on the anaphor; and "that token gains haste until end of turn **and attacks
 this combat if able**." (Legion Warboss, Howlsquad Heavy) now fails on the attack requirement,
 which is where that group goes next.
+
+## D-233 · A copula with a bare power and toughness sets the base power and toughness
+
+"except it's 1/1." (Nightmare Shepherd, Soul Separator, Coiling Rebirth, Haunting Imitation),
+"except the token is 1/1." (Endless Evil), "except it's 1/1 and has toxic 1." (Kinzu of the Bleak
+Coven) and the plain "this creature is 1/1." all failed on the same missing complement: a power and
+toughness written after a copula with no type line around it. Iteration 164 measured this and found
+it is not a contraction problem -- "this creature is 1/1." fails exactly as "it's 1/1." does -- so
+`D-229` could not reach it.
+
+It needs **no node**. "<object> is 1/1" says what "<object> has base power and toughness 1/1" says
+-- the object's power and toughness *are* these [CR 613.4b], and a +1/+1 counter still applies over
+it -- so the rule builds the same `PowerToughnessModifiers::Set` that `creature_has_base_p_t.rs`
+already builds from the spelled-out property, through the same
+`set_base_power_toughness` helper, and lives in that module. The sentence is generated over
+`super::characteristic_setting_verbs()`, so the five copulas and the contraction come with it, and
+the matching conjunct is registered in `object_mod_clauses.rs` so that "it's 1/1 and has toxic 1"
+coordinates.
+
+**Why the complement must be bare.** "except it's a **1/1 green Frog**." (Croaking Counterpart)
+writes an article and a whole type line, and `object_set_type_line.rs` reads the power and
+toughness as part of that line. Reading a bare "1/1" is therefore not a second derivation of the
+animations -- the article is what tells the two apart -- and both wordings still parse.
