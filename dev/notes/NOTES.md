@@ -10772,3 +10772,103 @@ What the reviewer said:
     creature" (a disjunctive deed), "cumulative upkeep {g} or {w}", and a long tail. The cost half
     is the only coherent piece; it is `AtomicCost`'s business, and iteration 141's warning to
     re-measure before filing a proposal about it still applies.
+
+## Iteration 146
+- Fixed: one root cause, two commits (the second is the singular wording of the first). Corpus:
+  **cards 14617 -> 14647 (+30)**, **abilities 35376 -> 35420 (+44)**, **frontier 2234275 ->
+  2236096 (+1821)**; both builds ok, rule registration ok (31 modules still outside the module
+  tree, untouched). 12 build warnings, all pre-existing, none in this session's files.
+  - **`feat(deed)` -- "choose new targets for `<x>`" is a deed, with its own retargeted-object
+    node (D-196).** This was the handover's item 1 and it emptied the group it lives in:
+    `--group New` went from **49 cards / 99 abilities to 1 card / 2 abilities**.
+    - **It is a deed, not a `Statement`, and that is the whole reason it was cheap.** The handover
+      argued for a `Statement` on D-194's precedent. But the sentence has a subject and an object
+      where the cast restriction has neither, so `MayAbility` already reads the "you may" --
+      "you may counter target spell." parses today, which is the one `debug_many` call that
+      settled the design. As a deed the whole family needed two bridges
+      (`deed/active_deeds.rs`, `player_action.rs`) and **nothing** in `rules/statement/`. As a
+      `Statement` it would have had to spell "you may" out itself and would have been the only
+      statement in the tree duplicating `MayAbility`. The corpus also writes it bare as a mode
+      ("• you may choose new targets for target spell." next to "• counter target spell."), which
+      only a deed reaches.
+    - `RetargetedObject` splits the complement the way `CopiedSpell` splits `Copy`'s: a
+      `SpellActive` ("target spell", "target spell or ability", "that spell") that
+      `deed/counter.rs` already builds, and `CreatedCopies` ("the copy" / "the copies" / "that
+      copy" / "those copies"), a **childless data node** -- the copies do not exist until the
+      sentence before resolves, so there is no object reference to build. `FixedPlayerAction` is
+      the model for the childless shape.
+    - "copy" and "copies" are one `PlayerAction::Copy` token in two tenses, so the plural is read
+      off the tense and `CreatedCopiesCount` comes free. The *singular of the verb phrase*
+      ("a new target" vs "new targets", 33 printings) is **not** recorded: it is agreement with
+      the retargeted spell's own target count, not a choice the card makes. The asymmetry is
+      deliberate and argued in D-196.
+- Tried, didn't work / sized and dropped:
+  - **The singular rule gained zero on all three counters.** `check.sh` returned the identical
+    +30/+44/+1821 with and without it, so every one of its 33 printings is blocked elsewhere too.
+    It is right and it is general, but do not expect a wording's printing count to predict its
+    gain -- this is the second iteration in a row where a 200-printing phrase moved 30 cards and a
+    33-printing phrase moved none.
+  - **Four wordings of the family, nine printings, are left**: "for their copy/copies" (6, a
+    possessive), "for the copy they control" / "for the copies you control" (3, a control
+    specifier on a phrase with no object reference to hang it on), "for the additional copy" (1).
+    "for it" (5) lexes fine and still fails -- the pronoun does not reduce to a spell reference
+    after "for".
+  - **Handover item 3, the arity probes, ran and found nothing worth a session.** `ImperativeList`
+    is generalised (1..6 all parse). Counter-kind runs ("put a +1/+1 counter and a shield counter
+    on target creature.") have **no** rule at any length, but the corpus writes that shape 6
+    times. Card-type runs in token definitions are not capped either -- "1/1 colorless Servo
+    artifact creature token" parses; what fails is a token with **no subtype** ("1/1 white
+    artifact creature token"), which is a different and rare thing. `ObjectModClauses` is fully
+    generalised over its own families (a 3-clause serial list parses).
+- Learned about the codebase:
+  - **The group a wording fails in is named after the token it stops at, and that can be a token
+    from the middle of the sentence you care about.** "you may choose new targets for the copy."
+    fails in `New`, not in `Copy`, so the handover -- which found it by reading `--group Copy`
+    output -- was pointing at a group where it was a minority. `--group New` was where its 30
+    abilities actually were. **Re-run `--group` on the token your own `debug` run reports**, not
+    on the group you found the wording in.
+  - **`object_mods/object_mod_clauses.rs` is the best-documented extension point in the tree** and
+    its header says so: one rule per family makes that family conjoinable with every other. Nine
+    of `ObjectMod`'s ten variants have a clause rule; **`SetTypeLine` is the one missing**. What
+    is *not* reachable from it is anything outside `ObjectMod` -- "enchanted creature gets +2/+2
+    and can't block." (about 30 printings) fails because `CreatureCantDoAction` is a different
+    `ContinuousEffectKind`, not because of an arity cap.
+  - **P-008's nondeterminism is observable on this session's own wording.** "Copy target spell.
+    You may choose a new target for the copy." printed `parse @36 New` in one process and `ok` in
+    the next five runs inside another. Same binary, same text. Five copies of it in **one**
+    `debug_many` call all agree, because the seed is per process -- so `debug_many` cannot measure
+    a flip rate and separate invocations are the only way to see one. `check.sh` returned the same
+    three numbers twice, so nothing flipped at corpus scale, but a one-off `parse @...` on a card
+    you believe you fixed is worth re-running before you debug it.
+  - **`cargo fmt` over the workspace exits 1** -- it tries to write `boseiju_bin` and
+    `boseiju_derive`, which are read-only. It formats the three editable crates first, so the
+    failure is cosmetic; do not chase it.
+- Next iteration should: **take `object_mods`, where two bounded fixes sit next to each other, and
+  read `object_mod_clauses.rs`'s header before starting -- it is the map.**
+  - **1. The `Copy` group's remaining mass is "`<object>` becomes a copy of `<object>`" and it is
+    bigger than it looks, but check the scaffolding first.** 104 printings ("becomes a copy of"
+    78, "become a copy of" 20, "become copies of" 3, "is a copy of" 3), and about 45 of the 61
+    cards `--group Copy` returns. The handover called it an `ObjectMod` and that is right. **But
+    probe before designing**: "target land becomes a 3/3 Elemental creature until end of turn."
+    does **not** parse either (it stops at the "3/3"), so `object_set_type_line.rs` does not read
+    a type line with power and toughness, and the "becomes `<x>`" scaffolding is weaker than the
+    directory's file list suggests. Decide from that probe whether the copy form is one rule on
+    top of working machinery or two jobs. About 30 of the printings have no ", except ..." tail;
+    the tail is a sub-grammar of its own (name changes, added types, P/T, granted abilities) and
+    is **not** part of this.
+  - **2. `ObjectMod::SetTypeLine` has no clause rule in `object_mod_clauses.rs`.** It is the only
+    one of the ten that does not, and the file's own header says adding a family is one rule.
+    Cheap, and it makes "becomes a `<type line>` and gains haste" fall out of whatever item 1
+    produces. Do it *after* item 1, since item 1 may be what makes it reachable.
+  - **3. If you want a measured warm-up instead:** the build's 12 warnings, all unused `rule!`
+    left-hand bindings -- `pronoun` ×3, `card_type` ×3, `power_toughness` ×2, `wh` ×2,
+    `preposition`, `all`. Rename to `_foo` or match as `_`; never `#[allow]`, never delete the
+    `#[cfg(feature = "spanned_tree")]` block. PROMPT_WORKER's "93 warnings" is from iteration 118
+    and has been wrong for twenty-eight iterations.
+  - Still do not take: `Where` 724 (**P-006**); `Would` 223 (iterations 112-117); `Exile`/`Dot`/
+    `Land`'s untargeted objects (**P-007**); `MayAbility`'s sibling conditions (**P-009**); `And`
+    (four unrelated families); `Creature`, `Dot`, `Be` (grab-bags, tallied in 142); `Or` 238 (four
+    unrelated families, measured in 145 at 157/438 abilities); "`<player action>` `<number>`
+    times" (iteration 137); the cost-verb sweep (iteration 141); the subtype groups (exhausted in
+    144/145); the arity probes (exhausted this session, above); counter-kind runs (6 printings).
+    **`New` is done** -- 1 card left in it.
