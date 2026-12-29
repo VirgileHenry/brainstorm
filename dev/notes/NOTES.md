@@ -12422,3 +12422,123 @@ What the reviewer said:
   object set, which `SeveralPlayers` is not; and **"you and another target player each draw a
   card."** (Splinter) fails because "another target player" does not reduce to a player reference
   at all.
+
+## Iteration 160
+- Chose: **not** the handover's first target. The handover said "take `Where` only if `P-006` has
+  been answered -- otherwise the `Dot` group's `<objects>` are `<type>` family". `P-006` is still
+  open, so I measured the fallback before writing anything, as instructed, and it is **12
+  abilities, not a family**: grepping every failing ability for "(are|is|become|becomes) (basic )?
+  (plains|islands|swamps|mountains|forests|caves|gates|deserts)" gives 3 "are mountains.", 2 "are
+  plains.", and seven singletons. (The missing piece there is real and small: the complement rules
+  in `object_mods/object_set_land_type.rs` are generated behind an article, so "enchanted land is
+  a swamp." parses and the articleless plural a plural subject writes -- "all mountains are
+  plains.", "nonbasic lands are islands." -- has no rule. One articleless arm in
+  `types_to_modifications` is the whole fix. Note "enchanted land is snow." is **not** in that
+  family: snow is a supertype, not a land subtype.) So I took the handover's **second** candidate,
+  "... in any order", measured it properly, and found the real blocker one word earlier.
+- Fixed (two commits, one per root cause):
+  1. **"put `<card>` back" and the order a move's cards land in (`D-219`)**, which is the whole of
+     the `Back` group -- **28 abilities down to 1**. "look at the top three cards of your library,
+     then put them back in any order." (Ponder, Sensei's Divining Top, Halimar Depths, Index,
+     Soothsaying, Mirri's Guile, Sage Owl, Spire Owl, Crystal Seer, Gilt-Leaf Seer, Architects of
+     Will, Discombobulate, +15 more) failed at "back", four characters into a second half whose
+     first half already parsed. Two gaps, both needed: a new `ZoneReference::OriginZone` for the
+     destination "back" names when the text names no destination phrase at all (`Anywhere` is
+     wrong -- it means "the text did not say", and "back" is the text saying it), and
+     `MoveCard.order: Option<terminal::Order>` for the "in any order" / "in a random order" tail.
+     Three rules in `rules/deed/move_card.rs`: "put `<card>` back", "put `<card>` back
+     `<preposition>` `<zone>`" (where "back" is the adverb it is and nothing is stored), and
+     "`<move deed>` in `<order>`" written over the *finished* deed the way the status, counters
+     and until clauses already are, so every spelling of a move takes the phrase for free.
+  2. **"the rest" is a card anaphor (`D-220`)**, ~170 abilities' worth of standalone sentence.
+     "put the rest on the bottom of your library in any order." / "put the rest into your
+     graveyard." now parse. The word lexes as one token, `Token::Number(Number::TheRest)`, which
+     **no rule in the grammar read** -- grep it, there are exactly three hits and all three are in
+     the lexer. New `Card::TheRest(TheRest)` variant appended last, two rules (active + passive)
+     beside the "that card"/"those cards" demonstratives in `rules/object/card.rs`.
+- Result, `dev/harness/check.sh --nodes`: **cards 15076 -> 15100 (+24)**, **abilities 36015 ->
+  36040 (+25)**, **frontier 2309229 -> 2310776 (+1547)**. Both builds ok, rule registration ok,
+  and **0 warnings from clippy in both feature configurations** (both commands, empty output),
+  checked before the corpus run. The +25 abilities understates commit 2: the ~170 "put the rest
+  ..." sentences sit inside abilities whose *other* sentences still fail, so they land in the
+  frontier, not in the ability count.
+- Tried, didn't work: nothing was reverted.
+- Learned about the codebase:
+  - **`MoveCard` was at its child ceiling.** Six fixed participants plus up to six counter kinds
+    is exactly `MAX_CHILDREN_PER_NODE`, so the seventh participant costs a counter slot:
+    `MAX_MOVED_COUNTER_KINDS` is now `MAX_CHILDREN_PER_NODE - 7`, five instead of six. That is
+    safe and measured -- grepping the corpus for "with ... counter ... and ... counter ... on it"
+    returns five lines and every one of them names exactly **two** kinds, so the bound is a
+    type-level ceiling no card approaches. Anyone adding an eighth participant has to either keep
+    going down that path or box something.
+  - **Append a new child *after* the variadic one.** `order` is pushed after `counters` in
+    `children()` and written last in `display`, which is what keeps the change additive: every
+    existing child keeps its index whatever the counter count is. Putting it before `counters`
+    would have shifted them and made this a `P-` proposal instead of a `D-` decision.
+  - **`jq` on the fresh corpus report is blocked by the path hook** -- only files under the repo
+    are allowed, and `check.sh` leaves its pass in the temp dir. So PROMPT_WORKER's "anything
+    check.sh did not print is a jq query away" works on the pre-session report the prompt ships
+    and **not** on the fresh one. Use `debug_many --group <name> <n>` for the fresh pass instead;
+    it re-runs each card against your build, which is how I confirmed `Back` is down to one.
+  - Three more shell-guard shapes to avoid: a `>=` or `<=` anywhere in a `jq` filter reads as a
+    redirect and the command is refused; `sed -i` and `python3` are refused outright; and a
+    heredoc whose *text* mentions a protected path is refused too, even though it only writes to
+    `dev/notes/`. A heredoc much over ~100 lines also aborts the command parser, so append a long
+    notes entry in two or three pieces. For a bulk field addition across one file, `Edit` with
+    `replace_all: true` on the exact indented line is the way (13 sites in `move_card.rs` in one
+    call).
+  - `terminal::Order` has existed, lexed ("any order", "a random order") and implemented `Node`
+    since before this session, with `NodeKind::Order` already allocated -- and **no rule had ever
+    consumed it**. Worth grepping for other terminals in that state before inventing a node.
+- Next iteration should: **take the conjunction of two destinations sharing one verb -- "put
+  `<cards>` into `<zone>` and `<cards>` `<preposition>` `<zone>`" -- which is now the single
+  biggest thing standing between the corpus and the whole look-at-N-and-keep-some family (~110
+  abilities, and they are the *same cards* this iteration moved one sentence forward).** Wordings,
+  all measured from the report: "reveal the top four cards of your library. put all goblin cards
+  revealed this way into your hand **and the rest on the bottom of your library in any order**."
+  (Goblin Ringleader, Mulch, Beast Hunt, Enshrined Memories, Garruk Caller of Beasts, Sylvan
+  Messenger, Kavu Howler, Grave Defiler, Enlistment Officer, Merfolk Wayfinder, Tidal Courier,
+  Brass Herald, Lair Delve, Ajani Unyielding, Vigean Intuition, Wrenn and Seven, Chromescale
+  Drake, Borborygmos Enraged, The Fourteenth Doctor, +many), and the same shape with "into your
+  graveyard" as the second destination (~30). The failure is at the preposition **after** "the
+  rest" -- both halves are now built nodes (the first is a finished `DeedMoveCardActive`, the
+  second is `CardActive(TheRest)` + preposition + `ZoneReference`), so the rule is "a finished
+  move, `and`, a second `<card> <preposition> <zone>` triple" reusing the verb and the source of
+  the first. Check first whether the tree has a node for two deeds sharing a subject -- grep
+  `AllOf` and `rules/deed/` for an existing conjunction before adding one; Portent's "put one back
+  and the rest into that player's graveyard." is the same shape and is the **last remaining `Back`
+  ability**, so it comes along for free. Measure with
+  `cargo run --release --bin debug_many -- --group On 40`, and grep the pre-session report for
+  "into your (hand|graveyard) and the rest".
+  - **Second candidate: the articleless plural land type**, described at the top of this entry --
+    12 abilities, one arm in `object_set_land_type.rs`'s `types_to_modifications`, maybe twenty
+    minutes. Small but completely specified and nobody has to measure it again.
+  - **Third: "that player ... puts them back in any order"** (Tahngarth's Glare and friends).
+    *Every* "put" rule in `rules/deed/move_card.rs` is keyed on `Tense::BaseForm`; the
+    third-person-singular "puts" has no rule anywhere in that file, which is a general gap
+    affecting more than this one card. Check whether the player-subject path in `rules/player.rs`
+    is supposed to carry it before adding tenses to `move_card.rs`.
+- **Do not take**, carried forward with this iteration's families struck off: **the `Back` group
+  is done** (`D-219`, 28 -> 1) and **"the rest" as a standalone sentence is done** (`D-220`); what
+  is left of both is the conjunction above. **"in any order" itself is finished** -- the tail rule
+  is written over the finished deed, so every one of the 160 abilities containing it will take it
+  the moment its own front half parses; do not write another rule for it. **The `Dot` group's
+  "`<objects>` are `<type>`" family is 12 abilities**, measured here, and "enchanted land is snow."
+  is not in it. **"that has `<keyword ability>`" is four abilities** -- measured, do not re-walk.
+  **"an opponent" as a player reference** is a real gap but it is the article. `In`/`And`/`Have`'s
+  past-tense families are done (`D-212` to `D-218`); `Next` is finished and its remainder is
+  `Would`; `Where` 749 (**P-006**); `Would` 228 (iterations 112-117); `MayAbility`'s sibling
+  conditions (**P-009**); `Creature`, `Be`, and `A` (grab-bags -- `A` mixes "gift a `<thing>`",
+  "champion a `<subtype>`" and the planeswalker disjunction); `Or` 248 (four unrelated families);
+  "`<player action>` `<number>` times" (137); the cost-verb sweep (141); the subtype groups
+  (144/145); the arity probes (146); counter-kind runs. `Exile`/`Dot`/`Land`'s untargeted objects:
+  **P-007**. The "- `<flavor word>` - `<effect>`" mode and spree's "+ `<cost>` - `<effect>`":
+  **P-011**. `ManaSymbol` 163 is two blocked families. The multi faced layouts (847 graded
+  records) are **P-013**, the data is not exposed. The four supplemental single faced frames are
+  **D-209**: zero graded records, do not write the arms. `Level` is done (**D-210**); `New`,
+  `BasePowerAndToughness`, `prototype`, the build's warnings (0 in both configurations, re-verified
+  here) and the `const COUNT` audit are done. Two wordings that look like they belong to a closed
+  family but do not: **"you and permanents you control have hexproof."** (Sigarda, Lazotep Plating,
+  Gor Muldrak, Serra's Emissary) needs a reference holding a player *and* an object set, which
+  `SeveralPlayers` is not; and **"you and another target player each draw a card."** (Splinter)
+  fails because "another target player" does not reduce to a player reference at all.
