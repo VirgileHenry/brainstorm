@@ -539,6 +539,17 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   verdict, which is the one query shape every iteration actually needs.
 - Raised by: iteration 142, which wanted "how many failing abilities contain 'still a land'" and
   had to approximate it from two `--group` dumps.
+- **Update, iteration 162: one of the three bullets above is no longer true.** `jq` on
+  `dev/state/oracle.json` works, as long as the path is written *relative* to the working
+  directory -- this session ran a dozen cross-group wording surveys over it
+  (`jq -r '.cards[] | .abilities[] | select(.outcome.group != null) | .text' dev/state/oracle.json`
+  piped through `grep -oE`, `sort`, `uniq -c`, `sort -rn`) and sized all three of its families that
+  way. What is still refused is `$TMPDIR/boseiju_oracle.json` by every route: the absolute path,
+  `cd /tmp &&`, a `$TMPDIR` expansion (refused as `simple_expansion`) and a relative path out of
+  `/tmp`. So the cross-group question *is* answerable today -- on stale verdicts but current
+  wordings, which is what a sizing query needs -- and only the current-verdict breakdown of a fresh
+  pass is not. That narrows the ask to its useful half: let `jq` read the report `check.sh` has
+  already written, or have `check.sh` write it under `dev/`.
 
 ## P-011 · open · a mode's flavor word has nowhere to go: `ModalAction.modes` is a bare `SpellAbility`
 

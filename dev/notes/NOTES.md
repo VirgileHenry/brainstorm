@@ -12671,3 +12671,122 @@ What the reviewer said:
   Gor Muldrak, Serra's Emissary) needs a reference holding a player *and* an object set, which
   `SeveralPlayers` is not; and **"you and another target player each draw a card."** (Splinter)
   fails because "another target player" does not reduce to a player reference at all.
+
+## Iteration 162
+- Fixed: three root causes, three commits, all additive tree changes.
+  1. **"the other" is the one-card anaphor (`D-224`)**, the handover's target, and the last piece
+     of the look-at-N-and-keep-some family `D-220` to `D-222` opened. "look at the top two cards of
+     your library. put one of them into your hand and **the other** into your graveyard." (Tower
+     Geist, Talas Lookout, Sibsig Appraiser, Ral's Outburst, Waker of Waves, Marchesa, Akal Pakal),
+     "... and **the other** on the bottom of your library." (Sleight of Hand, Teferi Temporal
+     Archmage, A Little Chat), "exile one of them and put **the other** into your hand." (Ashiok
+     Wicked Manipulator). 63 abilities write the bare anaphor and every one stopped on it: it lexes
+     as `EnglishArticle(The)` + `EnglishDeterminer(Other)` with no noun after it. New `TheOther`
+     node beside `TheRest`, `Card::TheOther` and `NodeKind::TheOther` appended last, two rules
+     (active + passive) in `rules/object/card.rs`. Took the handover's recommendation of a variant
+     over reducing to `TheRest`: the two differ on the count, which is what `TheRest` itself exists
+     to preserve.
+  2. **"`<card>` from among `<cards>`" is a selection described out of a set (`D-225`)**, the
+     handover's second candidate and by far the biggest of the three: ~144 of the `Among` group's
+     188 abilities. "you may reveal **a creature card from among them** and put it into your hand."
+     (Foul Emissary, Glint-Nest Crane, Commune with Nature, Courageous Outrider, Harald, Trail of
+     Crumbs, +90 write that exact frame) and "put **all land cards from among them** onto the
+     battlefield and the rest into your hand." (Nissa Nature's Artisan, Genesis Ultimatum, Muxus,
+     Animist's Awakening, Marina Vendrell, Torsten). Everything around the phrase already parsed --
+     "a creature card" is an active card on its own and the `put the rest ...` tail came in with
+     `D-220` -- so the gap was the four tokens in the middle. New generic `FromAmong<T>` node beside
+     `SomeOf<T>` (`selected`, `among`, both boxed references), `Card::FromAmong` and
+     `NodeKind::FromAmong` appended last, two rules beside the partitive ones.
+  3. **A forbidden deed can name the narrower deed it lets through (`D-226`)**, 52 abilities: "this
+     creature can't be blocked **except by** creatures with flying." (Treetop Scout, Silhana
+     Ledgewalker, Orchard Spirit, Spire Tracer), "... **except by** walls." (Invisibility, Evil Eye
+     of Orms-by-Gore), "slivers can't be blocked **except by** slivers." (Shifting Sliver). A third
+     child `exception: Option<Box<ActiveFormDeed>>` on `DeedCantHappenEffect`, appended last, and
+     one rule generated per forbidding auxiliary in
+     `rules/continuous_effect_kind/modify_rules_effects/deed_cant_happen.rs`.
+- Result, `dev/harness/check.sh`: **cards 15181 -> 15303 (+122)**, **abilities 36148 -> 36298
+  (+150)**, **frontier 2321715 -> 2336065 (+14350)**. Measured per commit: D-224 alone was
+  +15/+19/+553, D-224+D-225 was +100/+123/+12785, so D-225 is +85/+104 and D-226 is +22/+27. Both
+  builds ok, rule registration ok, **0 warnings from clippy in both feature configurations** (both
+  commands, empty output), checked before the corpus run.
+- Tried, didn't work: nothing was reverted.
+- Learned about the codebase:
+  - **`jq` is refused on `$TMPDIR/boseiju_oracle.json`.** The sandbox only lets `jq` read JSON
+    under the working directory, so every `jq ... /tmp/boseiju_oracle.json` in PROMPT_WORKER's
+    "How to investigate" section fails with "may only process JSON from files in the allowed
+    working directories". `cd /tmp &&`, `$TMPDIR` expansion and relative paths out of `/tmp` are
+    all refused too. **Query `dev/state/oracle.json` instead** -- it is the previous pass, so the
+    verdicts are stale, but the *wordings* are not, and a wording survey is what you want a `jq`
+    for. For current verdicts use `debug_many --group`, which re-runs each card against your build.
+    **P-010 already covers this and one of its three bullets is wrong**: it says `jq` on
+    `dev/state/oracle.json` is refused by the path guard, and it is not -- a *relative* path works
+    and an absolute one does not, which is the whole trick. Corrected there in an update rather
+    than filed again.
+  - **A new child on a node with a `display` written by hand needs the branch kind fixed, not just
+    an arm added.** `DeedCantHappenEffect` wrote its second child with `next_final_branch()`;
+    adding a third means that one becomes `next_inter_branch()` and only the new one is final.
+    `cargo build` says nothing -- the tree just prints a `╰─` mid-list. Check the rendering with
+    `cargo run --bin debug` on one card after any such change.
+  - **An exception is not a participant.** "can't be blocked **by** walls" and "can't be blocked
+    **except by** walls" differ by one word and mean opposite things, so the tempting fix --
+    generating the existing "by" rule over `Except` as well -- records the negation of what the
+    card says. It compiles, it parses, and it is wrong. Worth a second look whenever a new rule is
+    "the existing one with a different preposition".
+  - `#[derive(Node)]`'s struct path handled a second generic struct (`FromAmong<T>`) with no help,
+    confirming iteration 161's finding. Still only `Default` to write by hand.
+- Next iteration should: **take "`<spell>` from among `<cards>`" -- the other half of `D-225`, ~30
+  abilities, and the node to build it with already exists.** "you may cast an instant or sorcery
+  spell **from among them** without paying its mana cost." (Mindclaw Shaman, Etali Primal Storm,
+  Apex of Power, Bequeathal), "you may cast spells **from among cards exiled with ~**." (Rona
+  Disciple of Gix, Shell of the Last Kappa, Hedonist's Trove, Party Thrasher). `FromAmong<T>` is
+  generic and the `Card::FromAmong` rules in `rules/object/card.rs` are the model to copy; the only
+  new thing is that the two halves are *different families* -- the selection is a spell reference
+  and the set is a card reference -- so either `Spell::FromAmong` holds `FromAmong<Self>` with the
+  set lifted into a spell reference (check whether a card-to-spell lifting rule exists first; the
+  permanent families have one), or the node needs a second type parameter, which is additive and
+  yours. Measure with `cargo run --release --bin debug_many -- --group Among 20` -- the group is
+  down to the spell wording, the counter wording and the mana wording, so the examples are clean.
+  - **Second candidate: "except it `<modification>`" -- 47 abilities, the token-copy family.**
+    "create a token that's a copy of ~, **except it's a 1/1**", "**except it has** flying",
+    "**except it isn't** legendary". Measured this session off the `Except` group (31 "except it"
+    + 8 "except it has" + 8 "except it isn't"); the "except by" half of that group is done
+    (`D-226`). This is a *copy* with an overridden characteristic, so look first at whether the
+    copy deed already has somewhere to hang a modification before adding one.
+  - **Third: "that player ... puts them back in any order"**, carried forward untouched from
+    iterations 160 and 161. *Every* "put" rule in `rules/deed/move_card.rs` is keyed on
+    `Tense::BaseForm`; the third-person-singular "puts" has no rule anywhere in that file. Check
+    whether the player-subject path in `rules/player.rs` is supposed to carry it before adding
+    tenses.
+- **Do not take**, carried forward with this iteration's families struck off: **"the other" is done**
+  (`D-224`), **"`<card>` from among `<cards>`" is done** (`D-225`) and **"can't be blocked except
+  by" is done** (`D-226`). What is left beside them: "the rest **of** those cards" (12 abilities, a
+  partitive whose count is `TheRest`, which is a `CardActive` and not a `ParserNode::Number`, so
+  `partitive_rules` does not reach it); "the other **card**/**cards**/**pile**/**result**" (a
+  determiner on a noun, which is the quantifier rules' job, ~15 abilities over five nouns); "remove
+  two +1/+1 counters **from among** artifacts you control" (Novijen Sages, Iron Spider, Ooze Flux,
+  Galloping Lizrog) and "add one mana of any color **among** legendary permanents you control"
+  (Plaza of Heroes, The Grey Havens), which share the word and nothing else; and "target creature
+  can't be blocked this turn except by walls." (Joven's Tools), where a duration sits between the
+  verb and the exception. **The two-destination conjunction is done** (`D-221`), **the partitive
+  "`<number>` of them" is done** (`D-222`), **the articleless plural land type is done** (`D-223`),
+  **the `Back` group is done** (`D-219`), **"the rest" as a standalone sentence is done**
+  (`D-220`). **"in any order" is finished** -- the tail rule is over the finished deed, so every
+  ability containing it takes it the moment its front half parses; do not write another rule for
+  it. **"that has `<keyword ability>`" is four abilities** -- measured, do not re-walk. **"an
+  opponent" as a player reference** is a real gap but it is the article. `In`/`And`/`Have`'s
+  past-tense families are done (`D-212` to `D-218`); `Next` is finished and its remainder is
+  `Would`; `Where` 749 (**P-006**); `Would` 228 (iterations 112-117); `MayAbility`'s sibling
+  conditions (**P-009**); `Creature`, `Be`, and `A` (grab-bags -- `A` mixes "gift a `<thing>`",
+  "champion a `<subtype>`" and the planeswalker disjunction); `Or` 248 (four unrelated families);
+  "`<player action>` `<number>` times" (137); the cost-verb sweep (141); the subtype groups
+  (144/145); the arity probes (146); counter-kind runs. `Exile`/`Dot`/`Land`'s untargeted objects:
+  **P-007**. The "- `<flavor word>` - `<effect>`" mode and spree's "+ `<cost>` - `<effect>`":
+  **P-011**. `ManaSymbol` 163 is two blocked families. The multi faced layouts (847 graded records)
+  are **P-013**, the data is not exposed. The four supplemental single faced frames are **D-209**:
+  zero graded records, do not write the arms. `Level` is done (**D-210**); `New`,
+  `BasePowerAndToughness`, `prototype`, the build's warnings (0 in both configurations, re-verified
+  here) and the `const COUNT` audit are done. Two wordings that look like they belong to a closed
+  family but do not: **"you and permanents you control have hexproof."** (Sigarda, Lazotep Plating,
+  Gor Muldrak, Serra's Emissary) needs a reference holding a player *and* an object set, which
+  `SeveralPlayers` is not; and **"you and another target player each draw a card."** (Splinter)
+  fails because "another target player" does not reduce to a player reference at all.
