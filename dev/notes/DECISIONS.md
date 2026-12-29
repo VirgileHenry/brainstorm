@@ -8266,3 +8266,54 @@ closing period.** "`{3}{R}{G}`: level 3." parses; "`{3}{R}{G}`: level 3" is `par
 `rules/ability_tree.rs` requires a `Dot` after every `Ability`, and the only dotless path into an
 `AbilityTree` is `MultipleKeywordAbilities`. The band headers (50) need a level-band ability node
 that nothing in the tree has yet.
+
+## D-206 · "`<cost>`: level N" is an ability tree, keyed on the deed
+
+D-205's tree design was written but never landed: iteration 152 was reverted, so `BecomeLevel`
+did not exist in the tree this iteration opened. It is rebuilt here to D-205's shape --
+`deed::become_level::BecomeLevel<Q>` with a `Permanent<Q>` and a `Number`, a
+`DeedNodeKind::BecomeLevel`, a `Deed::BecomeLevel` and a `PlayerAction::BecomeLevel`, all appended
+last. Both wordings D-205 measured and left undone -- the 68 "`{cost}`: level N" and the 11 "when
+this class becomes level N" -- are closed here; only the 50 band headers remain.
+
+**The two voices take two different routes out of the deed, which is why both enum variants are
+needed.** The active form is the effect of the level-up ability, so it reaches a statement through
+`PlayerAction::BecomeLevel`, as D-205 says. The passive form is a trigger condition, and a trigger
+condition is a `Deed<F>` -- `rules/event.rs` reads a `DeedPassiveForm` and nothing else -- so it
+needs the `Deed::BecomeLevel` variant and a lift in `passive_deeds.rs`. `active_deeds.rs` gets no
+entry: `DeedActiveForm` only feeds the shared-subject rules, and "level 2" shares a subject with
+nothing, having none.
+
+**The passive form is the only one written with a subject and a verb.** All 11 abilities say "when
+this class becomes level N", so `passive_rules()` is keyed on `PermanentPassive` -- "this class"
+already reduces to one -- "become", `CardProperty::Level` and a `Number`. There is no active
+"`<permanent>` becomes level N" imperative in the corpus, which is the whole point of the
+subjectless rule below: the active form writes its subject nowhere. The base form is generated
+beside "becomes" the way `deed/becomes_the_target.rs` does, so a "whenever a Class you control
+become(s) level 2" wording would read too.
+
+**The dot-less ability is read at the `AbilityTree` level, keyed on `DeedBecomeLevelActive`.**
+Two rules in `rules/ability_tree.rs`:
+
+- "`<cost>` : `<become level active>`" -> `AbilityTree`
+- "`<ability tree>` newline `<cost>` : `<become level active>`" -> `AbilityTree`
+
+This is the one activated ability Oracle text writes without a sentence-ending period, because
+its effect is a bare level rather than a sentence \[CR 717.2\] -- 68 abilities in the corpus, not
+one of them dotted. The alternative, making `Ability -> AbilityTree` dot-less in general, is what
+must not happen: it would hand every dotted card a second derivation of its last ability, and
+`parse_ability_tree` reports a top-level ambiguity as a failure. That is the same argument the
+comment at the top of `rules/imperative_list.rs` makes about why there is no dot joiner there.
+Keying on the deed instead means the rules cannot reach any other wording, and it is the shape
+`D-202` already used in this very module for "Start your engines!", the other ability whose whole
+text carries no period.
+
+The nesting between the activated ability and the deed -- `Imperative`, `ImperativeList`,
+`Statement::Imperatives`, `SpellAbility` -- has one child each and nothing of its own to carry, so
+a `level_up_ability` helper builds it once for both rules, beside the `start_your_engines` helper
+that does the same job. The newline-joining rule uses `try_push`, so a card with more level-up
+abilities than a node can hold children is a rule that does not apply rather than a panic.
+
+**Still undone: the band headers, 50 abilities.** "level 1-3" followed by "4/4" on its own line is
+one ability of a Level Up creature \[CR 711\] split across two lines, and the `4/4` half is the
+`BarSymbol` group; there is no level-band node.

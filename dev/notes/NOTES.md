@@ -11667,3 +11667,112 @@ What the reviewer said:
   > - `display` was correctly rethreaded (`push_final_branch` → `push_inter_branch` on `CreatureAttack`, `next_final_branch` → `next_inter_branch` on `PlayerAttack`) so the new last child is the terminal branch; the `None` arms use the same `dummy_terminal` placeholder as the existing `attack_with` slot, keeping `children()` arity constant.
   > - One nit, not a defect: the 5-element rule's comment cites *"whenever you attack a player with one or more equipped creatures"*, which D-203 itself lists as out of scope because `CreaturePassive` doesn't build "equipped creatures". The rule is general and correct; only its illustrative example is wrong.
   > - Unverifiable statically and worth noting: whether the four overlapping `attacks <player>` / `attacks with <creature>` rules measurably grow the Earley table on attack-heavy cards, and whether `PlayerPassive` immediately after "attacks" ever mis-attaches a following clause's subject (comma-separated wordings make this unlikely).
+
+## Iteration 153
+- Fixed: **the `Level` group's two Class constructions, 79 of its 129 abilities.** The handover's
+  premise was wrong -- it said "everything under it already works" and only the dotless
+  `AbilityTree` path was missing. Nothing worked: `level` lexed as `CardProperty::Level` and *no*
+  rule anywhere consumed it, because iteration 152 (which designed this in **D-205**) was reverted
+  and only its notes survived. So D-205's tree design was rebuilt from scratch, to its own shape,
+  and both wordings it left undone are now closed. See **D-206**.
+  1. **`deed::become_level::BecomeLevel<Q>`**, a new deed with a `Permanent<Q>` and a `Number`,
+     plus `DeedNodeKind::BecomeLevel`, `Deed::BecomeLevel` and `PlayerAction::BecomeLevel`, all
+     appended last. `Node` hand-written, for the reason D-205 gives: `#[derive(Node)]` emits a bare
+     `crate::NodeKind::#kind` and every deed's `node_id` is a `NodeKind::DeedKind(DeedNodeKind::_)`,
+     so no deed struct in the tree is derived.
+  2. **`rules/deed/become_level.rs`**: "level `<number>`" -> `DeedBecomeLevelActive`, the
+     subjectless active form, filling the permanent with `Permanent::SelfReferencing` the way
+     `cost/tap_cost.rs` does for "{T}" \[CR 717.2b\]; and "`<permanent passive>` become(s) level
+     `<number>`" -> `DeedBecomeLevelPassive`, generated over the two tenses the way
+     `deed/becomes_the_target.rs` does. One lift in `passive_deeds.rs` makes the passive form a
+     trigger condition. No `active_deeds.rs` entry -- `DeedActiveForm` only feeds the
+     shared-subject rules and "level 2" has no subject to share.
+  3. **Two rules in `rules/ability_tree.rs`**, "`<cost>` : `<become level active>`" and its
+     newline-joined twin, producing an `AbilityTree` directly. This is the one activated ability
+     Oracle text writes with no closing period (68 abilities, not one dotted), and the general
+     `Ability -> AbilityTree` dotless rule must *not* be written: it would give every dotted card a
+     second derivation of its last ability, which `parse_ability_tree` reports as a failure. Keyed
+     on the deed so it cannot widen; a `level_up_ability` helper builds the
+     `Imperative`/`ImperativeList`/`Statement`/`SpellAbility` nesting once for both rules, beside
+     the `start_your_engines` helper that does the same job for the other periodless ability.
+- Result: `cards parsed 14889 -> 14889 (0)`, `abilities parsed 35779 -> 35855 (+76)`,
+  `parse frontier 2284933 -> 2288038 (+3105)`. 68 + 8 = 76; the other 3 "becomes level" abilities
+  moved past `Level` onto `And`, `Of` and `Until`. **0 warnings in both feature configurations.**
+  `Level` has dropped out of the top-20 node list entirely.
+- Tried, didn't work: nothing was reverted. The only course correction was mid-session: the first
+  `BecomeLevel` was written non-generic with no permanent child (the active form names none), and
+  was rewritten to D-205's `BecomeLevel<Q>` + `Permanent<Q>` shape once D-205 was found. That shape
+  is what made the 11-ability trigger a 20-minute follow-on instead of a second design job -- worth
+  knowing: **read `DECISIONS.md` for your group's name before designing, not after.** D-204 and
+  D-205 arrived with the "log rejected iteration 152" commit, so a decision can be in the tree with
+  none of its code.
+- Learned about the codebase:
+  - **The handover can be wrong about what already builds, and `--group` is how you find out in one
+    command.** "`{3}{r}{g}: level 3.` prints ok" was simply false -- it is `parse @11 Level`. One
+    `grep -rn Level boseiju_tree/src boseiju_parser/src` would have shown there was no node at all.
+    Check the handover's claimed state before you build on it.
+  - **A trigger condition is a `Deed<F>` and nothing else.** `rules/event.rs` reads exactly one
+    thing, `ParserNode::DeedPassiveForm`, so any new passive deed needs *both* the `Deed` enum
+    variant and a `passive_deeds.rs` lift. The active twin needs neither: it needs
+    `PlayerAction::<V>`, which is a different enum on a different route. That asymmetry is why a new
+    deed may want one enum variant, the other, or both -- decide it from which voices the corpus
+    writes.
+  - `Deed<F>`'s `Node` impl is hand-written with three match arms (`children`, `display`, `span`),
+    so a variant costs four edits, not one.
+  - "this class" already reduces to a `PermanentPassive` and "when `<event>`, `<effect>`" already
+    builds a triggered ability, so the whole 11-ability trigger was one deed rule plus one lift.
+- Next iteration should: **the `Level` group's last 50 abilities -- the Level Up band headers --
+  together with the `BarSymbol` group they are half of.** This is the one remaining piece of the
+  group and it is a genuine design job, which is why it was left; everything needed to scope it is
+  below.
+  - **What the corpus writes.** A Level Up creature \[CR 711\] is, e.g. Beastbreaker of Bala Ged:
+    `"level up {2}{g}"` / `"level 1-3"` / `"4/4"` / `"level 4+"` / `"6/6"` / `"trample"`. Confirm
+    with `cargo run --release --bin debug_many -- --group Level 40`: every one reads
+    `parse @0 Level "level 1-3"` immediately followed by `parse @1 BarSymbol "2/4"`. The band
+    headers are 50 abilities and the `4/4` halves are most of `BarSymbol`, so this is **~100
+    abilities, not 50.** Some bands carry abilities too -- Hedron-Field Purists' "level 1-4 / 1/4 /
+    if a source would deal damage ..." -- but those extra lines fail on their own blockers (`Source`
+    there) and are not this group's problem.
+  - **Why it needs a design.** A band is *one* ability of the card \[CR 711.2\] written across two
+    or more newline-separated lines: a level range, a power/toughness, then any abilities the
+    creature has in that band. `rules/ability_tree.rs` joins lines by appending an `Ability` per
+    line, so the band has to be assembled *across* a newline into a single `Ability`, which is
+    exactly what the two rules this iteration added do for the level-up ability -- they are the
+    model to copy, including why they are keyed on a specific node rather than widening
+    `Ability -> AbilityTree`. A new `ability::level_band::LevelBandAbility` node with a range and a
+    `PowerAndToughness` is additive (new node type + new `Ability` variant appended last + new
+    `NodeKind`), so it is a `## D-nnn` and yours to make, not a proposal.
+  - **The pieces that already exist.** `power_toughness.rs` builds the `4/4`, so the `BarSymbol`
+    half is a reduction away, not a new node. The range is the new part: `level 1-3` and `level 4+`
+    lex as `CardProperty::Level` then a number then a dash-or-plus -- **run
+    `cargo run --bin debug -- "X" "level 1-3"` first and read the token list**, because whether
+    `1-3` arrives as one token or three decides whether the range is a lexer or a parser job, and I
+    did not check.
+  - **Do not take**, carried forward from 151/152 and still current: `Where` 740 (**P-006**);
+    `Would` 228 (iterations 112-117); `MayAbility`'s sibling conditions (**P-009**); `Creature`,
+    `Dot`, `Be` (grab-bags); `Or` 239 (four unrelated families); "`<player action>` `<number>`
+    times" (137); the cost-verb sweep (141); the subtype groups (144/145); the arity probes (146);
+    counter-kind runs. `Exile`/`Dot`/`Land`'s untargeted objects: **P-007**. The
+    "• `<flavor word>` — `<effect>`" mode and spree's "+ `<cost>` — `<effect>`": **P-011**.
+    `ManaSymbol` 151 is two blocked families. `New`, `BasePowerAndToughness`, `prototype`, the
+    build's warnings (0 in both configurations, re-verified here) and the `const COUNT` audit are
+    done.
+  - If the band turns out bigger than it looks, the fallback from 151 still stands: **`And` is 225
+    and its top bucket is "you and target opponent each draw a card"** (28 abilities,
+    `grep -cE "^(.*[,:] )?you and [^,]* each "`) -- a *player* enumeration with no several-players
+    node in the tree.
+
+## Iteration 153 · REJECTED: regression: 14889 -> 14888 cards parsed
+Iteration 153's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
+
+What the reviewer said:
+
+  > Reasons:
+  > - The seven new rules in `rules/deed/attack.rs` are keyed on general symbols (`CreatureActive/Passive`, `PlayerActive/Passive`, `AmbiguousToken::Attack`, `EnglishPreposition::With`) — no card name, no card-specific text, and the active/passive pair is written for each form as the module's existing rules do.
+  > - The tree change is additive and documented: `attacked: Option<PassivePlayerReference>` appended last on `CreatureAttack<Q>` and `PlayerAttack<Q>`, 2 and 3 children against a cap of 12, with D-203 giving the reasoning (including why the type is a player reference and not a wider defender node). No node, variant or child removed, renamed or reordered, so no PROPOSALS entry is owed.
+  > - Span discipline holds: every new `span` field and `.merge(...)` sits inside `#[cfg(feature = "spanned_tree")]`, including in the `rule!` patterns, so both feature configurations have arms. `Spanned` and `Default` impls updated on both structs; the five other construction sites (`shared_subject.rs`, `active_shared_subject.rs`, `deed_{cant,must}_happen.rs`) all pass `attacked: None` rather than being worked around.
+  > - No dead code, no `#[allow]`, no swallowed `Err` — all seven reductions return `Ok`, so the added rules can only introduce ambiguity, never fail a whole card. That is the main reason I don't expect a hidden trade behind the +31; I can't verify the count itself since I cannot run `check.sh`.
+  > - `display` was correctly rethreaded (`push_final_branch` → `push_inter_branch` on `CreatureAttack`, `next_final_branch` → `next_inter_branch` on `PlayerAttack`) so the new last child is the terminal branch; the `None` arms use the same `dummy_terminal` placeholder as the existing `attack_with` slot, keeping `children()` arity constant.
+  > - One nit, not a defect: the 5-element rule's comment cites *"whenever you attack a player with one or more equipped creatures"*, which D-203 itself lists as out of scope because `CreaturePassive` doesn't build "equipped creatures". The rule is general and correct; only its illustrative example is wrong.
+  > - Unverifiable statically and worth noting: whether the four overlapping `attacks <player>` / `attacks with <creature>` rules measurably grow the Earley table on attack-heavy cards, and whether `PlayerPassive` immediately after "attacks" ever mis-attaches a following clause's subject (comma-separated wordings make this unlikely).
