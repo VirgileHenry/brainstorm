@@ -271,8 +271,122 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<cost>: level <number>" is a Class's level-up activated ability [CR 717.2], and it is
+         * an ability tree on its own.
+         *
+         * This is the one activated ability Oracle text writes with no closing period, because
+         * its effect is a bare level rather than a sentence: all 68 printings of it read
+         * "{3}{R}{G}: Level 3", not one of them dotted. So, like "Start your engines!" above, it
+         * cannot reach a tree through the `Ability` + `Dot` rule.
+         *
+         * Making `Ability -> AbilityTree` dot-less in general is what must *not* happen instead:
+         * it would hand every dotted card a second derivation of its last ability, and
+         * `parse_ability_tree` reports a top-level ambiguity as a failure -- the same argument
+         * the comment at the top of `rules/imperative_list.rs` makes about why there is no dot
+         * joiner there. Keying on `DeedBecomeLevelActive`, a symbol only
+         * `rules/deed/become_level.rs` produces, means these two rules cannot reach any other
+         * wording. See `D-206`. */
+        rule! {
+            [
+                ParserNode::Cost { cost },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Colons {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _colons_span,
+                })),
+                ParserNode::DeedBecomeLevelActive { deed },
+            ] => ParserNode::AbilityTree { tree } => {
+                let mut abilities = boseiju_tree::HeapArrayVec::new();
+                abilities.push(level_up_ability(cost, deed));
+                Ok(ParserNode::AbilityTree {
+                    tree: boseiju_tree::AbilityTree {
+                        abilities,
+                        #[cfg(feature = "spanned_tree")]
+                        span: cost.span().merge(&deed.span()),
+                    },
+                })
+            }
+        },
+        /* "<ability tree>\n<cost>: level <number>" appends it to the abilities already read,
+         * which is where every printing but the first level puts it. */
+        rule! {
+            [
+                ParserNode::AbilityTree { tree },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::NewLine {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _new_line_span,
+                })),
+                ParserNode::Cost { cost },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Colons {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _colons_span,
+                })),
+                ParserNode::DeedBecomeLevelActive { deed },
+            ] => ParserNode::AbilityTree { tree } => {
+                let mut abilities = tree.abilities.clone();
+                abilities
+                    .try_push(level_up_ability(cost, deed))
+                    .map_err(|_| "Too many abilities on a single card")?;
+                Ok(ParserNode::AbilityTree {
+                    tree: boseiju_tree::AbilityTree {
+                        abilities,
+                        #[cfg(feature = "spanned_tree")]
+                        span: tree.span().merge(&deed.span()),
+                    },
+                })
+            }
+        },
     ]
     .into_iter()
+}
+
+/// The activated ability "`<cost>`: Level `<number>`" writes.
+///
+/// The nesting between the ability and the deed -- imperative, imperative list, statement, spell
+/// ability -- has one child each and nothing of its own to carry, so it is built here once for
+/// both of the rules above, beside the [`start_your_engines`] helper that does the same job for
+/// the other ability Oracle text writes with no period.
+fn level_up_ability(
+    cost: &boseiju_tree::ability_tree::cost::Cost,
+    deed: &boseiju_tree::ability_tree::deed::become_level::BecomeLevelActive,
+) -> boseiju_tree::ability_tree::ability::Ability {
+    use boseiju_tree::ability_tree::ability::Ability;
+    use boseiju_tree::ability_tree::ability::WrittenAbility;
+    use boseiju_tree::ability_tree::ability::activated::ActivatedAbility;
+    use boseiju_tree::ability_tree::ability::spell::SpellAbility;
+    use boseiju_tree::ability_tree::imperative::Imperative;
+    use boseiju_tree::ability_tree::imperative_list::ImperativeList;
+    use boseiju_tree::ability_tree::player_action::PlayerAction;
+    use boseiju_tree::ability_tree::statement::Statement;
+
+    let imperative = Imperative {
+        action: PlayerAction::BecomeLevel(deed.clone()),
+        #[cfg(feature = "spanned_tree")]
+        span: deed.span(),
+    };
+
+    let mut imperatives = boseiju_tree::HeapArrayVec::new();
+    imperatives.push(imperative);
+    let list = ImperativeList {
+        imperatives,
+        #[cfg(feature = "spanned_tree")]
+        span: deed.span(),
+    };
+
+    let mut effects = boseiju_tree::HeapArrayVec::new();
+    effects.push(Statement::Imperatives(list));
+    let effect = SpellAbility {
+        effects,
+        #[cfg(feature = "spanned_tree")]
+        span: deed.span(),
+    };
+
+    Ability::Written(WrittenAbility::Activated(ActivatedAbility {
+        effect,
+        cost: cost.clone(),
+        restriction: None,
+        #[cfg(feature = "spanned_tree")]
+        span: cost.span().merge(&deed.span()),
+    }))
 }
 
 /// The ability "Start your engines!" writes, with the span of the word it was written as.

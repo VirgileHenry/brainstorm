@@ -6,6 +6,7 @@ mod add_mana;
 mod amass;
 mod attach;
 mod attack;
+mod become_level;
 mod becomes_blocked;
 mod becomes_the_target;
 mod blocks;
@@ -61,6 +62,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         amass::rules().collect::<Vec<_>>(),
         attach::rules().collect::<Vec<_>>(),
         attack::rules().collect::<Vec<_>>(),
+        become_level::rules().collect::<Vec<_>>(),
         becomes_blocked::rules().collect::<Vec<_>>(),
         becomes_the_target::rules().collect::<Vec<_>>(),
         blocks::rules().collect::<Vec<_>>(),

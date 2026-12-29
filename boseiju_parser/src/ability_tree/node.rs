@@ -271,6 +271,12 @@ pub enum ParserNode {
     DeedAttachActive {
         deed: deed::attach::AttachActive,
     },
+    DeedBecomeLevelActive {
+        deed: deed::become_level::BecomeLevelActive,
+    },
+    DeedBecomeLevelPassive {
+        deed: deed::become_level::BecomeLevelPassive,
+    },
     DeedBecomesBlockedActive {
         deed: deed::becomes_blocked::BecomesBlockedActive,
     },

@@ -4,6 +4,7 @@ pub mod add_mana;
 pub mod amass;
 pub mod attach;
 pub mod attack;
+pub mod become_level;
 pub mod becomes_blocked;
 pub mod becomes_the_target;
 pub mod blocks;
@@ -136,6 +137,9 @@ where
     /// -- the deed that retargets something already on the stack, which almost always follows a
     /// `Copy` effect. Appended last so that no existing deed id moves.
     ChooseNewTargets(choose_new_targets::ChooseNewTargets<F::Quantifier>),
+    /// "{1}{R}: Level 2", "when this Class becomes level 2" -- a Class permanent reaching one of
+    /// its levels [CR 717]. Appended last so that no existing deed id moves.
+    BecomeLevel(become_level::BecomeLevel<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -199,6 +203,7 @@ where
             Self::CreatureKeywordAction(child) => children.push(child as &dyn Node),
             Self::Copy(child) => children.push(child as &dyn Node),
             Self::ChooseNewTargets(child) => children.push(child as &dyn Node),
+            Self::BecomeLevel(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -258,6 +263,7 @@ where
             Self::CreatureKeywordAction(child) => child.display(out)?,
             Self::Copy(child) => child.display(out)?,
             Self::ChooseNewTargets(child) => child.display(out)?,
+            Self::BecomeLevel(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -325,6 +331,7 @@ where
             Self::CreatureKeywordAction(child) => child.span(),
             Self::Copy(child) => child.span(),
             Self::ChooseNewTargets(child) => child.span(),
+            Self::BecomeLevel(child) => child.span(),
         }
     }
 }

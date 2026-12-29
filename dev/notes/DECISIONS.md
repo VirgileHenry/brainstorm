@@ -8420,3 +8420,71 @@ they are one dispatch arm each once that is checked. The multi faced ones (`tran
 text in `card_faces` rather than in `oracle_text` and have more than one of each field, so they
 need a layout node that is genuinely new -- a bigger job, and the largest single block of cards
 left in the corpus.
+
+## D-209 · the supplemental single faced frames are not in the measured corpus
+
+`D-208` left "the four supplemental single faced frames -- `planar` (207 cards), `vanguard` (107),
+`scheme` (102), `emblem` (87) -- one dispatch arm each" as the next, cheap target, and iteration
+154 handed it on as such. **It is worth zero cards, and the arms are not written.**
+
+`boseiju_bin/bin/oracle.rs` takes its corpus from `mtg_cardbase::AllCardsIter::hexxed_v1_cards()`,
+not from every line of `cards.jsonl`. That filter drops a card whose `set_type` is `"funny"`, one
+not printed on paper, one whose `layout` is literally `"scheme"`, and one that is `not_legal` in
+every format at once. `cards.jsonl` has 38324 records; the oracle grades 30692 of them, and the
+layouts it actually contains are exactly these fourteen:
+
+    normal 29540, transform 388, saga 180, adventure 151, split 123, modal_dfc 98,
+    prepare 46, mutate 34, class 34, leveler 25, meld 21, flip 20, prototype 19, case 13
+
+`planar`, `vanguard`, `emblem` and `token` are **not among them** -- a plane, a vanguard avatar and
+an emblem are not legal in any format, and `scheme` is named in the filter by hand. So is
+`art_series`, `double_faced_token`, `host` and `augment`. Counting a layout in `cards.jsonl` with
+`grep`, which is what `D-208` did to size this, counts cards the gate never looks at.
+
+Two things found on the way, kept here so nobody re-measures them:
+
+- **Their type lines would mostly have read.** `ManaCost::parse("")` returns an empty symbol list
+  rather than an error, `CardType` has `Plane`, `Vanguard`, `Scheme`, `Emblem` and `Phenomenon`,
+  and `Ongoing` is a `Supertype`, so "Vanguard" (107), "Scheme" (81), "Ongoing Scheme" (21),
+  "Emblem" (35) and "Phenomenon" (21) all parse as they stand. The two that would *not*:
+  "Plane — Tarkir" (186) and "Emblem — Koth" (52), because `TypeLine::parse` only tries a subtype
+  against the card types it has a branch for and there is no planar branch -- `mtg_data` has no
+  planar type enum at all, and an emblem's subtype is a `PlaneswalkerType` the loop will not reach
+  while the card type is `Emblem` rather than `Planeswalker`. Both are moot at zero cards.
+- **`prepare` (46 cards) is in the measured corpus and is multi faced**, not a frame of its own:
+  its records carry `"oracle_text":null` and a `card_faces` array, exactly like `transform` and
+  `split`. It belongs to **P-013**, which is the data gap, and it raises that block from 1146
+  records to the 847 of them the oracle actually grades (transform 388, adventure 151, split 123,
+  modal_dfc 98, prepare 46, meld 21, flip 20).
+
+**What this means for the next iteration: the layout gate is finished.** Every single faced frame
+the oracle grades has a parser as of `D-208`, and every frame left is `P-013`'s. There is nothing
+cheap left here.
+
+## D-210 · `D-206` landed, and `D-208` is what makes it worth cards
+
+The two Class wordings `D-205` designed and `D-206` detailed -- "`{cost}`: level N" (68 abilities)
+and "when this class becomes level N" (11) -- are now in the tree, built to `D-206`'s shape without
+deviation: `deed::become_level::BecomeLevel<Q>` with a `Permanent<Q>` and a `Number`, a
+`DeedNodeKind::BecomeLevel`, a `Deed::BecomeLevel`, a `PlayerAction::BecomeLevel`, the subjectless
+active rule and the two-tense passive rule in `rules/deed/become_level.rs`, one lift in
+`passive_deeds.rs`, one in `player_action.rs`, and the two dot-less `AbilityTree` rules keyed on
+`DeedBecomeLevelActive`. They were written twice before, by iterations 152 and 153, and both of
+those iterations were reverted for reasons that had nothing to do with this code -- read `D-205`
+and `D-206` for the reasoning rather than re-deriving it.
+
+**What is new is that it is no longer a cards-zero fix.** Iteration 153 measured `+76` abilities
+and `0` cards, because a Class card could not parse at all while `"class"` had no layout parser.
+`D-208` gave it one, so before this change **8 Class cards had no failing ability but a `Level`
+one** -- Builder's, Caretaker's, Cool but Rude, Druid, Gossip's, Hunter's, Stormchaser's, Wizard --
+found by selecting, over the report the harness leaves on disk, the cards whose every ability
+outcome is either `"ok"` or the group being considered:
+
+    .cards[] | select([.abilities[] | .outcome.group // "ok"]
+           | all(. == "ok" or . == "Level")) | .name
+
+That filter is the general form of "what is this group actually worth in cards", and it is one
+second against a report that already exists. It is worth running on a group *before* taking it: a
+group whose cards all have a second blocker is an abilities-only fix, and with the card count
+fluttering by one (see iteration 154's notes) an abilities-only fix is at the mercy of the flutter
+at the gate.

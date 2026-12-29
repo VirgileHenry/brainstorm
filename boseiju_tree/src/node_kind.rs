@@ -541,6 +541,9 @@ pub enum DeedNodeKind {
     /* "you may choose new targets for the copy." -- the deed that retargets something already on
      * the stack. */
     ChooseNewTargets,
+    /* "{1}{R}: Level 2", "when this Class becomes level 2" -- a Class permanent reaching one of
+     * its levels [CR 717]. */
+    BecomeLevel,
 }
 
 #[derive(idris_derive::Idris)]

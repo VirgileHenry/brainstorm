@@ -490,6 +490,21 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<active become level deed>" is a player action.
+         *
+         * This is what makes the level-up ability's effect an imperative: a `DeedActiveForm` is
+         * consumed by nothing but the shared-subject rules, so an active deed reaches a statement
+         * only by being lifted into a `PlayerAction` first. There is no `active_deeds.rs` entry
+         * beside it for the same reason -- "level 2" has no subject to share with a neighbour. */
+        rule! {
+            [
+                ParserNode::DeedBecomeLevelActive { deed },
+            ] => ParserNode::PlayerAction { action } => {
+                Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::BecomeLevel(deed.clone()),
+                })
+            }
+        },
         /* "<active regenerate deed>" is a player action */
         rule! {
             [

@@ -87,6 +87,12 @@ pub enum PlayerAction {
     /// it without a rule of its own. Appended last so that no already-exported node kind id
     /// moves.
     ChooseNewTargets(crate::ability_tree::deed::choose_new_targets::ChooseNewTargetsActive),
+    /// "{1}{R}: Level 2" -- the effect of a Class's level-up activated ability [CR 717.2]. It is
+    /// a player action, rather than only a deed, because that is the one route an active deed has
+    /// to a statement; it sits here beside [`Self::Regenerate`], which is likewise a thing that
+    /// happens to a permanent rather than something a player does. Appended last so that no
+    /// already-exported node kind id moves.
+    BecomeLevel(crate::ability_tree::deed::become_level::BecomeLevelActive),
 }
 
 impl Default for PlayerAction {

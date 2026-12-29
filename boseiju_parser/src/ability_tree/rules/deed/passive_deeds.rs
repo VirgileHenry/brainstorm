@@ -61,6 +61,25 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<become level passive>" is a passive deed, which is the only way a trigger condition
+         * can read it: `rules/event.rs` consumes a `DeedPassiveForm` and nothing else. */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::DeedBecomeLevelPassive {
+                deed: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::DeedPassiveForm {
+                deed: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::DeedBecomeLevelPassive { deed }] => Ok(ParserNode::DeedPassiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::BecomeLevel(deed.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<becomes the target passive>" is a passive deed */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::DeedBecomesTheTargetPassive {
