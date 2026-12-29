@@ -11,7 +11,114 @@ use idris::Idris;
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
 
+/// The unsaid subject of the imperative "put a +1/+1 counter on target creature."
+///
+/// The sentence names nobody, so the player is you and the node has no text of its own, hence an
+/// empty span at the start of the verb. `rules/deed/sacrifice.rs` writes the same thing for the
+/// same reason.
+fn implicit_you<Q>(
+    #[cfg(feature = "spanned_tree")] verb_span: &boseiju_span::Span,
+) -> boseiju_tree::ability_tree::player::PlayerReference<Q>
+where
+    Q: boseiju_tree::ability_tree::quantifier::Quantifier,
+{
+    boseiju_tree::ability_tree::player::PlayerReference::You(boseiju_tree::ability_tree::player::You {
+        #[cfg(feature = "spanned_tree")]
+        span: verb_span.empty_at_start(),
+    })
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
+    /* "<player> put(s) <counters> on <permanent>" is a put-counters deed whose subject the text
+     * names: "whenever you put one or more +1/+1 counters on a creature you control, ...",
+     * "whenever an opponent puts a counter on a creature they control, ...".
+     *
+     * Unlike the two rules below these read the counters through `CounterOnPermanent` (D-179)
+     * rather than spelling `<number> <counter>` out inline, so the family is four rules rather
+     * than four per counter kind: one per tense the verb takes -- the base form after "you" and
+     * "players", the third person singular after "an opponent" -- times the two voices, which
+     * `PutCounters<Q>` ties together for the subject and the object alike. */
+    let subject_rules = [
+        boseiju_lexer::Tense::BaseForm,
+        boseiju_lexer::Tense::ThirdPersonSingularPresent,
+    ]
+    .into_iter()
+    .flat_map(|tense| {
+        [
+            rule! {
+                [
+                    ParserNode::PlayerActive { player } = ParserNode::PlayerActive { player: Default::default() },
+                    ParserNode::LexerToken(Token::ActionKeyword(intermediate::TensedActionKeyword {
+                        token: intermediate::ActionKeyword::Put {
+                            #[cfg(feature = "spanned_tree")]
+                            span: _put_span,
+                        },
+                        /* The tense decides the id, and the id side names it, so the pattern
+                         * does not need to look at it again. */
+                        tense: _,
+                    })) = ParserNode::LexerToken(Token::ActionKeyword(intermediate::TensedActionKeyword {
+                        token: intermediate::ActionKeyword::Put {
+                            #[cfg(feature = "spanned_tree")]
+                            span: Default::default(),
+                        },
+                        tense,
+                    })),
+                    ParserNode::CounterOnPermanent { counters },
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::On {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _on_span,
+                    })),
+                    ParserNode::PermanentActive { permanent },
+                ] => ParserNode::DeedPutCountersActive { deed } => {
+                    Ok(ParserNode::DeedPutCountersActive {
+                        deed: boseiju_tree::ability_tree::deed::put_counters::PutCounters {
+                            player: player.clone(),
+                            object: permanent.clone(),
+                            counters: std::iter::once(counters.clone()).collect(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: player.span().merge(&permanent.span()),
+                        },
+                    })
+                }
+            },
+            rule! {
+                [
+                    ParserNode::PlayerPassive { player } = ParserNode::PlayerPassive { player: Default::default() },
+                    ParserNode::LexerToken(Token::ActionKeyword(intermediate::TensedActionKeyword {
+                        token: intermediate::ActionKeyword::Put {
+                            #[cfg(feature = "spanned_tree")]
+                            span: _put_span,
+                        },
+                        tense: _,
+                    })) = ParserNode::LexerToken(Token::ActionKeyword(intermediate::TensedActionKeyword {
+                        token: intermediate::ActionKeyword::Put {
+                            #[cfg(feature = "spanned_tree")]
+                            span: Default::default(),
+                        },
+                        tense,
+                    })),
+                    ParserNode::CounterOnPermanent { counters },
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::On {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _on_span,
+                    })),
+                    ParserNode::PermanentPassive { permanent },
+                ] => ParserNode::DeedPutCountersPassive { deed } => {
+                    Ok(ParserNode::DeedPutCountersPassive {
+                        deed: boseiju_tree::ability_tree::deed::put_counters::PutCounters {
+                            player: player.clone(),
+                            object: permanent.clone(),
+                            counters: std::iter::once(counters.clone()).collect(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: player.span().merge(&permanent.span()),
+                        },
+                    })
+                }
+            },
+        ]
+    })
+    .collect::<Vec<_>>();
+
     let put_counters_rules = terminal::Counter::all()
         .flat_map(|counter| {
             [
@@ -61,6 +168,10 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             ParserNode::PermanentActive { permanent },
                         ] => Ok(ParserNode::DeedPutCountersActive {
                             deed: boseiju_tree::ability_tree::deed::put_counters::PutCounters {
+                                player: implicit_you(
+                                    #[cfg(feature = "spanned_tree")]
+                                    put_span,
+                                ),
                                 object: permanent.clone(),
                                 counters: std::iter::once(boseiju_tree::ability_tree::deed::put_counters::CounterOnPermanent {
                                     amount: number.clone(),
@@ -125,6 +236,10 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             ParserNode::PermanentPassive { permanent },
                         ] => Ok(ParserNode::DeedPutCountersPassive {
                             deed: boseiju_tree::ability_tree::deed::put_counters::PutCounters {
+                                player: implicit_you(
+                                    #[cfg(feature = "spanned_tree")]
+                                    put_span,
+                                ),
                                 object: permanent.clone(),
                                 counters: std::iter::once(boseiju_tree::ability_tree::deed::put_counters::CounterOnPermanent {
                                     amount: number.clone(),
@@ -182,5 +297,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         })
         .collect::<Vec<_>>();
 
-    [put_counters_rules, counter_on_permanent_rules].into_iter().flatten()
+    [subject_rules, put_counters_rules, counter_on_permanent_rules]
+        .into_iter()
+        .flatten()
 }

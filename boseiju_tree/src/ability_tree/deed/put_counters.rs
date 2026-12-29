@@ -1,7 +1,10 @@
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
 
-const MAX_COUNTER_AMOUNT: usize = MAX_CHILDREN_PER_NODE - 1;
+/// One slot of the node goes to the object and one to the player, so the counters have the rest.
+///
+/// This is a capacity, not a shape: the widest printing names two kinds of counter in one deed.
+const MAX_COUNTER_AMOUNT: usize = MAX_CHILDREN_PER_NODE - 2;
 
 /// Deed forcounters that are put on permanents.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -12,6 +15,14 @@ where
 {
     pub object: crate::ability_tree::object::Permanent<Q>,
     pub counters: crate::HeapArrayVec<CounterOnPermanent, MAX_COUNTER_AMOUNT>,
+    /// Who puts them.
+    ///
+    /// The imperative leaves this unsaid ("put a +1/+1 counter on target creature.") and the
+    /// rules that read it write an implicit `You`, but a trigger condition always names it —
+    /// "whenever **you** put one or more +1/+1 counters on a creature" and "whenever **an
+    /// opponent** puts a counter on a creature they control" watch for opposite events, and
+    /// without this child they would be the same node.
+    pub player: crate::ability_tree::player::PlayerReference<Q>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -30,6 +41,8 @@ where
         for counter in self.counters.iter() {
             children.push(counter as &dyn Node);
         }
+        /* Pushed last so that no existing child index moves. */
+        children.push(&self.player as &dyn Node);
         children
     }
 
@@ -37,6 +50,11 @@ where
         use std::io::Write;
         write!(out, "put counters:")?;
         out.push_inter_branch()?;
+        write!(out, "player:")?;
+        out.push_final_branch()?;
+        self.player.display(out)?;
+        out.pop_branch();
+        out.next_inter_branch()?;
         write!(out, "on object:")?;
         out.push_final_branch()?;
         self.object.display(out)?;
@@ -80,6 +98,7 @@ where
         Self {
             object: Default::default(),
             counters: Default::default(),
+            player: Default::default(),
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }
