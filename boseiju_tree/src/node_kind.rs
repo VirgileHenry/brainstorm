@@ -464,6 +464,11 @@ pub enum NodeKind {
      * object visible for as long as it lasts, in the way `MaximumHandSizeEffect` changes the
      * rule on how many cards a hand holds. */
     PlayWithRevealedEffect,
+    /* "cast this spell only during combat." -- the spell sibling of the "activate only ..."
+     * instruction, and the two windows in a turn it names. */
+    CastRestriction,
+    CastDuringStepOrPhase,
+    CastAfterStepOrPhase,
 }
 
 #[derive(idris_derive::Idris)]

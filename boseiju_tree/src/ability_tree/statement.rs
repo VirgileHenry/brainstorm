@@ -15,6 +15,10 @@ pub enum Statement {
     /// "spend this mana only to cast a creature spell." — a restriction on mana the text added
     /// in an earlier sentence. Appended last so that no existing statement id moves.
     ManaRestriction(crate::ability_tree::mana_restriction::ManaSpendRestriction),
+    /// "cast this spell only during combat." — a restriction on when the spell printing it may
+    /// be cast, which is a sentence of its own in the same way the mana restriction above is.
+    /// Appended last so that no existing statement id moves.
+    CastRestriction(crate::ability_tree::cast_restriction::CastRestriction),
 }
 
 impl Statement {
@@ -29,6 +33,7 @@ impl Statement {
             Statement::ConditionalImperative(may) => may.display(out)?,
             Statement::ReflexiveTrigger(reflexive) => reflexive.display(out)?,
             Statement::ManaRestriction(restriction) => restriction.display(out)?,
+            Statement::CastRestriction(restriction) => restriction.display(out)?,
         }
         out.pop_branch();
         Ok(())

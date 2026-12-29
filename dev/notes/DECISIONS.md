@@ -7746,3 +7746,47 @@ object modifications and not with `deed::play::Play`.
   expects. The explicit-subject rule is generated over both agreements of "play" ("players play",
   "each player plays") and the third rule is the elided-"you" form, which is the
   implicit-you/explicit-player pair `deed/draw.rs` models.
+
+## D-194 · "cast this spell only ..." is a statement, and the window it names is a `StepOrPhase`
+
+"cast this spell only during combat.", "cast this spell only during the declare blockers step.",
+"cast this spell only if you control two or more vampires.", "cast this spell only after combat."
+and the rest are **53 abilities**, the head of the `Cast` error group, and every one gave up on the
+first word: no rule read "cast" followed by the demonstrative at all.
+
+The sentence is the spell sibling of the "activate only ..." instruction `ActivationRestriction`
+already carries (CR 113.3b, 601.3e) -- it names no effect, it restricts when the spell printing it
+may be cast.
+
+- **It is a `Statement`, not a field of `SpellAbility`.** The restriction is a whole sentence the
+  corpus writes after the effect sentences ("destroy target creature. cast this spell only during
+  combat.") and sometimes alone on its own line, which is exactly the shape D-186 gave the mana
+  restriction: as a `Statement::CastRestriction` it chains through `rules/spell_ability.rs`'s
+  existing sentence joining in both positions, where a field would have needed a rule per position
+  and a thirteenth child on a node whose `children()` is already an `ArrayVec` of 12 effects.
+- **`ability_tree::cast_restriction::CastRestriction`** is an enum, because the two complements the
+  corpus writes are independent: a `Conditional` ("only if you control a snow land.", "only during
+  your turn.", reusing `Condition` and `ConditionThisIsYourTurn` unchanged) and a window in the turn
+  (`CastDuringStepOrPhase`, `CastAfterStepOrPhase`).
+- **The window is a whole `time::StepOrPhase`**, the node `rules/time/step_or_phase.rs` already
+  builds from every step and every phase the lexer knows, so two rules read "during combat",
+  "during the declare blockers step" and "during the declare attackers step" alike. `rules/instant.rs`
+  reads the same node as an *instant* ("at the beginning of the declare attackers step"); a window
+  you are inside is a different thing from a moment, which is why this is not that node's business.
+- **"during" and "after" are separate variants rather than one node with a relation field**, the way
+  `IncomingInstant` splits its two readings: a variant with named fields is a struct node wearing an
+  enum's clothes, and the derive rejects it.
+- **No "before" sibling.** Every "before" wording in the corpus names something that is not a step
+  or a phase -- "before blockers are declared", "before attackers are declared", and "before the
+  combat damage step", whose words lex as a `DamageKind` plus the game term "step" rather than as a
+  `Step` -- so there is nothing to build one from yet. Appending it later moves no id.
+- **NodeKinds `CastRestriction`, `CastDuringStepOrPhase` and `CastAfterStepOrPhase`** are appended
+  last, as is the `Statement::CastRestriction` variant.
+
+**What this leaves in the group, measured after the fix:** 18 of the 54 abilities now parse and 35
+still fail, every one of them on a *compound* complement -- "… and only if you've been attacked this
+step." (10), "… during combat after blockers are declared." (4), "… during combat on an opponent's
+turn." (5 between its wordings), "… during your declare attackers step." and "… during an opponent's
+upkeep." (a possessive-owned step, which `IncomingNextStepOrPhase` models with an `owner` child) --
+or on a condition the parser cannot build yet ("if you've cast another spell this turn", "if no
+permanents named ~ are on the battlefield").
