@@ -55,6 +55,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             ] => Ok(ParserNode::SpellSpecifier {
                 specifier: object::specified_object::SpellSpecifier::Caster(object::specified_object::CasterSpecifier {
                     caster: player.clone(),
+                    timeframe: None,
                     #[cfg(feature = "spanned_tree")]
                     span: player.span().merge(end_span),
                 }),
@@ -62,6 +63,81 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             _ => Err("Provided tokens do not match rule definition"),
         },
         creation_loc: ParserRuleDeclarationLocation::here(),
+    })
+    .collect::<Vec<_>>();
+
+    /* "<player> cast <backward duration>" is the same caster specifier with a timeframe on it:
+     * "spells you cast this turn", "the next spell you cast this turn", "the first spell you
+     * cast this game".
+     *
+     * The clause says when as well as who, and the when is the same backward duration a
+     * condition reads in "if you cast a spell this turn". Written as its own rule rather than
+     * folded into a specifier list, because a duration is not a property of the spell -- it
+     * belongs to the casting the clause describes, which is what `CasterSpecifier` is. */
+    let timed_caster_specifier = [
+        boseiju_lexer::Tense::BaseForm,
+        boseiju_lexer::Tense::ThirdPersonSingularPresent,
+    ]
+    .into_iter()
+    .flat_map(|tense| {
+        [
+            boseiju_lexer::terminal::BackwardDuration::ThisGame {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+            boseiju_lexer::terminal::BackwardDuration::ThisTurn {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+        ]
+        .into_iter()
+        .map(move |duration| ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::PlayerPassive {
+                    player: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Cast,
+                        #[cfg(feature = "spanned_tree")]
+                        span: Default::default(),
+                    },
+                    tense,
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::BackwardDuration(duration)).id(),
+            ]),
+            merged: ParserNode::SpellSpecifier {
+                specifier: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::PlayerPassive { player },
+                    ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                        token:
+                            intermediate::KeywordAction {
+                                keyword_action: mtg_data::KeywordAction::Cast,
+                                ..
+                            },
+                        ..
+                    })),
+                    ParserNode::LexerToken(Token::BackwardDuration(duration)),
+                ] => Ok(ParserNode::SpellSpecifier {
+                    specifier: object::specified_object::SpellSpecifier::Caster(
+                        object::specified_object::CasterSpecifier {
+                            caster: player.clone(),
+                            timeframe: Some(*duration),
+                            #[cfg(feature = "spanned_tree")]
+                            span: player.span().merge(&duration.span()),
+                        },
+                    ),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        })
     })
     .collect::<Vec<_>>();
 
@@ -365,6 +441,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
 
     [
         caster_specifier,
+        timed_caster_specifier,
         characteristic_specifiers,
         common_specifiers,
         merging_specifiers,

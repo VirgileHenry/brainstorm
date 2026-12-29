@@ -8488,3 +8488,39 @@ second against a report that already exists. It is worth running on a group *bef
 group whose cards all have a second blocker is an abilities-only fix, and with the card count
 fluttering by one (see iteration 154's notes) an abilities-only fix is at the mercy of the flutter
 at the gate.
+
+## D-211 · "the next" is a quantifier, and "you cast" can carry a timeframe
+
+"The next spell you cast this turn has convoke." (`Next`, 27 of the group's 124 abilities) needs
+two things the tree did not have, and both are additive.
+
+**`NextQuantifier`, appended to both quantifier enums.** Written where a count goes and read like
+one, "the next" does not count a set that already exists: the object it picks is the first one to
+come along *after* the effect is created \[CR 611.2c\], and that set is empty at the moment the
+ability resolves. So neither `ActiveQuantifier::All` nor a `CountQuantifier` of one can stand in
+for it -- "the next spell you cast this turn" and "a spell you cast this turn" pick different
+spells. `quantifier::NextQuantifier` is a span-only node, the shape `All` and `Any` already have,
+with `NodeKind::QuantifierNext` and a `Next(NextQuantifier)` variant appended last to
+`ActiveQuantifier` and to `PassiveQuantifier` so that no existing quantifier id moves. Both
+readings are given because the corpus writes both: the spell is acted upon in "the next spell you
+cast this turn gains storm" and only described in "the next spell you cast this turn costs {1}
+less to cast".
+
+The two rules live in `rules/quantifier.rs` and are keyed on the token pair "the" + "next", so
+they feed every object family through the existing `[<quantifier>, <specified X>]` rules rather
+than needing a rule per noun -- no new rule in `object/spell.rs` was required.
+
+**`CasterSpecifier` gains an optional `timeframe`.** "spells you cast **this turn**" did not
+parse either (it failed on `ThisTurn`, not on `Next`), because the caster clause had nowhere to
+put a when. The duration is the same `BackwardDuration` a condition reads in "if you cast a spell
+this turn", and it belongs to the casting the clause describes rather than to the spell, so it is
+a second child on `CasterSpecifier` -- `Option<BackwardDuration>`, rendered as `timeframe: none`
+when absent -- and not a new entry in the specifier list. The generated rules in
+`object_specifiers/spell_specifiers.rs` cover both tenses of "cast" against both backward
+durations, the way `conditional/event_occured.rs` does.
+
+**Why not squeeze it in.** A `SpellSpecifier::Next` would have put a selection rule in the list of
+properties that narrow a noun, where it would then have to be read back out by every consumer
+that wants to know how many. A `CountQuantifier { number: 1 }` would have made "the next spell"
+and "a spell" the same tree. Both lose the distinction silently, which is the thing "Changing the
+tree" says not to do.

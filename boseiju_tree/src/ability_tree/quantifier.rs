@@ -1,11 +1,13 @@
 mod all;
 mod any;
 mod count_quantifier;
+mod next_quantifier;
 mod target_quantifier;
 
 pub use all::All;
 pub use any::Any;
 pub use count_quantifier::CountQuantifier;
+pub use next_quantifier::NextQuantifier;
 pub use target_quantifier::TargetQuantifier;
 
 use crate::Node;
@@ -26,6 +28,11 @@ pub trait Quantifier: Node + std::fmt::Debug + Clone + Eq + PartialEq {}
 pub enum ActiveQuantifier {
     All(All),
     Target(TargetQuantifier),
+    /// "the next", as in "the next spell you cast this turn gains storm": an ordinal
+    /// quantifier over objects that do not exist yet.
+    ///
+    /// Appended last so that no existing active quantifier id moves.
+    Next(NextQuantifier),
 }
 
 impl Quantifier for ActiveQuantifier {}
@@ -53,6 +60,11 @@ pub enum PassiveQuantifier {
     ///
     /// Appended last so that no existing passive quantifier id moves.
     All(All),
+    /// "the next", as in "the next spell you cast this turn has convoke": the passive twin of
+    /// [`ActiveQuantifier::Next`], for the wordings that only describe the object.
+    ///
+    /// Appended last so that no existing passive quantifier id moves.
+    Next(NextQuantifier),
 }
 
 impl Quantifier for PassiveQuantifier {}

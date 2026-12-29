@@ -302,6 +302,59 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "the next" is the ordinal quantifier, as in "the next spell you cast this turn has
+         * convoke." and "the next creature spell you cast this turn can't be countered."
+         *
+         * It is written where a count would be and it reads like one, but it does not count a
+         * set that already exists: the object it picks is the first one to come along after the
+         * effect is created, so neither "all" nor a flat one can stand in for it (see
+         * `NextQuantifier`). Both readings are given, because the same phrase introduces an
+         * object the text only describes ("the next spell you cast this turn costs {1} less to
+         * cast") and one it acts upon ("the next spell you cast this turn gains storm"). */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
+                    #[cfg(feature = "spanned_tree")]
+                    span: the_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Next {
+                    #[cfg(feature = "spanned_tree")]
+                    span: next_span,
+                })),
+            ] => ParserNode::QuantifierPassive { count } => {
+                Ok(ParserNode::QuantifierPassive {
+                    count: boseiju_tree::ability_tree::quantifier::PassiveQuantifier::Next(
+                        boseiju_tree::ability_tree::quantifier::NextQuantifier {
+                            #[cfg(feature = "spanned_tree")]
+                            span: the_span.merge(next_span),
+                        },
+                    ),
+                })
+            }
+        },
+        /* "the next" read as the quantifier of an object the text acts upon, the active twin of
+         * the rule above. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
+                    #[cfg(feature = "spanned_tree")]
+                    span: the_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Next {
+                    #[cfg(feature = "spanned_tree")]
+                    span: next_span,
+                })),
+            ] => ParserNode::QuantifierActive { count } => {
+                Ok(ParserNode::QuantifierActive {
+                    count: boseiju_tree::ability_tree::quantifier::ActiveQuantifier::Next(
+                        boseiju_tree::ability_tree::quantifier::NextQuantifier {
+                            #[cfg(feature = "spanned_tree")]
+                            span: the_span.merge(next_span),
+                        },
+                    ),
+                })
+            }
+        },
         /* "No" is the zero count passive quantifier, as in "you control no creatures" */
         super::ParserRule {
             expanded: super::RuleLhs::new(&[

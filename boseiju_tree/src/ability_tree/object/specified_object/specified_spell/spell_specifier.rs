@@ -54,11 +54,16 @@ impl Default for SpellSpecifier {
 }
 
 /// A specifier for who casts a spell.
+///
+/// The clause may name *when* as well as who: "spells you cast this turn", "the next spell you
+/// cast this turn". The timeframe is the same backward duration a condition reads in "if you
+/// cast a spell this turn", and it is optional because most wordings leave it out.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(Default)]
 pub struct CasterSpecifier {
     pub caster: crate::ability_tree::player::PassivePlayerReference,
+    pub timeframe: Option<boseiju_lexer::terminal::BackwardDuration>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -69,16 +74,30 @@ impl Node for CasterSpecifier {
     }
 
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
+        use crate::dummy_terminal::TreeNodeDummyTerminal;
+
         let mut children = arrayvec::ArrayVec::new_const();
         children.push(&self.caster as &dyn Node);
+        match self.timeframe.as_ref() {
+            Some(timeframe) => children.push(timeframe as &dyn Node),
+            None => children.push(TreeNodeDummyTerminal::none_node() as &dyn Node),
+        }
         children
     }
 
     fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         use std::io::Write;
         write!(out, "caster specifier:")?;
-        out.push_final_branch()?;
+        out.push_inter_branch()?;
         self.caster.display(out)?;
+        out.next_final_branch()?;
+        write!(out, "timeframe:")?;
+        out.push_final_branch()?;
+        match self.timeframe.as_ref() {
+            Some(timeframe) => timeframe.display(out)?,
+            None => write!(out, "none")?,
+        }
+        out.pop_branch();
         out.pop_branch();
         Ok(())
     }

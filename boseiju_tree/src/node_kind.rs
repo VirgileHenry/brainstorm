@@ -484,6 +484,9 @@ pub enum NodeKind {
     LevelRange,
     LevelRangeBounded,
     LevelRangeOrMore,
+    /* "the next spell you cast this turn has convoke" -- the ordinal quantifier, which picks an
+     * object that does not exist yet rather than counting one that does. */
+    QuantifierNext,
 }
 
 #[derive(idris_derive::Idris)]
