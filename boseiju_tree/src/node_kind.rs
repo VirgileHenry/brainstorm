@@ -449,6 +449,13 @@ pub enum NodeKind {
      * sentence before just added may pay for, and the one purpose it allows. */
     ManaSpendRestriction,
     ManaSpendPurpose,
+    /* "this creature can block only creatures with flying." -- the restriction sibling of
+     * `CreatureCantDoAction`, which narrows who may take part in the action rather than
+     * forbidding it. */
+    CreatureCanOnlyDoAction,
+    /* "this creature can block any number of creatures." -- the permission sibling of the same
+     * three, raising a limit the rules would otherwise impose. */
+    CreatureCanDoAction,
 }
 
 #[derive(idris_derive::Idris)]

@@ -1,4 +1,6 @@
 mod additional_land_plays;
+mod creature_can_do_action;
+mod creature_can_only_do_action;
 mod creature_must_do_action;
 mod deed_cant_happen;
 mod deed_may_happen;
@@ -307,4 +309,6 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     .chain(deed_must_happen::rules())
     .chain(deed_may_happen::rules())
     .chain(additional_land_plays::rules())
+    .chain(creature_can_only_do_action::rules())
+    .chain(creature_can_do_action::rules())
 }

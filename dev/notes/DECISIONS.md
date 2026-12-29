@@ -7572,10 +7572,22 @@ exactly the relationship the text has.
 
 - The participant is always `Some` here. A restriction with nothing to restrict to would *be* a
   prohibition, so the rules never build one with `None`.
-- **"Can be blocked only by X" reads from the other side** and gets its own rule rather than its own
-  node: the subject of the sentence is what gets blocked and the tail names the blocker, so the two
-  slots are filled crosswise. That mirrors how `creature_cant_do_action.rs` already handles
-  "<creature> can't be blocked", which swaps the same two slots.
+- **"Can be blocked only by X" is NOT this node, and the rule that made it one was rejected.**
+  Iteration 140 filled the two slots crosswise for that wording, by analogy to how
+  `creature_cant_do_action.rs` handles "<creature> can't be blocked". The analogy does not hold and
+  the whole iteration was reverted for it: **negation is symmetric under the slot swap and `only` is
+  not**. "No creature can block X" really is "X can't be blocked", but "X can be blocked only by
+  Walls" restricts who may block X and says nothing about what a Wall may block — filled crosswise
+  it reads "Walls can block only X", which forbids a Wall from blocking anything else. Worse, the
+  result is byte-identical to what the "<blockers> can block only X" rule builds, so one node would
+  stand for two different restrictions with nothing to tell them apart: the node has one child and
+  no marker for which slot `only` scopes over.
+  Iteration 141 reimplemented this decision **without that rule**. "Can be blocked only by" stays
+  unparsed, in the `Can` group, until the node can say which slot the restriction scopes over —
+  which is a second child or a marker, and so a design question, not a rule.
+- **"Can attack only <player>" was implemented in iteration 140 and is not reimplemented**: the
+  string "can attack only" occurs **zero** times in the corpus, so the rule reached nothing. Checked
+  with `grep -c "can attack only" mtg_cardbase/data/cards.jsonl`.
 - **Not in scope, and not this node's:** "can block any number of creatures", "can block an
   additional creature each combat" (~28 abilities between them) modify *how many* creatures may be
   blocked, not which — that is a count, and it wants a node of its own holding a number and a
