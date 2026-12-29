@@ -207,20 +207,85 @@ pub struct TappedToken {
     pub span: boseiju_span::Span,
 }
 
-/// A token described only by the permanent it copies: "create a token that's a copy
-/// of target creature", "create a token that's a copy of this creature".
+/// A token described by the permanent it copies and, when the text writes one, the
+/// characteristics the copy is created with instead: "create a token that's a copy of
+/// target creature", "create a token that's a copy of target creature, except it's a 4/4
+/// black Zombie", "create a token that's a copy of target creature, except it has haste".
 ///
 /// From the comprehensive rules [CR 707.2]: a copy takes its copiable values from
 /// the object it copies, so the effect spells out no power and toughness, no colour
 /// and no type line of its own -- the reference to the copied permanent *is* the
 /// whole description, exactly as the subtype is for a [`PredefinedToken`].
+///
+/// [CR 707.9] is what the "except" clause is for: the effect that creates the copy may
+/// state an exception, and that exception is a characteristic the copy takes from the effect
+/// rather than from the object it copies. The clause is a whole sentence with a subject of
+/// its own -- "it", "the token", "the copy" -- so the exception is recorded as the
+/// [`crate::ability_tree::continuous_effect::ContinuousEffectKind`] that sentence spells.
+///
+/// Boxed, and one rather than a list, because of the type depth: this field closes a cycle
+/// through the ability tree (a copy exception may grant an ability, an ability may create a
+/// token), and a `HeapArrayVec` of them here pushed `rustc`'s auto trait solver over its
+/// recursion limit inside `boseiju_bin`, which a worker cannot annotate. See `P-014` for the
+/// list the corpus does write ("except it's 1/1, it's a Spirit in addition to its other
+/// types, and it has flying").
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
-#[derive(boseiju_derive::Node)]
-#[node(tag = "token kind", label = "copy of permanent")]
 pub struct CopiedPermanentToken {
-    #[node(label = "copied permanent")]
     pub copied: crate::ability_tree::object::ActivePermanent,
+    pub exceptions: Option<Box<crate::ability_tree::continuous_effect::ContinuousEffectKind>>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
+}
+
+impl Node for CopiedPermanentToken {
+    fn node_id(&self) -> crate::NodeKind {
+        crate::NodeKind::CopiedPermanentToken
+    }
+
+    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
+        let mut children = arrayvec::ArrayVec::new_const();
+        children.push(&self.copied as &dyn Node);
+        if let Some(exception) = self.exceptions.as_ref() {
+            children.push(exception.as_ref() as &dyn Node);
+        }
+        children
+    }
+
+    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+        use std::io::Write;
+        write!(out, "copy of permanent:")?;
+        let Some(exception) = self.exceptions.as_ref() else {
+            out.push_final_branch()?;
+            write!(out, "copied permanent:")?;
+            out.push_final_branch()?;
+            self.copied.display(out)?;
+            out.pop_branch();
+            out.pop_branch();
+            return Ok(());
+        };
+        out.push_inter_branch()?;
+        write!(out, "copied permanent:")?;
+        out.push_final_branch()?;
+        self.copied.display(out)?;
+        out.pop_branch();
+        out.next_final_branch()?;
+        write!(out, "exception:")?;
+        out.push_final_branch()?;
+        exception.display(out)?;
+        out.pop_branch();
+        out.pop_branch();
+        Ok(())
+    }
+
+    fn node_tag(&self) -> &'static str {
+        "token kind"
+    }
+}
+
+#[cfg(feature = "spanned_tree")]
+impl boseiju_span::Spanned for CopiedPermanentToken {
+    fn span(&self) -> boseiju_span::Span {
+        self.span
+    }
 }

@@ -667,3 +667,45 @@ parsed" with no blocker named anywhere.
 
 - Raised by: iteration 154, after `D-208` made the single faced layouts parse (+59 cards) and the
   multi faced ones turned out to be the next and largest block.
+
+## P-014 · open · a copy can carry only one exception, because a list of them overflows `rustc`'s auto trait solver
+
+**The error group.** `Except`, the copy half of it, after `D-230`. The clause parses now; what is
+still unreachable is the text that writes more than one exception in a row.
+
+**Example cards.** "create a token that's a copy of that card, except **it's 1/1, it's a spirit in
+addition to its other types, and it has flying**." (Soul Separator, Haunting Imitation), "except
+**it's 1/1 and it's a nightmare in addition to its other types**" (Nightmare Shepherd), "except
+**it's not legendary and it's a 2/2 coward in addition to its other types**" (Shaun Father of
+Synths), "except **it's not legendary and it's a 4/4 hero in addition to its other types**",
+"except **the token has flying and it isn't legendary**" (Irenicus's Vile Duplication), "except
+**it's 1/1 and has toxic 1**" (Kinzu of the Bleak Coven), "except **it isn't legendary and is a
+mutant in addition to its other types**" (The Cloning of Shredder) -- about twelve abilities in the
+group.
+
+**Why the current design blocks the fix.** It is not the tree's shape: `CopiedPermanentToken`
+wanting a `HeapArrayVec<ContinuousEffectKind, MAX_CHILDREN_PER_NODE - 1>` is the same list
+`ObjectModsEffect` and `CreateToken` already carry, and it was written, with the three left
+recursive joiner rules ("and", ", ", ", and") beside it. It does not compile: the two
+`export_for_urza` binaries in `boseiju_bin` fail with `error[E0275]: overflow evaluating the
+requirement MaybeDangling<SpellAbility>: Send`, and `rustc`'s own help line says to raise the
+crate's `recursion_limit` to 256.
+
+The field closes a cycle through the ability tree -- a copy exception may grant an ability, an
+ability may create a token, a created token may be a copy -- and `HeapArrayVec<T, CAP>` is
+`Box<ArrayVec<T, CAP>>`, which is seven or eight wrapper layers (`Unique`, `NonNull`,
+`MaybeUninit`, `ManuallyDrop`, `MaybeDangling`) per hop. `boseiju_tree` and `boseiju_parser` both
+compile on their own; only the two binaries do not, and they live in a crate a worker may not edit.
+`Option<Box<ContinuousEffectKind>>` fits under the limit and is what `D-230` shipped.
+
+**What is asked.** A `recursion_limit` attribute of 256 at the top of each of the two
+`export_for_urza` binaries -- the fix `rustc` itself names, two lines, no behaviour change. With
+that, `CopiedPermanentToken.exceptions` becomes the list it should be and the four rules are an
+afternoon.
+
+**Worth knowing either way:** the limit is a shared budget, not a copy-exception problem. Any future
+node that adds a few levels to the deepest path through `SpellAbility` will hit the same wall in
+the same read-only crate, and the next worker will spend the same hour discovering that the three
+editable crates build fine while the workspace does not.
+
+- Raised by: iteration 164, while implementing `D-230`.

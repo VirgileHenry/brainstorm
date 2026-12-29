@@ -9156,3 +9156,88 @@ Intrepid Paleontologist) on the "you own" specifier; "all activated abilities of
 with it" (Myr Welder, Dark Impostor) on the ability-granting clause; "cards exiled with cards named
 ~" (Volatile Chimera, Caller of the Untamed) on the named-card specifier. "exiled with an egg
 counter on it" is a different "with" -- a counter, not a doer -- and no rule here can reach it.
+
+## D-229 · "'s" is the fifth characteristic-setting copula
+
+"create a token that's a copy of it, **except it's a 4/4 black zombie**" (The Scarab God, Lazotep
+Quarry, Hour of Eternity), "**except it's a 1/1 green frog**" (Croaking Counterpart), "**except
+it's a 1/1 soldier creature in addition to its other types**" (Urza, Prince of Kroog), "**except
+it's an artifact in addition to its other types**" (Molten Duplication, Saheeli Rai, Feldon of the
+Third Path, Tawnos, Solemn Survivor) is the single most common exception wording in the corpus, and
+every one of them failed on the apostrophe.
+
+Measured before the change: "it **is** a 4/4 black zombie.", "it **is** a zombie in addition to its
+other types." and "it **is** an artifact in addition to its other types." all parse, and the same
+three written "it**'s**" all fail. The gap is not the complement -- `ObjectSetTypeLine`,
+`ObjectSetCreatureType` and `ObjectSetCardType` already read every one of them -- it is that the
+contracted copula is not a verb token. The lexer cannot tell the contracted "is" from the
+possessive, so both lex as `AmbiguousToken::ApostropheS`, and the grammar is the only place they
+can be told apart.
+
+**So `characteristic_setting_verbs()` returns five tokens, not four**: "is", "are", "becomes",
+"become" and the contraction. Every rule generated over that list -- the colors, land type,
+creature type, card type, chosen characteristic and type line sentences, and the same six as
+conjunct clauses in `object_mod_clauses.rs` -- gains the contracted form with no second spelling,
+which is the whole reason the list exists (D-180's rule: the vocabulary is written once).
+
+**Why the reduction patterns had to be widened at the same time.** Each of those rules matched its
+verb slot as `ParserNode::LexerToken(Token::EnglishVerb(_))`, and the id side pins the one token
+the rule was built for. Adding a token of a different family to the list would have keyed twelve
+rules on an `ApostropheS` whose reduction then fell through to the `_ => Err(...)` arm -- and an
+`Err` fails the whole card, not just that derivation. Every one of those slots is now matched as a
+bare `_`: the rule's own id already says which of the five it was built for, so the reduction has
+nothing left to discriminate. `creature_has_base_p_t.rs`'s verb list is a different one ("has"
+/"have") and is untouched.
+
+**What this does not reach.** "it's 1/1." is still unparsed, and so is "this creature is 1/1." -- a
+bare power and toughness with no type after it is a complement no rule reads, with the copula
+spelled out or contracted, so it is not this change's business. "it isn't legendary" and "it's not
+legendary" are likewise untouched: a supertype is not one of the six characteristics these rules
+set, and "enchanted permanent is legendary." (In Bolas's Clutches) and "enchanted land is snow."
+(Glittering Frost) fail in the `Dot` group for the same missing modification.
+
+## D-230 · A created copy carries the exception the text writes after it
+
+"create a token that's a copy of target creature, **except it's a 1/1 green frog**." (Croaking
+Counterpart), "create a token that's a copy of target creature you control, **except it has
+haste**." (Kiki-Jiki Mirror Breaker, Electroduplicate, Chandra Flameshaper), "create a token that's
+a copy of target artifact or creature you control, **except it's an artifact in addition to its
+other types**." (Molten Duplication, Saheeli Rai) is 60 of the `Except` group's 81 abilities, and
+the front half of every one of them already parsed: `CopiedPermanentToken` had nowhere to put the
+clause, so the parse ran to the comma and stopped.
+
+[CR 707.9] is what the clause is: the effect that creates the copy may state an exception, and that
+exception is a characteristic the copy takes from the effect rather than from the object it copies.
+So **`CopiedPermanentToken` gains an `exceptions` child**, and the two rules that read the clause
+live in `rules/token/created_token_kind.rs`, next to the copy they modify -- one with the comma the
+usual wording writes and one without, which Jace, Mirror Mage and Faerie Artisans leave out.
+
+**Why the exception is a `ContinuousEffectKind`.** The clause is a whole sentence with a subject of
+its own -- "it", "the token", "the copy" -- and that sentence is exactly what the rest of the tree
+already reduces: "it's a 4/4 black zombie" is an `ObjectModsEffect`, "it has haste" is a
+`CardGainsAbilitiesEffect`, "it enters with an additional +1/+1 counter on it" is a replacement
+effect. Pinning any one of those would have fitted one wording and missed the others;
+`ContinuousEffectKind` is the family all three are variants of, so each new modification rule
+written anywhere else lands in the exception slot for free. Littjara Mirrorlake's "except it enters
+with an additional +1/+1 counter on it" parses today without a line written for it, which is the
+test of that choice.
+
+**Why the rule repeats the copy phrase instead of reading the finished token kind.** The tempting
+shape is "`<token kind>`, except `<exception>`" over the whole description. But only a copy can
+carry an exception: the other three `CreatedTokenKind` variants spell their characteristics out, so
+three quarters of what that rule matched would have had nothing to do and would have had to say so
+by returning `Err` -- which fails the card. Repeating the seven token prefix costs two rules and
+keeps every reduction total. "tapped" still reaches the new form for nothing, because it wraps a
+whole description and the exception-bearing copy is one: "create a tapped token that's a copy of
+target creature, except it has haste." parses.
+
+**What this leaves**, measured after the change: the clause now parses and what fails is the
+exception's own sentence. "except it isn't legendary" and "except it's not legendary" (Tempestra,
+Ratadrabik of Urborg, Jace Mirror Mage, Multiversal Recruitment, Quantum Misalignment, Impostor
+Syndrome) fail on the supertype modification D-229 does not reach; "except the token is 1/1"
+(Endless Evil) and "except the copy isn't legendary" (Storm of Saruman, Iron Man) on those two
+subjects, where "it" reduces and "the token" does not; "except it's 1/1 and it's a nightmare in
+addition to its other types" (Nightmare Shepherd, Kinzu of the Bleak Coven) on the second conjunct,
+since only one exception fits (see `P-014`); and "create a token that's a copy of **that card**"
+(Hashaton, Séance, Feldon of the Third Path, Dino DNA) fails before the clause is reached, because
+a card reference is not a `PermanentActive` and the copy rule reads a permanent.

@@ -7,6 +7,35 @@ use boseiju_lexer::terminal;
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
 
+/// Builds the "token that's a copy of `<permanent>`" description, with the exceptions the text
+/// writes after it or with none at all.
+///
+/// Shared by the three rules below so that the one description is built in one place: they differ
+/// only in whether an "except" clause follows the copied permanent and whether a comma separates
+/// the two.
+fn copied_permanent_token(
+    #[cfg(feature = "spanned_tree")] token_span: &boseiju_span::Span,
+    permanent: &boseiju_tree::ability_tree::object::ActivePermanent,
+    exception: Option<&boseiju_tree::ability_tree::continuous_effect::ContinuousEffectKind>,
+) -> ParserNode {
+    #[cfg(feature = "spanned_tree")]
+    let span = exception
+        .iter()
+        .map(|exception| exception.span())
+        .fold(token_span.merge(&permanent.span()), |span, next| span.merge(&next));
+
+    ParserNode::CreatedTokenKind {
+        kind: boseiju_tree::ability_tree::deed::create_token::CreatedTokenKind::CopiedPermanent(
+            boseiju_tree::ability_tree::deed::create_token::CopiedPermanentToken {
+                copied: permanent.clone(),
+                exceptions: exception.cloned().map(Box::new),
+                #[cfg(feature = "spanned_tree")]
+                span,
+            },
+        ),
+    }
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     let spelled_out_token = vec![
         /* A token the text describes in full -- its power and toughness, its colours and
@@ -62,15 +91,122 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })),
                 ParserNode::PermanentActive { permanent },
             ] => ParserNode::CreatedTokenKind { kind } => {
-                Ok(ParserNode::CreatedTokenKind {
-                    kind: boseiju_tree::ability_tree::deed::create_token::CreatedTokenKind::CopiedPermanent(
-                        boseiju_tree::ability_tree::deed::create_token::CopiedPermanentToken {
-                            copied: permanent.clone(),
-                            #[cfg(feature = "spanned_tree")]
-                            span: token_span.merge(&permanent.span()),
-                        },
-                    ),
-                })
+                Ok(copied_permanent_token(
+                    #[cfg(feature = "spanned_tree")]
+                    token_span,
+                    permanent,
+                    None,
+                ))
+            }
+        },
+        /* "token that's a copy of <permanent>, except <exceptions>" is the same description with
+         * the characteristics the copy takes from the effect instead of from the object it copies
+         * [CR 707.9]: "create a token that's a copy of target creature, except it's a 1/1 green
+         * frog." (Croaking Counterpart), "create a token that's a copy of target creature you
+         * control, except it has haste." (Kiki-Jiki, Mirror Breaker), "create a token that's a
+         * copy of equipped creature, except the token isn't legendary." (Helm of the Host).
+         *
+         * Written as its own rule rather than as "<token kind>, except <exceptions>" over the
+         * finished description, because only a copy can carry an exception: the other three token
+         * kinds spell their characteristics out, so a rule over all of them would have nothing to
+         * do for three quarters of what it matches and would have to say so by failing. "tapped"
+         * still reaches this one, since it wraps a whole description and this is one. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::Supertype(terminal::Supertype {
+                    supertype: mtg_data::Supertype::Token,
+                    #[cfg(feature = "spanned_tree")]
+                    span: token_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _that_span,
+                })),
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::ApostropheS {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _is_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::A {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _a_span,
+                })),
+                ParserNode::LexerToken(Token::PlayerAction(intermediate::TensedPlayerAction {
+                    token: intermediate::PlayerAction::Copy {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _copy_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _of_span,
+                })),
+                ParserNode::PermanentActive { permanent },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishConditional(intermediate::EnglishConditional::Except {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _except_span,
+                })),
+                ParserNode::ContinuousEffectKind { kind: exception },
+            ] => ParserNode::CreatedTokenKind { kind } => {
+                Ok(copied_permanent_token(
+                    #[cfg(feature = "spanned_tree")]
+                    token_span,
+                    permanent,
+                    Some(exception),
+                ))
+            }
+        },
+        /* The same description with no comma in front of the "except", which a handful of cards
+         * write: "create a token that's a copy of ~ except it's not legendary and its starting
+         * loyalty is 1." (Jace, Mirror Mage), "create a token that's a copy of that creature
+         * except it's an artifact in addition to its other types." (Faerie Artisans). */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::Supertype(terminal::Supertype {
+                    supertype: mtg_data::Supertype::Token,
+                    #[cfg(feature = "spanned_tree")]
+                    span: token_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _that_span,
+                })),
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::ApostropheS {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _is_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::A {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _a_span,
+                })),
+                ParserNode::LexerToken(Token::PlayerAction(intermediate::TensedPlayerAction {
+                    token: intermediate::PlayerAction::Copy {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _copy_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _of_span,
+                })),
+                ParserNode::PermanentActive { permanent },
+                ParserNode::LexerToken(Token::EnglishConditional(intermediate::EnglishConditional::Except {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _except_span,
+                })),
+                ParserNode::ContinuousEffectKind { kind: exception },
+            ] => ParserNode::CreatedTokenKind { kind } => {
+                Ok(copied_permanent_token(
+                    #[cfg(feature = "spanned_tree")]
+                    token_span,
+                    permanent,
+                    Some(exception),
+                ))
             }
         },
         /* "tapped <token>" is the same token with the status it enters with [CR 111.6]:
