@@ -8868,3 +8868,35 @@ revealed this way into your hand **and** the rest on the bottom of your library 
 (Goblin Ringleader, Mulch, Enshrined Memories, ~110 abilities), still fails at the preposition
 after "the rest": two destinations sharing one verb is a deed-level conjunction and a separate
 rule from this one.
+
+## D-221 · A move whose verb is written once for both halves is two moves, the second verbless
+
+"put all goblin cards revealed this way into your hand and the rest on the bottom of your library
+in any order." (Goblin Ringleader, Mulch, Beast Hunt, Enshrined Memories, Vigean Intuition, Stock
+Up, Strategic Planning, ~160 failing abilities) is English gapping: one verb, two objects, two
+destinations. The first half already built a finished `DeedMoveCardActive`; the second half --
+`<card> <preposition> <zone>` with no verb at all -- had no rule, and the parse stopped at the
+preposition after "the rest".
+
+**One rule, generated over the same three destination prepositions as its three siblings in
+`rules/deed/move_card.rs`: "`<active card>` `<preposition>` `<zone>`" is an active move card
+deed.** The conjunction itself needs nothing new -- it is the imperative list's "and", which
+already joins two imperatives -- and the "in any order" tail, the status word, the counters and the
+"under `<player>`'s control" clause all apply to the second half for free, because every one of
+them is written over the finished deed rather than over a spelling of it.
+
+**Why the second half is a complete move and not a fragment.** `MoveCard` records no verb: the deed
+is the move, and the word that asked for it ("put", "return", "exile ... into") is not a child of
+the node. So the gapped conjunct has everything a move needs -- the cards and the destination -- and
+takes `from: Anywhere`, the zone reference that already means "the text did not say", for the
+reason the "put `<card>` `<preposition>` `<zone>`" rule above it does.
+
+**What it loosens, deliberately.** The grammar now accepts a verbless move as a standalone deed, so
+a hypothetical ability reading "the rest into your graveyard." would parse. No card writes that --
+the construction only ever appears as the second conjunct -- and the alternatives all cost more
+than the looseness is worth: swallowing the "and" into the rule makes the conjunction unjoinable by
+the imperative list, and a dedicated "shared verb" node in the style of
+`rules/deed/active_shared_subject.rs` would need the order, status and counter tails written a
+second time over it. The extra derivations this rule adds inside a longer sentence are inner
+ambiguities, which the Earley table dedupes; only two completions of the *whole* ability are an
+error, and a verbless move cannot give a second one of those.

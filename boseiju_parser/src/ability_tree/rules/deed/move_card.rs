@@ -163,6 +163,52 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         })
                     }
                 },
+                /* "<active card> <preposition> <zone>", with no verb at all, is the second half of
+                 * a move whose verb is written once for both halves: "put one of them into your
+                 * hand and the rest into your graveyard.", "put all goblin cards revealed this way
+                 * into your hand and the rest on the bottom of your library in any order."
+                 *
+                 * English gapping leaves the second conjunct with its own object and its own
+                 * destination and nothing else, and `MoveCard` records no verb -- the deed is the
+                 * move, not the word that asked for it -- so the conjunct is a complete move of
+                 * its own and needs nothing from the half before it. That is what makes this one
+                 * rule enough: the conjunction itself is the imperative list's "and", the "in any
+                 * order" tail below applies to this deed the way it applies to any other, and so
+                 * do the status, the counters and the "under <player>'s control" clauses.
+                 *
+                 * The source zone is unsaid here for the reason it is unsaid in the "put <card>
+                 * <preposition> <zone>" rule above, and is `Anywhere` located empty at the start
+                 * of the card the way an elided node is. */
+                rule! {
+                    [
+                        ParserNode::CardActive { card },
+                        /* The id depends on which preposition this rule was generated for, and
+                         * the pattern below only binds it -- hence the explicit id expression. */
+                        ParserNode::LexerToken(Token::EnglishPreposition(_preposition))
+                            = ParserNode::LexerToken(Token::EnglishPreposition(preposition)),
+                        ParserNode::ZoneReference { zone: to_zone },
+                    ] => ParserNode::DeedMoveCardActive { deed } => {
+                        Ok(ParserNode::DeedMoveCardActive {
+                            deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                                card: card.clone(),
+                                from: boseiju_tree::ability_tree::zone::ZoneReference::Anywhere(
+                                    boseiju_tree::ability_tree::zone::Anywhere {
+                                        #[cfg(feature = "spanned_tree")]
+                                        span: card.span().empty_at_start(),
+                                    },
+                                ),
+                                to: to_zone.clone(),
+                                controller: None,
+                                state: None,
+                                until: None,
+                                counters: Default::default(),
+                                order: None,
+                                #[cfg(feature = "spanned_tree")]
+                                span: card.span().merge(&to_zone.span()),
+                            },
+                        })
+                    }
+                },
             ]
         })
         .collect::<Vec<_>>();
