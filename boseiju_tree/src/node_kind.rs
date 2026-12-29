@@ -460,6 +460,10 @@ pub enum NodeKind {
      * an animation effect gives the object, which the single-type `ObjectSetCardType` and
      * `ObjectSetCreatureType` cannot carry. */
     ObjectSetTypeLine,
+    /* "play with the top card of your library revealed." -- a rule modification keeping an
+     * object visible for as long as it lasts, in the way `MaximumHandSizeEffect` changes the
+     * rule on how many cards a hand holds. */
+    PlayWithRevealedEffect,
 }
 
 #[derive(idris_derive::Idris)]

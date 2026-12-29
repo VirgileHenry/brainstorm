@@ -7,6 +7,7 @@ pub mod deed_cant_happen;
 pub mod deed_may_happen;
 mod deed_must_happen;
 pub mod maximum_hand_size;
+pub mod play_with_revealed;
 pub mod stack_object_cant_be_state;
 
 pub use additional_land_plays::AdditionalLandPlaysEffect;
@@ -18,6 +19,7 @@ pub use deed_cant_happen::DeedCantHappenEffect;
 pub use deed_may_happen::DeedMayHappenEffect;
 pub use deed_must_happen::DeedMustHappenEffect;
 pub use maximum_hand_size::MaximumHandSizeEffect;
+pub use play_with_revealed::PlayWithRevealedEffect;
 pub use stack_object_cant_be_state::StackObjectCantBeStateEffect;
 
 /// Continuous effect that modify rules.
@@ -37,6 +39,7 @@ pub enum ModifyRuleEffect {
     AdditionalLandPlays(AdditionalLandPlaysEffect),
     CreatureCanOnlyDoAction(CreatureCanOnlyDoAction),
     CreatureCanDoAction(CreatureCanDoAction),
+    PlayWithRevealed(PlayWithRevealedEffect),
 }
 
 impl Default for ModifyRuleEffect {

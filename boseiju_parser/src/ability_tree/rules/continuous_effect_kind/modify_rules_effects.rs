@@ -6,6 +6,7 @@ mod deed_cant_happen;
 mod deed_may_happen;
 mod deed_must_happen;
 mod maximum_hand_size;
+mod play_with_revealed;
 mod stack_object_cant_be_state;
 
 use crate::ability_tree::rules::ParserNode;
@@ -311,4 +312,5 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     .chain(additional_land_plays::rules())
     .chain(creature_can_only_do_action::rules())
     .chain(creature_can_do_action::rules())
+    .chain(play_with_revealed::rules())
 }

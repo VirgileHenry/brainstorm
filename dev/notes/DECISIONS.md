@@ -7715,3 +7715,34 @@ sentence.** "target land becomes a 3/3 creature until end of turn. it's still a 
 land." write the clause as a second sentence after the period rather than as a relative clause, so
 there is no `ObjectAnimation` left on the stack to qualify. It is an anaphoric statement about the
 object the sentence before animated, and it needs a statement node rather than a rule in this file.
+
+## D-193 · "play with <object> revealed" is a rule modification, so `ModifyRuleEffect` gains `PlayWithRevealed`
+
+"play with the top card of your library revealed." (11 printings), "players play with the top card
+of their libraries revealed.", "players play with their hands revealed.", "your opponents play with
+their hands revealed." and "play with your hand revealed." are the head of the `Play` error group:
+~17 abilities, every one lexing cleanly and giving up on the verb itself, because a keyword action
+"play" had no rule taking a `with` complement at all.
+
+What the sentence denotes is not a deed. Nobody plays anything at the moment it resolves; what
+changes is which objects every player may see for as long as the ability applies, and visibility is
+a rule rather than a characteristic of the permanent printing it (CR 400.2, 701.17) -- nothing about
+the enchantment or the creature saying so is different. So it belongs with
+`MaximumHandSizeEffect` and `AdditionalLandPlaysEffect` under `ModifyRuleEffect`, not with the
+object modifications and not with `deed::play::Play`.
+
+- **`ModifyRuleEffect::PlayWithRevealed(PlayWithRevealedEffect)`**, appended last so no existing
+  variant id moves, and **`NodeKind::PlayWithRevealedEffect`**, likewise appended last.
+- **What stays revealed is a `deed::reveal::RevealedObject`**, reused unchanged. Its three shapes
+  are exactly the ones this wording names -- a definite card ("the top card of your library", "the
+  top card of their libraries"), the indefinite card family, and a whole zone ("their hands", "your
+  hand") -- and `deed/reveal.rs` already reduces all three, so the complement cost no rule here. A
+  node of its own would have been the same enum under a second name.
+- **No duration or zone-of-application field.** "for as long as ..." and "during your turn, ..." are
+  read by `continuous_effect.rs` into the wrapping effect's condition, the way
+  `AdditionalLandPlaysEffect` leaves "on each of your turns" to it.
+- **Three rules, no new `ParserNode`**: the module reduces straight to a `ContinuousEffectKind`, the
+  way `maximum_hand_size.rs` next door does, since a rule modification is already what that node
+  expects. The explicit-subject rule is generated over both agreements of "play" ("players play",
+  "each player plays") and the third rule is the elided-"you" form, which is the
+  implicit-you/explicit-player pair `deed/draw.rs` models.
