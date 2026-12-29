@@ -5,6 +5,7 @@ mod creature_has_state;
 mod event_happens;
 mod event_occured;
 mod object_is_of_kind;
+mod permanent_had_counters;
 mod permanent_has_counters;
 mod permanent_has_state;
 mod player_controls_permanent;
@@ -20,6 +21,8 @@ pub use creature_has_state::ConditionCreatureHasState;
 pub use event_happens::ConditionEventHappens;
 pub use event_occured::ConditionEventOccured;
 pub use object_is_of_kind::ConditionCreatureMatchSpecifier;
+pub use permanent_had_counters::ConditionCounterKind;
+pub use permanent_had_counters::ConditionPermanentHadCounters;
 pub use permanent_has_counters::ConditionPermanentHasCounters;
 pub use permanent_has_state::ConditionPermanentHasState;
 pub use player_controls_permanent::ConditionPlayerControlsPermanent;
@@ -160,6 +163,9 @@ pub enum Condition {
     /* The copular "<card> is in <zone>", which takes a card the text already has in hand and
      * asks where it is. */
     CardIsInZone(ConditionCardIsInZone),
+    /* "if it had counters on it", the past tense of `PermanentHasCounters`, which a condition
+     * node cannot say with the same variant because it carries no tense. */
+    PermanentHadCounters(ConditionPermanentHadCounters),
 }
 
 impl Default for Condition {

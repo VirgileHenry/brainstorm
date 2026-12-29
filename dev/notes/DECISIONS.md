@@ -8693,3 +8693,47 @@ battlefield." (18 abilities, the Leyline cycle) still fails, and now fails on `O
 "opening hand" lexes as `PlayerProperties::OpeningHand` and not as an `OwnableZone`, so "your
 opening hand" is not a `ZoneReference` and cannot be one without saying that a hand at a
 particular moment is a zone. The second half of those sentences has no rule either.
+
+## D-217 · "<permanent> had <counters> on it" is a condition of its own, beside the present one
+
+"when this creature dies, if it had a +1/+1 counter on it, draw a card", "whenever a creature you
+control leaves the battlefield, if it had counters on it, put those counters on ~", "destroy
+target creature. if that creature had a +1/+1 counter on it, create a 1/1 green snake creature
+token." -- about 33 abilities, the `Have` group's largest family -- had no rule. The parse stopped
+on "had" every time.
+
+**`ConditionPermanentHadCounters { permanent, amount, counter }`**, one new node, one new
+`Condition::PermanentHadCounters` variant appended last, and rules in
+`rules/conditional/permanent_had_counters.rs`.
+
+**Why not another tense on `ConditionPermanentHasCounters`.** Its own module says why and
+`past_copula_id` in `rules/conditional.rs` already made the same call for the sibling state
+condition: a condition node carries no tense, so reading "had" with the present rule would say the
+permanent carries the counters *now*, when the whole point of this wording is that the permanent
+has already left the battlefield and the answer comes from its last known information
+[CR 608.2h]. The codebase already splits a condition on tense this way --
+`ConditionEventOccured` sits beside `ConditionEventHappens` for exactly this reason -- so the past
+reading is a sibling node, not a flag.
+
+**The kind is a `ConditionCounterKind`, not a bare `terminal::Counter`.** "if it had counters on
+it" is the most common spelling of the family (12 of the 33) and names no kind at all; the bare
+plural lexes as the untensed `AmbiguousToken::Counter`, the token `rules/deed/remove_counters.rs`
+reads for "remove a counter from", and not as a `terminal::Counter`. So the new node's kind child
+is a two-variant enum -- `AnyCounter` / `NewCounter(counter)` -- the same shape
+`deed::remove_counters::RemovableCounterKind` already carries, kept apart from it because that one
+is about which counters an effect *takes off* a permanent. Two new `NodeKind`s go with it,
+`ConditionCounterKind` and the `AnyCounter` leaf, both appended last.
+
+**The present sibling keeps its bare counter.** Widening *its* `counter` child would change an
+existing node's child type, which needs the user, and nothing in the corpus asks for it: every
+present-tense wording of this condition names a kind ("whenever a creature has four or more fuse
+counters on it", "as long as it has a +1/+1 counter on it"). The unnamed kind is a property of the
+past idiom, not of the condition in general. If a present-tense "has counters on it" ever turns
+up, that is the moment to file the migration.
+
+**Two amounts the text does not write as a number.** "had counters on it" names no count and means
+at least one, so the amount is an implicit `Number::OrMore` over a flat 1, spanned empty at the
+counter word -- the convention every elided node in the grammar follows. "had no counters on it"
+and "had no time counters on it" write the count as `EnglishNegation::No`, which is not a `Number`
+anywhere in the grammar; rather than make it one globally -- a change that would reach every rule
+reading a number -- the two negated shapes are their own rules here and read it as a flat zero.

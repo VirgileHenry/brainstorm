@@ -496,6 +496,13 @@ pub enum NodeKind {
     /* "if this card is in your graveyard" -- the copular sibling of `ConditionCardExists`,
      * which reads the existential "there is <card>". */
     ConditionCardIsInZone,
+    /* "when this creature dies, if it had counters on it" -- the past tense sibling of
+     * `ConditionPermanentHasCounters`, read off the permanent's last known information. */
+    ConditionPermanentHadCounters,
+    /* The kind a counter condition asks about, which oracle text may leave unnamed. */
+    ConditionCounterKind,
+    /* The unnamed kind itself: the leaf under a `ConditionCounterKind::AnyCounter`. */
+    AnyCounter,
 }
 
 #[derive(idris_derive::Idris)]
