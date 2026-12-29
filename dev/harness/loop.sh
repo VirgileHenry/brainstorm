@@ -19,6 +19,8 @@ cd "$(git rev-parse --show-toplevel)"
 # Paths agents may or may not touch, and the limits. See config.sh.
 source dev/harness/config.sh
 
+echo "Running for ${MAX_ITERS} iterations"
+
 H=dev/harness
 S=dev/state
 NOTES=dev/notes/NOTES.md
