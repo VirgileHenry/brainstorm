@@ -510,7 +510,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         .map(|(verb, article)| {
             rule! {
                 [
-                    ParserNode::LexerToken(Token::EnglishVerb(_)) = ParserNode::LexerToken(verb.clone()),
+                    ParserNode::LexerToken(_) = ParserNode::LexerToken(verb.clone()),
                     ParserNode::LexerToken(Token::EnglishArticle(_)) = ParserNode::LexerToken(Token::EnglishArticle(article)),
                     ParserNode::ObjectAnimation { modifications },
                 ] => ParserNode::ObjectModClauses { modifications } => {
@@ -530,7 +530,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         .map(|verb| {
             rule! {
                 [
-                    ParserNode::LexerToken(Token::EnglishVerb(_)) = ParserNode::LexerToken(verb.clone()),
+                    ParserNode::LexerToken(_) = ParserNode::LexerToken(verb.clone()),
                     ParserNode::ObjectAnimation { modifications },
                 ] => ParserNode::ObjectModClauses { modifications } => {
                     Ok(ParserNode::ObjectModClauses {

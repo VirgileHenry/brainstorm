@@ -12,14 +12,26 @@ mod object_set_creature_type;
 mod object_set_land_type;
 mod object_set_type_line;
 
-/// The four verbs Oracle text uses to set a characteristic of an object: its colors, its land
-/// types, or the characteristic an earlier ability chose.
+/// The four verbs and the one contraction Oracle text uses to set a characteristic of an object:
+/// its colors, its land types, or the characteristic an earlier ability chose.
 ///
 /// A singular subject takes "is" or "becomes", a plural one "are" or "become". `Be` and `Become`
-/// are different tokens, so the pair cannot be collapsed into a tense, and all four take the same
+/// are different tokens, so the pair cannot be collapsed into a tense, and all five take the same
 /// subject and the same complement.
-fn characteristic_setting_verbs() -> [boseiju_lexer::Token; 4] {
-    [
+///
+/// The fifth is the contraction: "it's a 4/4 black Zombie" says exactly what "it is a 4/4 black
+/// Zombie" says, and the lexer cannot tell the contracted "is" from the possessive, so both lex as
+/// [`boseiju_lexer::intermediate::AmbiguousToken::ApostropheS`] and the grammar is where they are
+/// told apart -- here, by the complement that follows. Every rule generated over this list
+/// therefore matches the verb slot with a bare `_`: the rule's own id pins which of the five it was
+/// built for, so the reduction has nothing left to discriminate.
+fn characteristic_setting_verbs() -> [boseiju_lexer::Token; 5] {
+    let contraction = boseiju_lexer::Token::AmbiguousToken(boseiju_lexer::intermediate::AmbiguousToken::ApostropheS {
+        #[cfg(feature = "spanned_tree")]
+        span: Default::default(),
+    });
+
+    let verbs = [
         (
             boseiju_lexer::intermediate::EnglishVerb::Be {
                 #[cfg(feature = "spanned_tree")]
@@ -49,7 +61,10 @@ fn characteristic_setting_verbs() -> [boseiju_lexer::Token; 4] {
             boseiju_lexer::Tense::BaseForm,
         ),
     ]
-    .map(|(token, tense)| boseiju_lexer::Token::EnglishVerb(boseiju_lexer::intermediate::TensedEnglishVerb { token, tense }))
+    .map(|(token, tense)| boseiju_lexer::Token::EnglishVerb(boseiju_lexer::intermediate::TensedEnglishVerb { token, tense }));
+
+    let [is, are, becomes, become_] = verbs;
+    [is, are, becomes, become_, contraction]
 }
 
 /// Collects the abilities an object is given by one clause into one ability tree.

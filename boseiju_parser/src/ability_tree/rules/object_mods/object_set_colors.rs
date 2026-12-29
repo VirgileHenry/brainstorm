@@ -19,7 +19,6 @@ use crate::ability_tree::rules::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
-use boseiju_lexer::Token;
 use boseiju_tree::ability_tree::colors::Colors;
 use boseiju_tree::ability_tree::object::ActivePermanent;
 use boseiju_tree::ability_tree::object_mods::object_mod;
@@ -68,7 +67,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         reduction: |nodes: &[ParserNode]| match &nodes {
             &[
                 ParserNode::PermanentActive { permanent },
-                ParserNode::LexerToken(Token::EnglishVerb(_)),
+                ParserNode::LexerToken(_),
                 ParserNode::Colors { colors },
             ] => Ok(set_colors(permanent, colors)),
             _ => Err("Provided tokens do not match rule definition"),

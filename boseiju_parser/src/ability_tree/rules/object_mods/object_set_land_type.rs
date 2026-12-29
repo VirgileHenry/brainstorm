@@ -228,7 +228,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         reduction: |nodes: &[ParserNode]| match &nodes {
             &[
                 ParserNode::PermanentActive { permanent },
-                ParserNode::LexerToken(Token::EnglishVerb(_)),
+                ParserNode::LexerToken(_),
                 ParserNode::ObjectSetLandType { modification },
             ] => Ok(set_land_type(permanent, modification)),
             _ => Err("Provided tokens do not match rule definition"),

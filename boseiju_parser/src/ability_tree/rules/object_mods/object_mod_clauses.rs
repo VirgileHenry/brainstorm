@@ -214,7 +214,7 @@ fn clause_rules() -> Vec<ParserRule> {
         }
         .id(),
         reduction: |nodes: &[ParserNode]| match &nodes {
-            &[ParserNode::LexerToken(Token::EnglishVerb(_)), ParserNode::Colors { colors }] => {
+            &[ParserNode::LexerToken(_), ParserNode::Colors { colors }] => {
                 Ok(clause(object_mod::ObjectMod::SetColors(object_mod::ObjectSetColors {
                     colors: colors.clone(),
                     #[cfg(feature = "spanned_tree")]
@@ -241,7 +241,7 @@ fn clause_rules() -> Vec<ParserRule> {
         .id(),
         reduction: |nodes: &[ParserNode]| match &nodes {
             &[
-                ParserNode::LexerToken(Token::EnglishVerb(_)),
+                ParserNode::LexerToken(_),
                 ParserNode::ObjectSetLandType { modification },
             ] => Ok(clause(object_mod::ObjectMod::SetLandType(modification.clone()))),
             _ => Err("Provided tokens do not match rule definition"),
@@ -267,7 +267,7 @@ fn clause_rules() -> Vec<ParserRule> {
         .id(),
         reduction: |nodes: &[ParserNode]| match &nodes {
             &[
-                ParserNode::LexerToken(Token::EnglishVerb(_)),
+                ParserNode::LexerToken(_),
                 ParserNode::ObjectSetCreatureType { modification },
             ] => Ok(clause(object_mod::ObjectMod::SetCreatureType(modification.clone()))),
             _ => Err("Provided tokens do not match rule definition"),
@@ -291,7 +291,7 @@ fn clause_rules() -> Vec<ParserRule> {
         .id(),
         reduction: |nodes: &[ParserNode]| match &nodes {
             &[
-                ParserNode::LexerToken(Token::EnglishVerb(_)),
+                ParserNode::LexerToken(_),
                 ParserNode::ObjectSetCardType { modification },
             ] => Ok(clause(object_mod::ObjectMod::SetCardType(modification.clone()))),
             _ => Err("Provided tokens do not match rule definition"),
@@ -315,7 +315,7 @@ fn clause_rules() -> Vec<ParserRule> {
         .id(),
         reduction: |nodes: &[ParserNode]| match &nodes {
             &[
-                ParserNode::LexerToken(Token::EnglishVerb(_)),
+                ParserNode::LexerToken(_),
                 ParserNode::ObjectSetChosenCharacteristic { modification },
             ] => Ok(clause(object_mod::ObjectMod::SetChosenCharacteristic(modification.clone()))),
             _ => Err("Provided tokens do not match rule definition"),
