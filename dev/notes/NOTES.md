@@ -13009,3 +13009,133 @@ What the reviewer said:
     Sevateem Warrior) and "destroy all creatures **except for** commanders" (Slash the Ranks,
     Scourglass, Elspeth Tirel, Mageta the Lion, Whelming Wave, Flame Sweep), which is an exclusion
     on an object set and shares nothing with the copy wording but the word.
+
+## Iteration 165
+- Fixed: **the handover's target in full, plus the two families it turned out to be bundled with.**
+  Three root causes, three commits.
+  - **D-231 -- a supertype is the fifth characteristic an object can be set to, and the only one
+    written negated.** `ObjectMod` carried colors, a land type, a creature type, a card type, a
+    whole type line and a chosen characteristic; a supertype was none of them, so "enchanted
+    permanent is legendary." (In Bolas's Clutches) and "enchanted land is snow." (Glittering Frost)
+    died on the `Dot` and every "except it isn't legendary" died on the `BeNot`. New
+    `ObjectSetSupertype` node with `Having`/`NotHaving` -- polarity, not the siblings'
+    replacing/adding pair, because no card writes a supertype as replacing the others and the
+    corpus writes the *removal* more often than the positive [CR 707.9]. The positive sentence
+    needed no verb work (generated over `characteristic_setting_verbs()`, so `D-229`'s contraction
+    came with it); the negation is two shapes, "is **not** legendary" read by the complement rules
+    and "**isn't** legendary" negated by the sentence rule with `negated()`.
+  - **D-232 -- "that token", "those tokens" and "the token" are the anaphor.** Measured here and
+    *not* in the handover: the handover said "the token" was ~9 abilities in the `Except` group.
+    It is far bigger, because **"that token" had no rule either** -- "that token gains haste."
+    (Flameshadow Conjuring, Molten Echoes, Chrome Dome, Splinter Twin, Kiki-Jiki), "those tokens
+    gain haste." (Kindred Charge), "put two +1/+1 counters on that token" (Outlaw Stitcher), "that
+    token attacks this combat if able." (Howlsquad Heavy). The `Token` error group was a list of
+    cards whose *first* sentence parsed and whose second died on the subject. "token" lexes as
+    `terminal::Supertype` with the plural folded in, so three determiners by the two voices is six
+    rules in `rules/object/permanent.rs` beside the `those_anaphor_rules` they copy, all reducing
+    to `Permanent::PreviouslyMentionned`. The group went from 0/25 cards in a `--group` sample to
+    essentially empty.
+  - **D-233 -- a copula with a bare power and toughness sets the base power and toughness.**
+    Iteration 164 flagged "it's 1/1." as a separate small gap and it was: one rule over
+    `characteristic_setting_verbs()` reading `PermanentActive + verb + PowerToughness` into the
+    same `set_base_power_toughness` helper `creature_has_base_p_t.rs` already had, plus the
+    matching conjunct. No node. The complement must stay bare -- "it's **a** 1/1 green Frog."
+    is the animation and the article is what tells them apart; both parse.
+  - `check.sh`: **cards parsed 15350 -> 15368 (+18), abilities parsed 36375 -> 36408 (+33), parse
+    frontier 2341165 -> 2343064 (+1899)**. Clippy clean in both configurations -- both commands,
+    empty output.
+- Tried, didn't work: nothing was abandoned. Two things were *measured and ruled out of scope*
+  rather than attempted:
+  - **"as long as equipped creature is legendary, ..." is not a supertype problem.** "as long as
+    equipped creature is **black**, it has menace." fails identically today, so the whole
+    copular-condition family is one missing construction and it is not in `rules/object_mods/`.
+    That is why the `Legendary` group barely moved: most of it is "a legendary soldier" inside a
+    type line and "if that creature is legendary" as a condition, neither of which this touches.
+  - **A supertype inside a type line is a different gap.** "target nontoken creature becomes a 6/6
+    **legendary** horror creature and loses all abilities." (The Curse of Fenric) fails where
+    "becomes a 6/6 horror creature and loses all abilities." parses, so `AnimatedTypeLine` reads
+    card types and creature subtypes and not supertypes. It is a small, clean addition in
+    `object_set_type_line.rs` and it is *not* `D-231`'s node -- the supertype belongs in the
+    `TypeLine` there, not in a second modification.
+- Learned about the codebase:
+  - **`dev/state/oracle.json` cannot be read at all** -- the path guard refuses any command naming
+    it, including a plain `jq`, and `$TMPDIR/boseiju_oracle.json` is refused by `jq`'s own
+    allowed-directory check ("may only process JSON from files in the allowed working
+    directories"). So the `jq` recipes in the guide and in `check.sh`'s own closing message do not
+    work from a worker session. **`debug_many --group <name> <n>` is the only way to size a
+    group**, and it re-runs each card against the current build, which is better anyway.
+  - **A group can be blocked by a node the parser builds and nothing consumes.** `XDefinition` has
+    a registered rule module (`rules/x_definition.rs`) and its *only* consumer is
+    `continuous_effect_kind/object_gains_abilities_rules/object_get_x_x.rs`, which is one of the 31
+    commented-out modules. Earley only builds what something predicts, so the node is unreachable
+    and the whole `Where` group is unreachable with it. Grepping for a `ParserNode` variant and
+    finding a producer is not evidence that the variant is live -- check the consumers too, and
+    check whether they are in their parent's `mod` list.
+  - **A single-token complement rule is the house style and is cheap.** `object_set_land_type.rs`
+    already reduces a bare `LandSubtype` token to a complement node; the card-type file's warning
+    about "a rule behind every 'a creature' in the corpus" is about the readings the parser would
+    have to carry at that span, not about unit rules as such, because a complement is only
+    predicted after a copula. `D-231`'s bare-supertype rule follows the land-type file and cost
+    nothing measurable.
+  - **A `cat >> ... <<EOF` heredoc of about 120 lines is rejected by the shell layer** ("Parser
+    aborted (timeout, resource limit, or over-length)") and writes nothing. Append a long NOTES
+    entry in two or three pieces and check `git status` after each.
+- Next iteration should: **take the `Where` group -- 751 abilities, the largest in the list, and
+  blocked by one missing attachment rule rather than by any missing complement.** "~ gets -x/-x,
+  **where x is your life total**." (Death's Shadow, The Last Ride), "equipped creature gets +x/+x,
+  **where x is its mana value**." (Hedron Matrix), "when this creature enters, scry x, **where x is
+  its power**." (Spotter Thopter), "{t}: add x mana of any one color, **where x is ~'s power**."
+  (Doc Samson). Every one of them fails *at the word "where"*, with the sentence in front of the
+  comma already parsed.
+  - **What exists.** `rules/x_definition.rs` builds `ParserNode::XDefinition` from "where x is
+    `<game state number>`" and is registered in `rules.rs`. `boseiju_tree` has
+    `number::XDefinition { FromCost, FromGameState }` and `number::XNumber { x_definition }`.
+  - **What is missing, and it is one thing.** Nothing registered consumes `ParserNode::XDefinition`,
+    so it is never predicted and never built -- which is why the failure is at "where" and not
+    inside the clause. The only consumer, `object_get_x_x.rs`, is commented out of
+    `object_gains_abilities_rules.rs` and spells one wording ("<creature> gets +x/+0") out token by
+    token; do not revive it, it is the old design.
+  - **The design call, and it is additive so it is yours to make.** A bare "x" reduces today to
+    `XNumber { x_definition: FromCost }` in `rules/number/x_numbers.rs`, built long before the
+    "where" clause is seen, and a reduction cannot reach back into a finished subtree to refill it.
+    So the trailing clause needs a node to attach to. The cheapest honest shape is a **new
+    `Statement` variant** -- `Statement` is a derived enum with `custom_display` and two variants
+    already marked "appended last so that no existing statement id moves", so one more is a legal
+    `D-nnn` -- holding the statement and its `XDefinition`, built by a single rule
+    `<statement> , where x is <number>`. Check first whether the comma falls inside or outside what
+    `Statement` spans; `cargo run --bin debug -- X "scry x, where x is its power."` will say.
+  - **Measure the complement side before building the attachment.** It is unknown whether "your
+    life total", "its power", "its mana value" and "~'s power" all reduce to
+    `ParserNode::GameStateNumber`, because `XDefinition`'s rule has never been reachable and so has
+    never been exercised. Add the attachment rule for one wording first, then run
+    `--group Where 30`: that tells you in one command which complements are missing, and those are
+    `rules/number/` work, not `x_definition.rs` work.
+  - **Second, if `Where` looks too big: a supertype inside an animated type line.** "becomes a 6/6
+    **legendary** horror creature" (The Curse of Fenric), "create ~, a **legendary** 10/10 construct
+    artifact creature token with flying" (Mechtitan Core), "enchanted creature ... is a **legendary**
+    soldier in addition to its other types." (Super-Soldier Serum). `TypeLine` already carries a
+    `supertypes: [bool; COUNT]` array, so this is rules-only: an extra prefix rule in
+    `object_set_type_line.rs` next to the `CardType` and `CreatureSubtype` prefixes it already has,
+    and a matching one wherever a created token's type line is read. Most of the `Legendary` group.
+- **Do not take**: iteration 164's list stands, with this session's three families struck off --
+  **the supertype modification is done** (`D-231`), **the token anaphor is done** (`D-232`) and
+  **the bare power-and-toughness copula is done** (`D-233`), beside `D-229`, `D-230` and `D-224`
+  through `D-228`. Still live and still measured:
+  - **The multi-exception copy is blocked by the toolchain** -- `P-014`, unchanged. "except it's
+    not legendary **and it's a 4/4 hero in addition to its other types**" (Ember Island Production,
+    Shaun Father of Synths, Delina Wild Mage) repeats the subject, so it is a second exception and
+    not a second clause, and only one exception fits the node.
+  - **"the copy" as the subject of an exception is still open**, and it is *not* the same shape as
+    "the token": "copy" lexes as `PlayerAction(Copy, BaseForm)`, the verb, not as a noun. "except
+    the copy isn't legendary." (Storm of Saruman, Iron Man Bleeding Edge, The Clone Saga, The Sixth
+    Doctor) is about five abilities and needs a rule over `The` plus the `Copy` player-action token
+    in `rules/object/permanent.rs`, beside `D-232`'s.
+  - **"create a token that's a copy of `<card>`"** (Hashaton, Séance, Phantom Steed, Feldon of the
+    Third Path, Dino DNA) is unchanged: `CopiedPermanentToken.copied` is typed `ActivePermanent` and
+    these name a card, so it needs a sibling node or a `CopiedObject` enum.
+  - **"a token you control" is the counterpart of `D-232` and is still open.** "then you may choose
+    a token you control. if you do, each other token you control becomes a copy of that token."
+    (Brudiclad) -- the *counted* wordings, where "token" is a description and not an anaphor.
+    `D-232` deliberately left them alone; they are quantifier work.
+  - The copular condition family ("as long as enchanted creature is black, ...") and the supertype
+    inside a type line, both measured above.
