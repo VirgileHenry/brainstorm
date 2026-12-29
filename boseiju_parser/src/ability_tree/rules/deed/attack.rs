@@ -161,6 +161,71 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<active player> attacks with <passive creature>" names the creatures the player
+         * declared as attackers, which is what `PlayerAttack::attack_with` is for. The attacking
+         * player is still the subject -- it is their attack [CR 506.3a] -- so this is the same
+         * player attack deed the two rules above build, only with the slot filled.
+         *
+         * `CreaturePassive` carries every reference the corpus writes here: "one or more
+         * creatures", "two or more creatures", "one or more Elves", "one or more legendary
+         * creatures". */
+        rule! {
+            [
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(boseiju_lexer::Token::AmbiguousToken(intermediate::AmbiguousToken::Attack {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _attack_span,
+                })),
+                ParserNode::LexerToken(boseiju_lexer::Token::EnglishPreposition(
+                    intermediate::EnglishPreposition::With {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _with_span,
+                    },
+                )),
+                ParserNode::CreaturePassive { creature },
+            ] => ParserNode::DeedAttackActive { deed } => {
+                Ok(ParserNode::DeedAttackActive {
+                    deed: boseiju_tree::ability_tree::deed::attack::Attack::PlayerAttack(
+                        boseiju_tree::ability_tree::deed::attack::PlayerAttack {
+                            player: player.clone(),
+                            attack_with: Some(creature.clone()),
+                            #[cfg(feature = "spanned_tree")]
+                            span: player.span().merge(&creature.span()),
+                        },
+                    ),
+                })
+            }
+        },
+        /* "<passive player> attacks with <passive creature>" is the same deed in passive form,
+         * which is the shape every "whenever you attack with one or more creatures" trigger
+         * condition reads. */
+        rule! {
+            [
+                ParserNode::PlayerPassive { player },
+                ParserNode::LexerToken(boseiju_lexer::Token::AmbiguousToken(intermediate::AmbiguousToken::Attack {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _attack_span,
+                })),
+                ParserNode::LexerToken(boseiju_lexer::Token::EnglishPreposition(
+                    intermediate::EnglishPreposition::With {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _with_span,
+                    },
+                )),
+                ParserNode::CreaturePassive { creature },
+            ] => ParserNode::DeedAttackPassive { deed } => {
+                Ok(ParserNode::DeedAttackPassive {
+                    deed: boseiju_tree::ability_tree::deed::attack::Attack::PlayerAttack(
+                        boseiju_tree::ability_tree::deed::attack::PlayerAttack {
+                            player: player.clone(),
+                            attack_with: Some(creature.clone()),
+                            #[cfg(feature = "spanned_tree")]
+                            span: player.span().merge(&creature.span()),
+                        },
+                    ),
+                })
+            }
+        },
         /* "<active permanent> attacks" is an active permanent attack deed.
          *
          * Only creatures attack, but the text does not always name the attacker as one: a
