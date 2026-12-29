@@ -621,3 +621,38 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   proposal is accepted.
 - Raised by: the warning cleanup of 2026-12-29 (user-requested, outside the
   iteration loop), which cleared every other warning in the workspace.
+
+## P-013 · open · `mtg_cardbase::Card` has no `card_faces`, so no multi faced card can ever parse
+
+**The error group.** None, and that is the point: this costs about 1146 corpus records and no
+error list mentions it. `parse_card` parses the card's layout before its text (see `card.rs` in
+the parser's `card` module), and `Layout::parse` only knows the layouts a worker has written a
+parser for. `D-208` added the single faced ones. The multi faced ones cannot be added, because
+the data is not there.
+
+**Example cards.** Every `"transform"` (401 records), `"front_card"` (291), `"adventure"` (170),
+`"split"` (137), `"modal_dfc"` (100), `"flip"` (26) and `"meld"` (21) card in the corpus.
+Scryfall puts each face's `mana_cost`, `type_line` and `oracle_text` inside a `card_faces` array
+and leaves the top-level `oracle_text` absent on these records; `mtg_cardbase::Card` declares
+`mana_cost`, `type_line`, `oracle_text`, `power`, `toughness` and `loyalty` as single top-level
+fields and has **no `card_faces` field at all**. A face's text is therefore unreachable from
+inside the parser.
+
+**Why the current design blocks the fix.** `mtg_cardbase` is read-only to a worker and the gate
+rejects any change outside the three editable crates and `dev/notes`. A `Layout::Transform`
+parser could be written today and would have nothing to parse: it would have to read the faces
+out of a field that does not exist, or re-parse the raw JSON, which is `mtg_cardbase`'s job.
+
+**What is asked.** A `pub card_faces: Option<Vec<CardFace>>` on `mtg_cardbase::Card`, with
+`CardFace` carrying at least `name`, `mana_cost`, `type_line` and `oracle_text`. With that, the
+multi faced layouts are the same small amount of work `D-208` was: a layout node holding two
+faces' worth of the three parsed parts, one dispatch arm each, and the existing ability tree run
+on each face's text.
+
+**Worth knowing either way:** the per-ability numbers are unaffected. The oracle's text pass runs
+on `oracle_text`, which these records do not have, so they contribute nothing to
+`abilities_parsed` and never appear in the node list. They are 1146 cards that read as "not
+parsed" with no blocker named anywhere.
+
+- Raised by: iteration 154, after `D-208` made the single faced layouts parse (+59 cards) and the
+  multi faced ones turned out to be the next and largest block.

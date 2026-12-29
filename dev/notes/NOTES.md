@@ -11776,3 +11776,92 @@ What the reviewer said:
   > - `display` was correctly rethreaded (`push_final_branch` → `push_inter_branch` on `CreatureAttack`, `next_final_branch` → `next_inter_branch` on `PlayerAttack`) so the new last child is the terminal branch; the `None` arms use the same `dummy_terminal` placeholder as the existing `attack_with` slot, keeping `children()` arity constant.
   > - One nit, not a defect: the 5-element rule's comment cites *"whenever you attack a player with one or more equipped creatures"*, which D-203 itself lists as out of scope because `CreaturePassive` doesn't build "equipped creatures". The rule is general and correct; only its illustrative example is wrong.
   > - Unverifiable statically and worth noting: whether the four overlapping `attacks <player>` / `attacks with <creature>` rules measurably grow the Earley table on attack-heavy cards, and whether `PlayerPassive` immediately after "attacks" ever mis-attaches a following clause's subject (comma-separated wordings make this unlikely).
+
+## Iteration 154
+- Fixed: **two things, and the second one is the finding of the session.**
+  1. **The handover's target: the Level Up band headers (D-207).** "level 1-3" and the "4/4" on
+     the line under it are *one* ability of a leveler [CR 711.2], so a new
+     `ability::level_band::LevelBandAbility` (a `LevelRange` plus the existing `PowerToughness`)
+     is assembled **across** the newline by three rules: two in `rules/level_range.rs` reading
+     `level N-M` and `level N+` off the lexer, one in `rules/level_band.rs` joining range +
+     newline + power/toughness, and one lift in `rules/ability_tree.rs` keyed on
+     `ParserNode::LevelBand` exactly as `D-202` keys "Start your engines!". After it, **20 of the
+     26 levelers printed `ok` under `debug_many`** -- and `check.sh` said **+1 card**.
+  2. **Why: `parse_card` parses the card's *layout* before its text, and only `"normal"` and
+     `"token"` had a parser (D-208).** Everything else returned
+     `LayoutParseError::UnknownLayout`, so the card could never count however perfectly its
+     Oracle text read. One `card::layout::SingleFacedLayout` -- `NormalLayout`'s three parsed
+     parts plus the frame it was printed in, answering `NodeKind::Layout(self.frame)` -- now
+     serves `saga`, `leveler`, `class`, `case`, `mutate` and `prototype`, which all have exactly
+     a normal card's fields and say what their frame adds in their text. `Layout` gains the field
+     on five variants whose arms were `unimplemented!()`, plus a `Saga { layout }` appended last
+     (a Saga had no variant at all). The parser's `card/layout.rs` gains one dispatch arm per
+     frame, all calling `single_faced::parse_single_faced(from, frame)`.
+- Result: `cards parsed 14889 -> 14948 (+59)`, `abilities parsed 35779 -> 35780 (+1)`,
+  `parse frontier 2284933 -> 2286863 (+1930)`. **0 warnings in both feature configurations**
+  (clippy, both commands). Of the +59, 19 are levelers that needed both fixes and ~40 are
+  sagas, Classes, Cases, mutate cards and prototypes that needed only the second.
+- Tried, didn't work: nothing was reverted. The band work on its own measured +1 and would have
+  read as a near-stall; the layout gate is what made it worth 20 cards.
+- Learned about the codebase -- **read these three before picking a target:**
+  - **The card count has a second gate no error list mentions: the layout.** `parse_card` is
+    `Layout::parse` *then* the text, and `dev/README.md` says the oracle's card verdict is
+    `parse_card`'s. Before this iteration **every card whose `layout` field was not `normal` or
+    `token` was unparseable by construction** -- about 4400 records. The node and token lists are
+    built from the *text* pass only, so such a card appears in them with a text blocker, you fix
+    the blocker, `debug_many` prints `ok`, and the count does not move. If a fix makes cards
+    print `ok` and gains nothing, count the corpus jsonl's `"layout":"..."` values with grep and
+    check whether the cards you fixed are in a frame that has a parser.
+  - **The baseline count flutters by one, and that is why iteration 153 was reverted.** The very
+    first thing this session did was run `check.sh` on the **unmodified** tree: it printed
+    `cards parsed 14889 -> 14888 (-1)` and `parse frontier (-225)`. Iteration 153's rejection
+    reason was *"regression: 14889 -> 14888 cards parsed"* -- the same single card, on a tree
+    whose own `check.sh` had read 14889. **Run `check.sh` once before you change anything.** A
+    fix that gains 0 or +1 cards is at the mercy of the flutter at the gate; a fix that gains two
+    or more is not.
+  - **Iteration 153's code is still not in the tree, only its notes.** `Level` reads 129
+    abilities in the list I was handed because `BecomeLevel` does not exist: D-205 and D-206
+    describe a design that was written twice and reverted twice. See "Next iteration should".
+  - Smaller: `debug_many`'s per-ability lines grade **one newline-separated line at a time**, so
+    an ability assembled across a newline scores nothing on `abilities parsed` even when the card
+    parses -- D-207 is the only case so far where the card count is the honest number.
+    `mtg_cardbase::Card` has **no `card_faces` field** (P-013), so no multi faced card can be
+    parsed from inside the parser at all. `LayoutNodeKind` lived in a private module and is now
+    `pub use`d from `boseiju_tree`.
+- Next iteration should: **finish the layout gate, then come back to `Level`.** Two targets, in
+  this order, and the first is cheap.
+  1. **The four supplemental single faced frames: `planar` (207 cards), `vanguard` (107),
+     `scheme` (102), `emblem` (87) -- 503 records, one dispatch arm each.** The machinery is
+     already there: add `Planar`/`Vanguard`/`Scheme`/`Emblem` arms to
+     `SingleFacedLayout::frame_name`, give `Layout::Planar`/`Scheme`/`Vanguard`/`Emblem` the
+     `{ layout: SingleFacedLayout }` field the five frames in `D-208` got, and add the dispatch
+     arms beside theirs. **Check two things first**, because either can make the gain zero and
+     both are one command: their type line ("Plane - Zendikar", "Vanguard", "Ongoing Scheme",
+     "Emblem") must survive `TypeLine::parse` -- `mtg_data`'s `CardType` does have `Plane`,
+     `Vanguard`, `Scheme` and `Emblem`, so the question is only whether the *subtype* half reads
+     -- and planar cards carry `"mana_cost":""`, so find out what `ManaCost::parse("")` does with
+     an empty string before assuming it behaves like `None`. Nothing can regress: these cards
+     cannot parse today, so the worst case is that their failure moves from the layout to the
+     type line.
+  2. **Then `Level`, which is now worth more than its 129 abilities say.** `D-205` and `D-206`
+     designed the two Class wordings -- 68 "`{cost}`: level N" and 11 "when this class becomes
+     level N" -- and were reverted both times they were built, so the design sits in
+     `DECISIONS.md` with none of its code in the tree. **Read D-205 and D-206 and rebuild to
+     their shape**; iteration 153's notes (just above this entry) list every edit it took and the
+     two traps -- a new passive deed needs both the `Deed` enum variant *and* a
+     `passive_deeds.rs` lift, and the general dot-less `Ability -> AbilityTree` rule must not be
+     written. It is worth more than it was because `D-208` made the `class` layout parse: the 38
+     Class cards can now actually count once their text reads, which they could not when
+     iterations 152 and 153 built this.
+- **Do not take**, carried forward and still current: `Where` 740 (**P-006**); `Would` 228
+  (iterations 112-117); `MayAbility`'s sibling conditions (**P-009**); `Creature`, `Dot`, `Be`
+  (grab-bags); `Or` 239 (four unrelated families); "`<player action>` `<number>` times" (137);
+  the cost-verb sweep (141); the subtype groups (144/145); the arity probes (146); counter-kind
+  runs. `Exile`/`Dot`/`Land`'s untargeted objects: **P-007**. The "- `<flavor word>` -
+  `<effect>`" mode and spree's "+ `<cost>` - `<effect>`": **P-011**. `ManaSymbol` 151 is two
+  blocked families. The multi faced layouts (transform, split, adventure, modal_dfc, flip, meld
+  -- about 1146 records): **P-013**, the data is not exposed. `New`, `BasePowerAndToughness`,
+  `prototype`, the build's warnings (0 in both configurations, re-verified here) and the
+  `const COUNT` audit are done. The fallback from 151 still stands if both targets above are
+  taken: **`And` is 225 and its top bucket is "you and target opponent each draw a card"** (28
+  abilities) -- a *player* enumeration with no several-players node in the tree.
