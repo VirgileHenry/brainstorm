@@ -10,6 +10,21 @@ use idris::Idris;
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
 
+/// Copies a color set and adds one more color to it.
+///
+/// Used by the two rules that read a comma separated color list. `Colors` is five booleans, so
+/// adding a color cannot overflow and the step never fails; the span grows with the set.
+fn with_color(
+    colors: &boseiju_tree::ability_tree::colors::Colors,
+    color: &boseiju_lexer::terminal::Color,
+) -> boseiju_tree::ability_tree::colors::Colors {
+    let grown =
+        boseiju_tree::ability_tree::colors::Colors::from_iter(colors.iter().chain(std::iter::once(color.color.clone())));
+    #[cfg(feature = "spanned_tree")]
+    let grown = grown.with_span(colors.span().merge(&color.span()));
+    grown
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     let single_color_to_colors = boseiju_lexer::terminal::Color::all()
         .map(|color| ParserRule {
@@ -63,6 +78,88 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         let colors = colors.with_span(c1.span().merge(&c2.span()));
                         colors
                     },
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        })
+        .collect::<Vec<_>>();
+
+    /* From three colors on the corpus writes a comma separated list with an Oxford comma:
+     * "create a 1/1 red, green, and white sand warrior creature token.",
+     * "~ is white, blue, black, red, and green."
+     *
+     * Two rules rather than one per length, so a list of any length is read: a comma step that
+     * grows the set, and a closing step that reads ", and <color>". The pair of them has exactly
+     * one derivation per list, because the closing step needs the comma that the growing step
+     * never leaves at the end of a set -- "white and blue" goes to the two color rule above and
+     * can reach neither.
+     *
+     * One rule per color on each side, because the id of a `Token::Color` depends on which color
+     * it carries, the same reason the two rules above are generated rather than written. */
+    let color_list_step = boseiju_lexer::terminal::Color::all()
+        .map(|color| ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::Colors {
+                    colors: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::Color(color)).id(),
+            ]),
+            merged: ParserNode::Colors {
+                colors: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::Colors { colors },
+                    ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma { .. })),
+                    ParserNode::LexerToken(Token::Color(color)),
+                ] => Ok(ParserNode::Colors {
+                    colors: with_color(colors, color),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        })
+        .collect::<Vec<_>>();
+
+    let color_list_close = boseiju_lexer::terminal::Color::all()
+        .map(|color| ParserRule {
+            expanded: RuleLhs::new(&[
+                ParserNode::Colors {
+                    colors: Default::default(),
+                }
+                .id(),
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                    #[cfg(feature = "spanned_tree")]
+                    span: Default::default(),
+                }))
+                .id(),
+                ParserNode::LexerToken(Token::Color(color)).id(),
+            ]),
+            merged: ParserNode::Colors {
+                colors: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[
+                    ParserNode::Colors { colors },
+                    ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma { .. })),
+                    ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And { .. })),
+                    ParserNode::LexerToken(Token::Color(color)),
+                ] => Ok(ParserNode::Colors {
+                    colors: with_color(colors, color),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
             },
@@ -207,7 +304,14 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         },
     ];
 
-    [single_color_to_colors, dual_color_to_colors, all_colors, create_token_rules]
-        .into_iter()
-        .flatten()
+    [
+        single_color_to_colors,
+        dual_color_to_colors,
+        color_list_step,
+        color_list_close,
+        all_colors,
+        create_token_rules,
+    ]
+    .into_iter()
+    .flatten()
 }
