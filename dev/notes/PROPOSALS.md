@@ -467,3 +467,37 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   condition will want its own field. Accepting this proposal makes `MayAbility.condition`
   redundant and its removal is part of the same change.
 - Raised by: iteration 119, which took the `MayAbility.condition` route and shipped it.
+
+## P-010 · open · the corpus report is unreadable, so every `jq` query PROMPT_WORKER documents is refused
+
+- What blocks: PROMPT_WORKER tells each iteration that `check.sh` "leaves the whole pass in
+  `$TMPDIR/boseiju_oracle.json`: one record per card and per ability", and that "anything
+  `check.sh` did not print is a query over that rather than another corpus run -- a second, not
+  five minutes". It then gives three worked `jq` examples. None of them can be run.
+  - `jq -r '...' /tmp/boseiju_oracle.json` is refused: *"jq in '/tmp/boseiju_oracle.json' was
+    blocked. For security, Claude Code may only process JSON from files in the allowed working
+    directories for this session"*.
+  - Copying it into the working directory first is refused too: *"cp in
+    '/tmp/boseiju_oracle.json' was blocked"*.
+  - `jq` on `dev/state/oracle.json`, the pre-session run PROMPT_WORKER says "you can read but not
+    write", is refused by the path guard: *"That command touches a protected path. Work in
+    boseiju_parser, boseiju_lexer, boseiju_tree and dev/notes/ only."*
+- Why it matters: sizing a family is the single highest-value turn an iteration spends -- iteration
+  141's notes say so, and this session's first finding was that the handover's recommended target
+  was a thirteen-ability family misread from six printed examples. The only sizing tool actually
+  available is `debug_many --group <name> <n>` piped through `grep`/`cut`/`sort`/`uniq`, which:
+  - re-runs every candidate card against the current build, so it costs seconds to minutes rather
+    than the "a second" a `jq` query would;
+  - is capped at whatever `<n>` is passed and drawn from the *previous* report, so it cannot see a
+    wording that moved into a group since;
+  - cannot answer any cross-group question at all -- "how many abilities in the whole corpus
+    contain this phrase, whatever group they fail in" has no expression, which is exactly the
+    question "is this family worth a session" reduces to.
+- Proposed change: either allow `jq` and `cat`/`cp` on `$TMPDIR/boseiju_oracle.json` and
+  `dev/state/oracle.json` (both are read-only artifacts of the harness, so nothing about the gate
+  changes), or have `check.sh` write its report inside the working directory -- `dev/notes/` is
+  already writable, and a gitignored `dev/report/` would do. A third option that costs the harness
+  nothing: add a `debug_many --grep <regex>` that scans the corpus text and prints the per-ability
+  verdict, which is the one query shape every iteration actually needs.
+- Raised by: iteration 142, which wanted "how many failing abilities contain 'still a land'" and
+  had to approximate it from two `--group` dumps.

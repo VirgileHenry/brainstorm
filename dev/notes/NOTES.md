@@ -10320,3 +10320,109 @@ What the reviewer said:
     `MayAbility`'s sibling conditions (**P-009**); `And` (four unrelated families, iteration 122);
     `Creature`, `Dot` and now **`Be`** (grab-bags); "`<player action>` `<number>` times" (iteration
     137); the cost-verb sweep (**done this session, clean**).
+
+## Iteration 142
+- **Took the handover's target, `NumberLiteral` (251), and found its head family is not the one the
+  handover named.** Sized it first with the command the handover itself prescribed, and "each of two
+  targets" is **13 abilities, not the head**. The head is **"`<permanent>` becomes a `<N>`/`<N>`
+  `<colors>` `<types>` creature"** -- the animation wording -- at **157 of the group's abilities**,
+  which makes it the largest single wording family measured anywhere in this run. Two commits, both
+  in `rules/object_mods/object_set_type_line.rs` (new file) under **D-192**.
+  **cards 14359 -> 14441 (+82)**, **abilities 35022 -> 35119 (+97)**, **frontier 2197854 ->
+  2210062 (+12208)**. Both builds ok, rule registration ok, 0 warnings introduced.
+- Fixed, in order:
+  - **`f2cb154` — the animation itself.** "{g}, {t}: target land becomes a 2/2 green creature.",
+    "{2}: this artifact becomes a 4/4 green bear artifact creature until end of turn.", "enchanted
+    land is a 5/6 green treefolk creature.", "all lands become 2/2 creatures until end of turn."
+    Every one gave up *on the power*, because a characteristic-setting verb's only complements were
+    a single colour, a single type, or the chosen characteristic. Worth **+59/+66** on its own.
+    - **The tree change is one `ObjectMod` variant, `SetTypeLine`, carrying a whole `TypeLine`.**
+      An animation is two or three continuous effects over one object at once [CR 613] and
+      `ObjectModsEffect::modifications` is already a list, so the power/toughness half is the
+      *existing* `CreaturePowerToughness` over a `PowerToughnessModifiers::Set`, the colours are the
+      *existing* `ObjectSetColors`, the "with flying" tail is the *existing* `GainAbility`, and only
+      the type line had no modification. `SetCardType` holds one `CardType`, so "artifact creature"
+      had nowhere to go.
+    - **No colours field on the new node, deliberately.** "becomes a 3/3 creature" names no colour
+      and leaves the object's colours alone, where an empty `Colors` means *colourless*. Omitting
+      the modification says the right thing; a field would have forced the wrong one.
+    - Grammar in three layers: a **right-recursive** `AnimatedTypeLine` ("creature" is the anchor, a
+      card type or a creature subtype in front of a line is a line), an `ObjectAnimation` for the
+      whole complement, and three rules reading "`<verb>` a `<animation>`" into an
+      **`ObjectModClauses`** — which gets `object_mod_clauses.rs`'s subject rule and its "and"
+      joiners for free, and is why "becomes a 3/3 red dragon creature and gains flying" falls out.
+  - **`f819bb7` — "that's still a land".** 48 of the 117 animations still failing after the first
+    commit gave up on `Still` and 13 more on `That`. `ObjectSetTypeLine` becomes an enum of
+    `Replacing` / `InAdditionToOtherTypes`, exactly like `ObjectSetCardType` and its two siblings,
+    and three clause rules reduce to the second: the singular relative clause ("that's still a
+    land"), the plural ("that are still lands"), and the explicit "in addition to its other types".
+    Worth **+23/+31** on top. The `That` group went from 0 to **105/263 abilities** parsing.
+- Tried, didn't work / sized and dropped:
+  - **The handover's `NumberLiteral` recommendation was wrong, and the command it told you to run is
+    what proves it.** `--group NumberLiteral 300 | grep -oE "each of [a-z ]*"` returns 13 lines. The
+    six printed examples in the prompt's node list are one-per-wording, so three of six being "each
+    of two targets" says nothing about the family's size. **The tally is still the right first move;
+    just do not trust the handover's reading of the examples over your own tally.**
+  - A card named `"A"` in a `debug_many` probe makes `preprocess` replace every article "a" in the
+    oracle text with `~`, so the probe fails for a reason that has nothing to do with your rule.
+    This cost a turn. **Give probe cards a real multi-word name.**
+- Learned about the codebase:
+  - **`/tmp/boseiju_oracle.json` is not readable from this session.** Both `jq` on it and `cp` of it
+    are blocked by the sandbox, and so is `dev/state/oracle.json`, despite PROMPT_WORKER advertising
+    the `jq` queries. The only corpus query available is `debug_many --group <name> <n>`, piped
+    through `grep`/`cut`/`sort`/`uniq`. Filed as **P-010**.
+  - **Counting verdicts out of a `--group` dump needs care.** An ability line under a card header
+    carries no verdict of its own when the whole card is one ability, so `grep -v "^  ok"` over the
+    quoted text lines counts *passing* single-ability cards as failures. Use `grep -B1 "<text>"` and
+    read the header, or count `parse @` lines only.
+  - `rules/token/token_type_line.rs` is the model for a right-recursive type line and for the
+    `<pattern> = <expression>` id form; the `extra_type` trick there is worth reading closely —
+    **the pattern side binds the same name the id side names**, which is how the reduction body can
+    use a per-rule value without the closure capturing anything.
+  - `PowerToughnessModifiers::Set` existed with **no rule reaching it** before this session, and
+    `power_toughness_modifiers.rs`'s `multiplied_modifiers` has a comment saying so and warning that
+    "whoever adds a 'becomes X/Y' rule that *does* reduce to one pays for it here". It does not:
+    this family builds the `Set` straight into an `ObjectMod` and never reduces to a bare
+    `PowerToughnessModifiers`, so that `Err` arm is still unreachable. **Keep it that way.**
+- Corpus: both builds ok, rule registration ok (31 modules still outside the module tree, unchanged
+  by this iteration). Counts above.
+- Warnings: feature-on **0**, feature-off **13**, both unchanged — none introduced, none of the 13
+  is in the new file. The 13 are still the untouchable class (bindings used only inside
+  `#[cfg(feature = "spanned_tree")]` blocks).
+- Next iteration should: **finish the animation family, then take `BasePowerAndToughness`.** Both
+  are in the file this session opened and both are now measured, not guessed.
+  - **1. "`<creature>` has base power and toughness `<N>`/`<N>`" — the `BasePowerAndToughness` token
+    has no rule at all.** `--group BasePowerAndToughness 60` is wall-to-wall one construction:
+    "target creature has base power and toughness 1/1 until end of turn." (Diminish, Square Up),
+    "enchanted creature has base power and toughness 0/2." (Illusory Wrappings, Reduce in Stature),
+    "other creatures have base power and toughness 1/1." (Godhead of Awe), "creatures you control
+    have base power and toughness x/x until end of turn." (Biomass Mutation), "{1}: target creature
+    you control has base power and toughness 7/7 until end of turn." (Gigantomancer). **This is the
+    same `PowerToughnessModifiers::Set` the animation commit just built**, reached through
+    `creature_has_ab.rs`'s three ability-gaining verbs ("has"/"have"/"gains") instead of the four
+    characteristic-setting ones, with the token `CardProperty::BasePowerAndToughness` between the
+    verb and a `PowerToughness`. It should be **one small rule family** in
+    `object_mods/characteristic_defining.rs` (which already builds `Set` for "'s power and toughness
+    are each equal to"), or a clause rule in `object_mod_clauses.rs` so that "loses all abilities
+    and has base power and toughness 0/1" (Humble) conjoins. Grep shows the token is matched in
+    `card_property.rs` and consumed by **nothing**, so there is no risk of a competing derivation.
+    Note "where x is your life total" and "becomes a frog with base power and toughness 3/3" are in
+    the same group and are *not* this rule — the first is P-006, the second is an animation whose
+    complement is a bare subtype.
+  - **2. "it's still a land." written as its own sentence** — "target land becomes a 3/3 creature
+    until end of turn. it's still a land." (Vivify), and the same tail on four or five others. The
+    relative-clause form now parses; this one has no `ObjectAnimation` left on the stack by the time
+    the clause is read, so it is an anaphoric *statement* about the object the previous sentence
+    animated and needs a statement node. Smaller than (1) — check the size before taking it.
+  - **3. The animation complement that is a bare subtype**, "{t}: target creature becomes a frog
+    with base power and toughness 3/3 until end of turn." (Omnibian), "target creature becomes a
+    1/1 elephant." Here the type line is a creature *subtype* with no "creature" after it, which
+    `AnimatedTypeLine`'s anchor rule requires. One more anchor rule over `CreatureSubtype` would
+    cover it — but it would also add a derivation at every bare subtype in the corpus, so size it
+    before writing it.
+  - Still do not take: `Where` 698 (**P-006**); `Would` 223 (iterations 112-117); `Exile`/`Dot`/
+    `Land`'s untargeted objects (**P-007**); `MayAbility`'s sibling conditions (**P-009**); `And`
+    (four unrelated families); `Creature`, `Dot`, `Be` (grab-bags); "`<player action>` `<number>`
+    times" (iteration 137); the cost-verb sweep (iteration 141, clean). **`Or` (239) is still
+    unmeasured** and iteration 141's warning stands: re-measure before filing a proposal about
+    `AtomicCost`.

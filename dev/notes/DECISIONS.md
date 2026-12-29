@@ -7699,10 +7699,19 @@ several modifications. Two of the three already existed (`CreaturePowerToughness
   shape. Excluding Creature from the card-type prefix is what keeps "creature" from having two
   derivations.
 
-**Still failing in the family, and the obvious next step: "that's still a land".** 48 of the 117
-remaining abilities give up on `Still` and 13 more on `That` -- "target land becomes a 3/3 creature
-that's still a land.", "it's still a land." as its own sentence. The clause says the new type line
-is *added* to the object's types rather than replacing them, which is exactly the distinction
-`ObjectSetCardType` and its siblings draw with their `Replacing` / `InAdditionToOtherTypes`
-variants, so the shape of the fix is to give `ObjectSetTypeLine` the same two variants. It is left
-out of this decision only because the clause itself has no node yet.
+**"that's still a land", shipped in the same session as a second commit.** 48 of the 117 animations
+still failing after the first commit gave up on `Still` and 13 more on `That`. The clause says the
+new type line is *added* to the object's types rather than replacing them, which is exactly the
+distinction `ObjectSetCardType` and its siblings draw, so **`ObjectSetTypeLine` is an enum of
+`Replacing` and `InAdditionToOtherTypes`** with the same `in_addition_to_other_types()` the
+siblings have, and three clause rules over `ObjectAnimation` reduce to the second: the singular
+relative clause ("that's still a land"), the plural one ("that are still lands") and the explicit
+"in addition to its/their other types". The type the clause names is deliberately not recorded --
+it is the type the subject of the sentence already has.
+
+**Still failing in the family, and the obvious next step: "it's still a land." as its own
+sentence.** "target land becomes a 3/3 creature until end of turn. it's still a land." (Vivify) and
+"{3}{r}: until end of turn, this land becomes a 3/2 red Goblin creature with ... it's still a
+land." write the clause as a second sentence after the period rather than as a relative clause, so
+there is no `ObjectAnimation` left on the stack to qualify. It is an anaphoric statement about the
+object the sentence before animated, and it needs a statement node rather than a rule in this file.
