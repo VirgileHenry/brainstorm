@@ -10,6 +10,7 @@ use crate::ability_tree::object::AttachedObject;
 use crate::ability_tree::object::OneAmong;
 use crate::ability_tree::object::PreviouslyMentionned;
 use crate::ability_tree::object::SelfReferencing;
+use crate::ability_tree::object::SomeOf;
 use crate::ability_tree::object::TheRest;
 use crate::ability_tree::object::reference::CardReference;
 
@@ -36,6 +37,9 @@ where
     /// "put the rest on the bottom of your library in any order", appended last for the same
     /// reason.
     TheRest(TheRest),
+    /// "put one of them into your hand", the partitive naming the part of the set
+    /// [`Self::TheRest`] names the complement of. Appended last for the same reason.
+    SomeOf(SomeOf<Self>),
 }
 
 impl<Q> crate::Node for Card<Q>
@@ -58,6 +62,7 @@ where
             Self::Reference(child) => children.push(child as &dyn Node),
             Self::TopCardsOfLibrary(child) => children.push(child as &dyn Node),
             Self::TheRest(child) => children.push(child as &dyn Node),
+            Self::SomeOf(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -76,6 +81,7 @@ where
             Self::Reference(child) => child.display(out)?,
             Self::TopCardsOfLibrary(child) => child.display(out)?,
             Self::TheRest(child) => child.display(out)?,
+            Self::SomeOf(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -102,6 +108,7 @@ where
             Self::Reference(child) => child.span(),
             Self::TopCardsOfLibrary(child) => child.span(),
             Self::TheRest(child) => child.span(),
+            Self::SomeOf(child) => child.span(),
         }
     }
 }

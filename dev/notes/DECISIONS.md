@@ -8900,3 +8900,40 @@ the imperative list, and a dedicated "shared verb" node in the style of
 second time over it. The extra derivations this rule adds inside a longer sentence are inner
 ambiguities, which the Earley table dedupes; only two completions of the *whole* ability are an
 error, and a verbless move cannot give a second one of those.
+
+## D-222 · "one of them" is a partitive node, the complement of `TheRest`
+
+"look at the top three cards of your library. put **one of them** into your hand and the rest into
+your graveyard." (Strategic Planning, Commune with Evil, Discerning Taste, Stock Up, Glimpse the
+Cosmos, Experimental Augury, Worldly Counsel, Jar of Eyeballs, +many) is the other half of the
+look-at-N-and-keep-some family D-220 and D-221 opened up, and it had no rule at all: 219 failing
+abilities write "`<number>` of them" or "`<number>` of those cards", and the parse stopped on the
+"of" every time.
+
+**A new `SomeOf<T>` node under `object/`, beside `AllOf<T>` and `OneAmong<T>`**, holding the two
+things the partitive says: `amount`, a whole `Number`, and `objects`, a boxed reference to the set
+the count is taken out of. A new `Card::SomeOf(SomeOf<Self>)` variant appended last, a new
+`NodeKind::SomeOf` appended last, and two rules in `rules/object/card.rs` beside the "the rest"
+rules -- active and passive, the same two readings that family gets, because the clause around the
+partitive is what decides whether the cards are acted on or only described.
+
+**Why a number and not a literal.** "one of them", "two of those cards", "up to two of them" and
+"any number of them" are one construction read with four numbers, and `Number` already holds all
+four (`Flat`, `UpTo`, `AnyNumber`). So the rule is keyed on `ParserNode::Number` and the three
+rarer spellings come along with the common one rather than needing a rule each.
+
+**Why not `OneAmong`.** That node is a *disjunction of references* -- "target creature or target
+land", one of two things named -- where this is a single reference with a count read off a set.
+Reducing "one of them" to it would say the sentence named several candidate references, which it
+did not.
+
+**Generic over the child, which is what makes it reusable.** `SomeOf<T: Node>` boxes its child the
+way `AllOf<T>`/`OneAmong<T>` parameterise theirs, so the permanent, creature and land families can
+take "one of them" later with no new node -- only `Card` has the variant today because only the
+card family writes the partitive in the corpus.
+
+**First node in the tree built with `#[derive(Node)]` on a struct.** The derive's struct path was
+documented as supported but untested; it is tested now, generics, `Box<T>` child, per-field
+`#[node(label = ...)]` and both feature configurations. One thing to know for the next one: the
+derive writes the colon after a label itself, so a `label` must *not* end in one -- "some of:"
+prints as "some of::".

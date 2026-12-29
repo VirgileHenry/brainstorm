@@ -11,6 +11,7 @@ mod one_among;
 mod permanent;
 mod previously_mentionned;
 mod self_referencing;
+mod some_of;
 mod spell;
 mod the_rest;
 
@@ -33,6 +34,7 @@ pub use one_among::OneAmong;
 pub use permanent::Permanent;
 pub use previously_mentionned::PreviouslyMentionned;
 pub use self_referencing::SelfReferencing;
+pub use some_of::SomeOf;
 pub use spell::Spell;
 pub use the_rest::TheRest;
 

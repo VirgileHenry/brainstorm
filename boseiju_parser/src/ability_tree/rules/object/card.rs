@@ -157,6 +157,62 @@ fn the_rest_rules() -> [ParserRule; 2] {
     ]
 }
 
+/// "<number> of <cards>" is the partitive naming the part of a set a clause takes out of it:
+/// "look at the top three cards of your library. put **one of them** into your hand and the rest
+/// into your graveyard." (Strategic Planning), "put **two of those cards** into your hand and the
+/// rest on the bottom of your library in any order." (Stock Up).
+///
+/// It is the complement of [`the_rest_rules`] above and is written beside them for the same
+/// reasons. One rule per reading rather than one: the clause around the partitive decides whether
+/// the cards are acted on or only described.
+///
+/// The count is a whole `Number`, not a literal, so the four spellings the corpus writes -- "one
+/// of them", "two of those cards", "up to two of them", "any number of them" -- are this one rule
+/// read with four numbers. The set is a whole card reference for the same reason: it is an anaphor
+/// in every card that writes it today, and nothing here needs it to be.
+fn partitive_rules() -> [ParserRule; 2] {
+    [
+        rule! {
+            [
+                ParserNode::Number { number },
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _of_span,
+                })),
+                ParserNode::CardActive { card },
+            ] => ParserNode::CardActive { card } => {
+                Ok(ParserNode::CardActive {
+                    card: object::Card::SomeOf(object::SomeOf {
+                        amount: number.clone(),
+                        objects: Box::new(card.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: number.span().merge(&card.span()),
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::Number { number },
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Of {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _of_span,
+                })),
+                ParserNode::CardPassive { card },
+            ] => ParserNode::CardPassive { card } => {
+                Ok(ParserNode::CardPassive {
+                    card: object::Card::SomeOf(object::SomeOf {
+                        amount: number.clone(),
+                        objects: Box::new(card.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: number.span().merge(&card.span()),
+                    }),
+                })
+            }
+        },
+    ]
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     let default_card_rules = vec![
         /* "<quantifier active> <specified card>" is an active card */
@@ -556,6 +612,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         default_card_rules,
         demonstrative_anaphor_rules().into_iter().collect::<Vec<_>>(),
         the_rest_rules().into_iter().collect::<Vec<_>>(),
+        partitive_rules().into_iter().collect::<Vec<_>>(),
         top_cards_of_library::rules().collect::<Vec<_>>(),
     ]
     .into_iter()

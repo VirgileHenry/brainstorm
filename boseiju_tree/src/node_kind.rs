@@ -512,6 +512,9 @@ pub enum NodeKind {
     /* "put the rest on the bottom of your library" -- the anaphor naming what is left of a set
      * the sentence before it introduced, beside `PreviouslyMentionned`, which names all of it. */
     TheRest,
+    /* "put one of them into your hand" -- a count of objects taken out of a set another sentence
+     * named, which is the complement of `TheRest`. */
+    SomeOf,
 }
 
 #[derive(idris_derive::Idris)]
