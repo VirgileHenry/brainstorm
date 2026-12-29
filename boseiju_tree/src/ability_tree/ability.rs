@@ -29,6 +29,10 @@ pub enum Ability {
     /// A Saga's chapter ability: "I, II — Create a Treasure token."
     SagaChapter(saga_chapter::SagaChapterAbility),
     Written(WrittenAbility),
+    /* Appended last so that no already-exported variant id moves. */
+    /// An ability whose whole text is the word, with no "— `<ability>`" after it: "Start your
+    /// engines!". See `D-202`.
+    StandaloneAbilityWord(ability_word::ExpandedAbilityWord),
 }
 
 impl Ability {
@@ -40,6 +44,7 @@ impl Ability {
             Self::KeywordAbility(ability) => ability.display(out),
             Self::SagaChapter(ability) => ability.display(out),
             Self::Written(ability) => ability.display(out),
+            Self::StandaloneAbilityWord(word) => word.display(out),
         }
     }
 }

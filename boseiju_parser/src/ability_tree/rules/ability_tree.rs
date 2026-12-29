@@ -1,4 +1,5 @@
 use super::ParserNode;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use idris::Idris;
@@ -170,6 +171,84 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: super::ParserRuleDeclarationLocation::here(),
         },
+        /* "Start your engines!" is an ability tree on its own.
+         *
+         * It is the one ability word the corpus ever writes alone: every other one labels a
+         * written ability and only means anything together with it, which is the em-dash rule in
+         * `rules/ability.rs`. "Start your engines!" is a keyword ability [CR 702.179a] that
+         * `mtg_data` types as an ability word, so like a keyword ability it is written with no
+         * closing dot -- 41 abilities, not one of them followed by an em dash or a dot. That is
+         * why these two rules build an `AbilityTree` directly: an `Ability` only closes into a
+         * tree with a `Dot` after it, and the dot-less path above is reserved for
+         * `MultipleKeywordAbilities`, which can only hold keyword abilities.
+         *
+         * They are keyed on the lexer token rather than on `ParserNode::AbilityWord` because a
+         * named-field `ParserNode` variant carries exactly one id whatever its payload, so every
+         * ability word is one and the same grammar symbol -- a rule keyed there could not tell
+         * this word from "battalion". See `D-202`. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AbilityWord(intermediate::AbilityWord {
+                    ability_word: mtg_data::AbilityWord::StartYourEngines,
+                    #[cfg(feature = "spanned_tree")]
+                    span: word_span,
+                })),
+            ] => ParserNode::AbilityTree { tree } => {
+                let mut abilities = boseiju_tree::HeapArrayVec::new();
+                abilities.push(start_your_engines(
+                    #[cfg(feature = "spanned_tree")]
+                    *word_span,
+                ));
+                Ok(ParserNode::AbilityTree {
+                    tree: boseiju_tree::AbilityTree {
+                        abilities,
+                        #[cfg(feature = "spanned_tree")]
+                        span: *word_span,
+                    },
+                })
+            }
+        },
+        /* "<ability tree>\nStart your engines!" appends it to the abilities already read, which
+         * is where most of the printings put it. */
+        rule! {
+            [
+                ParserNode::AbilityTree { tree },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::NewLine {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _new_line_span,
+                })),
+                ParserNode::LexerToken(Token::AbilityWord(intermediate::AbilityWord {
+                    ability_word: mtg_data::AbilityWord::StartYourEngines,
+                    #[cfg(feature = "spanned_tree")]
+                    span: word_span,
+                })),
+            ] => ParserNode::AbilityTree { tree } => {
+                let mut abilities = tree.abilities.clone();
+                abilities.push(start_your_engines(
+                    #[cfg(feature = "spanned_tree")]
+                    *word_span,
+                ));
+                Ok(ParserNode::AbilityTree {
+                    tree: boseiju_tree::AbilityTree {
+                        abilities,
+                        #[cfg(feature = "spanned_tree")]
+                        span: tree.span().merge(word_span),
+                    },
+                })
+            }
+        },
     ]
     .into_iter()
+}
+
+/// The ability "Start your engines!" writes, with the span of the word it was written as.
+fn start_your_engines(#[cfg(feature = "spanned_tree")] span: boseiju_span::Span) -> boseiju_tree::ability_tree::ability::Ability {
+    use boseiju_tree::ability_tree::ability::ability_word::ExpandedAbilityWord;
+    use boseiju_tree::ability_tree::ability::ability_word::StandaloneAbilityWord;
+
+    boseiju_tree::ability_tree::ability::Ability::StandaloneAbilityWord(ExpandedAbilityWord::Standalone(StandaloneAbilityWord {
+        ability_word: boseiju_lexer::terminal::StandaloneAbilityWord::StartYourEngines,
+        #[cfg(feature = "spanned_tree")]
+        span,
+    }))
 }

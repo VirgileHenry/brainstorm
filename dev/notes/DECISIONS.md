@@ -8107,3 +8107,37 @@ followed. The rule is rewritten with `rule!` rather than left hand-spelled, so `
 
 The old `display` wrote "prototype" and then the cost at the same indentation; with two children it
 labels them, which is what every other two-child keyword ability does.
+
+## D-202 · an ability word can be a whole ability by itself: `Ability::StandaloneAbilityWord`
+
+"Start your engines!" is a keyword ability [CR 702.179a], but `mtg_data` types it as
+`AbilityWord::StartYourEngines`, so the lexer hands the parser a `Token::AbilityWord`. Every rule
+over an ability word until now was the em-dash shape -- "`<ability word>` — `<written ability>`" --
+because that is what an ability word is for [CR 207.2c]: it labels another ability and means
+nothing without it. "Start your engines!" has nothing after it. **41 abilities in the corpus are
+exactly that word, never once followed by an em dash or a dot**, all failing with group `EOF`.
+
+**Tree change, additive: a new last variant `Ability::StandaloneAbilityWord(ExpandedAbilityWord)`.**
+The child is the word itself; nothing new had to be declared, because `ExpandedAbilityWord` and its
+`Standalone` variant already exist and already carry `StandaloneAbilityWord::StartYourEngines`.
+Appended last so no already-exported variant id moves. The alternative -- adding `StartYourEngines`
+to `boseiju_lexer::terminal::StandaloneKeywordAbility` so it could ride the keyword-ability path --
+was rejected: that enum is a mirror of `mtg_data::KeywordAbility`, it has a
+`From<Self> for mtg_data::KeywordAbility` impl, and there is no variant to map onto. Contradicting
+the data's own classification is not the parser's call (see D-045).
+
+**The two rules build an `AbilityTree` directly, not an `Ability`,** and they live in
+`rules/ability_tree.rs` for that reason. An `Ability` only closes into a tree with a `Dot` after
+it, and this word has no dot -- the same shape keyword abilities have, which they get through
+`MultipleKeywordAbilities`, a node that can only hold `KeywordAbility`. So: "`<word>`" alone is a
+tree, and "`<tree>` `\n` `<word>`" appends to one. Both forms occur and most printings use the
+second (the word is the last line).
+
+**Why the rules are keyed on the lexer token and not on `ParserNode::AbilityWord`.** `idris_derive`
+gives a *named-field* enum variant exactly one id regardless of its payload, and only an
+*unnamed* single-field variant inherits the inner type's id range. `ParserNode::AbilityWord
+{ ability_word }` is named-field, so all 62 ability words are one and the same grammar symbol and a
+rule keyed there could not tell this word from "battalion"; `ParserNode::LexerToken(Token)` is
+unnamed, so a token-keyed rule can. This is the same property D-199/D-200 relied on for flavor
+words, stated here as the general fact it is, because it decides where any word-specific rule can
+be keyed.
