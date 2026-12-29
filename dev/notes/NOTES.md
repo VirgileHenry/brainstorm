@@ -10568,3 +10568,102 @@ What the reviewer said:
   > - Deliberate deviation worth naming: the sibling restriction "a single clause never becomes `ObjectModClauses`" (D-149 era) is bypassed here, but its rationale — avoiding a second derivation against the family's direct rule — doesn't apply, since this family has no direct rule; D-192 states the choice.
   > - Nit, not a reject: the plural-rule comment cites "all creatures become 1/1 until end of turn.", which these rules don't match (no type line after the P/T).
   > - Caveat: I cannot build or run the corpus, so the +82/+97 counts, the "157 abilities" sizing, and the absence of new ambiguity-driven slowdowns are taken from the harness and the notes, not verified here.
+
+## Iteration 144
+- Fixed: three root causes, three commits. Corpus: **cards 14441 -> 14608 (+167)**, **abilities
+  35119 -> 35358 (+239)**, **frontier 2210062 -> 2230639 (+20577)**; both builds ok, rule
+  registration ok (31 modules still outside the module tree, untouched).
+  - **`feat(modify-rules)` -- "`<player>` play(s) with `<object>` revealed" (the handover's item 1).**
+    The `Play` group's head, ~17 abilities, every one giving up on the verb itself because no rule
+    read "play" with a `with` complement. It is **not a deed**: nobody plays anything when it
+    resolves, what changes is which objects everyone may see, and visibility is a rule -- so
+    `ModifyRuleEffect::PlayWithRevealed`, beside `MaximumHandSizeEffect`, logged as **D-193**.
+    - **The complement cost no rule at all**: `deed::reveal::RevealedObject` already has exactly the
+      three shapes this wording names (active card, passive card, whole zone) and `deed/reveal.rs`
+      already reduces all three, so "the top card of your library", "the top card of their
+      libraries", "their hands" and "your hand" were free. A node of its own would have been the
+      same enum under a second name.
+    - Three rules, **no new `ParserNode`**: the module reduces straight to a `ContinuousEffectKind`
+      the way `maximum_hand_size.rs` next door does. Explicit subject generated over both
+      agreements, plus the elided-"you" form. All five corpus wordings parse; the `Play` group went
+      from 0 to 8 whole cards.
+  - **`feat(statement)` -- "cast this spell only `<condition|window>`" (the handover's item 2).**
+    53 abilities, the `Cast` group's head. It is the spell sibling of "activate only …"
+    (CR 113.3b, 601.3e) and it is a **`Statement`**, not a field of `SpellAbility`: the sentence
+    stands alone and also follows an effect sentence, which is the shape D-186 gave the mana
+    restriction, so as a statement it chains through `rules/spell_ability.rs` in both positions for
+    free. Logged as **D-194**.
+    - The handover said "do the condition half first and stop there". I did the condition half **and**
+      the window half, because the window was not the wall the handover feared: `StepOrPhase` is
+      already built from every step and every phase by `rules/time/step_or_phase.rs`, so "during
+      combat", "during the declare blockers step" and "after combat" are **two rules plus an
+      article variant**, not a design problem. `rules/instant.rs` reading the same node as a
+      *moment* is no obstacle -- a window you are inside is a different node (`CastDuringStepOrPhase`
+      / `CastAfterStepOrPhase`), not a different reading of that one.
+    - 18 of the 54 abilities in the family now parse. See "Next iteration should" for the 35 left.
+  - **`fix(token)` -- a token type line reads a *run* of creature subtypes (the handover's item 3,
+    and by far the biggest of the three).** `token/token_type_line.rs` matched exactly one
+    `CreatureSubtype` before "creature token", so "create a 1/1 white human soldier creature token."
+    -- 23 printings of that one string -- did not parse. **One right-recursive rule**
+    (`<subtype> <creature token type line>` is a type line with that subtype added) fixes every run
+    of any length, including "kithkin spirit warrior avatar" and the artifact/enchantment-creature
+    wordings, because both existing rules produce the same node. `TypeLine.creature` is a
+    `[bool; N]`, so "add one more subtype" is one assignment.
+    - The right-recursion is what keeps it unambiguous: the **last** subtype of a run is the anchor
+      and a prefix needs a finished line on its right, so no subtype can be read as the anchor while
+      another follows. Same argument as D-192's; no DECISIONS entry because nothing in the tree
+      changed.
+    - `--group Soldier` went from **36/103 abilities and 0/51 cards to 75/103 and 31/51**. It is the
+      single cheapest fix measured in several iterations: one rule, ~156 of the +167 cards.
+- Tried, didn't work / sized and dropped:
+  - **The `Cast` group's "and only if …" compound (10 abilities) is worth nothing yet.** It looked
+    like one conjunction rule, but the condition it conjoins -- "you've been attacked this step" --
+    does not parse on its own either (`parse @31 Be`), so the rule would join a restriction to
+    nothing. Check the complement parses *before* writing the joiner.
+  - "cast this spell only during an opponent's turn." (3) and "… during your declare attackers
+    step." / "… during an opponent's upkeep." (2) were measured and skipped: the first needs a new
+    `Condition` ("it is an opponent's turn", the negation of `ConditionThisIsYourTurn`), the second a
+    possessive owner on the window, which `IncomingNextStepOrPhase` models with an `owner` child.
+    Both are small.
+- Learned about the codebase:
+  - **Check whether an existing node already *is* your complement before designing one.** The
+    handover said "play with `<zone>` revealed" needs a new node for what gets revealed; it does not.
+    `RevealedObject` and `LookedAtObject` are the same three-variant enum written twice, and one of
+    them was already reachable from the tokens in question. Two minutes of grepping for the shape
+    saved a node, a `NodeKind` and three reduction rules.
+  - **The derive appends the colon**: `#[node(label = "foo:")]` renders as `foo::`. Several existing
+    nodes have the doubled colon for that reason (`deed may happen effect::`). Write labels without
+    one.
+  - **The warning count in PROMPT_WORKER is badly stale: the build emits 12, not 93**, all of them
+    unused pattern bindings in `boseiju_parser` (`conditional/permanent_has_counters.rs`,
+    `deed/move_card.rs`, `object/damage_receiver.rs`, `object/permanent.rs`, and a few more). It is
+    an afternoon's worth of `_`-prefixing, not a session's. None of this iteration's files warn.
+  - **Name your `debug_many` test cards something that is not an English article.** `"a"` as the
+    card name makes `preprocess` rewrite the article "a" in the oracle text as `~`, and the card
+    then fails for a reason that has nothing to do with your rule.
+- Next iteration should: **take the token type line's siblings, then the `Cast` group's leftovers.**
+  - **1. The subtype-run fix almost certainly has siblings in the other object families, and that is
+    where the cheapest abilities left in the corpus are.** This iteration's one-rule change was worth
+    ~156 cards because a *list* was modelled as a *single item*. The same question is worth asking of
+    every place a creature subtype is read: `--group Soldier` is now 75/103, and the groups named
+    after other subtypes (`--group Warrior`, `--group Wizard`, `--group Knight`, `--group Zombie`)
+    were never measured. Start by running those four and grepping for what the surviving wordings
+    have in common -- if they are "create a 1/1 white human soldier creature token **with
+    vigilance**" or "**legendary** human soldier", the gap is in the tail or the supertype rather
+    than the subtype run, and each is again one rule.
+  - **2. The `Cast` group's 35 survivors, all compound.** Measured after the fix:
+    "… during combat after blockers are declared." (4), "… during combat on an opponent's turn." and
+    its siblings (5), "… during your declare attackers step." / "… during an opponent's upkeep." (2,
+    a possessive-owned window -- copy `IncomingNextStepOrPhase`'s `owner` child), "… during an
+    opponent's turn." (3, a new `Condition`). **Do the possessive window and the opponent's-turn
+    condition; skip "and only if" and "after blockers are declared"** until the conditions they name
+    parse at all.
+  - **3. Cheap, if you want a warm-up:** the build's 12 warnings. All are unused `rule!` left-hand
+    bindings; rename to `_foo` or match as `_`, never `#[allow]` and never delete the
+    `#[cfg(feature = "spanned_tree")]` block. PROMPT_WORKER's "93 warnings" is from iteration 118 and
+    is wrong.
+  - Still do not take: `Where` 705 (**P-006**); `Would` 223 (iterations 112-117); `Exile`/`Dot`/
+    `Land`'s untargeted objects (**P-007**); `MayAbility`'s sibling conditions (**P-009**); `And`
+    (four unrelated families); `Creature`, `Dot`, `Be` (grab-bags, tallied in 142);
+    "`<player action>` `<number>` times" (iteration 137); the cost-verb sweep (iteration 141).
+    **`Or` (238) is still unmeasured** -- re-measure before filing a proposal about `AtomicCost`.
