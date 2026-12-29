@@ -13139,3 +13139,38 @@ What the reviewer said:
     `D-232` deliberately left them alone; they are quantifier work.
   - The copular condition family ("as long as enchanted creature is black, ...") and the supertype
     inside a type line, both measured above.
+
+## Iteration 166
+- Fixed: **the `Where` group, 751 abilities and the largest in the list, is gone** — it is down to
+  about ten. Four root causes, four commits, four `D-nnn` entries:
+  - `D-234` — **"`<written ability>`, where x is `<number>`" is an ability.** `XDefinition` had a
+    registered producer and *no registered consumer*, so Earley never predicted it and every one
+    of the 751 abilities died on the word "where" with the text before the comma already parsed.
+    One rule in `rules/ability.rs` over `ParserNode::WrittenAbility` reaches all four written
+    ability kinds at once — static, triggered, activated and spell. New
+    `Ability::XDefined(XDefinedAbility)`. **+243 cards, +287 abilities on its own.**
+  - `D-235` — **the same clause on a single sentence.** Re-measuring straight after `D-234` showed
+    the remainder is the clause written where the ability does *not* end: on the first of several
+    sentences ("surveil x, where x is …**. then draw three cards.**", Cerebral Download) and under
+    an ability word ("**domain** — whenever …, reveal the top x cards …, where x is …", Sphinx of
+    Clear Skies), where nothing above the statement is a bare written ability. One rule over
+    `ParserNode::Statement` in the new `rules/statement/x_defined.rs`. New `Statement::XDefined`.
+    **+48 cards on top of `D-234`.**
+  - `D-236` — **"the greatest `<characteristic>` among `<permanents>`" is a game state number**,
+    the third kind beside "how many match this reference" and "this one object's amount": it reads
+    the amount off every object matching a reference and keeps one end of the range. ~90 abilities.
+    `GameStateNumber::ExtremeCharacteristicAmong`, with an `Extremum` child so that "the least
+    power among creatures they control" is the same node and not a later rename.
+  - `D-237` — **"your life total", "`<player>`'s speed" are game state numbers.** A player is not
+    an object [CR 109.1], so this cannot be `ObjectCharacteristicValue`; it is its player twin,
+    `PlayerCharacteristicValue` over a `PlayerReference` and a new `PlayerCharacteristicKind`. 64
+    failing abilities write "your life total" alone, ~120 write one of the possessive forms.
+- Numbers, `dev/harness/check.sh`, measured after each commit and again at the end:
+  `cards parsed 15368 -> 15706 (+338)`, `abilities parsed 36408 -> 36819 (+411)`,
+  `parse frontier 2343064 -> 2378093 (+35029)`. Zero warnings from both `cargo clippy` invocations
+  in both feature configurations, checked before every commit and again at the end.
+- Tried, didn't work: nothing was reverted. The one thing that nearly went wrong was the
+  `P-014` recursion limit: `XDefinedStatement` closes a cycle through `Statement` and needs
+  `Box<Statement>`, which is one more wrapper layer on the deepest path through `SpellAbility`.
+  It compiles — the two `export_for_urza` binaries still build — so there is **more headroom under
+  the limit than `P-014` suggests**, but it is spent one box at a time and this took some of it.
