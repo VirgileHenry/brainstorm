@@ -9358,3 +9358,50 @@ coordinates.
 writes an article and a whole type line, and `object_set_type_line.rs` reads the power and
 toughness as part of that line. Reading a bare "1/1" is therefore not a second derivation of the
 animations -- the article is what tells the two apart -- and both wordings still parse.
+
+## D-234 · "where X is <number>" is a trailing apposition on the whole ability, not a sentence
+
+"~ gets -x/-x, **where x is your life total**." (Death's Shadow, The Last Ride), "equipped
+creature gets +x/+x, **where x is its mana value**." (Hedron Matrix), "when this creature enters,
+scry x, **where x is its power**." (Spotter Thopter), "{t}: add x mana of any one color, **where x
+is ~'s power**." (Sanctum Weaver, Wirewood Channeler): 751 abilities, the largest group in the
+error list, every one of them failing *at the word "where"* with the text in front of the comma
+already parsed.
+
+`rules/x_definition.rs` already built `ParserNode::XDefinition` from the clause and was registered,
+but **nothing registered consumed it**, so Earley never predicted it and the node was unreachable.
+The missing piece was one attachment rule, and the question it answers is where the clause hangs.
+
+**It hangs on the ability.** The clause is never a sentence of its own: it is an apposition on the
+text in front of it, and the four written-ability kinds all write it the same way — a static
+ability ("~ gets -x/-x"), a triggered one ("when this creature enters, scry x"), an activated one
+("{t}: add x mana of any one color") and a spell ability ("draw x cards"). One rule
+`<written ability> , <x definition>` over `ParserNode::WrittenAbility` therefore reaches all four
+at once, and the span it merges is the whole ability's. The alternative — a rule inside whichever
+effect spent the X — is a rule per deed and per continuous effect, for a clause that reads the
+same everywhere.
+
+**Scope is the ability either way** [CR 107.3], which is what makes the ability level honest rather
+than merely convenient: the definition applies to every X in the text it follows, not to one
+clause of it.
+
+**Why the X inside stays `FromCost`.** A bare "x" reduces in `rules/number/x_numbers.rs` to
+`XNumber { x_definition: FromCost }` long before the "where" clause is seen, and a reduction cannot
+reach back into a finished subtree to refill it. `XDefinedAbility` therefore carries the real
+definition beside the ability, and the cost reading of every X inside it is overridden by the node
+above. Rewriting the X leaves in place is a structural change to a finished subtree and is not
+something a reduction can do.
+
+**What this does not reach**, measured with `debug_many --group Where` after the rule landed:
+
+- The clause written *mid*-ability, with the sentence continuing after it: "scry x, where x is the
+  amount of {s} spent to cast this spell, **then draw three cards**." (Graven Lore), "surveil x,
+  where x is the number of artifacts you control**. then draw three cards.**" — the first because
+  the apposition is inside one statement, the second because it is inside the first of two. Both
+  want the same rule one level down, on `ParserNode::Statement`.
+- The complements the clause names that are not yet a `GameStateNumber`. "its power", "this
+  creature's power", "~'s power" and "its mana value" all reduce today, so the four shortest
+  examples in the group parse; "your life total" (11 abilities), "your devotion to `<color>`" (16),
+  "your speed" (4), "the greatest power among creatures you control" (16) and "the amount of life
+  you gained this turn" (14) do not. Those are `rules/number/` work, not `x_definition.rs` work,
+  and they are the shape of what is left in the group.

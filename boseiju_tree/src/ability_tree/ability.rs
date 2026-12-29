@@ -6,6 +6,7 @@ pub mod saga_chapter;
 pub mod spell;
 pub mod statik;
 pub mod triggered;
+pub mod x_defined;
 
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
@@ -37,6 +38,9 @@ pub enum Ability {
     /// A Level Up creature's level band: "LEVEL 1-3" and the "4/4" on the line under it.
     /// See `D-207`.
     LevelBand(level_band::LevelBandAbility),
+    /// "~ gets -X/-X, where X is your life total." — an ability that defines its own X.
+    /// Appended last so that no existing ability id moves. See `D-234`.
+    XDefined(x_defined::XDefinedAbility),
 }
 
 impl Ability {
@@ -50,6 +54,7 @@ impl Ability {
             Self::Written(ability) => ability.display(out),
             Self::StandaloneAbilityWord(word) => word.display(out),
             Self::LevelBand(band) => band.display(out),
+            Self::XDefined(ability) => ability.display(out),
         }
     }
 }

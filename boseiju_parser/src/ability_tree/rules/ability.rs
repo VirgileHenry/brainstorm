@@ -107,6 +107,35 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: super::ParserRuleDeclarationLocation::here(),
         },
+        /* Ability as an ability defining its own X: "<written ability>, where x is <number>".
+         *
+         * The clause is a trailing apposition on the whole ability, never a sentence of its own:
+         * "~ gets -x/-x, where x is your life total." is one static ability and "when this
+         * creature enters, scry x, where x is its power." is one triggered ability. So it merges
+         * at the ability level, above the four written-ability kinds at once, rather than inside
+         * whichever effect spent the X -- the definition is scoped to the ability either way
+         * [CR 107.3], and a rule per spender would be a rule per deed. See `D-234`. */
+        rule! {
+            [
+                ParserNode::WrittenAbility { ability },
+                ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::Comma {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _comma_span,
+                })),
+                ParserNode::XDefinition { definition },
+            ] => ParserNode::Ability { ability } => {
+                Ok(ParserNode::Ability {
+                    ability: boseiju_tree::ability_tree::ability::Ability::XDefined(
+                        boseiju_tree::ability_tree::ability::x_defined::XDefinedAbility {
+                            ability: ability.clone(),
+                            definition: definition.clone(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: ability.span().merge(&definition.span()),
+                        },
+                    ),
+                })
+            }
+        },
     ];
 
     /* Ability as a flavor word with the em dash: "Jump — During your turn, ~ has flying."

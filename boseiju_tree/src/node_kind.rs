@@ -528,6 +528,10 @@ pub enum NodeKind {
      * the type line, the fifth sibling of `ObjectSetCardType` and `ObjectSetCreatureType`, and
      * the only one of the five that is written negated. */
     ObjectSetSupertype,
+    /* "~ gets -X/-X, where X is your life total." -- an ability carrying the definition of the X
+     * its own text used, which is a trailing apposition on the whole ability and not a sentence
+     * of its own. */
+    XDefinedAbility,
 }
 
 #[derive(idris_derive::Idris)]
