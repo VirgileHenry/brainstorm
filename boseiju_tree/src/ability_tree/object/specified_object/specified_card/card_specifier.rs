@@ -32,6 +32,10 @@ pub enum CardSpecifier {
     /* "cards exiled this way", "each nonland card revealed this way" -- the cards an earlier
      * clause of the same ability did the named deed to (D-180). */
     AffectedThisWay(crate::ability_tree::object::AffectedByDeed),
+    /* "cards exiled with this artifact", "all creature cards exiled with it" -- the cards a
+     * named object's own ability did the deed to, which outlive the ability that did it
+     * (D-228). */
+    AffectedWith(crate::ability_tree::object::AffectedByDeedWith),
 }
 
 impl Specifier for CardSpecifier {}

@@ -521,6 +521,9 @@ pub enum NodeKind {
     /* "you may reveal a creature card from among them" -- an object picked out of a set another
      * clause named, described rather than counted, which is `SomeOf` keyed on a description. */
     FromAmong,
+    /* "cards exiled with this artifact" -- the cards a named object's own ability did a deed to,
+     * which is `AffectedByDeed` with the doer written out instead of left as "this way". */
+    AffectedByDeedWith,
 }
 
 #[derive(idris_derive::Idris)]

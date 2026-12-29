@@ -9110,3 +9110,49 @@ Enemy) fails on the duration; Apex of Power and Chiss-Goria on their second abil
 group's two unrelated remainders are untouched: "remove two +1/+1 counters **from among** artifacts
 you control" (Ooze Flux, Galloping Lizrog, Novijen Sages) and "a +1/+1 counter **among** other
 creatures you control" (Ascendant Acolyte).
+
+## D-228 · "<participle> with <object>" is the specifier for a pile an object keeps
+
+"you may cast spells from among **cards exiled with this artifact**" (Forger's Foundry, Idol of
+Endurance, Serpent's Soul-Jar, Rod of Absorption), "return **a card exiled with this creature** to
+its owner's hand" (Bane Alley Broker, Jester's Scepter, Currency Converter, Endless Horizons),
+"this creature has all activated abilities of **all creature cards exiled with it**" (Dark
+Impostor, Myr Welder, Patchwork Crawler, Hazel's Brewmaster), "put **a card exiled with this saga**
+into its owner's hand" (Roads Go Ever Ever On, King Narfi's Betrayal) is 165 failing abilities, 54
+of which stop exactly on the "with".
+
+Magic templates "exiled with `<object>`" for the cards a particular permanent's ability exiled and
+which that permanent goes on tracking. **A new node `AffectedByDeedWith { deed, source }`**, a
+`CardSpecifier::AffectedWith` variant appended last, and **one rule per participle** in
+`rules/object_specifiers/affected_with_specifiers.rs`, generated over the same `deed_tokens()` list
+the "this way" specifiers and the prefix anaphor already share (D-180).
+
+**Why a second node and not an optional object on `AffectedByDeed`.** The two point at different
+things. "cards exiled this way" points back inside the ability being read, at one clause of it;
+"cards exiled with this artifact" points at a pile that outlives that ability and that *any* of
+the named object's abilities may have filled. An `Option` on one node would have let a reader of
+the tree read the second as a decorated first, and nothing in the tree would say they are not the
+same relation.
+
+**Why only the card family gets the lift.** Every wording in the corpus is on "card" or on a card
+kind -- "cards", "creature cards", "land cards", "all cards" -- which is what the phrase is for:
+what an object tracks is a pile of cards in exile, not permanents on the battlefield. The "this
+way" specifiers lift into six families because six families are written with them; here a seventh
+lift would be a rule no text can reach.
+
+**Why the source is pinned to the active quantifier family.** `CardSpecifier` carries no quantifier
+parameter, so the object inside it has to name one family, and `ObjectController` -- "`<permanent>`'s
+controller", also a described object -- already pins the same way. Every wording the corpus writes
+here is a self-reference ("this artifact", "this creature", "this enchantment", "this saga", "this
+land", "this vehicle", "this equipment", "~", "it") and the active family is the one all of them
+reduce into; "~" has no passive rule at all, so pinning passive would have dropped the thirteen
+cards that write their own name.
+
+**What this leaves**, measured after the change: the noun phrase now parses everywhere and what
+fails is the clause around it -- "**put** a card exiled with ~ **into** its owner's hand" (Roads Go
+Ever Ever On, Currency Converter) dies on "put `<quantified card>` into `<zone>`", which has no rule
+with or without the specifier; "cards you own exiled with this creature" (Boiling Rock Rioter,
+Intrepid Paleontologist) on the "you own" specifier; "all activated abilities of all cards exiled
+with it" (Myr Welder, Dark Impostor) on the ability-granting clause; "cards exiled with cards named
+~" (Volatile Chimera, Caller of the Untamed) on the named-card specifier. "exiled with an egg
+counter on it" is a different "with" -- a counter, not a doer -- and no rule here can reach it.
