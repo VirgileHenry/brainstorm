@@ -515,6 +515,9 @@ pub enum NodeKind {
     /* "put one of them into your hand" -- a count of objects taken out of a set another sentence
      * named, which is the complement of `TheRest`. */
     SomeOf,
+    /* "put one of them into your hand and the other into your graveyard" -- the anaphor naming the
+     * single object left of a two-object set, beside `TheRest`, which names however many are. */
+    TheOther,
 }
 
 #[derive(idris_derive::Idris)]

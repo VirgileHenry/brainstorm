@@ -8958,3 +8958,36 @@ Leviathan, Swampbenders, Dune Chanter, 37 abilities write the plural spelling of
 "enchanted land is swamp." No card writes that, the extra derivations it adds are inner ones the
 Earley table dedupes, and the alternative -- a plurality flag threaded from the subject down to the
 complement -- would buy agreement checking the parser does nothing else with.
+
+## D-224 · "the other" is the one-card anaphor, beside `TheRest`
+
+"look at the top two cards of your library. put one of them into your hand and **the other** on the
+bottom of your library." (Sleight of Hand, Teferi Temporal Archmage, A Little Chat), "exile one of
+them and put **the other** into your hand." (Ashiok Wicked Manipulator), "put one of them into your
+hand and **the other** into your graveyard." (Tower Geist, Talas Lookout, Sibsig Appraiser, Ral's
+Outburst, Waker of Waves, Marchesa Dealer of Death, Akal Pakal) is the last piece of the
+look-at-N-and-keep-some family D-220 to D-222 opened up: the partitive and the two-destination
+conjunction both parse now, and 63 abilities stop dead on the bare "other". It lexes as
+`EnglishArticle(The)` + `EnglishDeterminer(Other)` with no noun after it, and no rule reads that
+pair.
+
+**A new `TheOther` node under `object/`, beside `TheRest`**, and a `Card::TheOther` variant and a
+`NodeKind::TheOther` appended last, with two rules in `rules/object/card.rs` beside
+`the_rest_rules` and `partitive_rules` -- active and passive, the same two readings that family
+gets, because the clause around the anaphor is what decides whether the card is acted on or only
+described.
+
+**Why not reduce it to `TheRest`.** The two anaphors answer the same question -- what is left of the
+set the clause before took part of -- and differ on the count: "the rest" is however many are left,
+"the other" says exactly one is. That is a fact about the sentence, the corpus never writes "and
+the other" where more than two objects are in play, and it is exactly the kind of thing `TheRest`
+exists for in the first place (D-220 split it off `PreviouslyMentionned` because collapsing two
+anaphors loses what a reader cannot recover). Carrying nothing is right for the same reason it is
+right on `TheRest`: the set and the part already taken are written by the sentences around it.
+
+**Only the bare anaphor.** "the other card" (The Mimeoplasm), "the other cards" (Emergent
+Ultimatum), "the other pile" (Bend or Break), "the other result" (the Endeavor cycle) and "the
+other player" are a determiner modifying a noun that says what the set held, which is the
+quantifier rules' job, not this one. Five cards parse end to end on the bare form alone (Sleight of
+Hand, Ashiok Wicked Manipulator, Tower Geist, Dark Bargain, Talas Lookout), so the noun-ful forms
+can wait for whoever needs them.

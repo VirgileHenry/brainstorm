@@ -11,6 +11,7 @@ use crate::ability_tree::object::OneAmong;
 use crate::ability_tree::object::PreviouslyMentionned;
 use crate::ability_tree::object::SelfReferencing;
 use crate::ability_tree::object::SomeOf;
+use crate::ability_tree::object::TheOther;
 use crate::ability_tree::object::TheRest;
 use crate::ability_tree::object::reference::CardReference;
 
@@ -40,6 +41,10 @@ where
     /// "put one of them into your hand", the partitive naming the part of the set
     /// [`Self::TheRest`] names the complement of. Appended last for the same reason.
     SomeOf(SomeOf<Self>),
+    /// "put one of them into your hand and the other into your graveyard", the anaphor naming the
+    /// one card left of a pair where [`Self::TheRest`] names however many are. Appended last for
+    /// the same reason.
+    TheOther(TheOther),
 }
 
 impl<Q> crate::Node for Card<Q>
@@ -63,6 +68,7 @@ where
             Self::TopCardsOfLibrary(child) => children.push(child as &dyn Node),
             Self::TheRest(child) => children.push(child as &dyn Node),
             Self::SomeOf(child) => children.push(child as &dyn Node),
+            Self::TheOther(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -82,6 +88,7 @@ where
             Self::TopCardsOfLibrary(child) => child.display(out)?,
             Self::TheRest(child) => child.display(out)?,
             Self::SomeOf(child) => child.display(out)?,
+            Self::TheOther(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -109,6 +116,7 @@ where
             Self::TopCardsOfLibrary(child) => child.span(),
             Self::TheRest(child) => child.span(),
             Self::SomeOf(child) => child.span(),
+            Self::TheOther(child) => child.span(),
         }
     }
 }

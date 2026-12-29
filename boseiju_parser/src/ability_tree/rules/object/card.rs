@@ -213,6 +213,65 @@ fn partitive_rules() -> [ParserRule; 2] {
     ]
 }
 
+/// "the other" is the anaphor naming the single object left of a two-object set the clause before
+/// it took the first of: "look at the top two cards of your library. put one of them into your hand
+/// and **the other** on the bottom of your library." (Sleight of Hand, Teferi, Temporal Archmage,
+/// A Little Chat), "exile one of them and put **the other** into your hand." (Ashiok, Wicked
+/// Manipulator), "put one of them into your hand and **the other** into your graveyard." (Tower
+/// Geist, Talas Lookout, Sibsig Appraiser, Ral's Outburst, Waker of Waves).
+///
+/// It is the one-card reading of [`the_rest_rules`] above and is written beside them, and beside
+/// the partitive it is almost always paired with, for the same reasons: it is written as an
+/// article plus a determiner with no noun after it, it names no count of its own, and the clause
+/// around it decides whether the card is acted on or only described -- hence the same two
+/// readings.
+///
+/// The noun-ful "the other card" and "the other pile" are *not* this construction: there the
+/// determiner modifies a noun that says what the set held, which the quantifier rules above are
+/// the place for. Only the bare anaphor is here.
+fn the_other_rules() -> [ParserRule; 2] {
+    [
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Other {
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::CardActive { card } => {
+                Ok(ParserNode::CardActive {
+                    card: object::Card::TheOther(object::TheOther {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
+                    #[cfg(feature = "spanned_tree")]
+                    span: start_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Other {
+                    #[cfg(feature = "spanned_tree")]
+                    span: end_span,
+                })),
+            ] => ParserNode::CardPassive { card } => {
+                Ok(ParserNode::CardPassive {
+                    card: object::Card::TheOther(object::TheOther {
+                        #[cfg(feature = "spanned_tree")]
+                        span: start_span.merge(end_span),
+                    }),
+                })
+            }
+        },
+    ]
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     let default_card_rules = vec![
         /* "<quantifier active> <specified card>" is an active card */
@@ -613,6 +672,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         demonstrative_anaphor_rules().into_iter().collect::<Vec<_>>(),
         the_rest_rules().into_iter().collect::<Vec<_>>(),
         partitive_rules().into_iter().collect::<Vec<_>>(),
+        the_other_rules().into_iter().collect::<Vec<_>>(),
         top_cards_of_library::rules().collect::<Vec<_>>(),
     ]
     .into_iter()

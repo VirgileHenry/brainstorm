@@ -13,6 +13,7 @@ mod previously_mentionned;
 mod self_referencing;
 mod some_of;
 mod spell;
+mod the_other;
 mod the_rest;
 
 pub mod kind;
@@ -36,6 +37,7 @@ pub use previously_mentionned::PreviouslyMentionned;
 pub use self_referencing::SelfReferencing;
 pub use some_of::SomeOf;
 pub use spell::Spell;
+pub use the_other::TheOther;
 pub use the_rest::TheRest;
 
 pub type ActiveArtifact = Artifact<crate::ability_tree::quantifier::ActiveQuantifier>;
