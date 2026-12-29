@@ -28,6 +28,7 @@ pub mod state;
 pub mod statement;
 pub mod time;
 pub mod type_line;
+pub mod x_defined_statement;
 pub mod zone;
 
 mod terminal;

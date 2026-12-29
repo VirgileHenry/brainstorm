@@ -19,6 +19,11 @@ pub enum Statement {
     /// be cast, which is a sentence of its own in the same way the mana restriction above is.
     /// Appended last so that no existing statement id moves.
     CastRestriction(crate::ability_tree::cast_restriction::CastRestriction),
+    /// "reveal the top x cards of your library, where x is the number of creature cards in your
+    /// graveyard." — a sentence that defines the X its own text used, which is what the ability
+    /// level cannot reach when the ability does not end on the clause.
+    /// Appended last so that no existing statement id moves. See `D-235`.
+    XDefined(crate::ability_tree::x_defined_statement::XDefinedStatement),
 }
 
 impl Statement {
@@ -34,6 +39,7 @@ impl Statement {
             Statement::ReflexiveTrigger(reflexive) => reflexive.display(out)?,
             Statement::ManaRestriction(restriction) => restriction.display(out)?,
             Statement::CastRestriction(restriction) => restriction.display(out)?,
+            Statement::XDefined(statement) => statement.display(out)?,
         }
         out.pop_branch();
         Ok(())

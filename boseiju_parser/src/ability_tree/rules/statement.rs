@@ -4,6 +4,7 @@ mod imperatives;
 mod mana_restriction;
 mod may_ability;
 mod reflexive_trigger;
+mod x_defined;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
@@ -13,6 +14,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         reflexive_trigger::rules().collect::<Vec<_>>(),
         mana_restriction::rules().collect::<Vec<_>>(),
         cast_restriction::rules().collect::<Vec<_>>(),
+        x_defined::rules().collect::<Vec<_>>(),
     ]
     .into_iter()
     .flatten()

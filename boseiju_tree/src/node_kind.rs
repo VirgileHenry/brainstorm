@@ -532,6 +532,10 @@ pub enum NodeKind {
      * its own text used, which is a trailing apposition on the whole ability and not a sentence
      * of its own. */
     XDefinedAbility,
+    /* "reveal the top x cards of your library, where x is the number of creature cards in your
+     * graveyard." -- the statement sibling of `XDefinedAbility`, for the clause written on a
+     * sentence the ability does not end on. */
+    XDefinedStatement,
 }
 
 #[derive(idris_derive::Idris)]

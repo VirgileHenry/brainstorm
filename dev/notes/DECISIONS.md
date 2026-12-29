@@ -9405,3 +9405,36 @@ something a reduction can do.
   "your speed" (4), "the greatest power among creatures you control" (16) and "the amount of life
   you gained this turn" (14) do not. Those are `rules/number/` work, not `x_definition.rs` work,
   and they are the shape of what is left in the group.
+
+## D-235 · The "where X is" clause also hangs on a single sentence, and the two levels coexist
+
+`D-234` merges "where x is `<number>`" on a whole written ability, which is every wording that
+*ends* on the clause. Re-measuring the group with `debug_many --group Where` straight after it
+landed showed the rest of it is the same clause written somewhere an ability does not end:
+
+- on the first of several sentences — "reveal the top x cards of your library, **where x is the
+  number of creature cards in your graveyard**. put the rest on the bottom of your library in a
+  random order." (Hatchery Spider, Rip Spawn Hunter), "surveil x, **where x is the number of
+  artifacts you control**. then draw three cards." (Cerebral Download);
+- under an ability word, where what sits above the statement is no longer a bare written ability —
+  "**domain** — whenever this creature deals combat damage to a player, reveal the top x cards of
+  your library, where x is the number of basic land types among lands you control." (Sphinx of
+  Clear Skies), "**corrupted** — when this creature dies, exile it. when you do, return up to x
+  target cards from your graveyard to your hand, where x is ..." (Glissa's Retriever),
+  "**converge** — ~ deals x damage to target creature, where x is ..." (Archaic's Agony).
+
+Both are reached by the same rule one level down: `<statement> , <x definition>`, building a new
+`Statement::XDefined` over `XDefinedStatement`, which boxes its statement the way
+`ReflexiveTrigger` already does.
+
+**Why two nodes and not one.** A static ability carries a
+`crate::ability_tree::continuous_effect::ContinuousEffect` and no statement at all, so
+"~ gets -x/-x, where x is your life total." can only merge at the ability level; a sentence in the
+middle of a spell ability can only merge at the statement level. Neither node subsumes the other,
+and collapsing them would mean giving `StaticAbility` a statement it does not have.
+
+**Both rules fire on a one-sentence ability that ends on the clause.** That is an ambiguity, not a
+conflict: the two derivations are the same reading recorded at two heights, both reductions are
+total, and the grammar is ambiguous on purpose elsewhere for the same reason. The ability-level
+node is the one that says the definition is scoped to the whole ability, which is what
+[CR 107.3] says, so it is kept rather than deleted in favour of the statement-level one.
