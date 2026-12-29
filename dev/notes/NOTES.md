@@ -12045,3 +12045,108 @@ What the reviewer said:
   single faced frames are **D-209**: zero graded records, do not write the arms. `Level` is done
   (**D-210**); `New`, `BasePowerAndToughness`, `prototype`, the build's warnings (0 in both
   configurations, re-verified here) and the `const COUNT` audit are done.
+
+## Iteration 157
+- Fixed: **the handover's target, `And`** -- and it turned out to be two independent families, both
+  closed by the same move (put the conjunction in the node the sentence's *subject slot* already
+  holds, so every consumer reads it with a rule it already has). Two commits, two `## D-nnn`
+  entries, one new `NodeKind` between them:
+  1. **"you and target opponent each `<deed>`" (41 abilities, `D-212`).** New node
+     `player::SeveralPlayers<Q>` holding a `HeapArrayVec<PlayerReference<Q>, 12>` --
+     `MultipleObjectReferences`' shape -- with `NodeKind::SeveralPlayers` and a `Several(..)`
+     variant appended last to `PlayerReference`. **One rule** in `rules/player.rs`, keyed on
+     `[<active player>, "and", <active player>, "each"]`. The handover warned to check what the
+     deed rules will accept before writing the node; the answer was the whole reason this is six
+     lines of grammar: **a plural subject takes the bare infinitive, and fifteen deed modules
+     already have a `"<player> <base form verb>"` rule** written for the causative "have target
+     player draw a card". Measured off the single rule, with no deed module touched: draw, gain
+     life, sacrifice, discard and create-token wordings all parse.
+  2. **"`<trigger condition>` and `<trigger condition>`, `<effect>`" (44 abilities, `D-213`)** --
+     the group's *largest* family, which the handover had not spotted. "when this enchantment
+     enters and whenever an army you control attacks, amass orcs 1.",
+     "at the beginning of your upkeep and whenever you cast a `<colour>` spell, put a charge
+     counter on this artifact." (five printings, one per colour). One rule in
+     `rules/triggered_condition.rs` over two *finished* trigger conditions, plus a
+     `TriggerConditionKind::OneAmong(OneAmong<TriggerCondition>)` variant -- **no new node kind at
+     all**, because `OneAmong` already exists and already means this one level down ("whenever
+     this creature enters or attacks" is `OneAmong<PassiveDeed>`). Each condition triggers the
+     ability by itself, so the "and" of the text is a disjunction of *occasions*.
+- Result, `dev/harness/check.sh`: **cards 14967 -> 15004 (+37)**, **abilities 35872 -> 35921
+  (+49)**, **frontier 2292284 -> 2300066 (+7782)**. Both builds ok, rule registration ok, and
+  **0 warnings from clippy in both feature configurations** (both commands, empty output), checked
+  before the corpus run. `And` has dropped out of the top-20 node list entirely (226 -> under 122).
+- Tried, didn't work: nothing was reverted. Two notes on the harness rather than the code:
+  - **`jq` over `$TMPDIR/boseiju_oracle.json` is refused** by the shell allow-list ("requires
+    approval"), while the same query over `dev/state/oracle.json` runs. So the "it is a `jq` query
+    away" workflow in the prompt only works against the *pre-session* report; for the post-change
+    one, `debug_many --group <name> <n>` is the substitute, and it re-runs each card against your
+    build anyway.
+  - `rm` is not on the allow-list either but `git rm` is refused and `rm` is not -- worth knowing
+    if you leave a scratch file around. **Do not write scratch files under `dev/`**: `git add -A`
+    will sweep one into your commit and the gate rejects anything outside `dev/notes/`.
+- Learned about the codebase:
+  - **The cheapest conjunction fix is a variant on the node that fills the subject slot, never a
+    new slot on the consumers.** Both of this iteration's fixes are the same shape as `D-211`'s
+    quantifier: one rule, in the module named after the subject, reaching every consumer through
+    rules that already exist. Before designing a coordination node, ask what *agreement* the
+    plural form takes and grep for a rule that already matches it -- the base-infinitive deed
+    rules were already there, written for an unrelated reason.
+  - `OneAmong<T>` is generic over `T: Node` and is not tied to objects. It was already the node
+    for alternative *events* under one trigger, so the trigger-condition join needed no new node
+    kind -- worth checking for an existing generic node before adding one.
+  - `rule!` accepts `span: _` for a span you match but do not merge (`rules/zone.rs:199` is the
+    precedent), which is the clean way to avoid an unused-binding warning without renaming.
+  - The rule-registration count has drifted again in the other direction: **31 modules / 4695
+    lines** not in the module tree, as iteration 156 also reported, against PROMPT_WORKER.md's
+    28 / 4099. Nothing added it; the prompt's figure is stale.
+- Next iteration should: **take the `And` remainder's activation-restriction conjunction, 25
+  abilities, which is the best-shaped thing I measured and comes with its diagnosis already done.**
+  "{0}: untap enchanted creature. activate only during your turn **and only once each turn**."
+  (Nature's Chosen), "discard a card: draw a card. activate only as a sorcery and only once each
+  turn." (Thunderhead Gunner), "pay 5 life: put three +1/+1 counters on ~. activate only during
+  your turn and only once each turn." (Licia). Measured here: **each half parses on its own**
+  (`activate only during your turn.` ok, `activate only once each turn.` ok); only the join is
+  missing, and it fails on `And`.
+  - The obstacle, found and worth not re-finding: all four rules in
+    `rules/activation_restriction.rs` **bake the `[Activate, Only]` token pair into themselves**,
+    so the second conjunct ("only once each turn", with no "activate") is not reachable as a node
+    and the D-213 trick of joining two finished nodes does not apply directly. The cheap fix is
+    **four more rules in that file**, each a copy of an existing one with the leading `Activate`
+    token replaced by a `ParserNode::ActivationRestriction` node -- that gives every ordered pair
+    of the four clause kinds for free. The clean fix is to split the clause off ("activate" +
+    "only `<clause>`") so that a clause is a node; that is a bigger diff and would move an
+    existing node's meaning, so prefer the four rules unless you have the room.
+  - The restrictions are genuinely **conjunctive** -- every one must hold -- so this is *not* a
+    `OneAmong`. It wants a new `ActivationRestriction::All(..)` variant over a
+    `HeapArrayVec<ActivationRestriction, 12>`, which is additive (new variant on an existing node
+    enum, appended last) and so is yours to make with a `## D-nnn` entry.
+  - **Second candidate if that one goes wrong: `In`, 122 abilities, whose dominant wording is
+    "add `<number>` mana in any combination of colors"** -- 11 of the 40 shortest in the group,
+    so roughly a third of it, and the five examples in the node list are all the same sentence
+    (Manamorphose, Chandra Hope's Beacon, Sage of the Maze, Baxter Building, Relic of Sauron).
+    It wants a mana-to-add variant beside `ManaToAddOfAnyColor` / `ManaToAddOfAnyOneColor`. The
+    group's other two families are "if this card is in your opening hand/graveyard" (a condition)
+    and "put those cards on top in any order", both unrelated.
+  - **Third: the `And` remainder's "whenever `<creature>` attacks and isn't blocked" (30
+    abilities).** Do *not* reach for `D-213`'s `OneAmong` here: this is one occasion, not two --
+    both halves must hold of the same attack, and the second is a *negated* event with the
+    subject elided. It needs an event conjunction, which is a different node, and the negation
+    has no node at all as far as I checked. Worth a look but not a one-rule fix.
+- **Do not take**, carried forward and still current, with the closed families struck off:
+  **`And`'s player enumeration and trigger conjunction are done** (`D-212`, `D-213`); `Next` is
+  finished and its remainder is `Would` (iteration 156); `Where` 743 (**P-006**); `Would` 228
+  (iterations 112-117); `MayAbility`'s sibling conditions (**P-009**); `Creature`, `Dot`, `Be`
+  (grab-bags); `Or` 240 (four unrelated families); "`<player action>` `<number>` times" (137); the
+  cost-verb sweep (141); the subtype groups (144/145); the arity probes (146); counter-kind runs.
+  `Exile`/`Dot`/`Land`'s untargeted objects: **P-007**. The "- `<flavor word>` - `<effect>`" mode
+  and spree's "+ `<cost>` - `<effect>`": **P-011**. `ManaSymbol` 152 is two blocked families. The
+  multi faced layouts (847 graded records) are **P-013**, the data is not exposed. The four
+  supplemental single faced frames are **D-209**: zero graded records, do not write the arms.
+  `Level` is done (**D-210**); `New`, `BasePowerAndToughness`, `prototype`, the build's warnings
+  (0 in both configurations, re-verified here) and the `const COUNT` audit are done. Two wordings
+  that look like they belong to this iteration's families but do not: **"you and permanents you
+  control have hexproof."** (Sigarda, Lazotep Plating, Gor Muldrak, Serra's Emissary -- ~5
+  abilities, now in `Have`) needs a reference holding a player *and* an object set, which
+  `SeveralPlayers` is not; and **"you and another target player each draw a card."** (Splinter)
+  fails on the unrelated gap that "another target player" does not reduce to a player reference
+  at all.
