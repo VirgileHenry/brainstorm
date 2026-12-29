@@ -8937,3 +8937,24 @@ documented as supported but untested; it is tested now, generics, `Box<T>` child
 `#[node(label = ...)]` and both feature configurations. One thing to know for the next one: the
 derive writes the colon after a label itself, so a `label` must *not* end in one -- "some of:"
 prints as "some of::".
+
+## D-223 · A plural subject takes an articleless land type and a plural possessive
+
+"all mountains are plains." (Glaciers), "nonbasic lands are islands." (Harbinger of the Seas, Blood
+Moon, Magus of the Moon, Zhao the Moon Slayer), "lands you control are plains." (Celestial Dawn)
+all failed at the dot: `rules/object_mods/object_set_land_type.rs` generates its type phrase behind
+an article, one rule per type and per article, and a plural subject takes a plural complement which
+English writes bare. The article is not optional punctuation there, it is absent.
+
+**Two mechanical generalisations of that file, no new node.** The type phrase is generated a third
+way, over `LandSubtype::all()` with no article at all -- the lexer already folds the plural into
+the singular token, so "islands" and "island" are one `LandSubtype` and the modification is the
+same `Replacing` one. And the two "in addition to its other (land) types" tails are generated over
+both possessives rather than only `Its`, because the possessive agrees with the subject and says
+nothing of its own: "all lands are islands in addition to **their** other types." (Stormtide
+Leviathan, Swampbenders, Dune Chanter, 37 abilities write the plural spelling of that phrase).
+
+**The looseness, as in D-221.** A bare type now reduces to the modification, so the grammar accepts
+"enchanted land is swamp." No card writes that, the extra derivations it adds are inner ones the
+Earley table dedupes, and the alternative -- a plurality flag threaded from the subject down to the
+complement -- would buy agreement checking the parser does nothing else with.
