@@ -146,6 +146,156 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     .chain(object_characteristic_rules())
     .chain(counter_count_rules())
     .chain(extreme_characteristic_rules())
+    .chain(player_characteristic_rules())
+}
+
+/// The player property an "equal to your `<property>`" phrase reads, mapped from the token that
+/// arrived.
+///
+/// The player twin of [`counted_characteristic`], and filtered the same way: the properties of
+/// [`intermediate::PlayerProperties`] that are not an amount — "devotion", which is not a number
+/// until a color is named, and "starting deck" and "opening hand", which are sets of cards — get
+/// no rule, so a phrase naming one of them is not read as a number.
+fn player_characteristic(
+    property: &intermediate::PlayerProperties,
+) -> Result<number::game_state_number::PlayerCharacteristicKind, &'static str> {
+    use intermediate::PlayerProperties as Property;
+    use number::game_state_number::PlayerCharacteristicKind as Characteristic;
+
+    match property {
+        Property::HandSize { .. } => Ok(Characteristic::HandSize {
+            #[cfg(feature = "spanned_tree")]
+            span: property.span(),
+        }),
+        Property::LifeTotal { .. } => Ok(Characteristic::LifeTotal {
+            #[cfg(feature = "spanned_tree")]
+            span: property.span(),
+        }),
+        Property::MaximumHandSize { .. } => Ok(Characteristic::MaximumHandSize {
+            #[cfg(feature = "spanned_tree")]
+            span: property.span(),
+        }),
+        Property::MinimumDeckSize { .. } => Ok(Characteristic::MinimumDeckSize {
+            #[cfg(feature = "spanned_tree")]
+            span: property.span(),
+        }),
+        Property::Speed { .. } => Ok(Characteristic::Speed {
+            #[cfg(feature = "spanned_tree")]
+            span: property.span(),
+        }),
+        Property::StartingHandSize { .. } => Ok(Characteristic::StartingHandSize {
+            #[cfg(feature = "spanned_tree")]
+            span: property.span(),
+        }),
+        Property::StartingLifeTotal { .. } => Ok(Characteristic::StartingLifeTotal {
+            #[cfg(feature = "spanned_tree")]
+            span: property.span(),
+        }),
+        _ => Err("Provided tokens do not match rule definition"),
+    }
+}
+
+/// "your life total", "each player's speed": a numeric property of a single player.
+///
+/// The two rules are the player twins of the two in [`object_characteristic_rules`], and split
+/// the same way. "your `<property>`" names no player of its own, so the player it belongs to is
+/// the elided "you" and the possessive carries its span; every other wording names the player
+/// outright and joins it with "'s", which lexes as `AmbiguousToken::ApostropheS`.
+///
+/// One rule pair is generated per property, because a `LexerToken` rule is keyed on the id of the
+/// value its token carries. See `D-237`.
+fn player_characteristic_rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
+    [
+        intermediate::PlayerProperties::HandSize {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::PlayerProperties::LifeTotal {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::PlayerProperties::MaximumHandSize {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::PlayerProperties::MinimumDeckSize {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::PlayerProperties::Speed {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::PlayerProperties::StartingHandSize {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::PlayerProperties::StartingLifeTotal {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+    ]
+    .into_iter()
+    .flat_map(|property| {
+        [
+            /* "your <property>" is the property of the ability's controller: the possessive names
+             * no player of its own, so the reference is the elided "you" spanning the possessive
+             * itself, exactly as the "its <characteristic>" rule above reads "its". */
+            rule! {
+                [
+                    ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Your {
+                        #[cfg(feature = "spanned_tree")]
+                        span: your_span,
+                    })),
+                    /* The id depends on which property this rule was generated for, and the
+                     * pattern on the left only binds it -- hence the explicit id expression. */
+                    ParserNode::LexerToken(Token::PlayerProperties(property))
+                        = ParserNode::LexerToken(Token::PlayerProperties(property)),
+                ] => ParserNode::GameStateNumber { number } => {
+                    Ok(ParserNode::GameStateNumber {
+                        number: number::GameStateNumber::PlayerCharacteristic(
+                            number::game_state_number::PlayerCharacteristicValue {
+                                player: Box::new(boseiju_tree::ability_tree::player::PlayerReference::You(
+                                    boseiju_tree::ability_tree::player::You {
+                                        #[cfg(feature = "spanned_tree")]
+                                        span: *your_span,
+                                    },
+                                )),
+                                characteristic: player_characteristic(property)?,
+                                #[cfg(feature = "spanned_tree")]
+                                span: your_span.merge(&property.span()),
+                            },
+                        ),
+                    })
+                }
+            },
+            /* "<player active>'s <property>" names the player outright, as in "each player's life
+             * total" or "target opponent's maximum hand size". */
+            rule! {
+                [
+                    ParserNode::PlayerActive { player },
+                    ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::ApostropheS {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _apostrophe_span,
+                    })),
+                    ParserNode::LexerToken(Token::PlayerProperties(property))
+                        = ParserNode::LexerToken(Token::PlayerProperties(property)),
+                ] => ParserNode::GameStateNumber { number } => {
+                    Ok(ParserNode::GameStateNumber {
+                        number: number::GameStateNumber::PlayerCharacteristic(
+                            number::game_state_number::PlayerCharacteristicValue {
+                                player: Box::new(player.clone()),
+                                characteristic: player_characteristic(property)?,
+                                #[cfg(feature = "spanned_tree")]
+                                span: player.span().merge(&property.span()),
+                            },
+                        ),
+                    })
+                }
+            },
+        ]
+        .into_iter()
+    })
 }
 
 /// Which end of the range a superlative asks for, mapped from the comparison token that arrived.

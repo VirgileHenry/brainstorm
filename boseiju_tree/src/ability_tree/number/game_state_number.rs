@@ -8,6 +8,8 @@ mod number_of_counters;
 mod number_of_permanents;
 mod object_characteristic_kind;
 mod object_characteristic_value;
+mod player_characteristic_kind;
+mod player_characteristic_value;
 
 pub use extreme_characteristic_among::ExtremeCharacteristicAmong;
 pub use extremum::Extremum;
@@ -19,6 +21,8 @@ pub use number_of_counters::NumberOfCounters;
 pub use number_of_permanents::NumberOfPermanents;
 pub use object_characteristic_kind::ObjectCharacteristicKind;
 pub use object_characteristic_value::ObjectCharacteristicValue;
+pub use player_characteristic_kind::PlayerCharacteristicKind;
+pub use player_characteristic_value::PlayerCharacteristicValue;
 
 /// A number derived from the current state of the game.
 #[derive(serde::Serialize, serde::Deserialize)]
@@ -51,6 +55,10 @@ pub enum GameStateNumber {
      * one-object `ObjectCharacteristic` can say. Appended last so that no existing variant id
      * moves. See `D-236`. */
     ExtremeCharacteristicAmong(ExtremeCharacteristicAmong),
+    /* "your life total", "that player's speed" -- a numeric property of a player, which is not an
+     * object [CR 109.1] and so cannot go through `ObjectCharacteristic`. Appended last so that no
+     * existing variant id moves. See `D-237`. */
+    PlayerCharacteristic(PlayerCharacteristicValue),
 }
 
 impl Default for GameStateNumber {

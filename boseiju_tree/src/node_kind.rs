@@ -541,6 +541,11 @@ pub enum NodeKind {
     ExtremeCharacteristicAmong,
     ExtremumIdMarker,
     Extremum(crate::ability_tree::number::game_state_number::Extremum),
+    /* "your life total", "that player's speed" -- a numeric property read off a single player,
+     * the player counterpart of `ObjectCharacteristicValue`. */
+    PlayerCharacteristicValue,
+    PlayerCharacteristicKindIdMarker,
+    PlayerCharacteristicKind(crate::ability_tree::number::game_state_number::PlayerCharacteristicKind),
 }
 
 #[derive(idris_derive::Idris)]

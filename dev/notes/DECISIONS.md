@@ -9478,3 +9478,35 @@ then `EnglishComparison::Greatest` and the rule matches both.
 "the greatest mana value among **cards in your graveyard**" (2 abilities) and "the highest life
 total among **all players**" (4), neither of which is a permanent [CR 110.1, CR 109.1] — the same
 split that put `NumberOfCards` and `NumberOfActivePlayers` beside `NumberOfActivePermanents`.
+
+## D-237 · A player's life total is a game state number, and a player is not an object
+
+"~ gets -x/-x, **where x is your life total**." (Death's Shadow, The Last Ride), "~'s power and
+toughness are each equal to **your life total**." (Serra Avatar), "this creature has echo {x},
+where x is your life total." (Volcano Hellion), "**each player's life total**",
+"**that player's life total**", "**your starting life total**", "**your speed**": 64 failing
+abilities write "your life total" alone and about 120 write one of the possessive forms, and after
+`D-234` and `D-236` it is the largest remaining complement the "where" clause names.
+
+**It is a game state number, and it cannot be `ObjectCharacteristicValue`.** That node reads an
+amount off a `Permanent`, and a player is not an object [CR 109.1] — the same reason
+`NumberOfActivePlayers` sits beside `NumberOfActivePermanents` rather than inside it. So
+`PlayerCharacteristicValue` is the player twin: a `PlayerReference` and a
+`PlayerCharacteristicKind`.
+
+**Only the properties that are an amount get a kind.** `intermediate::PlayerProperties` carries ten
+words and three of them are not a number: "devotion" is not one until a color is named, and
+"starting deck" and "opening hand" are sets of cards. They are left out of both the kind enum and
+the generated rules, so a phrase naming one of them is still not read as a number — the filter
+`counted_characteristic` already applies to "equal to its name".
+
+**Two rules, split as the object twin is.** "your `<property>`" names no player of its own, so the
+reference is the elided `You` and the possessive carries its span, exactly as the "its
+`<characteristic>`" rule reads "its"; every other wording names the player outright and joins it
+with "'s", which lexes as `AmbiguousToken::ApostropheS`. One pair per property, because a
+`LexerToken` rule is keyed on the id of the value its token carries.
+
+**What this does not reach.** "your life total **becomes** 10.", "your life total **can't
+change**." and "**if** your life total is 5 or less" are the rest of the `LifeTotal` group and are
+not a number slot at all — they are a deed, a rule modification and a condition, each wanting its
+own rule now that the number they are written around reduces.
