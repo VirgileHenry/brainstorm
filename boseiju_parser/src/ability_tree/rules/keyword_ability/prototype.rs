@@ -1,45 +1,37 @@
 use super::ParserNode;
-use super::ParserRule;
-use super::ParserRuleDeclarationLocation;
-use super::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
-use idris::Idris;
+
+#[cfg(feature = "spanned_tree")]
+use boseiju_span::Spanned;
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
-    /* Prototype <mana cost> */
-    std::iter::once(ParserRule {
-        expanded: RuleLhs::new(&[
+    /* "Prototype {2}{G}{G} — 3/3" is the alternative cost and the alternative size, written as
+     * one keyword ability with an em dash between the halves [CR 702.160a]. Every one of the
+     * printings writes both, which is why there is no cost-only form here. */
+    std::iter::once(rule! {
+        [
             ParserNode::LexerToken(Token::KeywordAbility(intermediate::KeywordAbility {
                 keyword_ability: mtg_data::KeywordAbility::Prototype,
                 #[cfg(feature = "spanned_tree")]
-                span: Default::default(),
-            }))
-            .id(),
-            ParserNode::Cost {
-                cost: Default::default(),
-            }
-            .id(),
-        ]),
-        merged: ParserNode::KeywordAbility {
-            keyword_ability: Default::default(),
-        }
-        .id(),
-        reduction: |nodes: &[ParserNode]| match &nodes {
-            &[
-                ParserNode::LexerToken(Token::KeywordAbility(intermediate::KeywordAbility {
-                    keyword_ability: mtg_data::KeywordAbility::Prototype,
-                    #[cfg(feature = "spanned_tree")]
-                        span: prototype_span,
-                })),
-                ParserNode::Cost { cost },
-            ] => Ok(ParserNode::KeywordAbility {
+                span: prototype_span,
+            })),
+            ParserNode::Cost { cost },
+            ParserNode::LexerToken(Token::ControlFlow(intermediate::ControlFlow::LongDash {
+                #[cfg(feature = "spanned_tree")]
+                span: _long_dash_span,
+            })),
+            ParserNode::PowerToughness { power_toughness },
+        ] => ParserNode::KeywordAbility { keyword_ability } => {
+            Ok(ParserNode::KeywordAbility {
                 keyword_ability: boseiju_tree::ability_tree::ability::KeywordAbility {
                     keyword: boseiju_tree::ability_tree::ability::keyword_ability::ExpandedKeywordAbility::Prototype(
                         boseiju_tree::ability_tree::ability::keyword_ability::PrototypeKeywordAbility {
                             cost: cost.clone(),
+                            power_toughness: power_toughness.clone(),
                             #[cfg(feature = "spanned_tree")]
-                            span: prototype_span.merge(&cost.span),
+                            span: prototype_span.merge(&power_toughness.span()),
                         },
                     ),
                     /* Fixme */
@@ -51,11 +43,9 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         },
                     ),
                     #[cfg(feature = "spanned_tree")]
-                    span: prototype_span.merge(&cost.span),
+                    span: prototype_span.merge(&power_toughness.span()),
                 },
-            }),
-            _ => Err("Provided tokens do not match rule definition"),
-        },
-        creation_loc: ParserRuleDeclarationLocation::here(),
+            })
+        }
     })
 }

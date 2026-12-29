@@ -8065,3 +8065,24 @@ the same copy-paste -- and whether it is the harmless direction has not been mea
 No design changed here, and the fix is two lines (`COUNT` and `name_from_id` off
 `mtg_data::FlavorWord`). The entry exists so the next copy of a `mtg_data_as_token` wrapper gets
 its `COUNT` line read rather than copied.
+
+## D-201 · `PrototypeKeywordAbility` carries the alternative size as well as the alternative cost
+
+`keyword_ability/prototype.rs` read "prototype `<cost>`" with no p/t, and the node had only a
+`cost` field -- so it matched **nothing the corpus prints**. All 21 printings of prototype write
+both halves: "prototype {2}{g}{g} — 3/3", "prototype {4}{u}{u} — 6/6". The parse ran the cost and
+gave up on the em dash.
+
+The size is not derivable from the cost, and it is not a separate ability either: prototype is one
+keyword that offers the spell an alternative mana cost *and* an alternative printed power and
+toughness at once [CR 702.160a], and the reminder text says so ("different mana cost, color, and
+size"). So a `power_toughness` child on the node is the shape -- **additive**, a new child on an
+existing node, and `PowerToughness` is a node the tree already has and the parser already derives.
+
+Replacing the cost-only *rule* with "`<Prototype>` `<cost>` `<long dash>` `<power/toughness>`" is
+not a tree change and costs nothing: nothing parsed through the old rule, because the dash always
+followed. The rule is rewritten with `rule!` rather than left hand-spelled, so `expanded` and
+`reduction` cannot drift.
+
+The old `display` wrote "prototype" and then the cost at the same indentation; with two children it
+labels them, which is what every other two-child keyword ability does.
