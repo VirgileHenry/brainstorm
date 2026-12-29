@@ -10202,3 +10202,121 @@ What the reviewer said:
   > - The rest of the iteration looks sound: the "can block only X", "can attack only `<player>`", and both `CreatureCanDoAction` block-permission rules are general and correctly scoped; the passive `tap`/`untap` cost rules generalise properly over `PermanentPassive`; the `PutCounters.player` child is additive, appended last, with both existing rules writing the implicit `You` at an empty span, and D-189/D-190/D-191 record every tree addition including the `MAX_COUNTER_AMOUNT` capacity drop. No card-specific logic, no names, no dropped `spanned_tree` blocks, both new rule modules registered.
   > - Fix is local: drop the "can be blocked only by" rule (leave it in the `Can` group) or give the restriction a way to say which slot `only` scopes over, then the rest of this diff stands as-is.
   > - Caveat: I cannot build or run the corpus, so claims about which printings reach each rule come from reading the grammar, not from a pass; the semantic inversion above is a static argument about node shape and needs no run.
+
+## Iteration 141
+- **Reimplemented iteration 140, minus the one rule the reviewer rejected.** Its code was reverted
+  but its notes and D-189/D-190/D-191 survived, and the reviewer's verdict said in as many words
+  that everything except the "can be blocked only by" rule "stands as-is". So the cheapest good
+  iteration available was to write that diff again, correctly, rather than open a new group. Four
+  commits, three of them a redo and one new. **cards 14154 -> 14359 (+205)**, **abilities
+  34757 -> 35022 (+265)**, **frontier 2175808 -> 2197854 (+22046)** — ahead of iteration 140's
+  +170/+225 despite shipping two fewer rules.
+- Fixed, in order:
+  - **`5d7cb53` — "tap/untap `<passive permanent>`" is a passive tap deed.** The redo of iteration
+    140's biggest single win. `cost/atomic_cost.rs` already accepts a `TapPassive`, but the only
+    rule that built one was "`<permanent>` becomes tapped", which no activation cost is written as,
+    so "tap two untapped creatures you control: draw a card." had no reading. Two rules in
+    `deed/tap.rs` mirroring `deed/sacrifice.rs`'s bare-verb pair. `Untapped` group: 0/60 cards
+    before, 47/60 after. The full corpus read **+171/+226** with only this and the two `Can` commits
+    in, and the `Can` commits were worth ~+47 in iteration 140, so this rule is most of the session.
+  - **`54760f2` — D-189 and D-190, the two new block modalities, with one rule dropped.**
+    `CreatureCanOnlyDoAction` ("can block only creatures with flying", 31 abilities) and
+    `CreatureCanDoAction` ("can block any number of creatures", "can block an additional creature
+    each combat", ~28). Both one-child wrappers over `CreatureAction` beside `CreatureCantDoAction`,
+    appended last to `ModifyRuleEffect` and `NodeKind`. `Can` group: 0/60 cards and 46/108
+    abilities before, 37/60 and 84/108 after.
+    - **The rejected rule is gone and D-189 now records why.** "`<creature>` can be blocked only by
+      `<creature>`" filled the two slots crosswise, which reads "the named blockers can block only
+      the subject" — and is byte-identical to what the "can block only X" rule builds, so one node
+      would stand for two different restrictions with nothing to tell them apart. The reviewer's
+      argument is exactly right and worth keeping: **negation is symmetric under the slot swap and
+      `only` is not.** That wording stays unparsed in the `Can` group until the node can say which
+      slot the restriction scopes over, which is a child or a marker and so a design question.
+    - **Iteration 140's third rule, "can attack only `<player>`", is also gone, for a different
+      reason: it reached nothing.** Grepping the corpus for "can attack only" gives **0** hits.
+      Dropping both rules and still beating iteration 140's numbers is the proof.
+  - **`eb200a1` — D-191, `PutCounters` gains a `player` child.** "Whenever you put one or more
+    +1/+1 counters on a creature you control" vs "whenever an opponent puts a counter on a creature
+    they control": opposite events that were the same node. Additive — appended after `counters`,
+    pushed last in `children()`, both existing rules writing an implicit `You` at the empty span
+    before the verb. `MAX_COUNTER_AMOUNT` drops to `MAX_CHILDREN_PER_NODE - 2`.
+  - **`3011151` — "return `<passive permanent>` to `<zone>`" is a passive move card deed.** The one
+    *new* fix, found by running the handover's cost-verb sweep (below). Worth **+34 cards and +39
+    abilities** on its own. ~80 printings write a bounce as an activation cost ("return an unblocked
+    attacker you control to hand:", "return a land you control to its owner's hand:", "return this
+    enchantment to its owner's hand:") and only the active rule existed. The passive reading also
+    admits the object the cost names: "a land you control" is a passive permanent the active rule
+    cannot hold, which is why the probe failed on the *object* token and not on `return`.
+- Tried, didn't work / sized and dropped:
+  - **The handover's cost-verb sweep is now done and is almost entirely clean.** Probed every arm of
+    `cost/atomic_cost.rs` as "`<verb> <passive object>`: draw a card.": `discard a card`,
+    `discard two cards`, `remove two +1/+1 counters from a creature you control`,
+    `put a +1/+1 counter on a creature you control`, `pay 3 life`, `sacrifice a creature`,
+    `remove a +1/+1 counter from this creature` — **all `ok`**. Only `return ... to ... hand` failed,
+    and that is `3011151`. **Do not run this sweep again**; the handover's guess that `Among` (168)
+    was one of these is wrong, `remove two +1/+1 counters from ...` already parses.
+  - **`Be` (286) is not the two stateable families the handover promised.** Tallied the copula
+    contexts over a 300-ability sample: "be your (commander)" 11, "be blocked" 8, "are copies of" 6,
+    "that are enchanted/equipped get" only ~6 — and a numeric-comparison cluster of ~28 spread over
+    seven wordings ("is less than", "is equal to", "is greater than", "is the number of", "is tied
+    for", "is the most"). The relative-clause family the handover sized at "~8+ wordings" is six
+    abilities. **`Be` is a grab-bag like `Creature` and `Dot`; treat it as one.**
+  - `Dot` (468) sampled 200 deep is also a grab-bag — no head family above ~10.
+  - `Land` (141), probed: "untap up to four lands." fails and "untap up to two target lands."
+    parses. That whole group is the **untargeted active object**, i.e. P-007, not a tap problem.
+- Learned about the codebase:
+  - **`#[derive(Node)]` works on a struct — these two nodes are the first in the tree to use it,**
+    and the "untested, be the first carefully" warning in PROMPT_WORKER can be downgraded. One
+    gotcha: **the derive appends its own colon to every label.** `label = "creature can do action:"`
+    and `#[node(label = "action:")]` print `creature can do action::` / `action::`. Write the labels
+    *without* the trailing colon, unlike the hand-written `display` impls you are copying from.
+  - **A `rule!` generated over a value that the id side names does not need to bind it again.** The
+    four `PutCounters` subject rules are generated per tense with the `= expression` form, and
+    writing `tense,` on the pattern side produces an unused-binding warning; `tense: _` is correct
+    and loses nothing, because the id already discriminates. This is the `= expression` analogue of
+    the `_span` rename.
+  - **D-179's `CounterOnPermanent` node is the reason the new put-counters family is four rules and
+    not 2016.** The two pre-existing rules spell `<number> <counter>` out inline and so cost one
+    generated rule per counter kind each; reading the phrase through the node instead collapses
+    tense × voice into four. Prefer the node for anything new that takes counters.
+  - A `--group` tally is much more informative than the six printed examples, and
+    `--group <name> 300 | grep -oE '<pattern>' | sort | uniq -c | sort -rn` costs one turn. Both
+    the `Be` and the `Dot` sizings above came from one command each. **Do this before committing to
+    a group**: the handover's `Be` recommendation would have cost a session.
+- Corpus: both builds ok, rule registration ok. Counts above.
+- Warnings: feature-on build **0** (introduced two and fixed them). Feature-off **13**, up one from
+  12 — it is the same untouchable class (bindings used only inside `#[cfg(feature =
+  "spanned_tree")]` blocks), and the new one is `combat_span` in `creature_can_do_action.rs`. Do not
+  "clean" these; a rename breaks the spanned build and deleting the `#[cfg]` is what gets rejected.
+- Next iteration should: **take `NumberLiteral` (251) and the distributive receiver, then `Or`
+  (238).** The three groups the handover ranked above them are now measured and none of them is a
+  rule: `Be` is a grab-bag (see above), `Where` is P-006, `Land`/`Exile`/`Dot`'s untargeted objects
+  are P-007.
+  - **`NumberLiteral` (251 abilities).** Its head is "`<source>` deals N damage to **each of two
+    targets**" (Furious Reprisal, Jagged Lightning, Storm of Steel's "each of one or two targets",
+    "each of two target creatures"), the distributive receiver and the natural follow-up to D-188.
+    It lives in `deed/deal_damages.rs`, which iteration 139 already worked in, so the file is warm.
+    **Size it with `--group NumberLiteral 300 | grep -oE "each of [a-z ]*" | sort | uniq -c`
+    first** — that one command is what the `Be` entry above shows is worth a turn. The other visible
+    family is "`<player action>` N times" ("investigate three times"), which iteration 137 sized and
+    dropped, so subtract it.
+  - **Then `Or` (238).** Its head is the alternative cost: "equip {2} or {b}", "equip—pay {3} or
+    discard a card.", "reconfigure—pay {2} or {e}{e}{e}.", "cumulative upkeep {g} or {w}", plus
+    "you may tap or untap target creature." which is a disjunction of *deeds* and a different fix.
+    The cost half is a real family and the notes have claimed for seventeen iterations that it is
+    blocked by `AtomicCost`'s arms being deed-specific — **that claim is now doubly suspect.**
+    Iteration 140 showed the tap cost was blocked by a missing rule and not by the arms, and this
+    session's sweep found seven of eight arms already reachable. **Re-measure before filing the
+    `## P-nnn`; it may just be a missing `AtomicCost` disjunction rule.**
+  - **Cheap and concrete, if you want a warm-up:** "an unblocked attacker you control" (42
+    printings, the biggest single wording under the bounce cost `3011151` just enabled) still fails.
+    It lexes as `An` + `CardState(Unblocked)` + `CardState(Attacking)` + `You` + `Control` — **no
+    noun at all**, "attacker" being a card state. So it needs (a) a `StateSpecifier` from
+    `CardState::Unblocked`/`Attacking`, which the parser's own error dump shows currently only
+    exists for `Tapped`/`Untapped`, and (b) an elided head noun. (b) may be the harder half; check
+    whether some object rule already supplies an implicit `Creature` kind before designing one.
+  - Do not take: `Where` 696 (**P-006, waiting on the user**); `Would` 223 (**iterations 112-117
+    established it is not a rule**); `Exile`/`Dot`/`return`/`Land`'s untargeted objects (**P-007**);
+    `MayAbility`'s sibling conditions (**P-009**); `And` (four unrelated families, iteration 122);
+    `Creature`, `Dot` and now **`Be`** (grab-bags); "`<player action>` `<number>` times" (iteration
+    137); the cost-verb sweep (**done this session, clean**).
