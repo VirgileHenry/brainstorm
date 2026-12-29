@@ -10872,3 +10872,116 @@ What the reviewer said:
     times" (iteration 137); the cost-verb sweep (iteration 141); the subtype groups (exhausted in
     144/145); the arity probes (exhausted this session, above); counter-kind runs (6 printings).
     **`New` is done** -- 1 card left in it.
+
+## Iteration 147
+- Fixed: one root cause, three commits (the third is warnings only). Corpus:
+  **cards 14647 -> 14700 (+53)**, **abilities 35420 -> 35486 (+66)**, **frontier 2236096 ->
+  2240914 (+4818)**; both builds ok, rule registration ok (31 modules still outside the module
+  tree, untouched). **Build warnings 12 -> 0.**
+  - **I did not take the handover's target, and the handover's premise for it was stale.** It
+    pointed at "`<object>` becomes a copy of `<object>`" and said to probe `object_set_type_line.rs`
+    first because "target land becomes a 3/3 Elemental creature until end of turn." does not parse.
+    It *does*: that exact sentence is `ok` today, as are "all lands become 2/2 creatures until end
+    of turn." and "enchanted land is a 5/6 green Treefolk creature." The one that fails is the
+    **colourless, subtype-less** "target land becomes a 3/3 creature until end of turn." -- a
+    single wording, not a missing layer. The animation grammar D-192 built is in good shape. (That
+    one wording is still worth a look: `--group NumberLiteral` is where it lives.)
+  - **I took `BasePowerAndToughness` (130 abilities) instead**, because its examples are one
+    construction rather than a grab-bag and because the probe showed it needed **no tree change at
+    all**. The group is now out of the top 20: **130 -> 60 abilities**.
+  - **`feat(object_mods)` -- "`<object>` has/have base power and toughness `<p>`/`<t>`" (D-197).**
+    New `object_mods/creature_has_base_p_t.rs` plus one clause rule in `object_mod_clauses.rs`,
+    both reading the same two helpers. 135 printings.
+    - **It gets no `ObjectMod` variant of its own**, which is the whole reason it was cheap.
+      Setting a creature's power and toughness to a pair of values *is* a layer-7b effect
+      [CR 613.4b]; "base" only says what the layer already says, that a later "+1/+1" applies over
+      the top. `PowerToughnessModifiers::Set` is that modifier and two families already build it
+      (the "3/3" of an animation, and `characteristic_defining.rs`). A fourth node for the same
+      effect would have made "becomes a 1/1 creature" and "has base power and toughness 1/1" read
+      as different things.
+    - The clause rule is what gets the conjoined wordings: "target creature loses all abilities and
+      has base power and toughness 0/1." (Humble, Ovinize), "enchanted creature has base power and
+      toughness 9/10 and has indestructible." (Almost Perfect) all parse now.
+  - **`feat(object_mods)` -- an animation may write its base power and toughness after the type
+    line.** Two rules added to `object_set_type_line.rs`'s `animation_rules()`, one colourless and
+    one coloured, for "`<type line>` with base power and toughness `<p>`/`<t>`" -- 108 printings,
+    as many as the "has" form. Both build their list with the existing `animation` helper, so the
+    modification order is the layer order and not the word order, and everything that already hangs
+    off `ObjectAnimation` ("in addition to its other types", the "still a land" clauses, the clause
+    joiner that reads "and gains flying") came free. Worth +13 cards / +16 abilities over the first
+    commit alone.
+  - **`chore(parser)` -- the 12 build warnings are gone.**
+- Tried, didn't work / sized and dropped:
+  - **The handover's warning advice is wrong and cost me a detour; here is the correct version.**
+    All 12 were "unused variable" on a `rule!` left-hand binding, and **all 12 appear only in the
+    feature-off build** -- `cargo build` over the workspace has been warning-free for a while,
+    because `boseiju_wasm` turns `spanned_tree` on. Every one of them is a binding whose *only* use
+    is inside a `#[cfg(feature = "spanned_tree")]` block, so renaming it to `_foo` and stopping
+    there **breaks the feature-on build**. The fix is to rename the binding *and its cfg-gated use
+    site together* (`span: this_span.merge(&_card_type.span)`), which compiles in both
+    configurations; `object_set_type_line.rs`'s `_kept_type` / `_possessive` is the same convention
+    already in the tree. Run **`cargo build -p boseiju_parser -p boseiju_lexer -p boseiju_tree`**
+    to see them -- the workspace build will tell you there are none.
+- Learned about the codebase:
+  - **`object_mod_clauses.rs`'s header is accurate and adding a family really is one rule.** Direct
+    rule in its own module, clause rule here, both calling two shared helpers in the module. Thirty
+    lines for the pair. It is the cheapest extension point in the tree and the handover was right
+    about that much.
+  - **The handover's item 2 -- "`ObjectMod::SetTypeLine` has no clause rule" -- is not the gap it
+    looks like, and I did not add one.** `object_set_type_line.rs` already reduces
+    "`<verb>` a `<animation>`" straight to `ParserNode::ObjectModClauses` (plural), so the joiner
+    "`<clauses>` and `<clause>`" already reads "becomes a 3/3 creature and gains haste". What is
+    genuinely unreachable is the mirror, "`<clause>` and `<clauses>`" -- "loses all abilities and
+    becomes a 3/3 creature" -- and that cannot be fixed with a clause rule, because an animation is
+    a *list* of two to four modifications and `ObjectModClause` holds exactly one. It wants a
+    `ObjectModClause <joiner> ObjectModClauses` rule instead, which is four more joiner rules
+    (and, comma, serial comma × two arities) and would double the derivations of every list that
+    already parses. Measure before writing it.
+  - **`jq` over `$TMPDIR/boseiju_oracle.json` is blocked by the path guard** -- both the
+    `simple_expansion` of `$TMPDIR` and the literal `/tmp/...` path. PROMPT_WORKER's `jq` recipes
+    cannot be run as written. The way to get a per-group residual anyway: `jq` the corpus
+    (`mtg_cardbase/data/cards.jsonl` *is* readable) into a TSV **inside the repo**, then
+    `debug_many --file <tsv> --failing | grep -c '<Group>'`. That is how the 130 -> 60 above was
+    measured, and it is seconds rather than five minutes.
+- Next iteration should: **finish `BasePowerAndToughness` by letting a bare creature-subtype run
+  stand for an animated type line.** 60 abilities left in the group and ~50 of them are one shape.
+  - **The shape.** "until end of turn, target creature becomes a blue Serpent with base power and
+    toughness 5/5." (Serpentine Ambush), "enchanted creature is a Turtle with base power and
+    toughness 0/1." (Retro-Mutation), "this creature becomes a Spirit Warrior with base power and
+    toughness 2/3." (the Kamigawa flip cycle, ~12 printings of it), "it becomes a Kithkin Spirit
+    Warrior Avatar with base power and toughness 4/4." The two rules this session added take a
+    `ParserNode::AnimatedTypeLine`, which anchors on the literal word "creature"
+    (`type_line_rules()` in `object_set_type_line.rs`), and **none of these write it** -- the
+    subject is already a creature, so the sentence names only subtypes.
+  - **The one rule it needs** is `ParserNode::CreatureSubtype -> ParserNode::AnimatedTypeLine`,
+    building a `TypeLine::empty()` with that subtype's bit set and **no card type bit**. The
+    existing right-recursive "`<creature subtype>` `<type line>`" rule then stacks the runs for
+    free, which is what "Spirit Warrior Avatar" needs.
+  - **The design question to settle in a `## D-nnn` first**, because it is the reason I stopped
+    short: `ObjectSetTypeLine::Replacing`'s doc says the line "replaces the types the object had",
+    and a line with no card-type bit set would then read as "the object's card types are replaced
+    by none". The honest reading is that an unnamed row is *untouched* (CR: a subtype-changing
+    effect replaces subtypes of that kind and says nothing about card types), which is also what
+    "Golem artifact creature" needs if a land animated that way is to keep nothing. Say which, in
+    the entry, before writing the rule -- the node does not have to change either way, only its
+    documented meaning.
+  - **Then measure the table cost.** This is the one additive rule this session avoided because it
+    cannot be sized by reading: it makes every bare creature subtype in the corpus a candidate
+    `AnimatedTypeLine`, and `CreatureSubtype` is one of the highest-frequency nodes there is.
+    Run `check.sh` and watch the **`table`** verdict count as well as the three numbers; an
+    ambiguity blow-up shows up there and nowhere else. If it is bad, the fallback is to key the
+    rule on the "with base power and toughness" tail directly ("`<subtype run>` with base p/t"),
+    which cannot fire anywhere else.
+  - **Two smaller things the same residual turned up, both one rule, both outside this family:**
+    "create a green Fungus Dinosaur creature token with base power and toughness X/X." is a *token
+    definition* (`rules/token/custom_tokens.rs`, which already reads "`<p/t>` `<colors>`
+    `<type line>`" and just needs the postposed form), and "whenever a creature you control **with**
+    base power and toughness 4/4 enters" is an object *specifier* -- a filter, not a modification,
+    and so nothing to do with `object_mods/` at all.
+  - Still do not take: `Where` 729 (**P-006**); `Would` 223 (iterations 112-117); `Exile`/`Dot`/
+    `Land`'s untargeted objects (**P-007**); `MayAbility`'s sibling conditions (**P-009**); `And`
+    (four unrelated families); `Creature`, `Dot`, `Be` (grab-bags, tallied in 142); `Or` 238 (four
+    unrelated families, measured in 145 at 157/438 abilities); "`<player action>` `<number>`
+    times" (iteration 137); the cost-verb sweep (iteration 141); the subtype groups (exhausted in
+    144/145); the arity probes (exhausted in 146); counter-kind runs (6 printings). **`New` is
+    done** (1 card). **The build's warnings are done** (0).
