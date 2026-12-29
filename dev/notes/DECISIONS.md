@@ -8188,3 +8188,81 @@ Out of scope and left failing, with the wording that blocks them: "attacks a bat
 reference reaches `PlayerPassive`), "with one or more equipped creatures" (`CreaturePassive` does
 not build "equipped creatures"), "with your commander" and "with ~ and another legendary creature"
 (not creature references).
+
+## D-204 · a trigger condition can be an enumeration of trigger conditions
+
+"when this creature enters and at the beginning of your upkeep, surveil 1." is **one** triggered
+ability with **two** trigger conditions: it fires on the enters event and again at each upkeep, and
+there is a single effect written once. CR 603.1 allows an ability to have more than one trigger
+event this way, and the corpus writes it with "and" between the two conditions, never with "or".
+
+**Sizing, over `dev/state/oracle.json` by regex rather than by group** (the family is spread over
+the `And`, `Boo`, `Cycle`, `Exile`, `FaceDown`, `PhaseOut`, `Whenever` and `When` groups, so no
+per-group view shows it): `test("(when|whenever|at the beginning)[^,]* and (when|whenever|at the
+beginning)")` over every failing ability's text matches **58** abilities when the first condition
+opens the ability and **82** counting the ones where it does not. The `And` group's own buckets --
+"when this enchantment enters and…" (11+5+2), "at the beginning of your upkeep and…" (6+2), "when
+this creature enters and wh…" (5), "when this artifact enters and…" (2) -- are all this one
+construction, which is why they looked like siblings in the iteration-151 handover.
+
+**Tree change, additive: a `OneAmong(OneAmong<TriggerCondition>)` variant on
+`TriggerConditionKind`,** appended last so no existing variant id moves. The alternatives are full
+`TriggerCondition`s and not bare `TriggerConditionKind`s on purpose: each half carries its own `if`
+condition in wordings such as "when ~ enters and whenever you cast a spell with mana value 6 or
+greater", and flattening them to kinds would drop that. `OneAmong<T>` stores a
+`HeapArrayVec<T, MAX_CHILDREN_PER_NODE>`, so the recursion through `TriggerCondition` is boxed the
+same way `Deed::OneAmong(OneAmong<Self>)` already is, and the 12-child ceiling applies to the
+number of alternatives.
+
+`OneAmong` is the right node even though the connective is written "and", because the ability
+triggers on *any one* of the events, not on all of them together -- the enumeration is disjunctive
+in meaning whatever the English says. That is the same reading `deed::Deed::OneAmong` already has
+for "whenever ~ enters or attacks". The genuinely conjunctive "whenever this creature attacks
+**and** isn't blocked", where both must hold for a single trigger, is a different construction and
+is **not** covered here: it needs a negated passive deed that does not exist yet (iteration 151
+measured it at `parse @23 BeNot`).
+
+One rule, in `rules/triggered_condition.rs` next to the rules that build the halves:
+"`<trigger condition>` and `<trigger condition>`" -> `TriggerCondition`. It is binary, so a
+three-way enumeration nests to the left and `one_among_trigger_conditions` splices the left hand
+side's alternatives in rather than nesting them -- the same shape as
+`deed::shared_subject::one_among_deeds`. The splice is guarded on the left hand side carrying
+neither a condition nor a frequency of its own, so nothing is silently dropped when it does; in
+that case it nests instead.
+
+## D-205 · a Class reaching a level is a deed: `Deed::BecomeLevel`
+
+The `Level` group is 129 abilities and three constructions, none of which had any node at all --
+`level` lexes as `CardProperty::Level` and nothing consumed it:
+
+- "`{1}{R}`: level 2", the Class level-up activated ability [CR 717.2] -- **68 abilities**.
+- "level 1-3", "level 4+", the band headers of a Level Up creature -- **50 abilities**.
+- "when this class becomes level 2, `<effect>`" -- **11 abilities**.
+
+**Tree change, additive: `deed::become_level::BecomeLevel<Q>`**, a new deed with a
+`Permanent<Q>` and a `Number`, plus a `Deed::BecomeLevel` variant, a `DeedNodeKind::BecomeLevel`
+and a `PlayerAction::BecomeLevel`, all appended last so no existing id moves. The first and third
+construction are the same deed in the two voices -- the active one is the effect of the level-up
+ability, the passive one is the event the abilities a Class gains answer -- which is exactly what
+the `Deed<F>` form parameter is for.
+
+The permanent is a child and not left implicit because the passive form writes it ("when **this
+class** becomes level 2"); the active form fills it with the self reference, the way
+`cost/tap_cost.rs` does for "{T}".
+
+`BecomeLevel`'s `Node` impl is **hand-written on purpose**, against AGENT.md's "add a new node with
+`#[derive(Node)]`": the derive emits `crate::NodeKind::#kind`, a bare variant, and every deed's
+`node_id` is a `NodeKind::DeedKind(DeedNodeKind::_)`. No deed struct in the tree is derived for
+that reason -- `choose_new_targets.rs` derives only its auxiliary enum. Extending the derive with
+a `kind_path = ...` option would take the whole deed family through it.
+
+`PlayerAction::BecomeLevel` is what makes the active form an imperative. `DeedActiveForm` is
+consumed by nothing but the shared-subject rules, so an active deed reaches a statement only by
+being lifted into `PlayerAction` first -- the same route `Regenerate` takes, which is likewise a
+thing that happens to a permanent rather than something a player does.
+
+**Left undone: the 68 "`{cost}`: level N" abilities, because Oracle text writes them with no
+closing period.** "`{3}{R}{G}`: level 3." parses; "`{3}{R}{G}`: level 3" is `parse @18 EOF`.
+`rules/ability_tree.rs` requires a `Dot` after every `Ability`, and the only dotless path into an
+`AbilityTree` is `MultipleKeywordAbilities`. The band headers (50) need a level-band ability node
+that nothing in the tree has yet.

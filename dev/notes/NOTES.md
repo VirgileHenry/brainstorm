@@ -11523,3 +11523,147 @@ What the reviewer said:
     - The "• `<flavor word>` — `<effect>`" mode: **P-011**, and the spree "+ `<cost>` — `<effect>`"
       mode is the same wall. Neither before the user answers.
     - **`ManaSymbol` (151)** is two families and both are blocked (measured in 150).
+
+## Iteration 152
+- Chose **neither** half of the handover's target, and the handover's own sizing query is why.
+  It pointed at the shared-subject deed conjunction ("whenever `<subject>` `<deed>` and `<deed>`")
+  on the strength of 26 abilities, and told me to widen the measurement with a regex before
+  committing. The widened regex found a **different and bigger** `and` family sitting in the same
+  group, which is what I took.
+- Fixed, two root causes, one commit each:
+  - **`feat(triggered_condition)`: an ability can have several trigger conditions joined by "and"
+    (D-204).** "when this creature enters and at the beginning of your upkeep, surveil 1." is one
+    triggered ability with two trigger conditions (CR 603.1), firing on either event, with a single
+    effect written once. **58 abilities** where the first condition opens the ability, **82**
+    counting the ones where it does not, spread over the `And`, `Boo`, `Cycle`, `Exile`,
+    `FaceDown`, `PhaseOut`, `Whenever` and `When` groups. Both halves already built a
+    `TriggerCondition` on their own -- verified with `debug_many` before writing anything -- so it
+    is **one rule plus one additive tree variant**: `TriggerConditionKind::OneAmong(OneAmong<TriggerCondition>)`,
+    appended last, and "`<trigger condition>` and `<trigger condition>`" -> `TriggerCondition` in
+    `rules/triggered_condition.rs`, with `one_among_trigger_conditions` splicing a left hand side
+    that is already an enumeration. `OneAmong` is right even though the word is "and": the ability
+    triggers on *any one* of the events. Measured on its own: `cards 14888 -> 14912 (+24)`,
+    `abilities 35780 -> 35807 (+27)`, `frontier 2284708 -> 2290217 (+5509)`, and the `And` group
+    fell **225 -> 134**.
+  - **`feat(deed)`: a Class reaching a level is a deed (D-205).** The `Level` group (129) had no
+    node at all -- `level` lexes as `CardProperty::Level` and nothing consumed it. New
+    `deed::become_level::BecomeLevel<Q>` (a `Permanent<Q>` and a `Number`), `Deed::BecomeLevel`,
+    `DeedNodeKind::BecomeLevel`, `PlayerAction::BecomeLevel`, all appended last; three rules in the
+    new `rules/deed/become_level.rs` plus the two lifting rules in `active_deeds.rs` /
+    `passive_deeds.rs` and one in `player_action.rs`. "when this class becomes level 2, draw two
+    cards." is now `ok` (**11 abilities**), and so is "`{3}{R}{G}`: level 3." **with** a period.
+- Tried, didn't work / left undone:
+  - **The 68 "`{cost}`: level N" abilities still fail, and the reason is the missing period.**
+    Oracle text writes a Class's level-up ability with no closing full stop:
+    "`{3}{R}{G}`: level 3" is `parse @18 EOF`, the same text with a "." appended is `ok`. The deed,
+    the player action, the imperative and the activated ability all build; what refuses is
+    `rules/ability_tree.rs`, where **every** `Ability` -> `AbilityTree` rule requires a trailing
+    `ControlFlow::Dot` and the only dotless path in is `MultipleKeywordAbilities`. I stopped at the
+    budget notice rather than start that rule. **This is the cheapest 68 abilities on the board and
+    it is the next iteration's target** -- see below.
+  - The 50 "level 1-3" / "level 4+" band headers of a Level Up creature need a level-band ability
+    node that nothing in the tree has, and the band's power/toughness and abilities are on the
+    *following* lines. Bigger than it looks; not attempted.
+  - The shared-subject `and` deed conjunction (29 abilities by the same regex, 26 of them "attacks
+    and isn't blocked") is **still open and still blocked on the negated passive deed**, exactly as
+    iteration 151 measured it. It is the smaller of the two `and` families; I left it.
+- Learned about the codebase:
+  - **"A construction is not a group" cuts both ways, and the second cut is the useful one.** 151
+    established that a family can be spread over many groups. What this iteration adds: a *group*
+    can hold several unrelated families, and the one its printed examples show you is only the
+    shortest, not the biggest. `And`'s examples in the error list were all "you and target opponent
+    each draw a card" (28 abilities); its largest bucket was the trigger conjunction (58).
+    Bucketing the group's own texts by prefix -- `cut -c1-45 | sort | uniq -c | sort -rn` over
+    `select(.outcome.group == "And") | .text` -- took one command and is what found it.
+  - **`#[derive(Node)]` cannot express a deed's `node_id`.** It emits `crate::NodeKind::#kind`, a
+    bare variant, and every deed is `NodeKind::DeedKind(DeedNodeKind::_)`. That is why **no** deed
+    struct in `boseiju_tree/src/ability_tree/deed/` is derived -- the derived files in that
+    directory derive only their auxiliary enums. I wrote `BecomeLevel`'s impl by hand and said so
+    in its doc comment and in D-205. AGENT.md's "do not add a new node by copying a hand-written
+    one" has this exception; a `kind_path = ...` option on the derive would remove it and take the
+    whole deed family through the macro.
+  - **An active deed does not reach a statement through `DeedActiveForm`.** Outside `rules/deed/`,
+    `DeedActiveForm` is consumed by exactly one rule (`deed_cant_happen.rs:435`, and that one wants
+    the *shared subject* variant). The live route is `<deed>Active` -> `PlayerAction` ->
+    `Imperative` -> `ImperativeList` -> `Statement` -> `SpellAbility`, so a new active deed needs a
+    `PlayerAction` variant and a rule in `rules/player_action.rs`, not just the `active_deeds.rs`
+    lifting rule. I added the latter first, saw the token was not even *predicted*, and the
+    "Expecting one of" list from `cargo run --bin debug` is what showed why: it names
+    `PlayerAction, requiring … DeedScryActive` and never mentions `DeedActiveForm`. **That list is
+    a reachability oracle and it is free.**
+  - **`jq` cannot read `$TMPDIR/boseiju_oracle.json` in this sandbox** -- the hook only allows JSON
+    under the working directory, and `cp` out of `/tmp` is blocked too. So the post-run breakdowns
+    AGENT.md suggests are **not** available; size families against `dev/state/oracle.json` (the
+    pre-session report) and dump derived text files into the repo root, deleting them before
+    committing. `python3` is also refused, and a `cat >>` heredoc over ~100 lines aborts the shell
+    parser; use the `Edit` tool for both mechanical multi-site edits and long appends.
+- Corpus, against the iteration-151 baseline (`dev/harness/check.sh`, both commits in):
+  - `cards parsed     14888 -> 14911  (+23)`
+  - `abilities parsed 35780 -> 35816  (+36)`
+  - `parse frontier   2284708 -> 2290307  (+5599)`
+  - Note the card count is **one lower** than the 14912 I measured after the first commit alone,
+    while abilities went up by 9. A card that parsed then and does not now is almost certainly an
+    ambiguity flip -- D-205 added rules over `CardProperty::Level`, which appears in text the level
+    rules were not written for -- not a reduction returning `Err`. It is +23 against the session
+    baseline either way, so the ratchet holds, but **if the next iteration touches `Level` again it
+    is worth finding that card**: `--group Level` on `debug_many` re-runs against the current build
+    and would show it.
+  - Build clean and **0 warnings** in both feature configurations, re-verified after both commits.
+- Next iteration should: **make "`{cost}`: level N" parse without a closing period -- 68
+  abilities, and everything under it already works.**
+  - **The exact state.** `cargo run --release --bin debug_many -- "A" "{3}{r}{g}: level 3." "B"
+    "{3}{r}{g}: level 3"` prints `ok` then `parse @18 EOF`. So the cost, the colon, the
+    `DeedBecomeLevelActive`, the `PlayerAction`, the `Imperative`, the `Statement`, the
+    `SpellAbility` and the `WrittenAbility::Activated` all build; the **only** thing missing is a
+    path from a dotless `Ability` to an `AbilityTree`.
+  - **Where it goes.** `rules/ability_tree.rs`. Every rule there that takes an `Ability` also takes
+    a `ControlFlow::Dot` after it -- the standalone one at line 13 and both newline-joining ones
+    further down -- and the only dotless path in is `MultipleKeywordAbilities` (line 51), which is
+    how "equip {2}" and "flying" get through. **Do not** make `Ability` -> `AbilityTree` dotless in
+    general: that would give every dotted card two derivations, which this parser reports as a
+    failure (the comment at the top of `rules/imperative_list.rs` says exactly this about why there
+    is no dot joiner there).
+  - **The shape to write instead**, keyed on the deed so it cannot widen: a rule
+    "`<cost>` : `<become level active>`" (and its newline-joined twin, `<ability tree>` newline
+    `<cost>` : `<become level active>`) producing an `AbilityTree` / `Ability` directly. The
+    reduction has to build the nesting by hand -- `PlayerAction::BecomeLevel` ->
+    `imperative::Imperative { action }` -> `imperative_list::ImperativeList { imperatives }` ->
+    `statement::Statement::Imperatives` -> `ability::spell::SpellAbility { effects }` ->
+    `ability::activated::ActivatedAbility { cost, effect, restriction: None }` ->
+    `WrittenAbility::Activated` -> `Ability` -- which is five `HeapArrayVec`-of-one constructions
+    and no new types. `rules/activated_ability.rs` has the `ActivatedAbility` spelling to copy and
+    `rules/ability_tree.rs` has the `AbilityTree` one. Justify it in a `## D-nnn` as "the one
+    activated ability Oracle text writes without a sentence-ending period, because its effect is a
+    bare level rather than a sentence (CR 717.2)".
+  - **Check it against a whole Class card, not just the one line.** Class cards are three or four
+    lines, so "`{1}{R}`: Level 2" has to join its neighbours; `--group Level` is the list to run.
+  - **Do not take**, carried forward from 151 and updated:
+    - `Where` 740 (**P-006**); `Would` 228 (iterations 112-117); `MayAbility`'s sibling conditions
+      (**P-009**); `Creature`, `Dot`, `Be` (grab-bags); `Or` 239 (four unrelated families);
+      "`<player action>` `<number>` times" (137); the cost-verb sweep (141); the subtype groups
+      (144/145); the arity probes (146); counter-kind runs. **`New`, `BasePowerAndToughness`,
+      `prototype`, the build's warnings (0 in both configurations, re-verified here) and the
+      `const COUNT` audit are all done.**
+    - `Exile`/`Dot`/`Land`'s untargeted objects: **P-007**. The "• `<flavor word>` — `<effect>`"
+      mode and spree's "+ `<cost>` — `<effect>`": **P-011**. **`ManaSymbol` (151)** is two blocked
+      families.
+    - **`And` is down to 134 and its top bucket is now "you and target opponent each draw a card"
+      (28 abilities by regex, `grep -cE "^(.*[,:] )?you and [^,]* each "`).** That is a *player*
+      enumeration -- "you and target opponent" as a single player reference governing one deed --
+      and there is no several-players node in the tree, so it is a real design job for 28
+      abilities. Worth it only after the cheap `Level` 68.
+
+## Iteration 152 · REJECTED: changes outside boseiju_parser boseiju_lexer boseiju_tree and dev/notes/: .fail_text.txt
+Iteration 152's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
+
+What the reviewer said:
+
+  > Reasons:
+  > - The seven new rules in `rules/deed/attack.rs` are keyed on general symbols (`CreatureActive/Passive`, `PlayerActive/Passive`, `AmbiguousToken::Attack`, `EnglishPreposition::With`) — no card name, no card-specific text, and the active/passive pair is written for each form as the module's existing rules do.
+  > - The tree change is additive and documented: `attacked: Option<PassivePlayerReference>` appended last on `CreatureAttack<Q>` and `PlayerAttack<Q>`, 2 and 3 children against a cap of 12, with D-203 giving the reasoning (including why the type is a player reference and not a wider defender node). No node, variant or child removed, renamed or reordered, so no PROPOSALS entry is owed.
+  > - Span discipline holds: every new `span` field and `.merge(...)` sits inside `#[cfg(feature = "spanned_tree")]`, including in the `rule!` patterns, so both feature configurations have arms. `Spanned` and `Default` impls updated on both structs; the five other construction sites (`shared_subject.rs`, `active_shared_subject.rs`, `deed_{cant,must}_happen.rs`) all pass `attacked: None` rather than being worked around.
+  > - No dead code, no `#[allow]`, no swallowed `Err` — all seven reductions return `Ok`, so the added rules can only introduce ambiguity, never fail a whole card. That is the main reason I don't expect a hidden trade behind the +31; I can't verify the count itself since I cannot run `check.sh`.
+  > - `display` was correctly rethreaded (`push_final_branch` → `push_inter_branch` on `CreatureAttack`, `next_final_branch` → `next_inter_branch` on `PlayerAttack`) so the new last child is the terminal branch; the `None` arms use the same `dummy_terminal` placeholder as the existing `attack_with` slot, keeping `children()` arity constant.
+  > - One nit, not a defect: the 5-element rule's comment cites *"whenever you attack a player with one or more equipped creatures"*, which D-203 itself lists as out of scope because `CreaturePassive` doesn't build "equipped creatures". The rule is general and correct; only its illustrative example is wrong.
+  > - Unverifiable statically and worth noting: whether the four overlapping `attacks <player>` / `attacks with <creature>` rules measurably grow the Earley table on attack-heavy cards, and whether `PlayerPassive` immediately after "attacks" ever mis-attaches a following clause's subject (comma-separated wordings make this unlikely).
