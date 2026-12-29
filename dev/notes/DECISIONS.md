@@ -7545,3 +7545,104 @@ list was shaped for, in `rules/deed/deal_damages.rs::coordinated_damages_rules`.
 - What is still failing in the family after this fails *inside the receiver*, not on the
   coordination: "another any target" (Arc Trail) has no reading, and "each of two targets" is the
   `NumberLiteral` group's distributive receiver. Neither is this rule's.
+
+## D-189 · "can block only X" is a third sibling of `CreatureCantDoAction`, not a prohibition
+
+"This creature can block only creatures with flying." is the single most repeated wording left in
+the `Can` group — 26 of the 90 abilities sampled, counting the "enchanted creature", "this token"
+and "creatures with flying" subjects. It is **neither** of the two modalities the tree already has:
+
+- `CreatureCantDoAction` forbids the action. "Can block only X" permits it.
+- `CreatureMustDoAction` requires the action. "Can block only X" obliges nothing.
+
+What it does is narrow the *participant* (CR 509.1b): the creature may block, and the set of
+creatures it is allowed to block is the one the clause names. Expressing that as a prohibition would
+mean inventing the complement of the named set — "can't block creatures without flying" — which the
+text never says and which is not expressible at all for a participant with no stated negation. So
+the restriction gets its own node, `continuous_effect::modify_rules::CreatureCanOnlyDoAction`,
+appended last to `ModifyRuleEffect` so no existing variant id moves, with a `NodeKind` variant of
+the same name appended last to `NodeKind`.
+
+It holds the same child both its siblings hold, a
+`CreatureAction`. That is the whole reason no other node was needed: `CreatureBlocksAction` already
+carries `blocked_creature: Option<PassiveCreature>` and `CreatureAttacksAction` already carries
+`attacked_player`, because the prohibition needed those slots for "can't block creatures with
+flying". The restriction reuses them, so the three modalities differ only in the wrapper — which is
+exactly the relationship the text has.
+
+- The participant is always `Some` here. A restriction with nothing to restrict to would *be* a
+  prohibition, so the rules never build one with `None`.
+- **"Can be blocked only by X" reads from the other side** and gets its own rule rather than its own
+  node: the subject of the sentence is what gets blocked and the tail names the blocker, so the two
+  slots are filled crosswise. That mirrors how `creature_cant_do_action.rs` already handles
+  "<creature> can't be blocked", which swaps the same two slots.
+- **Not in scope, and not this node's:** "can block any number of creatures", "can block an
+  additional creature each combat" (~28 abilities between them) modify *how many* creatures may be
+  blocked, not which — that is a count, and it wants a node of its own holding a number and a
+  duration. "Can attack as though it didn't have defender" (~12) is a third thing again, an
+  as-though clause. Both stay in the `Can` group.
+
+## D-190 · "can block any number of creatures" is a *permission*, and the raised limit is the participant
+
+The second family of the `Can` group, ~28 of the 90 abilities sampled: "this creature can block any
+number of creatures." (Avatar of Hope, Wall of Glare, Entangler, Ironfist Crusher) and "this creature
+can block an additional creature each combat." (Foriysian Brigade, Selesnya Sagittars, Night Market
+Guard, and the equipment and aura wordings that coordinate it with a stat change). Both say the
+subject may block *more* creatures than the one CR 509.1b lets it block. That is a fourth modality:
+it forbids nothing (`CreatureCantDoAction`), requires nothing (`CreatureMustDoAction`) and narrows
+nothing (`CreatureCanOnlyDoAction`, D-189). So
+`continuous_effect::modify_rules::CreatureCanDoAction`, appended last to `ModifyRuleEffect` and to
+`NodeKind` after D-189's variant.
+
+**It needs no number child, and that is the whole point.** The participant slot of a
+`CreatureAction` is a `PassiveCreature`, and a passive creature carries its own quantifier, so "any
+number of creatures" and "an additional creature" arrive already counted — `Number::AnyNumber` and
+`Number::Additional`, the same nodes that count the objects of every other clause. Both already
+parsed as `CreaturePassive` before this change, which "this creature can't block an additional
+creature." demonstrates at HEAD. The new node is therefore the same one-child modality wrapper its
+three siblings are, and the two rules are ten lines each.
+
+- **"Each combat" is read and not recorded**, for the reason `CreatureMustDoAction` does not record
+  "if able": a block limit applies per combat by definition, so the tail restates the rules rather
+  than restricting the effect. When the sentence bounds the permission in time it writes "this turn"
+  *after the whole clause* and that duration is read outside, by `generate_continuous_effect` — which
+  is why this node, unlike `CreatureMustDoAction`, wants no `duration` child: it would be `Forever`
+  on every single instance.
+- **Passive subjects only.** "Target creature can block any number of creatures this turn." (Valor
+  Made Real, and two wordings that coordinate it with a stat change) has an *active* subject, which
+  `CreatureAction` cannot hold — the same split `DeedCantHappenEffect` fills on the prohibition side.
+  Its permission twin `DeedMayHappenEffect` already exists, so the fix is a rule over a blocks deed
+  rather than a node; three abilities, left for whoever takes that file.
+- **Still open in the group after D-189 and this:** "can attack as though it didn't have defender"
+  and "can be blocked as though they didn't have islandwalk" (~20 between them) are as-though
+  clauses, a construction with no node at all, and "players can cast spells only during their own
+  turns." is a time restriction on a *player* action, not a creature one.
+
+## D-191 · `PutCounters` gains a `player` child, because the trigger condition names who puts them
+
+"Whenever you put one or more +1/+1 counters on a creature, draw a card." and "whenever an opponent
+puts one or more counters on a creature they control, they put the same number and kind of counters
+on this creature." are the largest family of the `Put` group — around 35 of the 140 abilities
+sampled, counting every counter kind the wording takes. Both failed on the verb, because
+`deed::put_counters::PutCounters<Q>` recorded only the object and the counters: the two rules that
+built it were "put <number> <counter> on <permanent>" with the subject left implicit, which is what
+the *imperative* says and not what the trigger says.
+
+Leaving the subject out would make those two conditions the **same node** while they watch for
+opposite events, so `player: PlayerReference<Q>` is a new child — an additive change, appended after
+`counters` and pushed last in `children()` so no existing child index moves. The two existing rules
+write an implicit `You` at the empty span before the verb, exactly as `rules/deed/sacrifice.rs`
+does, and a third rule (per counter kind, per tense) reads the subject the text names.
+
+- **`MAX_COUNTER_AMOUNT` goes from `MAX_CHILDREN_PER_NODE - 1` to `- 2`**, since the player now
+  takes a child slot. That is a capacity, not a shape: the widest printing names two counter kinds
+  in one deed and the array still holds ten.
+- `PlayerReference<Q>` ties the subject's voice to the object's, which is the one thing this does
+  not model: "target opponent puts a deathtouch counter on a creature they control." has an *active*
+  subject over a passive object. Four printings, and giving the field its own quantifier would be a
+  second type parameter on the deed — left alone, so those stay in the group.
+- **Still failing in the family, and the obvious next step:** the *kindless* counter. "Whenever you
+  put a counter on a creature you control, draw a card." and "whenever you put one or more counters
+  on a creature they control" say "counter" with no kind, which is not a `Token::Counter` at all —
+  every rule in `rules/deed/put_counters.rs` is generated per counter kind, so there is nothing for
+  the bare word to match. That is a `CounterKind` question, not a rule-shape one.
