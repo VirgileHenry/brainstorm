@@ -1,6 +1,8 @@
+mod leveler;
 mod normal;
 mod token;
 
+pub use leveler::LevelerLayout;
 pub use normal::NormalLayout;
 pub use token::TokenLayout;
 
@@ -20,7 +22,7 @@ pub enum Layout {
     Transform {},
     ModalDfc {},
     Meld {},
-    Leveler {},
+    Leveler { layout: LevelerLayout },
     Class {},
     Case {},
     Adventure {},
@@ -49,7 +51,7 @@ impl Layout {
             Self::Transform {} => unimplemented!(),
             Self::ModalDfc {} => unimplemented!(),
             Self::Meld {} => unimplemented!(),
-            Self::Leveler {} => unimplemented!(),
+            Self::Leveler { layout } => layout,
             Self::Class {} => unimplemented!(),
             Self::Case {} => unimplemented!(),
             Self::Adventure {} => unimplemented!(),
@@ -73,7 +75,7 @@ impl Layout {
             Self::Transform {} => 0,
             Self::ModalDfc {} => 0,
             Self::Meld {} => 0,
-            Self::Leveler {} => 0,
+            Self::Leveler { layout } => layout.mana_value(),
             Self::Class {} => 0,
             Self::Case {} => 0,
             Self::Adventure {} => 0,
@@ -97,7 +99,7 @@ impl Layout {
             Self::Transform {} => Default::default(),
             Self::ModalDfc {} => Default::default(),
             Self::Meld {} => Default::default(),
-            Self::Leveler {} => Default::default(),
+            Self::Leveler { layout } => layout.card_types(),
             Self::Class {} => Default::default(),
             Self::Case {} => Default::default(),
             Self::Adventure {} => Default::default(),

@@ -1,3 +1,4 @@
+mod leveler;
 mod normal;
 mod token;
 
@@ -9,6 +10,12 @@ impl crate::card::Parse for boseiju_tree::card::layout::Layout {
         match from.layout.as_str() {
             "normal" => Ok(Self::Normal {
                 layout: boseiju_tree::card::layout::NormalLayout::parse(from)?,
+            }),
+            /* A leveler is a single faced card whose frame prints its level bands in the
+             * text box: the fields a normal card parses are the fields it parses, and the
+             * bands are abilities. See `D-208`. */
+            "leveler" => Ok(Self::Leveler {
+                layout: boseiju_tree::card::layout::LevelerLayout::parse(from)?,
             }),
             "token" => Ok(Self::Token {
                 layout: boseiju_tree::card::layout::TokenLayout::parse(from)?,

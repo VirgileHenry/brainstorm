@@ -8366,3 +8366,45 @@ of their own (`Source` on Hedron-Field Purists, `Everything` on Hexdrinker, `Not
 Chronologist, `Except` on Zulaport Enforcer). The *ability* count does not move: the harness
 grades one newline-separated line at a time and a band is two of them, so neither line scores
 even though the card now parses. That is the one case where the card count is the honest number.
+
+## D-208 · the "leveler" card layout parses, and what that says about the card count
+
+**`boseiju_parser::parse_card` parses the layout before it ever looks at the text, and only two
+layouts have a parser: `"normal"` and `"token"`.** Everything else returns
+`LayoutParseError::UnknownLayout`, so the card can never count however well its Oracle text reads.
+`dev/README.md` spells out that the oracle's card verdict is `parse_card`'s -- "it runs the layout
+checks by sending the card through `parse_card` with its Oracle text removed, parses the text
+itself once, and a card counts as parsed when both succeed" -- and the layout check is the half no
+error list mentions, because the node and token lists are built from the *text* pass.
+
+This was found the hard way: `D-207` made 20 of the 26 levelers parse their text whole, every one
+of them printing `ok` under `debug_many`, and `check.sh` reported **+1 card**. The layout gate was
+the reason.
+
+**The fix for levelers.** A leveler [CR 711] is a single faced card: `mana_cost`, `type_line` and
+`oracle_text` are the same top-level fields a normal card has, and what the frame adds is the
+level symbols printed down the text box, which `D-207` now reads as abilities. So
+`card::layout::LevelerLayout` holds the same three parsed parts as `NormalLayout` and answers
+`NodeKind::Layout(LayoutNodeKind::Leveler)`, the variant `node_kind.rs` already reserved for it;
+`Layout::Leveler {}` gains that layout as its field and its three `unimplemented!()` /
+placeholder arms become real ones. It is written out by hand rather than derived because a layout
+node fills six fixed child slots in the order `NormalLayout::children` documents, which
+`#[derive(Node)]` does not express -- so this follows `normal.rs`, which is the shape of the
+thing, rather than copying an ability node.
+
+It is not folded into `NormalLayout`: `Layout::root()` is what the exports and the webdemo walk,
+and a leveler returning a node that calls itself `Normal` would lose the one fact the `Layout`
+enum exists to carry.
+
+**Measured: +19 cards** (14889 -> 14908), the 20 levelers `D-207` unblocked less one the count
+flutters by, with `abilities parsed` unmoved at +1 -- the harness grades one newline-separated
+line at a time and a band is two of them, so a band scores nothing even when the card parses.
+
+**Left undone, and it is large.** Every other layout is still `UnknownLayout`. The single faced
+ones -- `saga` (194 cards), `planar` (207), `vanguard` (107), `scheme` (102), `class` (38),
+`mutate` (34), `prototype` (21), `case` (15) -- have the same top-level fields as a normal card
+and need the same small amount of work this entry did, gated only on their text parsing. Nine
+copies of `normal.rs` is not the way to write them; one `SingleFacedLayout` carrying the frame it
+was printed in as data, shared by those variants, is. The multi faced ones (`transform`,
+`modal_dfc`, `split`, `flip`, `adventure`, `meld`, `double_faced_token`) keep their text in
+`card_faces` rather than `oracle_text` and are a different, bigger job.
