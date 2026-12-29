@@ -442,6 +442,52 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "return <passive permanent> to <zone>" is a passive move card deed: the cost reading
+         * of the rule above.
+         *
+         * "Return an unblocked attacker you control to hand:", "return a land you control to its
+         * owner's hand:" and "return this enchantment to its owner's hand:" are around eighty
+         * printings between them, and until now nothing built the bounce as a *passive* deed, so
+         * `cost/atomic_cost.rs` -- which already accepts a `DeedMoveCardPassive` -- had nothing
+         * to take. The passive reading also admits the object the cost actually names: "a land
+         * you control" is a passive permanent, which the active rule above cannot hold.
+         *
+         * `from` is the battlefield for the reason the "exile <passive permanent>" rule below
+         * gives: a permanent only exists there [CR 110.1], so the zone is known even though no
+         * word carries it. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Return {
+                    #[cfg(feature = "spanned_tree")]
+                    span: return_span,
+                })),
+                ParserNode::PermanentPassive { permanent },
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::To {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _to_span,
+                })),
+                ParserNode::ZoneReference { zone: to_zone },
+            ] => ParserNode::DeedMoveCardPassive { deed } => {
+                Ok(ParserNode::DeedMoveCardPassive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        card: permanent.to_card(),
+                        from: boseiju_tree::ability_tree::zone::ZoneReference::TheBattlefield(
+                            boseiju_tree::ability_tree::zone::TheBattlefield {
+                                #[cfg(feature = "spanned_tree")]
+                                span: permanent.span().empty_at_end(),
+                            },
+                        ),
+                        to: to_zone.clone(),
+                        controller: None,
+                        state: None,
+                        until: None,
+                        counters: Default::default(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: to_zone.span().merge(return_span),
+                    },
+                })
+            }
+        },
         /* "return <active card> to <zone>" is an active move card deed, the card twin of the
          * permanent rule above: "return that card to its owner's hand.", "return this card to
          * your hand.", "return that card to the battlefield under your control."
