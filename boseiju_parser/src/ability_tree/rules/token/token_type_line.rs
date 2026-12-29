@@ -81,6 +81,29 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<creature subtype> <creature token type line>" is the same type line with one more
+         * creature subtype, as in "create a 1/1 white human soldier creature token." and
+         * "create a 2/2 black zombie warrior creature token." [CR 205.3m].
+         *
+         * Written right-recursively, so the *last* subtype of a run is the anchor -- the one
+         * standing in front of "creature" -- and every subtype in front of it is a prefix.
+         * That reads a run of any length with one rule, and leaves each run exactly one
+         * derivation: a prefix needs a finished line on its right, so no subtype can be read
+         * as the anchor while another follows it. */
+        rule! {
+            [
+                ParserNode::CreatureSubtype { subtype },
+                ParserNode::CreatureTokenTypeLine { type_line },
+            ] => ParserNode::CreatureTokenTypeLine { type_line } => {
+                let mut type_line = type_line.clone();
+                type_line.creature[subtype.creature_subtype.id()] = true;
+                #[cfg(feature = "spanned_tree")]
+                {
+                    type_line.span = subtype.span().merge(&type_line.span);
+                }
+                Ok(ParserNode::CreatureTokenTypeLine { type_line })
+            }
+        },
     ];
 
     /* "<creature subtypes> <card type> creature token" is the type line of a token that is a
