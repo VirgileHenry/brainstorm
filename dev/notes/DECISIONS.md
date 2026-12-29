@@ -8783,3 +8783,52 @@ reference at all** -- "an opponent draws a card." fails the same way on its own,
 the article, not this family; "target opponent" and "that player" both go through the new rule.
 The ability-word prefix is the other blocker left on the landfall cards: "landfall -- if you had a
 land enter ..." fails at the em dash while the same sentence without the prefix parses.
+
+## D-219 · "put them back in any order" is a destination zone of its own and an order on the move
+
+"look at the top three cards of your library, then put them back in any order." -- Ponder,
+Sensei's Divining Top, Halimar Depths, Index, Soothsaying, Mirri's Guile and twenty-odd more, the
+whole of the `Back` error group -- failed on "back", four characters into the second half of a
+sentence whose first half already parsed. Two separate things were missing and the family needs
+both.
+
+**1. `ZoneReference::OriginZone`, the zone a move names with "back" and nothing else.** "put them
+back" gives the move no destination phrase at all: the cards go to the zone the sentence before
+took them out of. `Anywhere` is the wrong node for that -- it means "the text did not say", which
+is what the *source* of a bare "put it into your hand" is, and "back" is the text saying it. So
+this is a new zone reference, appended last so that no existing zone reference id moves, with a
+new `NodeKind::ZoneReferenceOriginZone` appended last for the same reason. It is written only
+where the text writes "back" with no following preposition; "put one of those cards back on top of
+your library" says the destination twice, and there "back" is dropped as the adverb it is, since
+`PositionInZone` already carries everything it would add.
+
+**2. `MoveCard.order: Option<terminal::Order>`.** "in any order" is a property of the move, not of
+the destination: it says how the several cards one move takes are arranged in the ordered zone
+they land in, and the same phrase is written on moves that do name their destination ("put the
+rest on the bottom of your library in any order", 84 abilities in the corpus). `terminal::Order`
+already lexes both "any order" and "a random order" and already implements `Node`, so the child is
+that token, the way `MoveCard` already stores a `CardState`-derived status. `None` is "the text
+did not say", which for a single moved card is the only thing it can be.
+
+The child is pushed **after** `counters` in `children()` and written last in `display`, so no
+existing child's position moves -- `counters` was already variadic, so a consumer walking the list
+already had to cope with a varying length. `MAX_MOVED_COUNTER_KINDS` therefore drops from
+`MAX_CHILDREN_PER_NODE - 6` to `- 7`, i.e. from six kinds to five: the const is derived from the
+number of fixed participants and a seventh participant costs one slot. Nothing in the corpus comes
+near it -- the most counter kinds any single move names is two ("with a hexproof counter and an
+indestructible counter on it"), so five is a type-level ceiling rather than a limit a card reaches.
+
+**Three rules, all in `rules/deed/move_card.rs`.** "put `<active card>` back" builds the move with
+`OriginZone` as its destination; "put `<active card>` back `<preposition>` `<zone>`" is the third
+member of the `put_rules` family, generated over the same three prepositions as its two siblings;
+and "`<active move card deed>` in `<order>`" is written over the *finished* deed, the way the
+status, the counters and the until clauses already are, so that every spelling of a move takes the
+phrase for free and the 84 "on the bottom of your library in any order" abilities get it the moment
+their own front halves parse. Two rules there rather than one, because the id a rule is keyed on is
+the id of the value in the token.
+
+**What is left.** The third-person spelling "that player ... puts them back in any order"
+(Tahngarth's Glare) still fails: every "put" rule in the file is keyed on `Tense::BaseForm` and
+the third-person-singular form of the deed has no rule anywhere, which is a separate gap from this
+one. "put one back and the rest into that player's graveyard" (Portent-likes) is the conjunction
+of two moves sharing one verb, also out of scope here.

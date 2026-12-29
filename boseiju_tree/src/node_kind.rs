@@ -506,6 +506,9 @@ pub enum NodeKind {
     /* "if you had a land enter the battlefield under your control this turn" -- the causative
      * frame beside `ConditionEventOccured`, which asks the same question with no subject. */
     ConditionPlayerHadEventOccur,
+    /* "put them back in any order" -- the zone a move took the object out of, named as the one
+     * it goes back to. */
+    ZoneReferenceOriginZone,
 }
 
 #[derive(idris_derive::Idris)]

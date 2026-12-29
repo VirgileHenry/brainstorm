@@ -2,8 +2,11 @@ use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
 
 /// How many kinds of counter a single move may name, which is `MAX_CHILDREN_PER_NODE` minus the
-/// six participants every move has.
-const MAX_MOVED_COUNTER_KINDS: usize = MAX_CHILDREN_PER_NODE - 6;
+/// seven participants every move has.
+///
+/// The corpus writes two kinds at the very most ("with a hexproof counter and an indestructible
+/// counter on it"), so the bound is a type-level ceiling rather than a limit any card reaches.
+const MAX_MOVED_COUNTER_KINDS: usize = MAX_CHILDREN_PER_NODE - 7;
 
 /// An imperative for returning an object from one zone to another.
 ///
@@ -62,6 +65,17 @@ where
     /// to the battlefield with a hexproof counter and an indestructible counter on it". Empty is
     /// "the text did not say", not "no counters".
     pub counters: crate::HeapArrayVec<crate::ability_tree::deed::put_counters::CounterOnPermanent, MAX_MOVED_COUNTER_KINDS>,
+    /// In what order several moved cards are arranged in an ordered destination zone: "put the
+    /// rest on the bottom of your library **in any order**", "put them back **in a random
+    /// order**".
+    ///
+    /// Only a move of more than one card into a library can say this, and even there the text
+    /// leaves it out whenever a single card moves, so like `controller` and `state` this is an
+    /// option rather than another required participant. `None` is "the text did not say", which
+    /// for one card is the only thing it can be.
+    ///
+    /// Appended after `counters` in `children()` so that no existing child's position moves.
+    pub order: Option<boseiju_lexer::terminal::Order>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -102,6 +116,13 @@ where
         }
         for counter in self.counters.iter() {
             children.push(counter as &dyn Node);
+        }
+        match self.order.as_ref() {
+            Some(order) => children.push(order as &dyn Node),
+            None => {
+                let none_node = crate::dummy_terminal::TreeNodeDummyTerminal::none_node();
+                children.push(none_node as &dyn Node);
+            }
         }
         children
     }
@@ -154,7 +175,7 @@ where
             }
             None => write!(out, "until: none")?,
         }
-        out.next_final_branch()?;
+        out.next_inter_branch()?;
         if self.counters.is_empty() {
             write!(out, "with counters: none")?;
         } else {
@@ -168,6 +189,16 @@ where
                 counter.display(out)?;
                 out.pop_branch();
             }
+        }
+        out.next_final_branch()?;
+        match self.order.as_ref() {
+            Some(order) => {
+                write!(out, "in order:")?;
+                out.push_final_branch()?;
+                order.display(out)?;
+                out.pop_branch();
+            }
+            None => write!(out, "in order: none")?,
         }
         out.pop_branch();
         Ok(())
@@ -202,6 +233,7 @@ where
             state: None,
             until: None,
             counters: Default::default(),
+            order: None,
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }

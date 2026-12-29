@@ -75,6 +75,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 state: None,
                                 until: None,
                         counters: Default::default(),
+                        order: None,
                                 #[cfg(feature = "spanned_tree")]
                                 span: put_span.merge(&to_zone.span()),
                             },
@@ -111,6 +112,51 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 state: None,
                                 until: None,
                         counters: Default::default(),
+                        order: None,
+                                #[cfg(feature = "spanned_tree")]
+                                span: put_span.merge(&to_zone.span()),
+                            },
+                        })
+                    }
+                },
+                /* "put <active card> back <preposition> <zone>" is the same move with the
+                 * destination said twice: "put one of those cards back on top of your library.",
+                 * "put the rest back on top of that player's library." "back" adds nothing the
+                 * zone does not already say -- it is the adverb that makes the move a return --
+                 * so nothing new is stored and only the span grows. */
+                rule! {
+                    [
+                        ParserNode::LexerToken(Token::ActionKeyword(intermediate::TensedActionKeyword {
+                            token: intermediate::ActionKeyword::Put {
+                                #[cfg(feature = "spanned_tree")]
+                                span: put_span,
+                            },
+                            tense: boseiju_lexer::Tense::BaseForm,
+                        })),
+                        ParserNode::CardActive { card },
+                        ParserNode::LexerToken(Token::AdverbialPositional(intermediate::AdverbialPositional::Back {
+                            #[cfg(feature = "spanned_tree")]
+                            span: _back_span,
+                        })),
+                        ParserNode::LexerToken(Token::EnglishPreposition(_preposition))
+                            = ParserNode::LexerToken(Token::EnglishPreposition(preposition)),
+                        ParserNode::ZoneReference { zone: to_zone },
+                    ] => ParserNode::DeedMoveCardActive { deed } => {
+                        Ok(ParserNode::DeedMoveCardActive {
+                            deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                                card: card.clone(),
+                                from: boseiju_tree::ability_tree::zone::ZoneReference::Anywhere(
+                                    boseiju_tree::ability_tree::zone::Anywhere {
+                                        #[cfg(feature = "spanned_tree")]
+                                        span: put_span.empty_at_end(),
+                                    },
+                                ),
+                                to: to_zone.clone(),
+                                controller: None,
+                                state: None,
+                                until: None,
+                                counters: Default::default(),
+                                order: None,
                                 #[cfg(feature = "spanned_tree")]
                                 span: put_span.merge(&to_zone.span()),
                             },
@@ -118,6 +164,56 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     }
                 },
             ]
+        })
+        .collect::<Vec<_>>();
+
+    /* "<active move card deed> in <order>" says how several cards a single move takes are
+     * arranged in the ordered zone they land in: "put the rest on the bottom of your library in
+     * any order.", "look at the top three cards of your library, then put them back in any
+     * order." (Ponder).
+     *
+     * Written over the finished deed, the way the status and the until clauses below are: the
+     * phrase follows the whole move however the move was spelled, so one rule per order covers
+     * every spelling of it and `..deed.clone()` keeps the rest. The deed the text wrote without
+     * the phrase has `order: None`, so this rule fills it in.
+     *
+     * Two rules, one per order, because the id a rule is keyed on is the id of the *value* in the
+     * token: "in a random order" is the other thing a move says here. */
+    let orders = [
+        boseiju_lexer::terminal::Order::Chosen {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        boseiju_lexer::terminal::Order::Random {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+    ];
+    let order_rules = orders
+        .into_iter()
+        .map(|order| {
+            rule! {
+                [
+                    ParserNode::DeedMoveCardActive { deed },
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::In {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _in_span,
+                    })),
+                    /* The id depends on which order this rule was generated for, and the pattern
+                     * below only binds it -- hence the explicit id expression. */
+                    ParserNode::LexerToken(Token::Order(_order))
+                        = ParserNode::LexerToken(Token::Order(order)),
+                ] => ParserNode::DeedMoveCardActive { deed } => {
+                    Ok(ParserNode::DeedMoveCardActive {
+                        deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                            order: Some(*_order),
+                            #[cfg(feature = "spanned_tree")]
+                            span: deed.span().merge(&_order.span()),
+                            ..deed.clone()
+                        },
+                    })
+                }
+            }
         })
         .collect::<Vec<_>>();
 
@@ -307,6 +403,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 state: None,
                                 until: None,
                         counters: Default::default(),
+                        order: None,
                                 #[cfg(feature = "spanned_tree")]
                                 span: permanent.span().merge(&to_zone.span()),
                             },
@@ -346,6 +443,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 state: None,
                                 until: None,
                         counters: Default::default(),
+                        order: None,
                                 #[cfg(feature = "spanned_tree")]
                                 span: card.span().merge(&to_zone.span()),
                             },
@@ -434,6 +532,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         state: None,
                         until: None,
                         counters: Default::default(),
+                        order: None,
                         #[cfg(feature = "spanned_tree")]
                         span: to_zone.span().merge(return_span),
                     },
@@ -482,6 +581,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         state: None,
                         until: None,
                         counters: Default::default(),
+                        order: None,
                         #[cfg(feature = "spanned_tree")]
                         span: to_zone.span().merge(return_span),
                     },
@@ -528,6 +628,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         state: None,
                         until: None,
                         counters: Default::default(),
+                        order: None,
                         #[cfg(feature = "spanned_tree")]
                         span: return_span.merge(&to_zone.span()),
                     },
@@ -589,6 +690,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         state: None,
                         until: None,
                         counters: Default::default(),
+                        order: None,
                         #[cfg(feature = "spanned_tree")]
                         span: to_zone.span().merge(return_span),
                     },
@@ -638,6 +740,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         state: None,
                         until: None,
                         counters: Default::default(),
+                        order: None,
                         #[cfg(feature = "spanned_tree")]
                         span: permanent.span().merge(exile_span),
                     },
@@ -681,6 +784,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         state: None,
                         until: None,
                         counters: Default::default(),
+                        order: None,
                         #[cfg(feature = "spanned_tree")]
                         span: card.span().merge(exile_span),
                     },
@@ -726,6 +830,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         state: None,
                         until: None,
                         counters: Default::default(),
+                        order: None,
                         #[cfg(feature = "spanned_tree")]
                         span: card.span().merge(exile_span),
                     },
@@ -763,6 +868,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         state: None,
                         until: None,
                         counters: Default::default(),
+                        order: None,
                         #[cfg(feature = "spanned_tree")]
                         span: permanent.span().merge(exile_span),
                     },
@@ -833,6 +939,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         state: None,
                         until: None,
                         counters: Default::default(),
+                        order: None,
                         #[cfg(feature = "spanned_tree")]
                         span: zone.span().merge(exile_span),
                     },
@@ -944,12 +1051,66 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "put <active card> back" is the move that names no destination at all, because the
+         * sentence in front of it already did: "look at the top three cards of your library, then
+         * put them back in any order." (Ponder), "when this land enters, look at the top three
+         * cards of your library, then put them back in any order." (Halimar Depths).
+         *
+         * The destination is the zone the cards were just taken out of, which is
+         * `ZoneReference::OriginZone` (D-219) rather than the `Anywhere` the "put" rules write
+         * for an unsaid *source*: "back" says where they go, it does not leave it unsaid. The
+         * source itself is unsaid here, so it gets the same `Anywhere` every "put" rule gives it.
+         *
+         * The order the cards go back in is the "in any order" phrase, which the rules above add
+         * on top of the finished deed. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::ActionKeyword(intermediate::TensedActionKeyword {
+                    token: intermediate::ActionKeyword::Put {
+                        #[cfg(feature = "spanned_tree")]
+                        span: put_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+                ParserNode::CardActive { card },
+                ParserNode::LexerToken(Token::AdverbialPositional(intermediate::AdverbialPositional::Back {
+                    #[cfg(feature = "spanned_tree")]
+                    span: back_span,
+                })),
+            ] => ParserNode::DeedMoveCardActive { deed } => {
+                Ok(ParserNode::DeedMoveCardActive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        card: card.clone(),
+                        from: boseiju_tree::ability_tree::zone::ZoneReference::Anywhere(
+                            boseiju_tree::ability_tree::zone::Anywhere {
+                                #[cfg(feature = "spanned_tree")]
+                                span: put_span.empty_at_end(),
+                            },
+                        ),
+                        to: boseiju_tree::ability_tree::zone::ZoneReference::OriginZone(
+                            boseiju_tree::ability_tree::zone::OriginZone {
+                                #[cfg(feature = "spanned_tree")]
+                                span: *back_span,
+                            },
+                        ),
+                        controller: None,
+                        state: None,
+                        until: None,
+                        counters: Default::default(),
+                        order: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: put_span.merge(back_span),
+                    },
+                })
+            }
+        },
     ]
     .into_iter()
     .chain(put_rules)
     .chain(put_into_rules)
     .chain(state_rules)
     .chain(counter_rules)
+    .chain(order_rules)
 }
 
 /// The status a moved object can be written as having, paired with the permanent state node it
