@@ -525,6 +525,62 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<number> mana in any combination of colors" is a mana to add whose color is chosen
+         * once per mana out of the five: "add two mana in any combination of colors."
+         * (Manamorphose), "{4}, {t}: add four mana in any combination of colors." (Baxter
+         * Building).
+         *
+         * "combination of" is one token, and the bare plural "colors" lexes as the same
+         * `AmbiguousToken::Color` that "all colors" and "one mana of any color" are written
+         * with, so the five colors are named by the words rather than assumed: this wording
+         * draws from every color there is, and `custom_tokens.rs` spells "all colors" the same
+         * way. The restricted spelling, "in any combination of {R} and/or {G}", fills the same
+         * `colors` set with the colors its mana symbols name. */
+        rule! {
+            [
+                ParserNode::Number { number },
+                ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Mana {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _mana_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::In {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _in_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Any {
+                    #[cfg(feature = "spanned_tree")]
+                    span: any_span,
+                })),
+                ParserNode::LexerToken(Token::NumberOperation(intermediate::NumberOperation::CombinationOf {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _combination_span,
+                })),
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Color {
+                    #[cfg(feature = "spanned_tree")]
+                    span: color_span,
+                })),
+            ] => ParserNode::ManaToAdd { mana } => {
+                let colors = boseiju_tree::ability_tree::colors::Colors::from_iter([
+                    mtg_data::Color::White,
+                    mtg_data::Color::Blue,
+                    mtg_data::Color::Black,
+                    mtg_data::Color::Red,
+                    mtg_data::Color::Green,
+                ]);
+                #[cfg(feature = "spanned_tree")]
+                let colors = colors.with_span(any_span.merge(color_span));
+                Ok(ParserNode::ManaToAdd {
+                    mana: boseiju_tree::ability_tree::deed::add_mana::ManaToAdd::InAnyCombination(
+                        boseiju_tree::ability_tree::deed::add_mana::ManaToAddInAnyCombination {
+                            amount: number.clone(),
+                            colors,
+                            #[cfg(feature = "spanned_tree")]
+                            span: number.span().merge(color_span),
+                        },
+                    ),
+                })
+            }
+        },
     ]
     .into_iter()
     .chain(symbol_run_rules())

@@ -490,6 +490,9 @@ pub enum NodeKind {
     /* "you and target opponent each draw a card" -- several players named together and sharing
      * one deed, the conjunctive counterpart of `OneAmong`. */
     SeveralPlayers,
+    /* "add two mana in any combination of colors" -- several mana whose color is chosen one by
+     * one out of a named set, beside `ManaToAddOfAnyColor` and `ManaToAddOfAnyOneColor`. */
+    ManaToAddInAnyCombination,
 }
 
 #[derive(idris_derive::Idris)]

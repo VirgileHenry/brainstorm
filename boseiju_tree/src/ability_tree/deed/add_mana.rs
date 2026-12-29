@@ -99,6 +99,7 @@ pub enum ManaToAdd {
     AnyOneColor(ManaToAddOfAnyOneColor),
     /* Appended last so that no existing mana-to-add id moves. */
     ChosenCharacteristic(ManaToAddOfChosenCharacteristic),
+    InAnyCombination(ManaToAddInAnyCombination),
 }
 
 impl Default for ManaToAdd {
@@ -309,6 +310,66 @@ impl crate::Node for ManaToAddOfChosenCharacteristic {
 
 #[cfg(feature = "spanned_tree")]
 impl boseiju_span::Spanned for ManaToAddOfChosenCharacteristic {
+    fn span(&self) -> boseiju_span::Span {
+        self.span
+    }
+}
+
+/// Several mana whose colors are chosen one at a time out of a named set.
+///
+/// This is the equivalent of "<amount> mana in any combination of <colors>": "add two mana in
+/// any combination of colors" (Manamorphose and 28 more abilities), "add two mana in any
+/// combination of {U}, {B}, and/or {R}" (Relic of Sauron).
+///
+/// `colors` is the set the choices are made from, which the unrestricted "of colors" spelling
+/// fills with all five. It is a distinct node from [`ManaToAddOfAnyColor`] because of that set:
+/// "any combination of {R} and/or {G}" is the same free per-mana choice over two colors rather
+/// than five, and that is a restriction the colorless node has nowhere to put. It is a distinct
+/// node from [`ManaToAddOfAnyOneColor`] for the opposite reason -- there the colors are *not*
+/// chosen one at a time, every mana shares the one color the player picks.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Default)]
+pub struct ManaToAddInAnyCombination {
+    pub amount: crate::ability_tree::number::Number,
+    pub colors: crate::ability_tree::colors::Colors,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+impl crate::Node for ManaToAddInAnyCombination {
+    fn node_id(&self) -> crate::NodeKind {
+        crate::NodeKind::ManaToAddInAnyCombination
+    }
+
+    fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
+        let mut children = arrayvec::ArrayVec::new_const();
+        children.push(&self.amount as &dyn Node);
+        children.push(&self.colors as &dyn Node);
+        children
+    }
+
+    fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+        use std::io::Write;
+        write!(out, "mana in any combination of:")?;
+        out.push_inter_branch()?;
+        write!(out, "amount:")?;
+        out.push_final_branch()?;
+        self.amount.display(out)?;
+        out.pop_branch();
+        out.next_final_branch()?;
+        self.colors.display(out)?;
+        out.pop_branch();
+        Ok(())
+    }
+
+    fn node_tag(&self) -> &'static str {
+        "mana to add kind"
+    }
+}
+
+#[cfg(feature = "spanned_tree")]
+impl boseiju_span::Spanned for ManaToAddInAnyCombination {
     fn span(&self) -> boseiju_span::Span {
         self.span
     }

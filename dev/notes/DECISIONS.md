@@ -8627,3 +8627,36 @@ the verb's span into the restriction; the clause rules cannot, because a second 
 in front of it. Taking the span from "only" spans a clause written first and a clause written
 second identically, which is the better invariant, and the activated ability's own span is
 unchanged (it runs from the cost to the end of the restriction either way).
+
+## D-215 · "in any combination of" is its own mana to add, carrying the set it draws from
+
+"add two mana in any combination of colors." (Manamorphose, Chandra Hope's Beacon, Sage of the
+Maze, Baxter Building and 25 more abilities -- about a quarter of the `In` group) and "add two
+mana in any combination of {U}, {B}, and/or {R}." (Relic of Sauron and 8 more) had no rule.
+
+**`ManaToAdd::InAnyCombination`, appended last, over a new `ManaToAddInAnyCombination` node**
+holding the amount and a `colors::Colors`. One new `NodeKind`, appended last to `NodeKind`, so no
+existing id moves.
+
+**Why not `ManaToAddOfAnyColor`.** The two wordings do mean the same thing where they overlap --
+each mana's color is chosen individually, which is exactly what that node's sibling
+`ManaToAddOfAnyOneColor` is documented as *not* doing -- and the corpus never writes "add N mana
+of any color" for N above one, so the overlap is total and reuse would have cost one rule and no
+tree change. What decided against it is the restricted spelling: "in any combination of {R}
+and/or {G}" is the same free per-mana choice drawn from two colors rather than five, and
+`ManaToAddOfAnyColor` has nowhere to put that set. Reusing it would have left the restricted
+wording to a node of its own later, and then the two halves of one construction would sit in two
+unrelated nodes. Carrying the set from the start keeps them one node, and the unrestricted
+spelling fills it with all five.
+
+**The five colors are read off the words, not assumed.** "combination of" lexes as a single
+`NumberOperation::CombinationOf` token and the bare plural "colors" as the same
+`AmbiguousToken::Color` that "one mana of any color" and "all colors" are written with, so the
+rule that names every color there is is the rule that saw the word naming them --
+`rules/token/custom_tokens.rs` spells "all colors" the same way.
+
+**What is left.** The mana-symbol spelling of the set still has no rule: "{R} and/or {G}" (7
+abilities) and "{U}, {B}, and/or {R}" (1) need a color set built from `Token::ManaSymbol` joined
+by `EnglishConjunction::AndOr`, which nothing builds today -- `custom_tokens.rs` builds `Colors`
+from colour *words* and joins them with "and". Three more of that family are blocked behind
+`Where` (**P-006**) regardless.
