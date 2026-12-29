@@ -59,7 +59,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                             span: _on_span,
                         })),
                         /* Same again for the pronoun: "it" and "them" are the same token family. */
-                        ParserNode::LexerToken(Token::EnglishPronoun(pronoun))
+                        ParserNode::LexerToken(Token::EnglishPronoun(_pronoun))
                             = ParserNode::LexerToken(pronoun.clone()),
                     ] => ParserNode::CounterSpecifier { specifier } => {
                         Ok(ParserNode::CounterSpecifier {
@@ -67,7 +67,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                                 amount: number.clone(),
                                 counter: counter.clone(),
                                 #[cfg(feature = "spanned_tree")]
-                                span: start_span.merge(&pronoun.span()),
+                                span: start_span.merge(&_pronoun.span()),
                             },
                         })
                     }

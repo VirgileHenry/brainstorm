@@ -116,13 +116,13 @@ fn attached_by_type_rules() -> Vec<ParserRule> {
                     })),
                     /* The id depends on which type this rule was generated for, and the
                      * pattern below only binds it. */
-                    ParserNode::LexerToken(Token::CardType(card_type))
+                    ParserNode::LexerToken(Token::CardType(_card_type))
                         = ParserNode::LexerToken(Token::CardType(card_type)),
                 ] => ParserNode::PermanentActive { permanent } => {
                     Ok(ParserNode::PermanentActive {
                         permanent: object::Permanent::Attached(object::AttachedObject {
                             #[cfg(feature = "spanned_tree")]
-                            span: start_span.merge(&card_type.span()),
+                            span: start_span.merge(&_card_type.span()),
                         }),
                     })
                 }
@@ -133,13 +133,13 @@ fn attached_by_type_rules() -> Vec<ParserRule> {
                         #[cfg(feature = "spanned_tree")]
                         span: start_span,
                     })),
-                    ParserNode::LexerToken(Token::CardType(card_type))
+                    ParserNode::LexerToken(Token::CardType(_card_type))
                         = ParserNode::LexerToken(Token::CardType(card_type)),
                 ] => ParserNode::PermanentPassive { permanent } => {
                     Ok(ParserNode::PermanentPassive {
                         permanent: object::Permanent::Attached(object::AttachedObject {
                             #[cfg(feature = "spanned_tree")]
-                            span: start_span.merge(&card_type.span()),
+                            span: start_span.merge(&_card_type.span()),
                         }),
                     })
                 }

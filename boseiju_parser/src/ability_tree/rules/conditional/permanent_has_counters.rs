@@ -77,7 +77,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                             #[cfg(feature = "spanned_tree")]
                             span: _on_span,
                         })),
-                        ParserNode::LexerToken(Token::EnglishPronoun(pronoun))
+                        ParserNode::LexerToken(Token::EnglishPronoun(_pronoun))
                             = ParserNode::LexerToken(pronoun.clone()),
                     ] => ParserNode::Condition { condition } => {
                         Ok(ParserNode::Condition {
@@ -87,7 +87,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                                     amount: number.clone(),
                                     counter: *counter,
                                     #[cfg(feature = "spanned_tree")]
-                                    span: permanent.span().merge(&pronoun.span()),
+                                    span: permanent.span().merge(&_pronoun.span()),
                                 },
                             ),
                         })

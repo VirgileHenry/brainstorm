@@ -707,7 +707,7 @@ fn trigger_frequency_rules() -> impl Iterator<Item = crate::ability_tree::rules:
                                 span: ordinal_span,
                         })),
                         ParserNode::LexerToken(Token::NamedVote(boseiju_lexer::terminal::NamedVote::Time { .. })),
-                        ParserNode::LexerToken(Token::CountSpecifier(all)),
+                        ParserNode::LexerToken(Token::CountSpecifier(_all)),
                         ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Turn {
                             #[cfg(feature = "spanned_tree")]
                                 span: turn_span,
@@ -718,7 +718,7 @@ fn trigger_frequency_rules() -> impl Iterator<Item = crate::ability_tree::rules:
                             *num,
                             OccurrenceWindow::EachTurn {
                                 #[cfg(feature = "spanned_tree")]
-                                span: all.span().merge(turn_span),
+                                span: _all.span().merge(turn_span),
                             },
                             #[cfg(feature = "spanned_tree")]
                             ordinal_span.merge(turn_span),
@@ -828,7 +828,7 @@ fn ordinal_draw_rules() -> impl Iterator<Item = crate::ability_tree::rules::Pars
             [
                 /* The id of each of these three depends on a value the pattern only binds -- which
                  * opener, which agreement, which possessive -- hence the explicit id expression. */
-                ParserNode::LexerToken(Token::EnglishWh(wh)) = ParserNode::LexerToken(Token::EnglishWh(wh)),
+                ParserNode::LexerToken(Token::EnglishWh(_wh)) = ParserNode::LexerToken(Token::EnglishWh(wh)),
                 ParserNode::PlayerPassive { player },
                 ParserNode::LexerToken(Token::PlayerAction(intermediate::TensedPlayerAction {
                     tense: _,
@@ -885,7 +885,7 @@ fn ordinal_draw_rules() -> impl Iterator<Item = crate::ability_tree::rules::Pars
                         #[cfg(feature = "spanned_tree")]
                         each_span.merge(turn_span),
                         #[cfg(feature = "spanned_tree")]
-                        wh.span().merge(turn_span),
+                        _wh.span().merge(turn_span),
                     ),
                 })
             }
@@ -897,7 +897,7 @@ fn ordinal_cast_rules() -> impl Iterator<Item = crate::ability_tree::rules::Pars
     ordinal_occurrence_openings().into_iter().map(|(wh, tense, possessive)| {
         rule! {
             [
-                ParserNode::LexerToken(Token::EnglishWh(wh)) = ParserNode::LexerToken(Token::EnglishWh(wh)),
+                ParserNode::LexerToken(Token::EnglishWh(_wh)) = ParserNode::LexerToken(Token::EnglishWh(wh)),
                 ParserNode::PlayerPassive { player },
                 ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
                     tense: _,
@@ -969,7 +969,7 @@ fn ordinal_cast_rules() -> impl Iterator<Item = crate::ability_tree::rules::Pars
                         #[cfg(feature = "spanned_tree")]
                         each_span.merge(turn_span),
                         #[cfg(feature = "spanned_tree")]
-                        wh.span().merge(turn_span),
+                        _wh.span().merge(turn_span),
                     ),
                 })
             }

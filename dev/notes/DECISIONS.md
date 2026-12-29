@@ -7915,12 +7915,26 @@ fact about the game rather than about the grammar.
 zero times -- a creature gains an ability, it does not gain a base power and toughness -- and the
 "is/are/becomes/become" forms of the phrase are a *different* construction, covered below.
 
-**Deliberately not included: the 108 printings of "with base power and toughness `<p>`/`<t>`".**
-That is the animation of D-192 with its power and toughness written *after* the type line instead
-of before it -- "target creature becomes a blue Serpent with base power and toughness 5/5.",
-"enchanted artifact is a creature with base power and toughness 4/4." It is a tail on
-`ParserNode::ObjectAnimation`, not a clause of this family, and it needs something this one does
-not: an animated type line with **no** power and toughness in front of it, and in most of those
-printings with no card type either ("a blue Frog", "a Dinosaur Hero", "a Human Citizen"). Letting a
-bare subtype stand for a whole animated type line is a judgement about implicit creature-ness that
-deserves its own entry, and the arity it opens up deserves its own measurement.
+**The 108 printings of "with base power and toughness `<p>`/`<t>`" are a different construction**,
+and are handled in `object_set_type_line.rs` rather than here. That is the animation of D-192 with
+its power and toughness written *after* the type line instead of in front of it -- "target creature
+becomes an artifact creature with base power and toughness 4/5.", "enchanted artifact is a creature
+with base power and toughness 4/4 in addition to its other types." It is a tail on
+`ParserNode::ObjectAnimation`, not a clause of this family: two rules there, one colourless and one
+coloured, build their modifications with the same `animation` helper the prefixed form uses, so the
+modification list reads the same whichever way round the sentence writes the pair. The order of
+that list is the order the layers apply in, not the order of the words, and nothing downstream has
+to know which wording it came from. Everything that already hangs off an `ObjectAnimation` --
+"in addition to its other types", the "still a land" clauses, and the clause joiners that read
+"and gains flying" -- then comes free.
+
+**What is still deliberately out is the subtype-only animated type line.** Roughly half of those
+108 printings name no card type at all: "becomes a blue Serpent with base power and toughness 5/5.",
+"enchanted creature is a Turtle with base power and toughness 0/1.", "becomes a blue Dragon Illusion
+with base power and toughness 4/4." `ParserNode::AnimatedTypeLine` anchors on the word "creature",
+so none of those reach the two rules above. Letting a bare subtype stand for a whole animated type
+line is a judgement about what the line *replaces* -- the object in those sentences is already a
+creature, so the phrase replaces its subtypes and leaves its card types alone, which is not what
+`ObjectSetTypeLine::Replacing` over a card-type-less `TypeLine` plainly says -- and it opens a
+recursion over every creature subtype in the corpus whose cost to the Earley table has not been
+measured. Both deserve their own entry.

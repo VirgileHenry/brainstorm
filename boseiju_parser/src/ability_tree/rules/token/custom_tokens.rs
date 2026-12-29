@@ -224,7 +224,9 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[
-                    ParserNode::PowerToughness { power_toughness },
+                    ParserNode::PowerToughness {
+                        power_toughness: _power_toughness,
+                    },
                     ParserNode::Colors { colors },
                     ParserNode::CreatureTokenTypeLine { type_line },
                 ] => Ok(ParserNode::TokenDefinition {
@@ -234,7 +236,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         color_identity: colors.clone(),
                         abilities: boseiju_tree::AbilityTree::empty(),
                         #[cfg(feature = "spanned_tree")]
-                        span: type_line.span().merge(&power_toughness.span()),
+                        span: type_line.span().merge(&_power_toughness.span()),
                     },
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
@@ -272,7 +274,9 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             .id(),
             reduction: |nodes: &[ParserNode]| match &nodes {
                 &[
-                    ParserNode::PowerToughness { power_toughness },
+                    ParserNode::PowerToughness {
+                        power_toughness: _power_toughness,
+                    },
                     ParserNode::Colors { colors },
                     ParserNode::CreatureTokenTypeLine { type_line },
                     ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::With { .. })),
@@ -294,7 +298,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             span: keyword_ability.span(),
                         },
                         #[cfg(feature = "spanned_tree")]
-                        span: keyword_ability.span().merge(&power_toughness.span),
+                        span: keyword_ability.span().merge(&_power_toughness.span),
                     },
                 }),
                 _ => Err("Provided tokens do not match rule definition"),

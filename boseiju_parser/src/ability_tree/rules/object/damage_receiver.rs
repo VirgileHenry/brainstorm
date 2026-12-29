@@ -263,13 +263,13 @@ fn countless_rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserR
                 })),
                 /* The id depends on which card type this rule was generated for, and the
                  * pattern below only binds it -- hence the explicit id expression. */
-                ParserNode::LexerToken(Token::CardType(card_type))
+                ParserNode::LexerToken(Token::CardType(_card_type))
                     = ParserNode::LexerToken(Token::CardType(card_type)),
             ] => ParserNode::DamageReceiver { receiver } => {
                 Ok(ParserNode::DamageReceiver {
                     receiver: object::DamageReceiver::SelfReferencing(object::SelfReferencing {
                         #[cfg(feature = "spanned_tree")]
-                        span: this_span.merge(&card_type.span),
+                        span: this_span.merge(&_card_type.span),
                     }),
                 })
             }

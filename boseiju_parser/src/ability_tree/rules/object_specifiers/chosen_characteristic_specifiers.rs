@@ -36,7 +36,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             [
                 /* The id depends on which preposition this rule was generated for, and the
                  * pattern below only binds it -- hence the explicit id expression. */
-                ParserNode::LexerToken(Token::EnglishPreposition(preposition))
+                ParserNode::LexerToken(Token::EnglishPreposition(_preposition))
                     = ParserNode::LexerToken(Token::EnglishPreposition(preposition)),
                 ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
                     #[cfg(feature = "spanned_tree")]
@@ -55,7 +55,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     specifier: object::specified_object::ChosenCharacteristicSpecifier {
                         characteristic: characteristic.clone(),
                         #[cfg(feature = "spanned_tree")]
-                        span: preposition.span().merge(&characteristic.span()),
+                        span: _preposition.span().merge(&characteristic.span()),
                     },
                 })
             }

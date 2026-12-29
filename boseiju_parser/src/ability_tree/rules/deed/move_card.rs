@@ -216,7 +216,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     })),
                     /* The id depends on which pronoun this rule was generated for, and the
                      * pattern below only binds it -- hence the explicit id expression. */
-                    ParserNode::LexerToken(Token::EnglishPronoun(pronoun))
+                    ParserNode::LexerToken(Token::EnglishPronoun(_pronoun))
                         = ParserNode::LexerToken(Token::EnglishPronoun(pronoun)),
                 ] => ParserNode::DeedMoveCardActive { deed } => {
                     let mut moved_counters = deed.counters.clone();
@@ -227,7 +227,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
                             counters: moved_counters,
                             #[cfg(feature = "spanned_tree")]
-                            span: deed.span().merge(&pronoun.span()),
+                            span: deed.span().merge(&_pronoun.span()),
                             ..deed.clone()
                         },
                     })
