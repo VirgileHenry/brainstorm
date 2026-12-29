@@ -2,6 +2,7 @@ use crate::ParserNode;
 use crate::ability_tree::rules::ParserRule;
 use crate::ability_tree::rules::ParserRuleDeclarationLocation;
 use crate::ability_tree::rules::RuleLhs;
+use boseiju_derive::rule;
 use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_lexer::terminal;
@@ -144,6 +145,122 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     .into_iter()
     .chain(object_characteristic_rules())
     .chain(counter_count_rules())
+    .chain(extreme_characteristic_rules())
+}
+
+/// Which end of the range a superlative asks for, mapped from the comparison token that arrived.
+///
+/// "highest" and "lowest" fold into the same two ends as "greatest" and "least", for the reason
+/// [`number::game_state_number::Extremum`] gives: the two pairs differ in what is being compared,
+/// not in the comparison. The other [`intermediate::EnglishComparison`] words — "most", "fewest",
+/// "equal" — are not one end of a range of amounts and are not generated a rule, in the way
+/// [`counted_characteristic`] leaves the card properties that are not an amount alone.
+fn superlative_extremum(
+    comparison: &intermediate::EnglishComparison,
+) -> Result<number::game_state_number::Extremum, &'static str> {
+    use intermediate::EnglishComparison as Comparison;
+    use number::game_state_number::Extremum;
+
+    match comparison {
+        Comparison::Greatest { .. } | Comparison::Highest { .. } => Ok(Extremum::Greatest {
+            #[cfg(feature = "spanned_tree")]
+            span: comparison.span(),
+        }),
+        Comparison::Least { .. } | Comparison::Lowest { .. } => Ok(Extremum::Least {
+            #[cfg(feature = "spanned_tree")]
+            span: comparison.span(),
+        }),
+        _ => Err("Provided tokens do not match rule definition"),
+    }
+}
+
+/// "the greatest power among creatures you control", "the least power among creatures they
+/// control": one end of the range a numeric characteristic takes over a set of permanents.
+///
+/// The set is an *active* permanent reference, as in the "the number of `<permanent active>`"
+/// rule above: the bare plural after "among" is the implicit-"all" active quantifier, which is
+/// what carries "creatures they control", "creatures on the battlefield", "other creatures you
+/// control" and "artifacts you control" with no rule of their own.
+///
+/// "the greatest" is two tokens and not one. The lexer fuses "the number" into
+/// `Number::ThatNumber` but has no such token for a superlative, so the article is matched here.
+///
+/// One rule is generated per (superlative, characteristic) pair, because a `LexerToken` rule is
+/// keyed on the id of the value its token carries. See `D-236`.
+fn extreme_characteristic_rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
+    let superlatives = [
+        intermediate::EnglishComparison::Greatest {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::EnglishComparison::Highest {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::EnglishComparison::Least {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::EnglishComparison::Lowest {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+    ];
+
+    superlatives.into_iter().flat_map(|superlative| {
+        [
+            intermediate::CardProperty::Loyalty {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+            intermediate::CardProperty::ManaValue {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+            intermediate::CardProperty::Power {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+            intermediate::CardProperty::Toughness {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+        ]
+        .into_iter()
+        .map(move |characteristic| {
+            rule! {
+                [
+                    ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::The {
+                        #[cfg(feature = "spanned_tree")]
+                        span: the_span,
+                    })),
+                    /* Both tokens decide which id this rule is keyed on, and the patterns on the
+                     * left only bind them -- hence the explicit id expressions. */
+                    ParserNode::LexerToken(Token::EnglishComparison(superlative))
+                        = ParserNode::LexerToken(Token::EnglishComparison(superlative)),
+                    ParserNode::LexerToken(Token::CardProperty(characteristic))
+                        = ParserNode::LexerToken(Token::CardProperty(characteristic)),
+                    ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Among {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _among_span,
+                    })),
+                    ParserNode::PermanentActive { permanent },
+                ] => ParserNode::GameStateNumber { number } => {
+                    Ok(ParserNode::GameStateNumber {
+                        number: number::GameStateNumber::ExtremeCharacteristicAmong(
+                            number::game_state_number::ExtremeCharacteristicAmong {
+                                extremum: superlative_extremum(superlative)?,
+                                characteristic: counted_characteristic(characteristic)?,
+                                permanent: permanent.clone(),
+                                #[cfg(feature = "spanned_tree")]
+                                span: the_span.merge(&permanent.span()),
+                            },
+                        ),
+                    })
+                }
+            }
+        })
+    })
 }
 
 /// "the number of +1/+1 counters on it", "each oil counter on this creature": how many counters

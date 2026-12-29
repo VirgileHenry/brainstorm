@@ -1,3 +1,5 @@
+mod extreme_characteristic_among;
+mod extremum;
 mod number_of_active_cards;
 mod number_of_active_permanents;
 mod number_of_active_players;
@@ -7,6 +9,8 @@ mod number_of_permanents;
 mod object_characteristic_kind;
 mod object_characteristic_value;
 
+pub use extreme_characteristic_among::ExtremeCharacteristicAmong;
+pub use extremum::Extremum;
 pub use number_of_active_cards::NumberOfActiveCards;
 pub use number_of_active_permanents::NumberOfActivePermanents;
 pub use number_of_active_players::NumberOfActivePlayers;
@@ -42,6 +46,11 @@ pub enum GameStateNumber {
      * existing variant id moves: "you gain 1 life for each opponent" counts players, which are
      * neither permanents nor cards [CR 109.1]. */
     NumberOfActivePlayers(NumberOfActivePlayers),
+    /* "the greatest power among creatures you control" reads one characteristic off every object
+     * matching a reference and keeps the extreme, which neither the counting siblings nor the
+     * one-object `ObjectCharacteristic` can say. Appended last so that no existing variant id
+     * moves. See `D-236`. */
+    ExtremeCharacteristicAmong(ExtremeCharacteristicAmong),
 }
 
 impl Default for GameStateNumber {

@@ -536,6 +536,11 @@ pub enum NodeKind {
      * graveyard." -- the statement sibling of `XDefinedAbility`, for the clause written on a
      * sentence the ability does not end on. */
     XDefinedStatement,
+    /* "the greatest power among creatures you control" -- one end of the range a numeric
+     * characteristic takes over a set of permanents, and which end of it the text asks for. */
+    ExtremeCharacteristicAmong,
+    ExtremumIdMarker,
+    Extremum(crate::ability_tree::number::game_state_number::Extremum),
 }
 
 #[derive(idris_derive::Idris)]

@@ -9438,3 +9438,43 @@ conflict: the two derivations are the same reading recorded at two heights, both
 total, and the grammar is ambiguous on purpose elsewhere for the same reason. The ability-level
 node is the one that says the definition is scoped to the whole ability, which is what
 [CR 107.3] says, so it is kept rather than deleted in favour of the statement-level one.
+
+## D-236 · "the greatest `<characteristic>` among `<permanents>`" is a third kind of game state number
+
+"target creature gets +x/+x until end of turn, **where x is the greatest power among creatures you
+control**." (Angelic Skirmisher's siblings, 26 abilities), "**the greatest mana value among
+permanents you control**" (10), "**the greatest mana value among artifacts you control**" (7),
+"**the greatest toughness among creatures you control**" (6), "**the greatest power among creatures
+they control**" (6), "among creatures that player controls" (5), "among creatures on the
+battlefield" (5): about 90 abilities over roughly a dozen wordings, all of them the same phrase
+with a different reference inside it, and `the greatest` was a top blocker in its own right once
+`D-234` and `D-235` let the "where" clause through to its complement.
+
+**It is a game state number, and the third kind.** `NumberOfPermanents` asks how many objects match
+a reference; `ObjectCharacteristicValue` reads one amount off one named object; this one reads the
+amount off *every* object matching a reference and keeps one end of the range. Neither existing
+sibling can say that, and squeezing it into `ObjectCharacteristicValue` would have meant an object
+reference standing for a set and a characteristic standing for an aggregate.
+
+**The set is the active reference**, the same one "the number of `<permanent active>`" takes and
+for the same reason: the bare plural after "among" is the implicit-"all" active quantifier. That is
+what makes one rule reach "creatures they control", "creatures on the battlefield", "other
+creatures you control", "tapped creatures your opponents control" and "wurms you control" at once,
+which is most of the family.
+
+**Which end is data, not a second node.** "the least power among creatures they control" is the
+same reading with the comparison turned round, so the node carries an `Extremum` child —
+`Greatest` or `Least` — rather than being named after the common half of the corpus and needing a
+subtractive rename when the rare half arrives. "highest" and "lowest" fold into those same two:
+Oracle text picks between the two pairs by what is compared, a power against a life total, and the
+comparison is identical, exactly as `CardProperty::ManaValue` already covers both "mana value" and
+the older "mana cost".
+
+**Why the article is in the rule.** The lexer fuses "the number" into one `Number::ThatNumber`
+token but has no fused token for a superlative, so "the greatest" arrives as `EnglishArticle::The`
+then `EnglishComparison::Greatest` and the rule matches both.
+
+**What it does not carry**, and both are a sibling node rather than a wording:
+"the greatest mana value among **cards in your graveyard**" (2 abilities) and "the highest life
+total among **all players**" (4), neither of which is a permanent [CR 110.1, CR 109.1] — the same
+split that put `NumberOfCards` and `NumberOfActivePlayers` beside `NumberOfActivePermanents`.
