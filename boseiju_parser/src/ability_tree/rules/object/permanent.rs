@@ -68,6 +68,97 @@ fn those_anaphor_rules() -> [ParserRule; 2] {
     ]
 }
 
+/// The noun "token", which the lexer gives as the supertype of the same name.
+///
+/// [`boseiju_lexer::terminal::Supertype`] folds the plural into the singular, so this one token
+/// is both "token" and "tokens".
+fn token_noun() -> Token {
+    Token::Supertype(boseiju_lexer::terminal::Supertype {
+        supertype: mtg_data::Supertype::Token,
+        #[cfg(feature = "spanned_tree")]
+        span: Default::default(),
+    })
+}
+
+/// "that token", "those tokens" and "the token" are the anaphor naming the token the sentence
+/// just created.
+///
+/// "create a 1/1 red Goblin creature token. **that token** attacks this combat if able."
+/// (Howlsquad Heavy), "create a token that's a copy of that creature. **that token** gains haste."
+/// (Flameshadow Conjuring, Molten Echoes, Chrome Dome, Kiki-Jiki), "**those tokens** gain haste."
+/// (Kindred Charge), "put two +1/+1 counters on **that token**" (Outlaw Stitcher), "**the token**
+/// enters with x +1/+1 counters on it" (Printlifter Ooze), "except **the token** isn't legendary."
+/// (Helm of the Host, Miirym).
+///
+/// It is the same anaphor "that permanent" and "it" already build, written with the noun the
+/// sentence before it used, and it is written against the raw noun for the same reason they are:
+/// an anaphor names no count, and the counted wordings ("a token you control", "each other token
+/// you control") belong to the quantifier rules, which read a token as a kind of permanent rather
+/// than as the one the text just made.
+///
+/// The three determiners are one construction. A demonstrative says no more about how many than
+/// the definite article does -- the count belongs to the antecedent -- so "those tokens" and "the
+/// token" build what "that token" builds; and the plural noun is the same lexer token as the
+/// singular, so the plural wordings need nothing but the determiner.
+fn token_anaphor_rules() -> Vec<ParserRule> {
+    let determiners = [
+        Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }),
+        Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::Those {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }),
+        Token::EnglishArticle(intermediate::EnglishArticle::The {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }),
+    ];
+
+    determiners
+        .into_iter()
+        .flat_map(|determiner| {
+            let active = {
+                let determiner = determiner.clone();
+                rule! {
+                    [
+                        /* Both ids depend on the value in the token and the patterns only bind
+                         * them, hence the explicit id expressions. */
+                        ParserNode::LexerToken(_determiner) = ParserNode::LexerToken(determiner.clone()),
+                        ParserNode::LexerToken(Token::Supertype(_token_noun)) = ParserNode::LexerToken(token_noun()),
+                    ] => ParserNode::PermanentActive { permanent } => {
+                        Ok(ParserNode::PermanentActive {
+                            permanent: object::Permanent::PreviouslyMentionned(object::PreviouslyMentionned {
+                                #[cfg(feature = "spanned_tree")]
+                                span: _determiner.span().merge(&_token_noun.span()),
+                            }),
+                        })
+                    }
+                }
+            };
+
+            /* The same anaphor as a described object, as in "if the token isn't a creature"
+             * (Ultron, Artificial Malevolence) and "as long as that token is tapped". */
+            let passive = rule! {
+                [
+                    ParserNode::LexerToken(_determiner) = ParserNode::LexerToken(determiner.clone()),
+                    ParserNode::LexerToken(Token::Supertype(_token_noun)) = ParserNode::LexerToken(token_noun()),
+                ] => ParserNode::PermanentPassive { permanent } => {
+                    Ok(ParserNode::PermanentPassive {
+                        permanent: object::Permanent::PreviouslyMentionned(object::PreviouslyMentionned {
+                            #[cfg(feature = "spanned_tree")]
+                            span: _determiner.span().merge(&_token_noun.span()),
+                        }),
+                    })
+                }
+            };
+
+            [active, passive]
+        })
+        .collect()
+}
+
 /// The bare noun "permanent", which the lexer gives as a game term rather than a card type.
 fn permanent_token_id() -> usize {
     ParserNode::LexerToken(Token::GameTerm(intermediate::GameTerm::Permanent {
@@ -892,6 +983,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     .into_iter()
     .chain(those_anaphor_rules())
     .chain(attached_by_type_rules())
+    .chain(token_anaphor_rules())
 }
 
 /// Builds the "one among" reference of "<permanent> or <permanent>".

@@ -9297,3 +9297,41 @@ its other types", a type line with a power and toughness that `object_set_type_l
 read with the additive tail. "as long as equipped creature is legendary, ..." is a *condition*, not
 a modification, and it is not this family's business: "as long as equipped creature is black, ..."
 fails identically today.
+
+## D-232 · "that token", "those tokens" and "the token" are the anaphor, not a kind of permanent
+
+"create a token that's a copy of that creature. **that token** gains haste." (Flameshadow
+Conjuring, Molten Echoes, Chrome Dome, Splinter Twin, Kiki-Jiki), "**those tokens** gain haste."
+(Kindred Charge), "put two +1/+1 counters on **that token**" (Outlaw Stitcher), "**the token**
+enters with x +1/+1 counters on it" (Printlifter Ooze), "except **the token** isn't legendary."
+(Helm of the Host, Miirym): the noun the sentence before it just created had no rule at all, in
+any of its three determiners, which is why the `Token` error group is a list of cards whose *first*
+sentence parses and whose second dies on the subject.
+
+"token" lexes as `terminal::Supertype`, the same token the supertype of that name uses, and the
+plural folds into the singular, so the whole family is one noun behind three determiners. Each
+pair reduces to `Permanent::PreviouslyMentionned`, which is what "it", "them", "they", "that
+permanent" and "those permanents" already reduce to, and the rules sit beside theirs in
+`rules/object/permanent.rs`.
+
+**Why the anaphor and not a permanent kind.** A token is a permanent whose own characteristics the
+text spells out, so "a token you control" and "each other token you control" are a *described* set
+and belong to the quantifier rules, where "token" narrows the description. "That token" describes
+nothing: it points back at the thing the sentence before it created, and the count, the colors and
+the type line all live on that antecedent. Reading it as a description would have had to invent a
+permanent whose only specifier is "is a token", which is true of the antecedent and says nothing
+about which one is meant. So the three determiners build the anaphor and the counted wordings are
+left alone -- the same split `rules/object/permanent.rs` already makes between "target permanent"
+and "that permanent".
+
+**Why the definite article joins the two demonstratives.** English picks between "that token" and
+"the token" by how far back the antecedent is and nothing else, and the corpus writes both for the
+same effect: Helm of the Host writes "except the token isn't legendary. that token gains haste." in
+one breath. A demonstrative also says no more about how many than the article does, which is the
+reason `those_anaphor_rules` gives for reading "those permanents" as "that permanent".
+
+What this does not reach: "create five of **those tokens** instead" (Throne of Empires) and "create
+three of those tokens." (Swarming Goblins) still fail, on the `SomeOf`-shaped count in front of the
+anaphor rather than on the anaphor; and "that token gains haste until end of turn **and attacks
+this combat if able**." (Legion Warboss, Howlsquad Heavy) now fails on the attack requirement,
+which is where that group goes next.
