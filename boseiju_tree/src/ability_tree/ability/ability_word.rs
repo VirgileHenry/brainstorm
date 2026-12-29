@@ -65,12 +65,13 @@ impl boseiju_span::Spanned for StandaloneAbilityWord {
 }
 
 impl idris::Idris for StandaloneAbilityWord {
-    const COUNT: usize = boseiju_lexer::terminal::StandaloneKeywordAbility::COUNT;
+    /* `id()` indexes `StandaloneAbilityWord`, so `COUNT` and `name_from_id` are its too (D-200). */
+    const COUNT: usize = boseiju_lexer::terminal::StandaloneAbilityWord::COUNT;
     fn id(&self) -> usize {
         self.ability_word.id()
     }
     fn name_from_id(id: usize) -> &'static str {
-        boseiju_lexer::terminal::StandaloneKeywordAbility::name_from_id(id)
+        boseiju_lexer::terminal::StandaloneAbilityWord::name_from_id(id)
     }
 }
 

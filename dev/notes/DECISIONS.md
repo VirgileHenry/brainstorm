@@ -8066,6 +8066,27 @@ No design changed here, and the fix is two lines (`COUNT` and `name_from_id` off
 `mtg_data::FlavorWord`). The entry exists so the next copy of a `mtg_data_as_token` wrapper gets
 its `COUNT` line read rather than copied.
 
+**Addendum, iteration 150: the audit is done and the tree is now clean.** All 155 `const COUNT`
+declarations across `boseiju_lexer/src`, `boseiju_tree/src` and `boseiju_parser/src` were read
+against their own `fn id()`. 135 are `= 1` with `id()` returning `0`; one is
+`token/tensed.rs`'s product `T::COUNT * Tense::COUNT` against
+`self.token.id() * Tense::COUNT + self.tense.id()`; one is `terminal/mana_symbol.rs`'s deliberate
+`= 1` / `id() -> 0`, which collapses every mana symbol onto one id on purpose; the sixteen
+`mtg_data_as_token` and `intermediate` wrappers each name the same `mtg_data` type their field
+holds. **Exactly two were wrong, both the same copy-paste from the same sibling, and both in
+`boseiju_tree`:** `StandaloneAbilityWord` (`ability/ability_word.rs`) and `StandaloneKeywordAction`
+(`imperative/keyword_action.rs`) each declared `COUNT` and `name_from_id` off
+`boseiju_lexer::terminal::StandaloneKeywordAbility` while `id()` indexed their own 62-variant and
+13-variant enums.
+
+**Both erred in the harmless direction: 204 allotted against 62 and 13 used, so the surplus ids
+were never produced and nothing ever aliased.** Measured, not assumed --
+`check.sh` after the fix read `14827 -> 14828` cards, `35687 -> 35687` abilities,
+`+225` frontier, i.e. flat plus one card of P-008 noise. The `name_from_id` half was not harmless
+in the same way: it was returning a *keyword ability's* name for an ability-word or keyword-action
+id, so any diagnostic that printed one printed an unrelated word. That is the part of the fix
+worth having.
+
 ## D-201 · `PrototypeKeywordAbility` carries the alternative size as well as the alternative cost
 
 `keyword_ability/prototype.rs` read "prototype `<cost>`" with no p/t, and the node had only a

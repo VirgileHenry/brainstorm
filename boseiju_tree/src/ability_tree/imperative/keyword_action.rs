@@ -227,12 +227,13 @@ impl boseiju_span::Spanned for StandaloneKeywordAction {
 }
 
 impl idris::Idris for StandaloneKeywordAction {
-    const COUNT: usize = boseiju_lexer::terminal::StandaloneKeywordAbility::COUNT;
+    /* `id()` indexes `StandaloneKeywordAction`, so `COUNT` and `name_from_id` are its too (D-200). */
+    const COUNT: usize = boseiju_lexer::terminal::StandaloneKeywordAction::COUNT;
     fn id(&self) -> usize {
         self.keyword_action.id()
     }
     fn name_from_id(id: usize) -> &'static str {
-        boseiju_lexer::terminal::StandaloneKeywordAbility::name_from_id(id)
+        boseiju_lexer::terminal::StandaloneKeywordAction::name_from_id(id)
     }
 }
 
