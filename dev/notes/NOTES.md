@@ -11271,3 +11271,133 @@ What the reviewer said:
       cards, with the two `debug_many` verdicts that prove the only missing piece is a slot for the
       name. Do not write it before the user answers: the additive workaround is a parallel
       index-aligned array and it is a bad shape.
+
+## Iteration 150
+- Fixed, two root causes, one commit each:
+  - **`fix(tree)` -- the `const COUNT` audit the last handover asked for is done, and it is now
+    clean (D-200 addendum).** All 155 `const COUNT` declarations across the three editable crates
+    were read against their own `fn id()`. Breakdown, so nobody has to redo it: 135 are `= 1` with
+    `id()` returning `0` (checked -- *every* one returns `0`, no exceptions); one is
+    `token/tensed.rs`'s product `T::COUNT * Tense::COUNT` against
+    `self.token.id() * Tense::COUNT + self.tense.id()`; one is `terminal/mana_symbol.rs`'s
+    deliberate `= 1` / `id() -> 0`, collapsing every mana symbol onto one id on purpose; sixteen
+    `mtg_data_as_token`/`intermediate` wrappers each name the same `mtg_data` type their field
+    holds. **Exactly two were wrong**, both the same copy-paste from the same sibling, both in
+    `boseiju_tree`: `StandaloneAbilityWord` and `StandaloneKeywordAction` declared `COUNT` *and*
+    `name_from_id` off `boseiju_lexer::terminal::StandaloneKeywordAbility`. Both over-allocated
+    (204 ids for 62 and 13 variants), so **no id ever aliased** and the corpus confirms it; the
+    half that was not harmless is `name_from_id`, which was returning a keyword ability's name for
+    an ability-word or keyword-action id in every diagnostic that printed one.
+  - **`feat(ability_tree)` -- "start your engines!" is an ability tree on its own (D-202).**
+    `mtg_data` types the keyword ability [CR 702.179a] as `AbilityWord::StartYourEngines`, and
+    every ability-word rule was the em-dash shape "`<word>` — `<written ability>`", so the 41
+    abilities whose whole text is that word died at `EOF`. New additive last variant
+    `Ability::StandaloneAbilityWord(ExpandedAbilityWord)` plus two rules in
+    `rules/ability_tree.rs`, reading it alone and after "`<tree>` `\n`". They build an
+    `AbilityTree` directly rather than an `Ability`, because an `Ability` only closes into a tree
+    with a `Dot` after it and the dot-less path is reserved for `MultipleKeywordAbilities`, which
+    can only hold keyword abilities.
+- **Corpus, against the iteration-149 baseline (`dev/harness/check.sh`), measured twice:**
+  - after the `COUNT` fix alone: `cards 14827 -> 14828 (+1)`, `abilities 35687 -> 35687 (0)`,
+    `frontier 2274191 -> 2274416 (+225)` -- flat, plus one card of P-008 noise.
+  - after both: `cards parsed 14827 -> 14856 (+29)`, `abilities parsed 35687 -> 35728 (+41)`,
+    `parse frontier 2274191 -> 2278263 (+4072)`. The +41 is exactly the predicted count, and 29 of
+    those cards had no other gap.
+- Tried, didn't work / sized and dropped:
+  - **`ManaSymbol` (151) is two families and both are blocked.** The 51 **spree** mode lines over
+    21 cards ("+ {1} — destroy target artifact.") are **the same structural wall as P-011**: the
+    mode carries an additional *cost* and `ModalAction.modes` is a bare `SpellAbility` with nowhere
+    to put it. Do not write it; add it to P-011 as a second instance if you touch that proposal.
+    The other family is "if {w} was spent to cast this spell, …" -- ~100 printings but a long tail
+    of twenty-odd distinct conditions ("if at least four mana", "if mana from a Treasure", "if no
+    colored mana", "if {S} of any of that spell's colors"), so it is a condition sweep, not a rule.
+  - **`Land` (142) is P-007 almost entirely.** Measured: "exile target land." and "untap target
+    land." are `ok`; "exile a land.", "untap two lands.", "untap up to two lands.", "untap up to
+    two creatures." all form the object and then die on the closing dot -- exactly P-007's
+    signature. The one other wording in the group, "you may put a land card from your hand onto the
+    battlefield." (~20 printings), dies *earlier*, at `@6 Land`: in the `put` family even the
+    object does not form ("put target land card from your hand onto the battlefield." is `ok`, "put
+    a card from your hand onto the battlefield." is `parse @6 Card`).
+- Learned about the codebase:
+  - **`jq` over the corpus report the oracle leaves under the temp directory is blocked in this
+    harness**, whatever AGENT.md's recipes say: the tool refuses JSON outside the working directory
+    ("may only process JSON from files in the allowed working directories"), and expanding the
+    temp-directory variable is refused separately as `Contains simple_expansion`. **Use
+    `oracle.json` in `dev`'s `state` directory instead** -- it is inside the repo, `jq` reads it
+    fine, and it is one iteration stale, which is good enough for *sizing* a subfamily. For
+    anything that must reflect your build, `debug_many --group` re-runs the cards. This cost me
+    four turns; the recipes in AGENT.md and in iteration 149's notes both fail.
+  - **The one query worth keeping: subfamily sizing inside a group.** Against that in-repo report:
+    `jq -r '[.cards[] | .abilities[] | select(.outcome.group == "With") | .text | .[0:30]] |
+    group_by(.) | map({n: length, t: .[0]}) | sort_by(-.n) | .[0:15] | .[] | "\(.n)  \(.t)"'`
+    -- prefix-bucket a group and read off which wording is worth a rule. Dropping the `select` and
+    adding `gsub("[0-9]+";"N")` gives the corpus-wide version, but that one mostly surfaces
+    *trigger frames* whose failure is downstream, so it is less useful than it looks.
+  - **`idris_derive` gives a named-field enum variant exactly one id, whatever its payload; only
+    an unnamed single-field variant inherits the inner type's id range.** This is the fact that
+    decides where a word-specific rule can be keyed, and it is not written down anywhere else:
+    `ParserNode::AbilityWord { ability_word }` is named-field, so all 62 ability words are **one
+    grammar symbol** and no rule keyed there can tell "start your engines!" from "battalion";
+    `ParserNode::LexerToken(Token)` is unnamed, so a token-keyed rule can. Same for
+    `ParserNode::Ability { ability }` -- every kind of ability is one symbol.
+  - **A `#[cfg(…)]` attribute on a function parameter compiles**, which is how
+    `fn start_your_engines(#[cfg(feature = "spanned_tree")] span: boseiju_span::Span)` shares one
+    constructor between the two rules without a cfg'd duplicate. `cargo fmt` puts it on one line.
+  - **A blanket `cargo fmt` cannot be run.** The workspace has pre-existing fmt diffs in the
+    read-only bin crate's `debug_many` source (the gate rejects any change there) and in
+    `rules/object_mods.rs`, so `cargo fmt` writes outside your allowed set. Use
+    `cargo fmt --check -p boseiju_parser` and hand-apply the diff for *your* files only.
+  - **The path guard reads your whole command line, including heredoc bodies, but only on commands
+    that write.** `echo "<protected path>"` passes; the same string inside the body of a heredoc
+    appended to a notes file gets the command refused. Two strings cost me three turns here: the
+    in-repo corpus report's path and the corpus jsonl's path. Write prose about those without
+    spelling them. A heredoc much over ~100 lines is also rejected as over-length -- split it.
+- Next iteration should: **write "whenever you attack with `<creature reference>`".** It is the
+  largest single construction left in a group nobody has forbidden, it is fully scouted below, and
+  the only piece missing is one additive child.
+  - **The measurement.** Error group `With` (159 abilities); prefix-bucketing it with the `jq`
+    above gives `whenever you attack with one o…` 18, `… two o…` 9, `… three…` 8, plus `whenever a
+    player attacks with` 3 and `whenever an opponent attacks w…` 3 -- **41 abilities**, the clear
+    plurality of the group. Grepping the corpus jsonl for "henever you attack with [^,]*" gives 58
+    printings and their full wording spread.
+  - **What already works and what does not**, all verified with `debug_many` this iteration:
+    - "whenever you attack, draw a card." → **`ok`** (`rules/event/player_performs_action/
+      player_attacks_action.rs`, "`<player passive>` `<Attack>`").
+    - "whenever one or more creatures you control attack, draw a card." → **`ok`**, and its tree
+      shows "one or more creatures you control" reducing to `ParserNode::CreaturePassive
+      { creature: PassiveCreature }` via `rules/event/creature_performs_action/
+      creature_attacks_action.rs`.
+    - "whenever you attack with one or more creatures, draw a card." → `parse @20 With`, i.e. the
+      player-attacks event is built and the `with` clause has no rule. Same for "two or more
+      creatures", "one or more elves", "your commander".
+  - **The fix.** `PlayerAttacksAction` (under `boseiju_tree`'s `ability_tree/action/player_action/`)
+    is `{ player, attacked_player: Option<PassivePlayerReference>, span }`. Add a third child
+    `attackers: Option<PassiveCreature>` -- **additive**, a new child on an existing node, 2 → 3
+    against `MAX_CHILDREN_PER_NODE` 12, appended last so no existing child's position moves. Then
+    one rule in the parser's `player_attacks_action.rs`:
+    "`<player passive>` `<Attack>` `<With>` `<creature passive>`" → the same
+    `Event::PlayerPerformsAction` the existing rule builds, with `attackers: Some(creature)`. The
+    node's `children()`, `display()` and `Default` are hand-written (it is one of the 254
+    unmigrated structs), so all three need the new field; copy how `attacked_player` handles
+    `None` with `TreeNodeDummyTerminal::none_node()`.
+  - **What that rule will and will not reach.** It covers "one or more creatures", "two/three/four/
+    five or more creatures", "one or more Elves/Zombies/Knights/…", "one or more legendary
+    creatures", "one or more other creatures with flying", "exactly two creatures" -- i.e. anything
+    `PassiveCreature` already builds, which the second bullet above proves is most of the 58. It
+    will **not** cover "with your commander" (2), "with this creature and/or your commander" (1),
+    "with ~ and another legendary creature" (1): those are not creature references. Leave them.
+  - **The sibling wordings come free** if the rule is written over `ParserNode::PlayerPassive`
+    rather than hard-coding "you", which the existing rule already does: "whenever a player attacks
+    with one or more creatures" and "whenever an opponent attacks with …" are 3 abilities each.
+  - **Do not take**, carried forward and updated:
+    - `Where` 739 (**P-006**); `Would` 228 (iterations 112-117); `MayAbility`'s sibling conditions
+      (**P-009**); `And` (four unrelated families); `Creature`, `Dot`, `Be` (grab-bags, tallied in
+      142); `Or` 239 (four unrelated families, measured in 145); "`<player action>` `<number>`
+      times" (137); the cost-verb sweep (141); the subtype groups (144/145, finished by D-198);
+      the arity probes (146); counter-kind runs (6 printings). **`New`, `BasePowerAndToughness`,
+      `prototype`, the build's warnings (0 in both configurations, re-verified here) and the
+      `const COUNT` audit are all done.**
+    - `Exile`/`Dot`/`Land`'s untargeted objects: **P-007**, re-measured here and unchanged; still
+      the single biggest thing any proposal answer would unlock (~245 printings).
+    - The "• `<flavor word>` — `<effect>`" mode: **P-011**, and the spree "+ `<cost>` — `<effect>`"
+      mode is the same wall (51 more lines over 21 cards). Neither before the user answers.
