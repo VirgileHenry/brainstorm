@@ -51,6 +51,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     effect: replacement_effect::ReplacementEffect::Etb(replacement_effect::etb::EtbReplacementEffect {
                         etb_event: boseiju_tree::ability_tree::deed::etb::EntersTheBattlefield {
                             permanent: permanent.clone(),
+                            controller: None,
                             #[cfg(feature = "spanned_tree")]
                             span: permanent.span().merge(enters_span),
                         },
@@ -124,6 +125,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     effect: replacement_effect::ReplacementEffect::Etb(replacement_effect::etb::EtbReplacementEffect {
                         etb_event: boseiju_tree::ability_tree::deed::etb::EntersTheBattlefield {
                             permanent: permanent.clone(),
+                            controller: None,
                             #[cfg(feature = "spanned_tree")]
                             span: permanent.span().merge(enters_span),
                         },
@@ -202,6 +204,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         replacement_effect::etb::EtbReplacementEffect {
                         etb_event: boseiju_tree::ability_tree::deed::etb::EntersTheBattlefield {
                             permanent: permanent.clone(),
+                            controller: None,
                             #[cfg(feature = "spanned_tree")]
                             span: permanent.span().merge(enters_span),
                         },
@@ -266,6 +269,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 effect: replacement_effect::ReplacementEffect::Etb(replacement_effect::etb::EtbReplacementEffect {
                     etb_event: boseiju_tree::ability_tree::deed::etb::EntersTheBattlefield {
                         permanent: permanent.clone(),
+                        controller: None,
                         #[cfg(feature = "spanned_tree")]
                         span: permanent.span().merge(enters_span),
                     },

@@ -9,6 +9,7 @@ mod permanent_had_counters;
 mod permanent_has_counters;
 mod permanent_has_state;
 mod player_controls_permanent;
+mod player_had_event_occur;
 mod player_has_cards;
 mod player_has_life;
 mod stack_object_has_state;
@@ -26,6 +27,7 @@ pub use permanent_had_counters::ConditionPermanentHadCounters;
 pub use permanent_has_counters::ConditionPermanentHasCounters;
 pub use permanent_has_state::ConditionPermanentHasState;
 pub use player_controls_permanent::ConditionPlayerControlsPermanent;
+pub use player_had_event_occur::ConditionPlayerHadEventOccur;
 pub use player_has_cards::ConditionPlayerHasCards;
 pub use player_has_life::ConditionPlayerHasLife;
 pub use stack_object_has_state::ConditionStackObjectHasState;
@@ -166,6 +168,9 @@ pub enum Condition {
     /* "if it had counters on it", the past tense of `PermanentHasCounters`, which a condition
      * node cannot say with the same variant because it carries no tense. */
     PermanentHadCounters(ConditionPermanentHadCounters),
+    /* "if you had a land enter the battlefield under your control this turn", the causative
+     * frame `EventOccured` has no subject for. */
+    PlayerHadEventOccur(ConditionPlayerHadEventOccur),
 }
 
 impl Default for Condition {

@@ -10,6 +10,14 @@ pub struct EntersTheBattlefield {
     ///
     /// This can only ever be a passive reference.
     pub permanent: crate::ability_tree::object::PassivePermanent,
+    /// Who the permanent enters under the control of, when the text says so: "a land enter the
+    /// battlefield under your control", "an artifact enter the battlefield under their control".
+    ///
+    /// `None` for the plain "<permanent> enters the battlefield", which is every other spelling
+    /// of the deed -- a permanent entering says nothing about whose it becomes unless the clause
+    /// is written, exactly as on
+    /// [`crate::ability_tree::deed::move_card::MoveCard::controller`].
+    pub controller: Option<crate::ability_tree::player::ActivePlayerReference>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -22,18 +30,38 @@ impl crate::Node for EntersTheBattlefield {
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
         let mut children = arrayvec::ArrayVec::new_const();
         children.push(&self.permanent as &dyn Node);
+        if let Some(controller) = &self.controller {
+            children.push(controller as &dyn Node);
+        }
         children
     }
 
     fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         use std::io::Write;
         write!(out, "enters the battlefield:")?;
-        out.push_final_branch()?;
-        write!(out, "permanent:")?;
-        out.push_final_branch()?;
-        self.permanent.display(out)?;
-        out.pop_branch();
-        out.pop_branch();
+        match &self.controller {
+            None => {
+                out.push_final_branch()?;
+                write!(out, "permanent:")?;
+                out.push_final_branch()?;
+                self.permanent.display(out)?;
+                out.pop_branch();
+                out.pop_branch();
+            }
+            Some(controller) => {
+                out.push_inter_branch()?;
+                write!(out, "permanent:")?;
+                out.push_final_branch()?;
+                self.permanent.display(out)?;
+                out.pop_branch();
+                out.next_final_branch()?;
+                write!(out, "controller:")?;
+                out.push_final_branch()?;
+                controller.display(out)?;
+                out.pop_branch();
+                out.pop_branch();
+            }
+        }
         Ok(())
     }
 

@@ -503,6 +503,9 @@ pub enum NodeKind {
     ConditionCounterKind,
     /* The unnamed kind itself: the leaf under a `ConditionCounterKind::AnyCounter`. */
     AnyCounter,
+    /* "if you had a land enter the battlefield under your control this turn" -- the causative
+     * frame beside `ConditionEventOccured`, which asks the same question with no subject. */
+    ConditionPlayerHadEventOccur,
 }
 
 #[derive(idris_derive::Idris)]

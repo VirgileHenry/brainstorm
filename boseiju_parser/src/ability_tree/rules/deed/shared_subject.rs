@@ -190,6 +190,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             #[cfg(feature = "spanned_tree")]
                             span: enters_span.empty_at_start(),
                         }),
+                        controller: None,
                         #[cfg(feature = "spanned_tree")]
                         span: *enters_span,
                     }),

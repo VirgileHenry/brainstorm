@@ -8737,3 +8737,49 @@ counter word -- the convention every elided node in the grammar follows. "had no
 and "had no time counters on it" write the count as `EnglishNegation::No`, which is not a `Number`
 anywhere in the grammar; rather than make it one globally -- a change that would reach every rule
 reading a number -- the two negated shapes are their own rules here and read it as a flat zero.
+
+## D-218 · "<player> had <event> this turn" is the causative frame of `EventOccured`
+
+"landfall -- if you had a land enter the battlefield under your control this turn, draw three
+cards instead", "activate only if you had a creature enter the battlefield under your control this
+turn" (Zhalfirin Decoy), "this creature gets +2/+2 as long as you had another creature enter the
+battlefield under your control this turn" (Saddled Rimestag) -- 21 abilities, the `Have` group's
+second family -- had no rule, and the parse stopped on "had" or, one word further in, on "under".
+Two things were missing and both are needed for any of them.
+
+**1. The ETB deed now carries a controller.** "enter the battlefield under <player>'s control" had
+no rule at all: `EntersTheBattlefield` held only the permanent, so even the plain trigger
+"whenever a land enters the battlefield under your control" failed on the preposition. The deed
+gains `controller: Option<ActivePlayerReference>`, exactly the child and exactly the name
+`deed::move_card::MoveCard` already carries for "return it to the battlefield under your control",
+and three rules in `rules/deed/etb.rs` fill it from the three spellings the corpus writes --
+"<player>'s control", "your control", "their control". They are written over the finished
+`DeedEtb` rather than inside each entry rule, so both "enters the battlefield" and the modern bare
+"enters" take the clause for free; that is the shape `move_card.rs` established and the reason it
+reads as one rule rather than one per entry spelling.
+
+**2. `ConditionPlayerHadEventOccur { player, event, timeframe }`**, a new condition node, one new
+`NodeKind` and one new `Condition` variant, both appended last, with a single rule in
+`rules/conditional/player_had_event_occur.rs`.
+
+**Why not a subject on `ConditionEventOccured`.** The event and the timeframe are literally the
+two children that node already has, and the rule reads them the same way `event_occured.rs` does,
+so every event the grammar builds is an event this frame takes. What is new is the subject, and it
+is load-bearing: "their" in "under their control" is a `PlayerReference::Them` anaphor that points
+back at the player the frame names and nowhere else, so a rule that consumed "an opponent had" and
+dropped the opponent would leave the anaphor pointing at nothing. Adding the subject to
+`ConditionEventOccured` instead would have been additive too, but it would give that node an
+optional child none of its own wordings ("if a creature died this turn") ever name, and the repo
+keeps sentence shapes in separate condition nodes -- `EventHappens` beside `EventOccured`,
+`CardIsInZone` beside `CardExists` (D-216).
+
+**One timeframe, same as the sibling.** `event_occured.rs` generates `BackwardDuration::ThisTurn`
+alone and this does the same. "last turn" (Vedalken Heretic, one ability) is not a
+`BackwardDuration` variant at all, so it is out of reach of both rules until the lexer has it.
+
+**What is left.** "if an opponent had an artifact enter the battlefield under their control this
+turn" still fails, and fails before the frame: **"an opponent" does not reduce to a player
+reference at all** -- "an opponent draws a card." fails the same way on its own, measured. That is
+the article, not this family; "target opponent" and "that player" both go through the new rule.
+The ability-word prefix is the other blocker left on the landfall cards: "landfall -- if you had a
+land enter ..." fails at the em dash while the same sentence without the prefix parses.
