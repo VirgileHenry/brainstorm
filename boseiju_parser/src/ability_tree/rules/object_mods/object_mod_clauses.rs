@@ -299,6 +299,54 @@ fn clause_rules() -> Vec<ParserRule> {
         creation_loc: ParserRuleDeclarationLocation::here(),
     });
 
+    /* "is/are/becomes/become (not) <supertype>" and "isn't/aren't <supertype>", the two clauses
+     * of `object_set_supertype.rs`. The second is the conjunct the copy exceptions write:
+     * "except it isn't legendary and is a Mutant in addition to its other types."
+     * (The Cloning of Shredder). */
+    let set_supertype = super::characteristic_setting_verbs().map(|verb| ParserRule {
+        expanded: RuleLhs::new(&[
+            ParserNode::LexerToken(verb).id(),
+            ParserNode::ObjectSetSupertype {
+                modification: Default::default(),
+            }
+            .id(),
+        ]),
+        merged: ParserNode::ObjectModClause {
+            modification: Default::default(),
+        }
+        .id(),
+        reduction: |nodes: &[ParserNode]| match &nodes {
+            &[
+                ParserNode::LexerToken(_),
+                ParserNode::ObjectSetSupertype { modification },
+            ] => Ok(clause(object_mod::ObjectMod::SetSupertype(modification.clone()))),
+            _ => Err("Provided tokens do not match rule definition"),
+        },
+        creation_loc: ParserRuleDeclarationLocation::here(),
+    });
+
+    let unset_supertype = super::object_set_supertype::negated_characteristic_setting_verbs().map(|verb| ParserRule {
+        expanded: RuleLhs::new(&[
+            ParserNode::LexerToken(verb).id(),
+            ParserNode::ObjectSetSupertype {
+                modification: Default::default(),
+            }
+            .id(),
+        ]),
+        merged: ParserNode::ObjectModClause {
+            modification: Default::default(),
+        }
+        .id(),
+        reduction: |nodes: &[ParserNode]| match &nodes {
+            &[
+                ParserNode::LexerToken(_),
+                ParserNode::ObjectSetSupertype { modification },
+            ] => Ok(clause(object_mod::ObjectMod::SetSupertype(modification.negated()))),
+            _ => Err("Provided tokens do not match rule definition"),
+        },
+        creation_loc: ParserRuleDeclarationLocation::here(),
+    });
+
     /* "is/are/becomes/become the chosen <characteristic>", the clause of
      * `object_set_chosen_characteristic.rs`. */
     let set_chosen_characteristic = super::characteristic_setting_verbs().map(|verb| ParserRule {
@@ -374,6 +422,8 @@ fn clause_rules() -> Vec<ParserRule> {
         set_card_type.to_vec(),
         set_creature_type.to_vec(),
         set_land_type.to_vec(),
+        set_supertype.to_vec(),
+        unset_supertype.to_vec(),
         set_chosen_characteristic.to_vec(),
         loses_ability.to_vec(),
     ]

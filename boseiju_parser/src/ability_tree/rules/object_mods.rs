@@ -10,6 +10,7 @@ mod object_set_chosen_characteristic;
 mod object_set_colors;
 mod object_set_creature_type;
 mod object_set_land_type;
+mod object_set_supertype;
 mod object_set_type_line;
 
 /// The four verbs and the one contraction Oracle text uses to set a characteristic of an object:
@@ -102,6 +103,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         object_set_colors::rules().collect::<Vec<_>>(),
         object_set_creature_type::rules().collect::<Vec<_>>(),
         object_set_land_type::rules().collect::<Vec<_>>(),
+        object_set_supertype::rules().collect::<Vec<_>>(),
         object_set_type_line::rules().collect::<Vec<_>>(),
     ]
     .into_iter()

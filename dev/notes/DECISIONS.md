@@ -9241,3 +9241,59 @@ addition to its other types" (Nightmare Shepherd, Kinzu of the Bleak Coven) on t
 since only one exception fits (see `P-014`); and "create a token that's a copy of **that card**"
 (Hashaton, Séance, Feldon of the Third Path, Dino DNA) fails before the clause is reached, because
 a card reference is not a `PermanentActive` and the copy rule reads a permanent.
+
+## D-231 · A supertype is the fifth characteristic an object can be set to, and the only one written negated
+
+"enchanted permanent is legendary." (In Bolas's Clutches), "enchanted land is snow." (Glittering
+Frost), "create a token that's a copy of equipped creature, except it isn't legendary." (Impostor
+Syndrome, Multiversal Incursion, Multiversal Recruitment, Quantum Misalignment, Osgood, Tempestra,
+Yenna) and "~ isn't legendary if it's a token." (Aeve, Progenitor Ooze) are one sentence with one
+missing complement. `ObjectMod` carried colors, a land type, a creature type, a card type, a whole
+type line and a chosen characteristic; a supertype was none of those, so the parse ran to the end
+of the ability and stopped on the `Dot`, or -- after `D-230` gave the copy exception somewhere to
+go -- stopped on the `BeNot` the clause opens with.
+
+A supertype is a row of the type line [CR 205.4] and setting it is the same layer-4 continuous
+effect [CR 613.1d] the four type changes record, so **`ObjectMod` gains a `SetSupertype`
+variant**, appended last, over a new `ObjectSetSupertype` node. It is not a reading of one of its
+four siblings: `ObjectSetCardType` holds a `CardType` and `ObjectSetCreatureType` a creature
+subtype, so a supertype has nowhere to go in either, and `ObjectSetTypeLine` carries a whole
+`TypeLine`, which would read "enchanted permanent is legendary." as a line whose card-type row is
+empty -- that is, as a permanent that stops being a permanent.
+
+**The variants are polarity, not the siblings' replacing/adding pair.** No card writes a supertype
+as replacing the object's other supertypes -- "is legendary" adds Legendary to whatever the object
+has -- so a `Replacing` variant would have nothing to mean. What the corpus does write, and writes
+more often than the positive, is the removal: a copy would otherwise have the supertype of the
+thing it copies [CR 707.9], which is why every one of those cards spends a clause saying it does
+not. So `Having` and `NotHaving`, and a node that could only record the first would read Helm of
+the Host as In Bolas's Clutches.
+
+**English writes that negation in two places and the parser sees two shapes.** "it's **not**
+legendary" puts it on the complement, where it lexes as `EnglishNegation::Not` ahead of the
+supertype, so the complement rules read it and the sentence rule that takes a plain copula gets it
+for free. "it **isn't** legendary" puts it on the verb, where "isn't" and "aren't" lex as a single
+`EnglishVerb::BeNot` token and leave the complement positive -- so the sentence rule for those two
+negates the complement itself, with `ObjectSetSupertype::negated()`. That method is idempotent for
+the reason `in_addition_to_other_types` is: a reduction that can fail fails the whole card, and no
+sentence writes "isn't not legendary". The past forms "wasn't" and "weren't" are the same token in
+`SimplePast` and are deliberately left out; they belong to the conditions that ask what happened to
+an object ("if it wasn't kicked"), not to a characteristic set in the present.
+
+The positive sentence needed no verb work at all: it is generated over
+`characteristic_setting_verbs()`, so "is", "are", "becomes", "become" and the contraction `D-229`
+added all come with it, and the same complement is registered as a conjunct in
+`object_mod_clauses.rs` so that "except it isn't legendary and is a Mutant in addition to its other
+types." (The Cloning of Shredder) coordinates with every other family's clause.
+
+**What this does not reach**, measured after the change: "except **the token** isn't legendary."
+(Helm of the Host, Miirym) and "except **the copy** isn't legendary." (Storm of Saruman, The Clone
+Saga) still fail, because only "it" reduces to the object reference the exception slot reads --
+that is the anaphor gap the handover named second, and it is in `rules/object/`, not here. "except
+it's not legendary **and it's a 4/4 Hero in addition to its other types**" (Ember Island
+Production, Shaun Father of Synths) still fails on its second half, which repeats the subject and
+so is a second exception rather than a second clause (`P-014`), and on "a 4/4 Hero in addition to
+its other types", a type line with a power and toughness that `object_set_type_line.rs` does not
+read with the additive tail. "as long as equipped creature is legendary, ..." is a *condition*, not
+a modification, and it is not this family's business: "as long as equipped creature is black, ..."
+fails identically today.

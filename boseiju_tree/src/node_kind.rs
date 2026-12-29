@@ -524,6 +524,10 @@ pub enum NodeKind {
     /* "cards exiled with this artifact" -- the cards a named object's own ability did a deed to,
      * which is `AffectedByDeed` with the doer written out instead of left as "this way". */
     AffectedByDeedWith,
+    /* "enchanted permanent is legendary.", "except it isn't legendary." -- the supertype row of
+     * the type line, the fifth sibling of `ObjectSetCardType` and `ObjectSetCreatureType`, and
+     * the only one of the five that is written negated. */
+    ObjectSetSupertype,
 }
 
 #[derive(idris_derive::Idris)]

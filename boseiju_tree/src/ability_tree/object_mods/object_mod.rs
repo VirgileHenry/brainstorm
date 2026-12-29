@@ -31,6 +31,9 @@ pub enum ObjectMod {
     /* "target land becomes a 3/3 Elemental creature until end of turn." -- a whole type line at
      * once, which none of the three single-type changes above can carry. */
     SetTypeLine(ObjectSetTypeLine),
+    /* "enchanted permanent is legendary.", "except it isn't legendary." -- the supertype row of
+     * the type line, which is the one row none of the four type changes above names. */
+    SetSupertype(ObjectSetSupertype),
 }
 
 impl Default for ObjectMod {
@@ -438,5 +441,76 @@ impl ObjectSetChosenCharacteristic {
 impl Default for ObjectSetChosenCharacteristic {
     fn default() -> Self {
         Self::PreviouslyChosen(Default::default())
+    }
+}
+
+/// An object modification that says whether the object has a supertype.
+///
+/// "enchanted permanent is legendary." (In Bolas's Clutches), "enchanted land is snow."
+/// (Glittering Frost), "create a token that's a copy of target creature, except it isn't
+/// legendary." (Helm of the Host and the long tail of copy effects), "~ isn't legendary if it's
+/// a token." (Aeve, Progenitor Ooze).
+///
+/// A supertype is a row of the type line [CR 205.4] and setting it is the same layer-4 continuous
+/// effect [`ObjectSetCardType`] and [`ObjectSetCreatureType`] record, so this is their fifth
+/// sibling rather than anything new. It is a node of its own and not a reading of one of theirs
+/// for the reason they are kept apart from each other: `ObjectSetCardType` holds a
+/// [`boseiju_lexer::terminal::CardType`] and `ObjectSetCreatureType` a creature subtype, so a
+/// supertype has nowhere to go in either, and [`ObjectSetTypeLine`] carries a whole
+/// [`crate::ability_tree::type_line::TypeLine`], which would read "enchanted permanent is
+/// legendary." as a line that replaces the permanent's card types with none.
+///
+/// **Why the two variants are polarity and not the siblings' replacing/adding pair.** A supertype
+/// is never written as replacing the object's other supertypes -- "is legendary" adds Legendary
+/// to whatever the object already has -- so there is nothing for a `Replacing` variant to mean.
+/// What the corpus does write, and writes more often than the positive, is the *removal*: the
+/// copy effects say "except it isn't legendary" precisely because the copy would otherwise have
+/// the supertype it is copying [CR 707.9], and a node that could only record the positive would
+/// read Helm of the Host as In Bolas's Clutches.
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "object modification", custom_display)]
+pub enum ObjectSetSupertype {
+    /// "enchanted permanent is legendary." — the object has the supertype.
+    Having(boseiju_lexer::terminal::Supertype),
+    /// "except it isn't legendary." — the object does not have it.
+    NotHaving(boseiju_lexer::terminal::Supertype),
+}
+
+impl ObjectSetSupertype {
+    /// Called by the derived [`Node::display`].
+    fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+        use std::io::Write;
+        match self {
+            Self::Having(_) => write!(out, "object becomes supertype:")?,
+            Self::NotHaving(_) => write!(out, "object stops being supertype:")?,
+        }
+        out.push_final_branch()?;
+        match self {
+            Self::Having(child) | Self::NotHaving(child) => child.display(out)?,
+        }
+        out.pop_branch();
+        Ok(())
+    }
+
+    /// The same supertype, read as one the object does *not* have.
+    ///
+    /// The negation may be written on the verb ("isn't legendary") or on the complement ("is not
+    /// legendary"), and only the second is visible to the rule that builds this node, so the
+    /// first has to apply it afterwards. Negating a modification that is already negated is the
+    /// same modification rather than an error, for the reason
+    /// [`ObjectSetLandType::in_addition_to_other_types`] is idempotent: a reduction that can fail
+    /// fails the whole card, and no sentence writes "isn't not legendary".
+    pub fn negated(&self) -> Self {
+        match self {
+            Self::Having(supertype) | Self::NotHaving(supertype) => Self::NotHaving(*supertype),
+        }
+    }
+}
+
+impl Default for ObjectSetSupertype {
+    fn default() -> Self {
+        Self::Having(Default::default())
     }
 }

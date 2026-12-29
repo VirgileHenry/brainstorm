@@ -687,6 +687,16 @@ pub enum ParserNode {
     ObjectSetLandType {
         modification: ObjectSetLandType,
     },
+    /// The complement of "<permanent> is legendary" and of "<permanent> is not legendary",
+    /// the supertype sibling of [`Self::ObjectSetCardType`].
+    ///
+    /// The polarity lives in the node because one of the two ways the text writes it is part of
+    /// the complement -- "is **not** legendary" -- where the other is part of the verb --
+    /// "**isn't** legendary". The second is applied by the sentence rule with
+    /// [`boseiju_tree::ability_tree::object_mods::object_mod::ObjectSetSupertype::negated`].
+    ObjectSetSupertype {
+        modification: boseiju_tree::ability_tree::object_mods::object_mod::ObjectSetSupertype,
+    },
     PayLife {
         deed: deed::pay_life::PayLife,
     },
