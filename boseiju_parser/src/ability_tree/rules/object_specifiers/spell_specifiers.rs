@@ -125,14 +125,12 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                     })),
                     ParserNode::LexerToken(Token::BackwardDuration(duration)),
                 ] => Ok(ParserNode::SpellSpecifier {
-                    specifier: object::specified_object::SpellSpecifier::Caster(
-                        object::specified_object::CasterSpecifier {
-                            caster: player.clone(),
-                            timeframe: Some(*duration),
-                            #[cfg(feature = "spanned_tree")]
-                            span: player.span().merge(&duration.span()),
-                        },
-                    ),
+                    specifier: object::specified_object::SpellSpecifier::Caster(object::specified_object::CasterSpecifier {
+                        caster: player.clone(),
+                        timeframe: Some(*duration),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&duration.span()),
+                    }),
                 }),
                 _ => Err("Provided tokens do not match rule definition"),
             },
