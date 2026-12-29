@@ -8594,3 +8594,36 @@ by `rules/triggered_ability.rs`, above this node -- measured working on "when ~ 
 whenever you gain life, surveil 1. this ability triggers only once each turn." (MACH-1). The
 helper flattens a left-hand side that is already a join, the way
 `object/creature/one_among.rs` does for "or", so three conditions stay one list.
+
+## D-214 · an "only ..." clause is a node, and conjoined activation restrictions are an `AllOf`
+
+"{0}: untap enchanted creature. activate only during your turn and only once each turn."
+(Nature's Chosen), "discard a card: draw a card. activate only as a sorcery and only once each
+turn." (Thunderhead Gunner), "activate only if you control an enchantment and only as a sorcery."
+(Starfield Mystic) -- about 25 abilities of the `And` group -- write two activation instructions
+as one sentence. Each half already parsed on its own; only the join was missing.
+
+**The obstacle was that a clause was not a node.** All four rules in
+`rules/activation_restriction.rs` baked the `[activate, only]` token pair into themselves, so the
+second conjunct, which is written without the verb, was unreachable. The file is now read in two
+layers: each "only ..." wording reduces to a new `ParserNode::ActivationRestrictionClause`, and
+two joining rules turn clauses into the finished instruction -- `[activate, <clause>]` for the
+one-clause sentence and `[<restriction>, "and", <clause>]` for the conjunction. That is six rules
+where the obvious alternative, one rule per ordered pair of the four wordings, is sixteen, and it
+means a fifth wording ("only during combat", "only before combat", "only during your upkeep", all
+still unparsed) is one rule rather than nine.
+
+**`ActivationRestriction::All`, appended last, holds `object::AllOf<ActivationRestriction>`** --
+an existing node with an existing `NodeKind`, so this adds no node kind, the way `D-213` added
+none. `AllOf` and not `OneAmong`: the clauses are **conjunctive**, every one must hold at the
+moment of activation. That is the opposite of the "and" `D-213` reads between two trigger
+conditions, where either occasion fires the ability by itself -- the same English word joins a
+conjunction of *requirements* here and a disjunction of *occasions* there, and the two nodes are
+what keep them apart. The helper flattens a left-hand side that is already an `All`, so "only A
+and only B and only C" stays one list; measured working on a three-clause sentence.
+
+**The restriction's span now starts at its own "only", not at "activate".** The old rules merged
+the verb's span into the restriction; the clause rules cannot, because a second clause has no verb
+in front of it. Taking the span from "only" spans a clause written first and a clause written
+second identically, which is the better invariant, and the activated ability's own span is
+unchanged (it runs from the cost to the end of the restriction either way).

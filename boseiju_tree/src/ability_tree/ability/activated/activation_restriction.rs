@@ -17,6 +17,16 @@ pub enum ActivationRestriction {
     Frequency(ActivationFrequencyRestriction),
     /// "Activate only if you control a Swamp.", "Activate only during your turn."
     Conditional(crate::ability_tree::conditional::Conditional),
+    /// Two or more restrictions written as one sentence, every one of which must hold:
+    /// "Activate only during your turn and only once each turn.", "Activate only if you
+    /// control an enchantment and only as a sorcery."
+    ///
+    /// The list is an [`crate::ability_tree::object::AllOf`] and not a
+    /// [`crate::ability_tree::object::OneAmong`] because the clauses are conjunctive --
+    /// the ability may be activated only at a moment that satisfies all of them -- which
+    /// is the opposite of the alternative a trigger condition's "and" names, where either
+    /// occasion fires the ability on its own.
+    All(crate::ability_tree::object::AllOf<ActivationRestriction>),
 }
 
 impl Default for ActivationRestriction {

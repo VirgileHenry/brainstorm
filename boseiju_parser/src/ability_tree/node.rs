@@ -74,6 +74,17 @@ pub enum ParserNode {
     ActivationRestriction {
         restriction: ActivationRestriction,
     },
+    /// One "only ..." clause of an activation instruction, without the "activate" that
+    /// introduces the sentence: the "only as a sorcery" of "activate only as a sorcery." and
+    /// the "only once each turn" of "activate only during your turn and only once each turn."
+    ///
+    /// Kept apart from [`Self::ActivationRestriction`], which is the whole sentence, because
+    /// the second and later clauses of a conjunction are written without the verb. Reading a
+    /// clause on its own means every clause wording combines with every other for free, and
+    /// means a new wording is one rule here rather than one per position it can take.
+    ActivationRestrictionClause {
+        restriction: ActivationRestriction,
+    },
     AffectedThisWaySpecifier {
         specifier: boseiju_tree::ability_tree::object::AffectedByDeed,
     },
