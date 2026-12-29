@@ -255,6 +255,60 @@ fn animation_rules() -> Vec<crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<type line> with base power and toughness <power>/<toughness>": the same animation with
+         * its power and toughness written *after* the type line instead of in front of it.
+         * "until end of turn, target creature becomes an artifact creature with base power and
+         * toughness 4/5." (Mind Transfer Protocol), "enchanted artifact is a creature with base
+         * power and toughness 4/4 in addition to its other types." (Mightstone's Animation). The
+         * corpus writes the phrase this way round 108 times, which is as often as it writes
+         * "has base power and toughness" (`creature_has_base_p_t.rs`, D-197).
+         *
+         * The modifications are built by the same `animation` the prefixed form uses, so the list
+         * reads the same whichever way round the sentence writes the pair: the order is the order
+         * the layers apply in, not the order of the words. Everything that hangs off an
+         * `ObjectAnimation` therefore comes free -- "in addition to its other types", the "still a
+         * land" clauses, and the clause joiners that read "and gains flying". */
+        rule! {
+            [
+                ParserNode::AnimatedTypeLine { type_line },
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::With {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _with_span,
+                })),
+                ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::BasePowerAndToughness {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _property_span,
+                })),
+                ParserNode::PowerToughness { power_toughness },
+            ] => ParserNode::ObjectAnimation { modifications } => {
+                Ok(ParserNode::ObjectAnimation {
+                    modifications: animation(power_toughness, None, type_line),
+                })
+            }
+        },
+        /* "<colors> <type line> with base power and toughness <power>/<toughness>": the coloured
+         * postposed form, "target creature becomes a blue Serpent with base power and toughness
+         * 5/5." The colours sit in front of the type line here as they do in the prefixed form,
+         * because that is where a printed type line reads them. */
+        rule! {
+            [
+                ParserNode::Colors { colors },
+                ParserNode::AnimatedTypeLine { type_line },
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::With {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _with_span,
+                })),
+                ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::BasePowerAndToughness {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _property_span,
+                })),
+                ParserNode::PowerToughness { power_toughness },
+            ] => ParserNode::ObjectAnimation { modifications } => {
+                Ok(ParserNode::ObjectAnimation {
+                    modifications: animation(power_toughness, Some(colors), type_line),
+                })
+            }
+        },
         /* "<animation> with <ability>": "becomes a 3/3 Elemental creature with haste." */
         rule! {
             [
