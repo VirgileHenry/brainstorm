@@ -272,6 +272,74 @@ fn the_other_rules() -> [ParserRule; 2] {
     ]
 }
 
+/// "<card> from among <cards>" names a card picked out of a set another clause introduced, by
+/// description rather than by count: "look at the top four cards of your library. you may reveal **a
+/// creature card from among them** and put it into your hand." (Foul Emissary, Glint-Nest Crane,
+/// Commune with Nature, Courageous Outrider, Harald King of Skemfar, Trail of Crumbs, +90 more),
+/// "you may reveal **any number of artifact cards from among them** and put the revealed cards into
+/// your hand." (Forging the Anchor).
+///
+/// It is the described reading of [`partitive_rules`] above -- "one of them" counts the cards off
+/// the same set this describes them out of -- and is written beside them for the same reasons: one
+/// rule per reading, because the clause around the phrase decides whether the cards are acted on or
+/// only described.
+///
+/// Both halves are whole card references rather than narrower nodes, which is what makes one rule
+/// enough: the quantifier on the selection ("a creature card", "any number of artifact cards", "a
+/// land card") rides along inside it, and the set is an anaphor in nearly every card that writes
+/// the phrase ("them", "those cards") but is written out in a few ("cards exiled with ~"), so
+/// nothing here assumes which.
+fn from_among_rules() -> [ParserRule; 2] {
+    [
+        rule! {
+            [
+                ParserNode::CardActive { card: selected },
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::From {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _from_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Among {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _among_span,
+                })),
+                ParserNode::CardActive { card: among },
+            ] => ParserNode::CardActive { card } => {
+                Ok(ParserNode::CardActive {
+                    card: object::Card::FromAmong(object::FromAmong {
+                        selected: Box::new(selected.clone()),
+                        among: Box::new(among.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: selected.span().merge(&among.span()),
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::CardPassive { card: selected },
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::From {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _from_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Among {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _among_span,
+                })),
+                ParserNode::CardPassive { card: among },
+            ] => ParserNode::CardPassive { card } => {
+                Ok(ParserNode::CardPassive {
+                    card: object::Card::FromAmong(object::FromAmong {
+                        selected: Box::new(selected.clone()),
+                        among: Box::new(among.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: selected.span().merge(&among.span()),
+                    }),
+                })
+            }
+        },
+    ]
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     let default_card_rules = vec![
         /* "<quantifier active> <specified card>" is an active card */
@@ -673,6 +741,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         the_rest_rules().into_iter().collect::<Vec<_>>(),
         partitive_rules().into_iter().collect::<Vec<_>>(),
         the_other_rules().into_iter().collect::<Vec<_>>(),
+        from_among_rules().into_iter().collect::<Vec<_>>(),
         top_cards_of_library::rules().collect::<Vec<_>>(),
     ]
     .into_iter()

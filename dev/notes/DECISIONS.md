@@ -8991,3 +8991,45 @@ other player" are a determiner modifying a noun that says what the set held, whi
 quantifier rules' job, not this one. Five cards parse end to end on the bare form alone (Sleight of
 Hand, Ashiok Wicked Manipulator, Tower Geist, Dark Bargain, Talas Lookout), so the noun-ful forms
 can wait for whoever needs them.
+
+## D-225 · "<card> from among <cards>" is a selection described out of a set
+
+"look at the top four cards of your library. you may reveal **a creature card from among them** and
+put it into your hand. put the rest on the bottom of your library in any order." (Foul Emissary,
+Glint-Nest Crane, Commune with Nature, Courageous Outrider, Harald King of Skemfar, Trail of Crumbs,
+Beastrider Vanguard, Skalla Wolf, +90 abilities write that exact frame) and "put **all land cards
+from among them** onto the battlefield and the rest into your hand." (Nissa Nature's Artisan,
+Genesis Ultimatum, Muxus, Animist's Awakening, Marina Vendrell, Torsten) are the bulk of the `Among`
+group, ~144 of its 188 abilities. Everything around the phrase already parses -- "a creature card"
+is an active card on its own, the deeds take it, the "put the rest ..." tail came in with D-220 --
+so what was missing was the four tokens in the middle.
+
+**A new `FromAmong<T>` node under `object/`, beside `SomeOf<T>`**, holding `selected` and `among`,
+both boxed references, with a `Card::FromAmong` variant and a `NodeKind::FromAmong` appended last
+and two rules in `rules/object/card.rs` -- active and passive, the same pair the rest of that file's
+anaphor and partitive rules get.
+
+**Why a node rather than a card specifier.** `CardSpecifier` is the other candidate and it is the
+wrong shape twice over: the set is a whole card reference, so a specifier would have to hold one and
+`SpecifiedCard` sits *inside* `CardReference`, which is a layout cycle in the type it would have to
+be written as; and "from among them" does not describe the card, it names where the choice was made
+from, which is a relation between two references and not a property of one.
+
+**Why not `SomeOf`.** The two phrases are the same relation read two ways -- "one of them" counts
+the selection off the set, "a creature card from among them" describes it out of the set -- and
+`SomeOf::amount` is a `Number`, which a description is not. Keeping them apart is what lets a reader
+of the tree tell which the sentence wrote.
+
+**Both halves are whole references, which is what makes one rule enough.** The quantifier on the
+selection rides inside it, so "a creature card", "all land cards", "any number of artifact cards
+with mana value x or less" and "any number of creature and/or land cards" are this one rule; and the
+set is an anaphor in nearly every card ("them", "those cards") but written out in a few ("cards
+exiled with ~"), so the rule assumes neither.
+
+**What it does not cover**, left for whoever needs it: "you may cast an instant or sorcery spell
+**from among them** without paying its mana cost." (Mindclaw Shaman, Etali, Apex of Power, Rona,
+~30 abilities) selects a *spell* out of a card set, so it wants a `Spell::FromAmong` whose two
+halves are different families; and "remove two +1/+1 counters **from among artifacts you control**"
+(Novijen Sages, Iron Spider, Ooze Flux, Galloping Lizrog) and "add one mana of any color **among**
+legendary permanents you control" (Plaza of Heroes, The Grey Havens) are different constructions
+that happen to share the word.

@@ -518,6 +518,9 @@ pub enum NodeKind {
     /* "put one of them into your hand and the other into your graveyard" -- the anaphor naming the
      * single object left of a two-object set, beside `TheRest`, which names however many are. */
     TheOther,
+    /* "you may reveal a creature card from among them" -- an object picked out of a set another
+     * clause named, described rather than counted, which is `SomeOf` keyed on a description. */
+    FromAmong,
 }
 
 #[derive(idris_derive::Idris)]

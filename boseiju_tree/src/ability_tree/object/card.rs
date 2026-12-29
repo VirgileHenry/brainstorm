@@ -7,6 +7,7 @@ use crate::Node;
 use crate::ability_tree::object::AffectedByDeed;
 use crate::ability_tree::object::AllOf;
 use crate::ability_tree::object::AttachedObject;
+use crate::ability_tree::object::FromAmong;
 use crate::ability_tree::object::OneAmong;
 use crate::ability_tree::object::PreviouslyMentionned;
 use crate::ability_tree::object::SelfReferencing;
@@ -45,6 +46,9 @@ where
     /// one card left of a pair where [`Self::TheRest`] names however many are. Appended last for
     /// the same reason.
     TheOther(TheOther),
+    /// "you may reveal a creature card from among them", the card picked out of a set another
+    /// clause named where [`Self::SomeOf`] counts them off. Appended last for the same reason.
+    FromAmong(FromAmong<Self>),
 }
 
 impl<Q> crate::Node for Card<Q>
@@ -69,6 +73,7 @@ where
             Self::TheRest(child) => children.push(child as &dyn Node),
             Self::SomeOf(child) => children.push(child as &dyn Node),
             Self::TheOther(child) => children.push(child as &dyn Node),
+            Self::FromAmong(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -89,6 +94,7 @@ where
             Self::TheRest(child) => child.display(out)?,
             Self::SomeOf(child) => child.display(out)?,
             Self::TheOther(child) => child.display(out)?,
+            Self::FromAmong(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -117,6 +123,7 @@ where
             Self::TheRest(child) => child.span(),
             Self::SomeOf(child) => child.span(),
             Self::TheOther(child) => child.span(),
+            Self::FromAmong(child) => child.span(),
         }
     }
 }
