@@ -9,6 +9,7 @@ mod object_set_chosen_characteristic;
 mod object_set_colors;
 mod object_set_creature_type;
 mod object_set_land_type;
+mod object_set_type_line;
 
 /// The four verbs Oracle text uses to set a characteristic of an object: its colors, its land
 /// types, or the characteristic an earlier ability chose.
@@ -84,6 +85,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         object_set_colors::rules().collect::<Vec<_>>(),
         object_set_creature_type::rules().collect::<Vec<_>>(),
         object_set_land_type::rules().collect::<Vec<_>>(),
+        object_set_type_line::rules().collect::<Vec<_>>(),
     ]
     .into_iter()
     .flatten()

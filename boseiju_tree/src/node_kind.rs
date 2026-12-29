@@ -456,6 +456,10 @@ pub enum NodeKind {
     /* "this creature can block any number of creatures." -- the permission sibling of the same
      * three, raising a limit the rules would otherwise impose. */
     CreatureCanDoAction,
+    /* "target land becomes a 3/3 Elemental creature until end of turn." -- the whole type line
+     * an animation effect gives the object, which the single-type `ObjectSetCardType` and
+     * `ObjectSetCreatureType` cannot carry. */
+    ObjectSetTypeLine,
 }
 
 #[derive(idris_derive::Idris)]

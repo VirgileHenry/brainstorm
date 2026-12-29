@@ -26,11 +26,13 @@ fn mana_restriction(
     purpose: boseiju_tree::ability_tree::mana_restriction::ManaSpendPurpose,
     #[cfg(feature = "spanned_tree")] span: boseiju_span::Span,
 ) -> boseiju_tree::ability_tree::statement::Statement {
-    boseiju_tree::ability_tree::statement::Statement::ManaRestriction(boseiju_tree::ability_tree::mana_restriction::ManaSpendRestriction {
-        purpose,
-        #[cfg(feature = "spanned_tree")]
-        span,
-    })
+    boseiju_tree::ability_tree::statement::Statement::ManaRestriction(
+        boseiju_tree::ability_tree::mana_restriction::ManaSpendRestriction {
+            purpose,
+            #[cfg(feature = "spanned_tree")]
+            span,
+        },
+    )
 }
 
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {

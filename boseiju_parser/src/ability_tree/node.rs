@@ -78,6 +78,32 @@ pub enum ParserNode {
     AnotherSpecifier {
         specifier: AnotherObjectSpecifier,
     },
+    /// The type line an animation effect gives an object: the "Golem artifact creature" of
+    /// "{2}: this artifact becomes a 3/6 Golem artifact creature until end of turn."
+    ///
+    /// The sibling of [`Self::CreatureTokenTypeLine`], which is the same phrase with the word
+    /// "token" at the end of it. The two are kept apart because that word is what says the
+    /// object described is brought into existence rather than an object already on the
+    /// battlefield being changed, and because the token wording is a `TokenLayout` while this
+    /// one is one modification of an [`ObjectModsEffect`].
+    AnimatedTypeLine {
+        type_line: TypeLine,
+    },
+    /// The whole complement of an animation: the "3/6 Golem artifact creature with trample" of
+    /// "{2}: this artifact becomes a 3/6 Golem artifact creature with trample."
+    ///
+    /// It is already the list of modifications the effect applies -- a set power and toughness,
+    /// the type line, the colors when the phrase names any, the abilities when it ends in
+    /// "with" -- so the rules that read the subject and the verb only have to hand it over.
+    /// Written as its own node rather than as an [`Self::ObjectModClauses`] because that node
+    /// reaches the subject rule without a verb, and "target land a 3/3 creature" is not a
+    /// sentence.
+    ObjectAnimation {
+        modifications: boseiju_tree::HeapArrayVec<
+            boseiju_tree::ability_tree::object_mods::object_mod::ObjectMod,
+            { boseiju_tree::ability_tree::object_mods::MAX_OBJECT_MODIFICATIONS },
+        >,
+    },
     ArtifactActive {
         artifact: ActiveArtifact,
     },

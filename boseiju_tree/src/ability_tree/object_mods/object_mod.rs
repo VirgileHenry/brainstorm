@@ -28,6 +28,9 @@ pub enum ObjectMod {
     /* "target land becomes an artifact in addition to its other types.", the card-type sibling
      * of the two type changes above. */
     SetCardType(ObjectSetCardType),
+    /* "target land becomes a 3/3 Elemental creature until end of turn." -- a whole type line at
+     * once, which none of the three single-type changes above can carry. */
+    SetTypeLine(ObjectSetTypeLine),
 }
 
 impl Default for ObjectMod {
@@ -336,6 +339,52 @@ impl ObjectSetCardType {
 impl Default for ObjectSetCardType {
     fn default() -> Self {
         Self::Replacing(Default::default())
+    }
+}
+
+/// An object modification that gives the object a whole type line at once.
+///
+/// The animation wording: "target land becomes a 3/3 Elemental creature until end of turn."
+/// (Animate Land and its long tail), "{2}: this artifact becomes a 4/4 green Bear artifact
+/// creature until end of turn." (Chimeric Staff and the other chimerics), "enchanted land is a
+/// 5/6 green Treefolk creature." (Living Terrain). It is the layer-4 type change
+/// [`ObjectSetCardType`] and [`ObjectSetCreatureType`] record, written with a *complete* type
+/// line as its complement instead of one type: "Golem artifact creature" names a creature
+/// subtype and two card types in one breath, and "Human Soldier creature" names two subtypes.
+///
+/// None of the three single-type modifications can carry that. Splitting the phrase into one
+/// `Replacing` modification per type would say that the object's types are replaced once per
+/// type named, where the sentence says the object's types *are* this line; and
+/// `ObjectSetCardType` holds a single [`boseiju_lexer::terminal::CardType`], so even "artifact
+/// creature" has nowhere to go. A [`crate::ability_tree::type_line::TypeLine`] is the thing the
+/// phrase denotes and the thing the card's own type line is already recorded as, so it is what
+/// this carries.
+///
+/// What it deliberately does *not* carry is the rest of the animation. "a 3/3 green Elemental
+/// creature" also sets power and toughness (layer 7b) and colors (layer 5), and the tree already
+/// has a modification for each: [`creature_power_toughness_modifier::CreaturePowerToughnessModifier`]
+/// over a `PowerToughnessModifiers::Set` and [`ObjectSetColors`]. One animation is therefore a
+/// [`super::ObjectModsEffect`] with two or three modifications in its list, which is what that
+/// list is for, and a wording that names no color simply contributes no `ObjectSetColors` --
+/// where a colors field on this node would have had to read "becomes a 3/3 creature" as
+/// "becomes colorless".
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "object modification", label = "object becomes type line")]
+pub struct ObjectSetTypeLine {
+    pub type_line: crate::ability_tree::type_line::TypeLine,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
+}
+
+impl Default for ObjectSetTypeLine {
+    fn default() -> Self {
+        Self {
+            type_line: Default::default(),
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        }
     }
 }
 

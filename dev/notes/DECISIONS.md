@@ -7658,3 +7658,51 @@ does, and a third rule (per counter kind, per tense) reads the subject the text 
   on a creature they control" say "counter" with no kind, which is not a `Token::Counter` at all —
   every rule in `rules/deed/put_counters.rs` is generated per counter kind, so there is nothing for
   the bare word to match. That is a `CounterKind` question, not a rule-shape one.
+
+## D-192 · An animation names a whole type line, so `ObjectMod` gains `SetTypeLine`
+
+"{g}, {t}: target land becomes a 2/2 green creature." (Quirion Druid), "{2}: this artifact becomes
+a 4/4 green Bear artifact creature until end of turn." (Chimeric Staff), "enchanted land is a 5/6
+green Treefolk creature." (Living Terrain), "all lands become 2/2 creatures until end of turn."
+(Natural Affinity). **157 of the `NumberLiteral` group's abilities are this one wording**, which
+makes it the largest single family measured in the run so far, and every one of them gave up on the
+power: a characteristic-setting verb's only complements were a single colour, a single type, or the
+characteristic an earlier ability chose.
+
+What the phrase denotes is two or three continuous effects over the object at once [CR 613] -- a set
+power and toughness in layer 7b, the type line in layer 4, the colours in layer 5 when it names any
+-- and `ObjectModsEffect::modifications` is already a list, so one animation is one effect with
+several modifications. Two of the three already existed (`CreaturePowerToughness` over a
+`PowerToughnessModifiers::Set`, and `ObjectSetColors`). The type line did not.
+
+- **`ObjectMod::SetTypeLine(ObjectSetTypeLine)`**, appended last, carrying a whole
+  `type_line::TypeLine`. None of `SetCardType` / `SetCreatureType` / `SetLandType` can hold the
+  phrase: each holds *one* type, so "artifact creature" has nowhere to go, and splitting the line
+  into one `Replacing` modification per type named would say the object's types are replaced once
+  per type where the sentence says the object's types *are* this line. A `TypeLine` is both what
+  the phrase denotes and what the card's own type line is already recorded as.
+- **`NodeKind::ObjectSetTypeLine`**, appended last so no exported id moves.
+- **No colours field on the node.** "becomes a 3/3 creature" names no colour and leaves the
+  object's colours alone, where an empty `Colors` means *colourless* -- so the colours are a
+  separate `ObjectSetColors` modification, contributed only when the phrase names one. Same for
+  the "with flying" tail, which is a layer-6 `GainAbility` and already had its node.
+- **Two new `ParserNode` variants**, both parser-internal: `AnimatedTypeLine` (the "Golem artifact
+  creature" phrase, the sibling of `CreatureTokenTypeLine` without the word "token") and
+  `ObjectAnimation` (the whole complement, carrying the finished modification list).
+  `ObjectAnimation` is *not* an `ObjectModClauses`, because that node reaches the subject rule
+  with no verb in between and "target land a 3/3 creature" is not a sentence; the three rules that
+  read "<verb> a <animation>" produce an `ObjectModClauses`, which gets `object_mod_clauses.rs`'s
+  subject rule and its "and" joiners for free.
+- The type line is written **right-recursively** -- "creature" is the anchor, and a card type or a
+  creature subtype in front of a line is a line -- so "Human Soldier creature", "Golem artifact
+  creature" and "robot villain artifact creature" cost two rules between them instead of one per
+  shape. Excluding Creature from the card-type prefix is what keeps "creature" from having two
+  derivations.
+
+**Still failing in the family, and the obvious next step: "that's still a land".** 48 of the 117
+remaining abilities give up on `Still` and 13 more on `That` -- "target land becomes a 3/3 creature
+that's still a land.", "it's still a land." as its own sentence. The clause says the new type line
+is *added* to the object's types rather than replacing them, which is exactly the distinction
+`ObjectSetCardType` and its siblings draw with their `Replacing` / `InAdditionToOtherTypes`
+variants, so the shape of the fix is to give `ObjectSetTypeLine` the same two variants. It is left
+out of this decision only because the clause itself has no node yet.

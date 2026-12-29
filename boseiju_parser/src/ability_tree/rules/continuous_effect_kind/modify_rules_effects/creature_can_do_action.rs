@@ -14,10 +14,7 @@ use boseiju_span::Spanned;
 ///
 /// `end_span` is the end of the clause, which is the action itself when the sentence stops
 /// there and the "each combat" tail when it does not.
-fn creature_can_do(
-    action: action::CreatureAction,
-    #[cfg(feature = "spanned_tree")] end_span: &boseiju_span::Span,
-) -> ParserNode {
+fn creature_can_do(action: action::CreatureAction, #[cfg(feature = "spanned_tree")] end_span: &boseiju_span::Span) -> ParserNode {
     ParserNode::ContinuousEffectKind {
         kind: continuous_effect::ContinuousEffectKind::ModifyRule(
             continuous_effect::modify_rules::ModifyRuleEffect::CreatureCanDoAction(
