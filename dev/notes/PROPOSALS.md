@@ -386,6 +386,44 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   - Cheapest thing that unblocks the `return` family alone, if the user does not want the
     retyping: it is the same `PlayerAction::MoveCardPassive` escape hatch the last paragraph
     offers, with the same cost.
+- **Sized, iteration 149: the "exile `<passively quantified card>` from your graveyard" family
+  alone is ~245 printings, and it is the single biggest thing standing behind this proposal.**
+  Counted with `jq ... [scan("exile [a-z0-9 ]*cards? from your graveyard")]` over the corpus, which
+  is one second rather than a corpus run:
+
+  | printings | wording | verdict today |
+  |---|---|---|
+  | 152 | "exile this card from your graveyard" | `parse @35 Dot` |
+  | 50 | "exile a creature card from your graveyard" | `parse @41 Dot` |
+  | 13 | "exile a card from your graveyard" | `parse` on the closing `Dot` |
+  | 11 | "exile an instant or sorcery card from your graveyard" | same |
+  | 5 | "exile that card from your graveyard" | same |
+  | 3 | "exile a permanent card from your graveyard" | same |
+  | 9 | "exile target creature card from your graveyard" | **`ok`** |
+  | 5 | "exile target instant or sorcery card from your graveyard" | **`ok`** |
+
+  The split is exactly the one this proposal describes and nothing else: every targeted wording
+  parses, every chosen-card wording dies on the closing `Dot` with the whole phrase consumed --
+  the *object* forms, there is simply no `MoveCardActive` for a deed to be built from.
+- **The escape family is downstream of it, which the iteration-148 handover did not know.** That
+  handover sent this session at "`escape`—`<mana>`, exile `<n>` other cards from your graveyard."
+  (36 printings: 13 "three other", 9 "five other", 8 "four other", 6 "two other") as a **cost**
+  gap to be fixed in `rules/cost/`. It is not one. Two things are in the way, in this order:
+  1. The deed does not parse even as a bare imperative -- "exile two other cards from your
+     graveyard." is `parse @41 Dot` -- for the reason above. No atomic cost can be written over a
+     deed that does not exist.
+  2. `mtg_data::KeywordAbility::Escape` is absent from `COST_KEYWORD_ABILITIES` in
+     `rules/keyword_ability/cost.rs` and owns no rule module, so "escape—…" gives up at the dash
+     (`parse @6 LongDash`), not at the final dot as the handover reported. That line is a
+     one-word addition and is *not* worth making on its own: every printing of escape writes the
+     exile clause, so the keyword rule would parse nothing until (1) lands.
+
+  A separate, smaller gap sits beside it: the numerically quantified card run itself. "exile two
+  cards from your graveyard." gives up at `@20 Card` -- earlier than the others, so the object
+  does not even form -- against "exile a creature card from your graveyard." where it does. 29
+  printings write "`<two|three>` cards from your graveyard" outside escape.
+- Raised again by: iteration 149, which sized the family, confirmed the split above and took the
+  flavor-word and prototype rules instead.
 
 ## P-008 · open · parse success is nondeterministic per parse, so every verdict in the harness is noisy
 
@@ -501,3 +539,51 @@ Changes a worker judged necessary but did not make. The user reviews these by ha
   verdict, which is the one query shape every iteration actually needs.
 - Raised by: iteration 142, which wanted "how many failing abilities contain 'still a land'" and
   had to approximate it from two `--group` dumps.
+
+## P-011 · open · a mode's flavor word has nowhere to go: `ModalAction.modes` is a bare `SpellAbility`
+
+- Problem: a modal spell may name each of its modes in the card's own fiction, and 98 cards write
+  their modes that way:
+
+  ```
+  Choose one —
+  • Antimagic Cone — Each opponent sacrifices an enchantment.
+  • Feed — Target opponent loses life equal to …
+  ```
+
+  **The lexing and the sub-grammar are both already right.** "antimagic cone" lexes to one
+  `Token::FlavorWord`, the `Bullet` and the `LongDash` lex, and the effect after the dash is the
+  same `SpellAbility` a plain mode is -- "• target opponent loses 3 life." parses today.
+  D-199/iteration 149 added "`<flavor word>` — `<written ability>`" as an `Ability`, so the
+  construction is now understood everywhere *except* inside a mode list. The one-line extension of
+  `player_action/modal.rs`'s mode rule has nowhere to put the word:
+  - `ParserNode::PlayerActionInModal { mode }` holds a bare
+    `boseiju_tree::ability_tree::ability::spell::SpellAbility`.
+  - `ModalAction.modes` is `HeapArrayVec<SpellAbility, MAX_CHOICES>`
+    (`boseiju_tree/src/ability_tree/player_action/modal.rs:19`).
+
+  So the mode list is a list of *effects*, with no slot for a label. **Dropping the word silently
+  is not an option**: it is the mode's name and nothing else in the tree records it -- a consumer
+  reading the tree back could not tell "Antimagic Cone" from an unnamed mode, and the two are
+  different cards' text.
+- Evidence: error group `LongDash`, and the flavor words themselves once they lex. **235 mode
+  lines over 98 cards**, counted with `jq ... [scan("• [A-Z][^\n—]*—")]` over the corpus jsonl.
+  `debug_many` on the two shapes side by side, which is the whole proposal in two lines:
+  - "choose one —\n• antimagic cone — each opponent sacrifices an enchantment.\n• feed — target
+    opponent loses 3 life." → `parse @19 AntimagicCone`, i.e. it dies **on the flavor word**, with
+    the `choose one —` frame and the bullet already consumed.
+  - "choose one —\n• target opponent loses 3 life.\n• you draw a card." → `ok`.
+- Proposed change: the element type of `ModalAction.modes` has to carry an optional name. Either
+  - a small `Mode { name: Option<FlavorWord>, effect: SpellAbility }` node as the element type, or
+  - a two-variant enum over named and unnamed modes.
+
+  Both change the meaning of an existing child (`modes`) and of `ParserNode::PlayerActionInModal`,
+  which the four existing mode rules and `append_mode()` all read, so neither is additive -- hence
+  this proposal. `MAX_CHOICES` is unaffected: a named mode is still one mode.
+  The additive alternative is a parallel `mode_names: HeapArrayVec<Option<FlavorWord>, MAX_CHOICES>`
+  child, index-aligned with `modes`. It is allowed without asking and I did not take it: two
+  arrays that must stay the same length is a shape the rest of the tree does not use anywhere, it
+  puts the invariant in every consumer rather than in the type, and `append_mode()` would have to
+  push to both or silently desynchronise. Worth the ask instead.
+- Raised by: iteration 149. The iteration-148 handover scoped this and ran out of turns before
+  filing it; iteration 149 confirmed the two verdicts above and the 235/98 count, then filed it.

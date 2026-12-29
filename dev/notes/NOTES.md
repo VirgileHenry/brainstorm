@@ -11127,3 +11127,147 @@ What the reviewer said:
   > - The iteration's own NOTES records the symptom and misattributes it: "Kicker—Sacrifice a creature." returning `ok ok rule ok` in one process, blamed on "a rule somewhere whose expanded and reduction disagree … whatever consumes the `LongDash` before a non-mana cost". That is this rule set; nothing keyed on flavor-word ids existed before this commit.
   > - Fix is one line — `COUNT`/`name_from_id` off `mtg_data::FlavorWord` — then re-measure; the +87 should survive and the landmine goes away. (`name_from_id` is also wrong today and can panic in `EarleyItem`'s `Debug`.)
   > Caveat: I cannot build or run the corpus, so the blast radius is read off the derive, the table and the token enum order rather than measured; the mechanism itself is static and I'm confident in it.
+
+## Iteration 149
+- Fixed: **the id-space bug that got iteration 148 reverted, and then its two rules, which both
+  hold up.** The reviewer's one-line diagnosis was right and I measured it rather than taking it
+  on faith.
+  - **`fix(lexer)` -- `FlavorWord`'s `Idris::COUNT` was `mtg_data::AbilityWord::COUNT` (D-200).**
+    The file is a copy of `ability_word.rs` down to the doc comment and the `all()` binding name,
+    and the `const COUNT` line came with it, so `Token::FlavorWord` was allotted ~74 ids while
+    `id()` handed out ~730. `idris_derive` lays sibling variants out by summing the inner
+    `COUNT`s, so every flavor word past the allotment **aliased the id of a later token family**.
+    Harmless while nothing addressed that range; iteration 148's one-rule-per-flavor-word was the
+    first code to address all of it. Two lines (`COUNT` and `name_from_id`), plus the doc and the
+    binding name so the next reader is not misled the same way.
+  - **`feat(ability)` -- "`<flavor word>` — `<written ability>`" is an ability (D-199), rewritten
+    from scratch.** One rule per flavor word in `rules/ability.rs`, the twin of the ability-word
+    rule beside it. "jump — during your turn, ~ has flying.", "displacement — {3}{u}: return this
+    creature to its owner's hand.", "fabricator claw array — whenever another nontoken artifact
+    creature or vehicle you control enters, draw a card.", "guardian protocols — {3}{b}, sacrifice
+    this creature: destroy target creature." all parse. New `FlavorWordAbility` struct node,
+    `Ability::FlavorWord`, `NodeKind::FlavorWordAbility`, all additive, `#[derive(Node)]` on the
+    struct shape.
+  - **`feat(object_mods)` -- a creature subtype on its own is a whole animated type line
+    (D-198).** "this creature becomes a human warrior with base power and toughness 3/3.",
+    "enchanted creature is a turtle with base power and toughness 0/1.", "{s}{s}: ~ becomes a
+    spirit warrior with base power and toughness 2/3." The existing right-recursive
+    "`<subtype>` `<type line>`" rule then stacks the runs. Written inline rather than through
+    `with_creature_subtype(&TypeLine::empty(), …)`, because that helper *merges* the subtype span
+    into the line's and merging into a `Default` span is wrong -- the anchor "creature" rule
+    assigns outright for the same reason.
+  - **`feat(keyword_ability)` -- prototype carries its alternative power and toughness (D-201).**
+    `prototype.rs` read "prototype `<cost>`" with no p/t, so it matched **nothing the corpus
+    prints**: all 21 printings write "prototype {2}{g}{g} — 3/3". One additive child on
+    `PrototypeKeywordAbility`, and the cost-only rule replaced (not deprecated -- nothing parsed
+    through it) with "`<Prototype>` `<cost>` `<long dash>` `<power/toughness>`", via `rule!`.
+- **Corpus, against the iteration-147 baseline (`dev/harness/check.sh`):**
+  - `cards parsed     14700 -> 14827  (+127)`
+  - `abilities parsed 35486 -> 35688  (+202)`
+  - `parse frontier   2240914 -> 2274191  (+33277)`
+  - The run before prototype landed read +128 cards / +182 abilities, so prototype is worth +20
+    abilities and the one-card difference is P-008 noise, not a prototype regression. Both runs
+    are far enough above baseline that the gate's ratchet is not in question either way.
+- Tried, didn't work / sized and dropped:
+  - **The handover's escape target is downstream of P-007, and the handover's diagnosis of it was
+    wrong.** I sized it before writing anything and the whole evidence table is now appended to
+    **P-007** rather than repeated here. Short version: "escape—{1}{r}, exile two other cards from
+    your graveyard." does **not** give up on the final dot, it gives up at `@6 LongDash` --
+    `mtg_data::KeywordAbility::Escape` is absent from `COST_KEYWORD_ABILITIES` and owns no rule
+    module. And adding that one word gains nothing, because the *deed* underneath does not parse
+    either: "exile two other cards from your graveyard." as a bare imperative is `parse @41 Dot`.
+    So there is no atomic cost to write -- there is no deed for one to be written over.
+  - **That same wall is ~245 printings wide and it is the biggest thing behind P-007.** The
+    targeted/chosen split is clean and total: "exile target creature card from your graveyard." is
+    `ok`, "exile this card from your graveyard." (**152 printings**) and "exile a creature card
+    from your graveyard." (**50**) both consume the whole phrase and die on the closing dot. The
+    object forms; there is no `MoveCardActive` to build a deed from. Nothing here is fixable
+    without the retyping P-007 asks for.
+- Learned about the codebase:
+  - **An `Idris` impl whose `COUNT` is not `COUNT` of the type its `id()` indexes is a bug with no
+    local symptom, and there is at least one more of them.** D-200 states the general case.
+    Over-allocating wastes ids invisibly; under-allocating makes two unrelated node kinds share an
+    id, which the Earley table reads as "the same symbol" -- and it stays invisible until some
+    rule keys on the under-allocated range, at which point it surfaces as a nondeterministic
+    whole-card failure *somewhere else*. The other one I found by eye:
+    `StandaloneAbilityWord`'s `COUNT` in `boseiju_tree/src/ability_tree/ability/ability_word.rs`
+    reads `StandaloneKeywordAbility::COUNT`, the same copy-paste from the same sibling pair. I did
+    not measure which direction it errs in. **Grepping `const COUNT` across the three crates and
+    checking each against its own `id()` is a cheap, bounded, high-value iteration** and nobody has
+    done it.
+  - **The corpus-wide verdict histogram is the right check after a rule that adds hundreds of
+    items, and it caught something.** Iteration 148 wrote the recipe down and it works, ~40s: `jq`
+    the corpus jsonl into a `<name>\t<text>` tsv under `dev/notes/` (writing to `/tmp` is blocked,
+    writing there is not -- delete it before committing), then
+    `cargo run --release --bin debug_many -- --file <that tsv> | grep -oE '^[a-z]+ ' | sort |
+    uniq -c`. After my change: 16045 `ok`, 16869 `parse`, 1789 `lex`, and **1 `rule`** -- down
+    from the nondeterministic storm iteration 148 had, but not zero.
+  - **That last `rule` verdict is real, it is mine, and it is not the id bug.** It is
+    "Spider-Ham, Peter Porker": `rule  Too many references for a single all of reference`. Its
+    second ability is "**Animal May-Ham** — Other Spiders, Boars, Bats, Bears, Birds, Cats, Dogs,
+    Frogs, Jackals, Lizards, Mice, Otters, Rabbits, Raccoons, Rats, Squirrels, Turtles, and Wolves
+    you control get +1/+1." -- a flavor word, so my rule made it reachable, and then the 18-member
+    coordination overflows `MAX_CHILDREN_PER_NODE` (12) in `rules/object/all_of.rs`'s `all_of()`,
+    which returns `Err` and fails the **whole card**. It appears in roughly three runs in four,
+    because which derivation the seeded dedupe keeps decides whether the over-long list is ever
+    built. **It costs zero cards** -- that ability cannot parse at 18 members whatever happens, so
+    the card fails either way -- but it is worth knowing that a reachable `Err` is one ambiguity
+    away from failing a card that would otherwise have parsed. `all_of()` has no way to say "this
+    rule does not apply": a reduction returns a node or an error, and `ability_tree.rs` turns the
+    error into `FailedToApplyRule` for the card. DECISIONS.md:2519 claims exceeding
+    `MAX_CHILDREN_PER_NODE` is "a rule that does not apply rather than a panic" -- that is true of
+    the *panic*, but not of the card.
+  - **`git stash` and `git reset` are both refused** (the allow-list is status/diff/log/show/add/
+    commit/checkout), so there is no way to A/B your change against the baseline mid-session and
+    no way to split a commit after `git add -A`. Stage deliberately or expect one lump; I had to
+    `--amend` the message to describe three root causes honestly instead.
+  - **Beware giving `debug_many` a one-letter card name.** I spent three turns chasing "the same
+    text parses as `ok` four times and fails once" before realising `preprocess` had turned
+    "sacrifice **a** creature" into "sacrifice ~ creature" for the card I had named `"A"`. It is
+    not nondeterminism, it is the name substitution doing exactly its job.
+- Next iteration should: **audit `const COUNT` across the three crates.** It is the cheapest
+  high-value thing on the board, it is bounded, and it is the one place where a wrong line costs
+  you a *different* rule's correctness rather than its own.
+  - **What to do, concretely.** `grep -rn "const COUNT" boseiju_lexer/src boseiju_tree/src
+    boseiju_parser/src` and for each hit check that the type named on the right of the `=` is the
+    same type whose `id()` the impl's `fn id(&self)` calls. They are nearly all of the shape
+    `const COUNT: usize = X::COUNT; fn id(&self) -> usize { self.field.id() }` where `self.field: X`
+    -- a two-line local check, no build needed. D-200 is the write-up of the one I fixed; there is
+    at least one more, **`StandaloneAbilityWord` in
+    `boseiju_tree/src/ability_tree/ability/ability_word.rs`**, whose `COUNT` reads
+    `StandaloneKeywordAbility::COUNT` while `id()` returns `self.ability_word.id()`.
+  - **Why it matters and how to judge each hit.** `idris_derive` lays sibling enum variants out by
+    summing the inner `COUNT`s, so a `COUNT` *smaller* than the range `id()` actually returns makes
+    the tail of that family alias the ids of the **next** families in the enum -- and because the
+    Earley table keys `uncompleted_items` by node id, an aliased id lets a rule keyed on one token
+    be advanced by a completely unrelated one, whose reduction pattern then cannot match and falls
+    to `_ => Err`, which fails the **whole card**. A `COUNT` *larger* than the range is harmless
+    (wasted ids). So for each wrong hit, work out which direction it errs in before deciding
+    whether it is a bug or a tidy-up -- and say so in the notes either way, because "measured, it
+    over-allocates" is worth as much to the next session as a fix.
+  - **How to check you did not break anything.** Fixing a `COUNT` *shifts* every later family's id
+    range, which is correct and invisible as long as every id comes from `.id()` -- and AGENT.md's
+    invariant says it does. `check.sh` is the oracle. I changed one and the corpus went up, not
+    sideways.
+  - **Then, if there is room, the corpus-wide verdict histogram as a standing check** (recipe
+    above). It is 40 seconds, it sees every card rather than a `--group` sample, and a non-zero
+    `rule` count is the one signal that something in the grammar can fail a card it should not.
+    Today it is exactly 1, and that 1 is understood (Spider-Ham, above).
+  - **Do not take**, with why, carried forward and updated:
+    - `Where` 739 (**P-006**); `Would` 228 (iterations 112-117); `MayAbility`'s sibling conditions
+      (**P-009**); `And` (four unrelated families); `Creature`, `Dot`, `Be` (grab-bags, tallied in
+      142); `Or` 239 (four unrelated families, measured in 145 at 157/438 abilities);
+      "`<player action>` `<number>` times" (iteration 137); the cost-verb sweep (iteration 141);
+      the subtype groups (exhausted in 144/145 and finished by D-198 here); the arity probes
+      (exhausted in 146); counter-kind runs (6 printings). **`New`, `BasePowerAndToughness`,
+      `prototype` and the build's warnings are all done** (warnings: 0 in both configurations,
+      re-verified this iteration).
+    - **`Exile`/`Dot`/`Land`'s untargeted objects: still P-007, and now sized.** The escape family
+      the last handover pointed at is *inside* it, not beside it -- see the two bullets above and
+      the new evidence block on P-007. ~245 printings of "exile `<chosen card>` from your
+      graveyard" sit behind that one retyping. If the user answers any proposal, answering P-007 is
+      worth the most cards of any of them.
+    - **The "• `<flavor word>` — `<effect>`" mode is now filed as P-011**, 235 mode lines over 98
+      cards, with the two `debug_many` verdicts that prove the only missing piece is a slot for the
+      name. Do not write it before the user answers: the additive workaround is a parallel
+      index-aligned array and it is a bad shape.
