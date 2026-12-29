@@ -12790,3 +12790,101 @@ What the reviewer said:
   Gor Muldrak, Serra's Emissary) needs a reference holding a player *and* an object set, which
   `SeveralPlayers` is not; and **"you and another target player each draw a card."** (Splinter)
   fails because "another target player" does not reduce to a player reference at all.
+
+## Iteration 163
+- Fixed: **two halves of the same shape, "`<X>` from among `<cards>`" and "`<participle>` with
+  `<object>`".**
+  - **D-227 -- "`<spell>` from among `<cards>`"**, the handover's target and the other half of
+    D-225. `FromAmong` took one type parameter and so could only relate two references of the same
+    family; here the selection is a *spell* (the clause casts it) and the set is a pile of *cards*
+    ("them", "those cards", "cards exiled with ~"). Gave `FromAmong` a **second type parameter
+    defaulting to the first**, so every same-family use still spells itself `FromAmong<Self>` and
+    no node's shape moves, added `Spell::FromAmong(FromAmong<Self, Card<Q>>)` last, and wrote the
+    two rules (one per voice) in `rules/object/spell.rs` beside the card rules they mirror. The
+    `Among` group went from 18/48 to 26/48 abilities on its own sample, and every spell-from-among
+    ability either parses or now fails *later*, on a different token.
+  - **D-228 -- "`<participle>` with `<object>`"**, picked up because it was what three of those
+    newly-moved cards then failed on, and it turned out to be 165 failing abilities with 54 of them
+    stopping exactly on the "with". "cards exiled with this artifact" is Magic's templating for the
+    pile a permanent's own ability filled and goes on tracking. New node
+    `AffectedByDeedWith { deed, source }`, a `CardSpecifier::AffectedWith` variant appended last,
+    and one rule per participle in a new
+    `rules/object_specifiers/affected_with_specifiers.rs`, generated over the same `deed_tokens()`
+    list that `affected_this_way_specifiers.rs` and `object/affected_by_deed.rs` already share, so
+    the participle vocabulary is still written once (D-180).
+  - `check.sh`: **cards parsed 15303 -> 15328 (+25), abilities parsed 36299 -> 36350 (+51), parse
+    frontier 2336065 -> 2338504 (+2439)**. Clippy clean in both configurations -- both commands,
+    empty output.
+- Tried, didn't work: nothing was reverted, but two things were ruled out before they were
+  written.
+  - **Lifting the card set into a spell reference** to keep `FromAmong<Self>`. It compiles and it
+    parses, and it records a pile of spells on the stack where the card describes a pile of cards
+    in exile. The second type parameter costs one `= T` and says the true thing.
+  - **An optional `source` on `AffectedByDeed`** instead of a second node. "exiled this way" points
+    back inside the ability being read; "exiled with this artifact" points at a pile that outlives
+    it and that *any* ability of the named object may have filled. One node with an `Option` would
+    have let a reader take the second for a decorated first.
+- Learned about the codebase:
+  - **A generic parameter with a default is an additive tree change.** `FromAmong<T, A = T>` left
+    every existing use site -- `Card::FromAmong(FromAmong<Self>)` -- byte-identical, and
+    `#[derive(Node)]` needed no help: it goes through `split_for_impl()`, so it carries whatever
+    generics the declaration has. Worth remembering the next time a node *almost* fits.
+  - **`#[node(data)]` only takes what `AbTreeNodeData` has a `From` for** -- bool, `Colors`, `u32`,
+    `TypeLine`. A `mtg_data::KeywordAction` payload is not data in that sense; the way the tree
+    already handles it (`AffectedByDeed`) is to write it into the *label*, which means
+    `custom_display` and an inherent `display_node`. `#[node(skip)]` on the field keeps it out of
+    `children()`.
+  - **This is the second new struct node built through the derive's struct path** (after D-225's
+    `FromAmong`), and the first to use `custom_display` and `skip` together. Both worked first try.
+    The path is less untested than AGENT.md says, though the 254 existing hand-written structs
+    still have not been migrated.
+  - **A specifier enum carries no quantifier parameter**, so an object reference held inside one
+    has to pin a family. `player/object_controller.rs` already does exactly this
+    (`Permanent<ActiveQuantifier>` for a described object), which is the precedent to cite rather
+    than a reason to hesitate. Active is the right pin here for a concrete reason: `~` reduces to
+    `PermanentActive` only -- the `CardOwnName` rule in `rules/object/permanent.rs` has no passive
+    twin, and it carries a `Fixme` saying so.
+  - **A long `cat >> ... <<EOF` heredoc can be dropped by the shell layer without an error you can
+    see**: the call came back "Parser aborted (over-length)" and the file was untouched, while
+    `tail` showed the *previous* iteration's near-identical closing paragraph and so looked like it
+    had worked. Append to NOTES.md in chunks, and check with `grep -c "^## Iteration <n>$"` before
+    believing it.
+- Next iteration should: **take "except it `<modification>`" -- 47 abilities, the token-copy
+  family**, carried forward from iteration 162's second slot and still untouched. "create a token
+  that's a copy of ~, **except it's a 1/1**", "**except it has** flying", "**except it isn't**
+  legendary", "**except it's a** mutant **in addition to its other types**" (The Cloning of
+  Shredder). Measured at iteration 162 off the `Except` group as 31 "except it" + 8 "except it has"
+  + 8 "except it isn't"; the "except by" half of that group is done (`D-226`) and nothing this
+  session touched it. This is a *copy* with an overridden characteristic, so look first at whether
+  the copy deed already has somewhere to hang a modification before adding a child to it --
+  `rules/deed/` for the copy deed, and the `ObjectSet*` effects (`ObjectSetTypeLine`,
+  `ObjectSetCardType`, `ObjectSetCreatureType`, `BasePowerAndToughness`) for the modifications
+  themselves, which already exist and are what the exception names.
+  - **Second: "that player ... puts them back in any order"**, carried forward untouched from
+    iterations 160, 161 and 162. *Every* "put" rule in `rules/deed/move_card.rs` is keyed on
+    `Tense::BaseForm`; the third-person-singular "puts" has no rule anywhere in that file. Check
+    whether the player-subject path in `rules/player.rs` is supposed to carry it before adding
+    tenses.
+  - **Third: the two specifiers that now block the "exiled with" family**, both measured this
+    session and both small and self-contained. "cards **you own** exiled with this creature"
+    (Boiling Rock Rioter, Intrepid Paleontologist, Dawnhand Dissident, Endless Horizons, Ian
+    Malcolm Chaotician) fails on the `YouOwn` token -- an ownership specifier beside the
+    `OwnerSpecifier` that "its owner's hand" already uses. "cards named ~" (Volatile Chimera,
+    Caller of the Untamed, Powerstone Shard, Brothers Yamazaki, Rite of Flame) is the `Name` group,
+    142 abilities, and is a named-card specifier on a noun rather than anything to do with exile.
+- **Do not take**: iteration 162's list stands in full, with this session's two families struck off
+  -- **"`<spell>` from among `<cards>`" is done** (`D-227`) and **"`<participle>` with `<object>`"
+  is done** (`D-228`), beside **"the other"** (`D-224`), **"`<card>` from among `<cards>`"**
+  (`D-225`) and **"can't be blocked except by"** (`D-226`). Three additions measured here:
+  - The **`Among` group's remainder is two constructions that share the word and nothing else** and
+    must not be taken as one -- "remove two +1/+1 counters **from among** artifacts you control"
+    (Novijen Sages, Iron Spider, Ooze Flux, Galloping Lizrog) and "add one mana of any color
+    **among** legendary permanents you control" (Plaza of Heroes, The Grey Havens) -- plus "a +1/+1
+    counter **among** other creatures you control" (Ascendant Acolyte), which is a third.
+  - **"put `<a/two/a creature>` card into `<zone>`" is not a fresh target.** Measured here: "put
+    target card into its owner's hand.", "put all cards into your hand." and "put that card into
+    its owner's hand." all parse while "put a card into its owner's hand." and "put two cards into
+    your hand." do not, because "a" and "two" are *passive* quantifiers. That is the
+    untargeted-object family already filed as **P-007**, not a gap in `move_card.rs`.
+  - **"exiled with an egg counter on it"** is a different "with" -- a counter, not a doer -- and no
+    rule in `affected_with_specifiers.rs` can reach it. Do not read it as a miss in that family.
