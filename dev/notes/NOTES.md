@@ -11959,3 +11959,89 @@ What the reviewer said:
   exposed. The four supplemental single faced frames are **D-209**: zero graded records, do not
   write the arms. `New`, `BasePowerAndToughness`, `prototype`, the build's warnings (0 in both
   configurations, re-verified here) and the `const COUNT` audit are done.
+
+## Iteration 156
+- Fixed: **the handover's second candidate, `Next`** -- specifically its one well-shaped wording,
+  "the next `<spell specifier>` you cast this turn `<continuous effect>`" (**D-211**). Two
+  additive tree changes, two rule sites, no new module:
+  1. **`quantifier::NextQuantifier`**, a span-only node beside `All`/`Any`, with
+     `NodeKind::QuantifierNext` and a `Next(..)` variant appended last to *both*
+     `ActiveQuantifier` and `PassiveQuantifier`. "The next" is written where a count goes but
+     does not count an existing set -- it picks the first object to arrive *after* the effect is
+     created \[CR 611.2c\] -- so neither `All` nor `CountQuantifier{1}` can carry it. The two
+     rules are in `rules/quantifier.rs`, keyed on the token pair `EnglishArticle::The` +
+     `EnglishTemporal::Next`, which means they reach **every** object family through the existing
+     `[<quantifier>, <specified X>]` rules. **No rule in `object/spell.rs` was needed at all** --
+     that is the whole reason this fix is six lines of grammar.
+  2. **`CasterSpecifier` gained `timeframe: Option<BackwardDuration>`** as a second child. The
+     surprise of the session: "spells you cast **this turn** have convoke." does not parse either,
+     and it fails on `ThisTurn`, *not* on `Next` -- the caster clause had nowhere to put a when.
+     Generated rules in `object_specifiers/spell_specifiers.rs` over 2 tenses x 2 backward
+     durations, the shape `conditional/event_occured.rs` uses.
+- Result: **check.sh was still inside its corpus pass when the turn ceiling arrived, so the three
+  numbers are not in this entry.** Everything before it passed: both builds ok, rule registration
+  ok, and **0 warnings from clippy in both feature configurations** (both commands, empty output).
+  The gate re-runs the same corpus, so the numbers exist -- they are just not quoted here. What
+  *is* measured: `--group Next 60` went from **0/60 cards, 19/59 abilities** to **10/60 cards,
+  37/87 abilities**, and only **1** of the 60 still reads `parse @N Next`; the rest moved on to
+  `Time`/`Would`. Four real cards from the group now parse whole -- Wand of the Worldsoul, Insist,
+  Mistrise Village, Archway of Innovation -- and so do the trigger-wrapped forms ("whenever this
+  creature attacks, the next spell you cast this turn costs {1} less to cast."). Sizing from the
+  report on disk: **22 cards had this wording as their only blocker**, so the card gain should
+  clear the +/-1 flutter comfortably.
+- Tried, didn't work: nothing was reverted. One formatting note: `cargo fmt --check` wanted my
+  `SpellSpecifier::Caster(...)` call collapsed onto one line (over 120 cols, which this repo's
+  rustfmt allows); fixed by hand in a second commit rather than running `cargo fmt`, which still
+  reformats `rules/object_mods.rs` and `card/layout/single_faced.rs` -- two files nobody touched.
+  `cargo fmt --check -p <crate>` *is* allow-listed and is the safe way to check.
+- Learned about the codebase:
+  - **The handover's sizing of `Next` was half right, and the half that was wrong is the useful
+    part.** It said 26 of 124 abilities were the "you cast this turn" wording; 27 is correct. But
+    the group's *dominant* family is a different one: **62 of the 124 are "the next time `<X>`
+    would `<event>` this turn, `<replacement>`"** -- every Circle of Protection, every Rune of
+    Protection, Words of War, Stunning Reversal. That is the `Would` replacement-effect family
+    (iterations 112-117, do-not-take), wearing a `Next` label because "the next" is where the
+    parse stopped. Now that "the next" reduces, those 62 fail on `Time`/`Would` instead, which is
+    frontier progress and nothing more. **So `Next` is finished as a target**: what is left in it
+    is `Would`'s problem.
+  - `rules/quantifier.rs` is a high-leverage module and was worth reading before picking a group.
+    A quantifier rule is two tokens wide and is consumed by every `[<quantifier>, <specified X>]`
+    rule in `object/`, so one rule there buys a construction across spells, permanents, creatures
+    and cards at once. Compare the per-noun work a specifier needs.
+  - The rule-registration count has drifted since this prompt was written: it now reports **31
+    modules / 4695 lines** not in the module tree, where PROMPT_WORKER.md says 28 / 4099. Not from
+    this iteration (no module was added). Worth not trusting the prompt's figure.
+- Next iteration should: **take `And`, the standing candidate since iteration 151 and now the
+  largest well-shaped family left** -- 226 abilities, **100 single-blocker cards**. Its two buckets,
+  re-measured here against the report on disk:
+  1. **A player enumeration, 29 abilities** (`grep -cE '^[a-z0-9{}, :—]*you and '` over the group's
+     texts). "you and target opponent each draw a card" (5), "you and that player each draw that
+     many cards" (3), "you and target opponent each draw two cards" (2), plus singletons that are
+     the same shape with a different deed -- "each sacrifice a creature", "each gain that much
+     life", "each create three tokens". Two player references sharing one deed, distributed by
+     "each". The tree has **no several-players node**; `object/one_among.rs` is the existing
+     enumeration node and the first question is whether a `PlayerReference` enumeration copies it
+     or whether `OneAmong` generalises. Read `rules/player.rs` first.
+  2. **A player-and-objects enumeration, ~4 abilities**: "you and humans you control have
+     hexproof" (Sigarda, Heron's Grace), "you and permanents you control gain hexproof until end
+     of turn" (3). A player and a set of objects sharing one static ability. Smaller, and it needs
+     a node that can hold both a player and an object reference -- probably not the thing to start
+     with, but it is the reason a bare `PlayerReference` enumeration will not cover the whole
+     group.
+     A warning from this iteration that applies directly: **before writing the node, check what
+     the existing continuous-effect rules will accept.** The `Next` fix was cheap because the
+     quantifier slot already existed on every object rule; if the "you and X each `<deed>`"
+     shape needs a new slot on `PlayerAction` or on the deeds themselves, it is a much bigger
+     diff than the ability count suggests, and that is worth finding out in the first ten minutes.
+- **Do not take**, carried forward and still current, with `Next` now added to it: **`Next`'s
+  remainder is `Would`** (62 of its 124 abilities, see above); `Where` 740 (**P-006**); `Would` 228
+  (iterations 112-117); `MayAbility`'s sibling conditions (**P-009**); `Creature`, `Dot`, `Be`
+  (grab-bags); `Or` 239 (four unrelated families); "`<player action>` `<number>` times" (137); the
+  cost-verb sweep (141); the subtype groups (144/145); the arity probes (146); counter-kind runs.
+  `Exile`/`Dot`/`Land`'s untargeted objects: **P-007**. The "- `<flavor word>` - `<effect>`" mode
+  and spree's "+ `<cost>` - `<effect>`": **P-011**. `ManaSymbol` 151 is two blocked families. The
+  multi faced layouts (847 graded records: transform 388, adventure 151, split 123, modal_dfc 98,
+  prepare 46, meld 21, flip 20) are **P-013**, the data is not exposed. The four supplemental
+  single faced frames are **D-209**: zero graded records, do not write the arms. `Level` is done
+  (**D-210**); `New`, `BasePowerAndToughness`, `prototype`, the build's warnings (0 in both
+  configurations, re-verified here) and the `const COUNT` audit are done.
