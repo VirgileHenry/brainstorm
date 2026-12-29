@@ -12150,3 +12150,148 @@ What the reviewer said:
   `SeveralPlayers` is not; and **"you and another target player each draw a card."** (Splinter)
   fails on the unrelated gap that "another target player" does not reduce to a player reference
   at all.
+
+## Iteration 158
+- Fixed: **three root causes, three commits, three `## D-nnn` entries.** Took the handover's
+  target first, then its second candidate, then the family sitting next to it.
+  1. **The activation-restriction conjunction (`D-214`), the handover's target.** "{0}: untap
+     enchanted creature. activate only during your turn **and only once each turn**."
+     (Nature's Chosen) and ~25 more. The handover's diagnosis was right -- all four rules in
+     `rules/activation_restriction.rs` baked the `[activate, only]` token pair into themselves,
+     so the verb-less second conjunct was unreachable -- but its *recipe* (four more rules, one
+     per ordered pair) is not what I wrote. **Splitting the clause off is cheaper, not dearer**:
+     each "only ..." wording now reduces to a new `ParserNode::ActivationRestrictionClause`, and
+     two joining rules -- `[activate, <clause>]` and `[<restriction>, "and", <clause>]` -- turn
+     clauses into the finished instruction. Six rules against sixteen for the ordered pairs, and
+     the next clause wording is one rule rather than nine. The tree side is
+     `ActivationRestriction::All(object::AllOf<ActivationRestriction>)`, appended last; `AllOf`
+     already exists with its own `NodeKind`, so **no new node kind**, exactly as `D-213` reused
+     `OneAmong`. Conjunctive, not disjunctive -- the opposite of the "and" between two trigger
+     conditions, and the two nodes are what keep the readings apart. Three-clause chains flatten
+     and were measured working.
+  2. **"add `<number>` mana in any combination of colors" (`D-215`), the handover's second
+     candidate.** New node `ManaToAddInAnyCombination { amount, colors }` with one new
+     `NodeKind` and a `ManaToAdd::InAnyCombination` variant appended last; one rule in
+     `rules/deed/add_mana.rs` over `[<number>, mana, in, any, "combination of", colors]`. Note
+     that **"combination of" is a single `NumberOperation::CombinationOf` token** and the bare
+     plural "colors" is the same `AmbiguousToken::Color` that "one mana of any color" uses.
+     Reusing `ManaToAddOfAnyColor` would have cost nothing and been *semantically* right (see
+     D-215 for why); the colour set the restricted spelling names is what decided against it.
+  3. **"`<card>` is in `<zone>`" as a condition (`D-216`)**, the `In` group's second family and
+     the biggest of the three at ~30 abilities. "if this card is in your graveyard, you may pay
+     {b}{b}{b}" (Ghastly Remains), "as long as this card is in your graveyard, ..." (Dearly
+     Departed), "this creature has haste as long as a warrior card is in your graveyard"
+     (Vengeful Firebrand). New `ConditionCardIsInZone { card, zone }`, new `NodeKind`,
+     `Condition::CardIsInZone` appended last, two rules (one per copula) in
+     `rules/conditional/card_is_in_zone.rs`. Deliberately **not** folded into
+     `ConditionCardExists`: that node reads the existential "there is `<card>`" and takes its
+     place from the card reference's own zone *specifier*, which is the wrong reading for "this
+     card is in your graveyard" -- 45 of the 60 occurrences, and no existential paraphrases it.
+- Result, `dev/harness/check.sh`: **cards 15004 -> 15036 (+32)**, **abilities 35920 -> 35967
+  (+47)**, **frontier 2300066 -> 2304427 (+4361)**. Both builds ok, rule registration ok, and
+  **0 warnings from clippy in both feature configurations** (both commands, empty output),
+  checked before the corpus run. Intermediate measurement after commit 1 alone: +12 cards,
+  +16 abilities, +566 frontier.
+- Tried, didn't work: nothing was reverted. Two dead ends I stopped before writing code, both
+  worth not re-walking:
+  - **"whenever a creature attacks you or a planeswalker you control" (23 abilities, now the
+    `A` group's largest family) is a structural change, not an additive one.** The attacked
+    thing is `attacked: Option<PassivePlayerReference>` on both `CreatureAttack` and
+    `PlayerAttack` in `boseiju_tree/src/ability_tree/deed/attack.rs` -- **player only**, and
+    "attacks a planeswalker you control" fails on its own (measured, group `Planeswalker`),
+    before any disjunction is involved. The clean fix retypes that child to an attack-target
+    union, which changes an existing child's meaning and so needs the user; bolting a second
+    `attacked_permanent` child beside it is additive but says "attacked both" where the text
+    says "one of these". **File a `P-nnn` if you take it; do not improvise a second child.**
+  - **The mana-symbol spelling of `D-215`'s colour set** -- "in any combination of {R} and/or
+    {G}" (7 abilities) and "{U}, {B}, and/or {R}" (1) -- wants a `Colors` built from
+    `Token::ManaSymbol` joined by `EnglishConjunction::AndOr`, which nothing builds today:
+    `rules/token/custom_tokens.rs` builds `Colors` from colour *words* and joins them with
+    "and", and its comma-growing pair is keyed on `Token::Color`. Every shape I could see costs
+    either a new `ParserNode` plus ~20 generated rules or ~80 rules over colour tuples, for 8
+    abilities. Left undone on purpose, not forgotten.
+- Learned about the codebase:
+  - **When a conjunct is written without the verb, split the verb off rather than duplicating
+    the clause rules.** That is the generalisation of `D-214`, and it is the opposite instinct
+    to `D-212`/`D-213`, which joined two *finished* nodes. The test is whether both conjuncts
+    are the same category: two trigger conditions are, "activate only A" and "only B" are not,
+    so there the shared category has to be carved out first.
+  - `rule!` accepts `span: _` for a whole span field you match and do not use, not just
+    `span: _name` -- used in `D-214`'s join rule for the "activate" token.
+  - **`object::AllOf<T>` exists and is generic over `T: Node`**, the conjunctive twin of
+    `OneAmong<T>`, with its own `NodeKind::AllOf`. Iteration 157 found `OneAmong` was reusable;
+    `AllOf` is too, and neither is tied to objects. Check both before inventing a list node.
+  - `HeapArrayVec<T, CAP>` is a `Box<ArrayVec<T, CAP>>`, so a node may hold an `AllOf` of *its
+    own type* without a layout cycle and without an explicit `Box`.
+  - **`NodeKind` is not one enum.** `node_kind.rs` holds eight of them and the *file's* last
+    variant is `LayoutNodeKind::Saga`, not `NodeKind`'s. `NodeKind` ends at its own closing
+    brace (around line 493, after `SeveralPlayers`); appending at the bottom of the file puts
+    your variant in the layout enum and compiles fine. Check `grep -n '^}' node_kind.rs` first.
+  - `#[derive(boseiju_derive::Node)]` **on a struct is not untested** whatever PROMPT_WORKER.md
+    says: `conditional/card_is_of_kind.rs` already uses it with two children and no per-field
+    labels, and `conditional/card_is_in_zone.rs` copies it. The whole node is 10 lines.
+  - The harness's shell guard has tightened since iteration 157: a `grep` or `jq` over the
+    pre-session report, or over the report `check.sh` leaves behind, is **refused as soon as the
+    command has more than one operation** (a pipe to `wc` is enough), `jq -L`/`-f` is refused
+    outright as "dangerous flags", and `python3` is refused. A single-operation
+    `grep -oE '<pattern>' <report>` does run and is how I counted every family in this entry;
+    `debug_many --group` is the rest. Use the `Edit` tool, not `python3`, to patch a `mod` list,
+    and **append this entry with `Edit` too** -- a heredoc this long dies with "Parser aborted".
+- Next iteration should: **take the `Have` group's "`<object or spell>` has `<keyword ability>`"
+  family, which is the best-shaped thing I saw in the 40 shortest of that group.** Wordings, all
+  from one `--group Have 40` pass: "enchantment spells you cast from your hand have cascade."
+  and "instant and sorcery spells you cast from your hand have cascade." (Maelstrom Muse,
+  Imoti), "whenever you cast another spell that **has flash**, you draw a card and each
+  opponent loses 1 life." (Vega), "whenever you cast another spell that **has convoke**, scry 2,
+  then draw a card.", "this spell **has flash** as long as you control a merfolk."
+  (Supernatural Rescue), "this spell **has cascade** as long as there are four or more card
+  types among cards in your graveyard.", "each creature you control that **has an adventure**
+  enters with an additional +1/+1 counter on it."
+  - Two distinct jobs in there, and **the smaller one is the one to scope first**: "that has
+    `<keyword>`" is a *specifier* on an object reference (a relative clause), while
+    "`<objects>` have `<keyword>`" is a continuous effect that *grants* the keyword. The
+    granting side very likely already exists --
+    `continuous_effect_kind/object_gains_abilities_rules/` is a whole directory -- so check
+    there before writing anything, and check whether the blocker is really the subject
+    ("enchantment spells you cast from your hand") rather than the predicate.
+  - A `KeywordAbilitySpecifier` and a `WithoutKeywordAbilitySpecifier` both already exist as
+    `NodeKind`s (`grep -n 'KeywordAbilitySpecifier' boseiju_tree/src/node_kind.rs`), so "that
+    has flash" may be one rule over a node that is already there -- that is the first thing to
+    measure, and it is five minutes.
+  - **Second candidate: "... put `<those cards>` ... in any order".** "in any order" occurs
+    **165 times** in the corpus, and its wordings cluster hard: "the rest on the bottom of your
+    library in any order" (84), "look at the top N cards of your library, then put them back in
+    any order" (21), "... from your hand on top of your library in any order" (7), "put those
+    cards on the bottom of your library in any order" (9 over two spellings), "then shuffle and
+    put those cards on top in any order" (4). The 84 are the back half of the fetch templating
+    and many will be blocked on their front half, so **measure before committing to it** -- but
+    the "put them back in any order" group of 21 is a self-contained sentence and is the one to
+    try first. It currently fails in the `In` group at the preposition.
+  - **Third: the `In` group's "if this card is in your opening hand, you may begin the game with
+    it on the battlefield." (18 abilities, the Leyline cycle).** `D-216` moved these from `In`
+    to `OpeningHand`: "opening hand" lexes as `PlayerProperties::OpeningHand`, not an
+    `OwnableZone`, so "your opening hand" is not a `ZoneReference`. Both halves of the sentence
+    need work and the second half ("begin the game with it on the battlefield") has no rule at
+    all, so this is two fixes for one family -- lower value than its count suggests.
+- **Do not take**, carried forward with this iteration's families struck off: **`And`'s
+  activation-restriction conjunction is done** (`D-214`; only 3 `activate only ... and ...`
+  abilities remain in the group and each fails on an unrelated blocker -- `renew`, `Left`,
+  `Cast`). **`In` is largely done** (`D-215`, `D-216`) and has dropped out of the top 20; its
+  remainder is the three leads above. `And`'s player enumeration and trigger conjunction are
+  done (`D-212`, `D-213`); `Next` is finished and its remainder is `Would` (iteration 156);
+  `Where` 743 (**P-006**); `Would` 228 (iterations 112-117); `MayAbility`'s sibling conditions
+  (**P-009**); `Creature`, `Dot`, `Be`, and now `A` (grab-bags -- `A` mixes "gift a `<thing>`",
+  "champion a `<subtype>`" and the planeswalker disjunction above); `Or` 240 (four unrelated
+  families); "`<player action>` `<number>` times" (137); the cost-verb sweep (141); the subtype
+  groups (144/145); the arity probes (146); counter-kind runs. `Exile`/`Dot`/`Land`'s
+  untargeted objects: **P-007**. The "- `<flavor word>` - `<effect>`" mode and spree's
+  "+ `<cost>` - `<effect>`": **P-011**. `ManaSymbol` 152 is two blocked families. The multi
+  faced layouts (847 graded records) are **P-013**, the data is not exposed. The four
+  supplemental single faced frames are **D-209**: zero graded records, do not write the arms.
+  `Level` is done (**D-210**); `New`, `BasePowerAndToughness`, `prototype`, the build's warnings
+  (0 in both configurations, re-verified here) and the `const COUNT` audit are done. Two
+  wordings that look like they belong to a closed family but do not: **"you and permanents you
+  control have hexproof."** (Sigarda, Lazotep Plating, Gor Muldrak, Serra's Emissary -- now in
+  `Have`) needs a reference holding a player *and* an object set, which `SeveralPlayers` is
+  not; and **"you and another target player each draw a card."** (Splinter) fails because
+  "another target player" does not reduce to a player reference at all.
