@@ -220,6 +220,29 @@ fn type_line_rules() -> Vec<crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* A creature subtype on its own is a whole line, naming no card type at all: "this
+         * creature becomes a Human Warrior with base power and toughness 3/3.", "enchanted
+         * creature is a Turtle with base power and toughness 0/1." The subject of those is
+         * already a creature, so the sentence names only subtypes -- and a type-changing effect
+         * replaces the rows of the line it names and says nothing about the rows it does not
+         * [CR 205.1a]. See `D-198`: the resulting line means "its creature types become exactly
+         * these", not "its card types become none". The recursive rule above then stacks the
+         * runs, which is what "Kithkin Spirit Warrior Avatar" needs. */
+        rule! {
+            [
+                ParserNode::CreatureSubtype { subtype },
+            ] => ParserNode::AnimatedTypeLine { type_line } => {
+                use idris::Idris;
+
+                let mut type_line = TypeLine::empty();
+                type_line.creature[subtype.creature_subtype.id()] = true;
+                #[cfg(feature = "spanned_tree")]
+                {
+                    type_line.span = subtype.span();
+                }
+                Ok(ParserNode::AnimatedTypeLine { type_line })
+            }
+        },
     ];
 
     extra_card_types.chain(rest).collect()

@@ -8027,3 +8027,41 @@ So: a new `FlavorWordAbility` struct node (`word`, `ability`), a new `Ability::F
 and a new `NodeKind::FlavorWordAbility`, all additive. The struct uses `#[derive(Node)]` rather
 than a hand-written impl -- AGENT.md's note that the struct path is untested is now one node less
 true, and the derived `children`/`display`/`Spanned` are what the debug tree prints above.
+
+## D-200 · an `Idris::COUNT` that is not its own type's silently aliases ids across token families
+
+Iteration 148 shipped D-198 and D-199 and was reverted, not because either rule was wrong but
+because D-199's rule set was the **first code in the tree to key a rule on a flavor word's id**,
+and that id space was broken before it: `boseiju_lexer/src/token/terminal/mtg_data_as_token/
+flavor_word.rs` declared `const COUNT: usize = mtg_data::AbilityWord::COUNT` while `id()` returned
+`mtg_data::FlavorWord::id()`. The file is a copy of its ability-word sibling -- the doc comment
+still read "Wrapper around the ability word", and `all()` still named its binding `ability_word` --
+and the `COUNT` line was copied with it.
+
+`idris_derive` lays sibling enum variants out by summing the inner `COUNT`s, so `Token::FlavorWord`
+was allotted `AbilityWord::COUNT` ids while occupying `FlavorWord::COUNT` of them -- an order of
+magnitude more. Every flavor word past the allotment therefore **aliased the id of a later token
+family** (`FormatSpecific`, `GameTerm`, `KeywordAbility`, `KeywordAction`, …). Nothing noticed,
+because no rule and no node had ever been keyed on a flavor word id: the aliasing was latent in a
+region of the id space nothing addressed.
+
+The one rule per flavor word addressed all of it at once. `uncompleted_items` is keyed by node id,
+so a `KeywordAbility` token could advance a flavor-word item, whose reduction pattern then could
+not match, fell to the generated `_ => Err` and failed the **whole card** -- and which derivation
+got picked is the randomly-seeded table dedupe, so the failure appeared and disappeared between
+processes. Iteration 148's own notes recorded the symptom ("Kicker—Sacrifice a creature." returning
+`ok ok rule ok` in one process) and misattributed it to "a rule somewhere whose `expanded` and
+`reduction` disagree".
+
+**The general statement, which is what this entry is for: an `Idris` impl whose `COUNT` is not
+`COUNT` of the type its `id()` indexes is a bug with no local symptom.** Over-allocating wastes
+ids and is invisible; under-allocating makes two unrelated node kinds share an id, which the Earley
+table reads as "the same symbol". Neither shows up until some rule keys on the under-allocated
+range, and then it shows up as a nondeterministic whole-card failure somewhere else entirely. There
+is at least one more of these in the tree -- `StandaloneAbilityWord`'s `COUNT` in
+`boseiju_tree/src/ability_tree/ability/ability_word.rs` reads `StandaloneKeywordAbility::COUNT`,
+the same copy-paste -- and whether it is the harmless direction has not been measured.
+
+No design changed here, and the fix is two lines (`COUNT` and `name_from_id` off
+`mtg_data::FlavorWord`). The entry exists so the next copy of a `mtg_data_as_token` wrapper gets
+its `COUNT` line read rather than copied.

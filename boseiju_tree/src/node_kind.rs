@@ -127,6 +127,7 @@ pub enum NodeKind {
     ExpandedKeywordAbility(boseiju_lexer::terminal::StandaloneKeywordAbility),
     ExpandedKeywordAbilityIdMarker,
     ExpandedKeywordAction(boseiju_lexer::terminal::StandaloneKeywordAction),
+    FlavorWordAbility,
     ForEachImperative,
     GameStateNumber,
     GenerateContinuousEffectImperative,

@@ -23,6 +23,8 @@ use crate::Node;
 #[node(tag = "ability", custom_display, kind = AbilityKind)]
 pub enum Ability {
     AbilityWord(AbilityWordAbility),
+    /// An ability the card names in its own fiction: "Jump — During your turn, ~ has flying."
+    FlavorWord(FlavorWordAbility),
     KeywordAbility(KeywordAbility),
     /// A Saga's chapter ability: "I, II — Create a Treasure token."
     SagaChapter(saga_chapter::SagaChapterAbility),
@@ -34,6 +36,7 @@ impl Ability {
     fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         match self {
             Self::AbilityWord(ability) => ability.display(out),
+            Self::FlavorWord(ability) => ability.display(out),
             Self::KeywordAbility(ability) => ability.display(out),
             Self::SagaChapter(ability) => ability.display(out),
             Self::Written(ability) => ability.display(out),
@@ -217,4 +220,25 @@ impl Default for AbilityWordAbility {
             span: Default::default(),
         }
     }
+}
+
+/// A flavor word.
+///
+/// A flavor word, like an ability word, is italicized and has no special meaning in the
+/// Comprehensive Rules [CR 207.2d]. Unlike an ability word it names *this one card's* ability
+/// rather than tying cards together across sets, which is why it is a node of its own rather
+/// than a variant of [`ability_word::ExpandedAbilityWord`]. See `D-199`.
+///
+/// See also <https://mtg.fandom.com/wiki/Flavor_word>
+#[derive(serde::Serialize, serde::Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+#[derive(boseiju_derive::Node)]
+#[node(tag = "ability", label = "flavor word ability:")]
+pub struct FlavorWordAbility {
+    #[node(label = "flavor word")]
+    pub word: boseiju_lexer::terminal::FlavorWord,
+    #[node(label = "named ability")]
+    pub ability: WrittenAbility,
+    #[cfg(feature = "spanned_tree")]
+    pub span: boseiju_span::Span,
 }

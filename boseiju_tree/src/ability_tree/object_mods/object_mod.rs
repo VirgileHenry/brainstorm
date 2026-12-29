@@ -381,7 +381,13 @@ impl Default for ObjectSetCardType {
 #[derive(boseiju_derive::Node)]
 #[node(tag = "object modification", custom_display)]
 pub enum ObjectSetTypeLine {
-    /// "target land becomes a 3/3 creature." — the line replaces the types the object had.
+    /// "target land becomes a 3/3 creature." — the line replaces the rows it *names*, and says
+    /// nothing about the rows it does not [CR 205.1a]. So a line that names only subtypes --
+    /// "this creature becomes a Human Warrior with base power and toughness 3/3." -- means "its
+    /// creature types become exactly these" and leaves its card types alone, and a line that
+    /// names card types replaces those. "Target land becomes a 3/3 creature." does make the land
+    /// stop being a land, but that follows from the *card type* row being replaced, not from the
+    /// subtype row of the line being empty. See `D-198`.
     Replacing(crate::ability_tree::type_line::TypeLine),
     /// "target land becomes a 3/3 creature that's still a land." — added to them.
     InAdditionToOtherTypes(crate::ability_tree::type_line::TypeLine),

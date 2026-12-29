@@ -1,4 +1,4 @@
-/// Wrapper around the ability word.
+/// Wrapper around the flavor word.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
 pub struct FlavorWord {
@@ -9,8 +9,8 @@ pub struct FlavorWord {
 
 impl FlavorWord {
     pub fn all() -> impl Iterator<Item = Self> {
-        mtg_data::FlavorWord::all().map(|ability_word| FlavorWord {
-            flavor_word: ability_word,
+        mtg_data::FlavorWord::all().map(|flavor_word| FlavorWord {
+            flavor_word,
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         })
@@ -68,12 +68,12 @@ impl<'src> TryFrom<&crate::LexerSpan<'src>> for FlavorWord {
 }
 
 impl idris::Idris for FlavorWord {
-    const COUNT: usize = mtg_data::AbilityWord::COUNT;
+    const COUNT: usize = mtg_data::FlavorWord::COUNT;
     fn id(&self) -> usize {
         self.flavor_word.id()
     }
     fn name_from_id(id: usize) -> &'static str {
-        mtg_data::AbilityWord::name_from_id(id)
+        mtg_data::FlavorWord::name_from_id(id)
     }
 }
 
