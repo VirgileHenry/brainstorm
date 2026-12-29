@@ -13209,3 +13209,38 @@ What the reviewer said:
   - **The superlative is two tokens.** The lexer fuses "the number" into one `Number::ThatNumber`
     but has no fused token for "the greatest", so a superlative rule matches `EnglishArticle::The`
     itself. A rule copied from the "the number of" family will silently never fire without it.
+- Next iteration should: **take `Dot`, now the largest group at 566 abilities, and take it as what
+  it is — a set of deeds and continuous effects with no rule, where the parse reached the end of
+  the ability and had nothing to close it with.** It is not one fix; the way in is to run
+  `cargo run --release --bin debug_many -- --group Dot 60`, group the examples by the construction
+  they need, and implement the one with the most abilities behind it. From the fresh list the
+  families are visible already:
+  - "counter target blue instant spell.", "destroy target enchanted permanent.",
+    "exile target white permanent." — a deed over a target whose *specifier* is the part with no
+    rule, not the deed. Check `rules/object_specifiers/` before `rules/deed/`.
+  - "enchanted creature has `<keyword>`." where the keyword is the card's own name token
+    ("enchanted creature has ~." on Fear) — `preprocess` turned the keyword into `~` because the
+    card is named after it. That is an epithet/self-reference interaction and may be a lexer fix.
+  - "enchanted creature is a demon spirit." — a copula with a bare two-subtype complement, which is
+    `D-231`/`D-233`'s neighbour in `object_mods/`.
+  - "−1: create a shard token." — a loyalty cost with a minus sign, and a predefined token.
+- **Second, if `Dot` reads as too diffuse: finish the `Where` complements, which are now cheap and
+  well-scoped.** Three sibling nodes, each a near-copy of something that landed this session:
+  - "the greatest mana value among **cards in your graveyard**" and "the highest life total among
+    **all players**" — the card and player siblings of `D-236`'s
+    `ExtremeCharacteristicAmong`, the same split that put `NumberOfCards` and
+    `NumberOfActivePlayers` beside `NumberOfActivePermanents`. About 6 abilities, but the node
+    shape is already decided.
+  - "**your devotion to green**" (16 abilities in `Where`, 62 failing abilities overall) — the one
+    `PlayerProperties` word `D-237` deliberately left out, because it is not a number until a color
+    is named. It wants its own node carrying the color, not a `PlayerCharacteristicKind` variant.
+  - "the amount of life you gained this turn" (14) and "the number of colors of mana spent to cast
+    this spell" (11) — event-history numbers, which are a different family again.
+- **Do not take**: iteration 165's list stands minus this session's four, which are done.
+  Still live: the multi-exception copy (`P-014`, blocked on a toolchain change the user must make);
+  "the copy" as the subject of an exception, needing a rule over `The` plus the `Copy`
+  player-action token in `rules/object/permanent.rs`; "create a token that's a copy of `<card>`",
+  needing a sibling for `CopiedPermanentToken.copied`; "a token you control", which is quantifier
+  work `D-232` left alone; and the copular condition family ("as long as enchanted creature is
+  black, …"). Note for `P-014`: this session added one `Box<Statement>` to the deepest path and the
+  workspace still compiles, so the headroom is real but smaller than it was.
