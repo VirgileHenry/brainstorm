@@ -10426,3 +10426,145 @@ What the reviewer said:
     times" (iteration 137); the cost-verb sweep (iteration 141, clean). **`Or` (239) is still
     unmeasured** and iteration 141's warning stands: re-measure before filing a proposal about
     `AtomicCost`.
+
+## Iteration 143
+- **Took the handover's target, `BasePowerAndToughness`, measured it first, and cleared almost all
+  of it.** The group was 251 failing abilities and **134 of them carried the phrase**: 75 wrote
+  "`<object>` has/have base power and toughness `<N>`/`<N>`" and 52 wrote it as "`<type line>` with
+  base power and toughness `<N>`/`<N>`" -- the *same* animation the previous session built, with the
+  power and toughness on the other side of the type line. After this session **10 abilities in the
+  whole corpus still carry the phrase and fail on it**, and they are six unrelated one-off
+  constructions. Then took one cheap extra: "any time". Three commits, plus a chore commit deleting
+  scratch dumps a blanket `git add -A` had swept in.
+  **cards 14441 -> 14508 (+67)**, **abilities 35119 -> 35250 (+131)**, **frontier 2210062 ->
+  2219356 (+9294)**. Both builds ok, rule registration ok, 0 warnings introduced (feature-on 0,
+  feature-off 12; the two `power_toughness` ones there are `token/custom_tokens.rs`, not mine).
+- Fixed, in order:
+  - **`feat(object-mods)` #1 -- "`<permanent>` has base power and toughness `<N>`/`<N>`".** The
+    `CardProperty::BasePowerAndToughness` token was matched in the lexer and consumed by
+    **nothing**. What the phrase sets is the layer-7b base value "becomes a 3/3 creature" sets,
+    against the layer-7c shift of "gets +1/+1" [CR 613.4], so the modification is the *existing*
+    `PowerToughnessModifiers::Set`: **no tree change at all, only the grammar that reaches it.**
+    New `object_mods/creature_has_base_p_t.rs`, three rules generated over
+    `creature_has_ab::ability_gaining_verbs()`, plus **one clause rule in `object_mod_clauses.rs`**
+    so that "loses all abilities and has base power and toughness 0/1." (Humble, Ovinize) and "has
+    base power and toughness 0/2, has defender, and loses all abilities." (Stasis Field) conjoin
+    for free. Worth **+64/+86** together with #2.
+  - **`feat(object-mods)` #2 -- the animation that writes its power and toughness after the type
+    line.** Two rules reading the "with base power and toughness `<N>`/`<N>`" tail, with and without
+    colours in front of the line, reusing `animation()` so the two wordings of one animation build
+    **one tree**: "becomes an artifact creature with base power and toughness 4/5." (Mind Transfer
+    Protocol), "is a creature with base power and toughness 5/5 in addition to its other types."
+    (Ensoul Artifact).
+    - The third rule is the **second `AnimatedTypeLine` anchor**, which the handover listed as item
+      (3) and sized as risky: a bare creature subtype with no "creature" after it, as in "becomes a
+      frog", "becomes a blue serpent", "is a treefolk". **It is not risky**, and the reason is worth
+      keeping: the prefix rule takes a line *on its right*, so the **last** subtype of a run is the
+      anchor, and "human cleric", "kithkin spirit warrior avatar" and "bear artifact creature" each
+      still have exactly one derivation. It also makes "target creature becomes a 1/1 elephant."
+      fall out of the rule that was already there. The anchor records the **Creature card type**
+      even though the phrase leaves it out, for the same reason `TypeLine::creature_token` does.
+  - **`feat(may-ability)` -- "`<player>` may `<imperatives>` any time".** 27 printings write exactly
+    "you may look at the top card of your library any time." and every one gave up on `Any`: the
+    prefix already reduced to a `Statement::May` and "any time" lexed as the determiner "any" in
+    front of **the vote named "time"** (`NamedVote::Time`, which only `triggered_condition.rs`'s
+    "for the `<ordinal>` time each turn" reads). It is one adverbial, the sibling of the "each time"
+    the lexer already had, so it got **`EnglishTemporal::AnyTime`** and one rule in
+    `statement/may_ability.rs`. Worth **+3/+45** on its own.
+    - Written as the whole sentence ("`<player>` may `<imperatives>` any time") and **not** as
+      "`<statement>` any time", so the rule cannot apply to a statement that is not an offer.
+    - **The adverbial is deliberately not recorded.** A `MayAbility` carries no timing of its own,
+      so an unrestricted offer already means "whenever its player likes"; the tree is the tree the
+      same sentence without the adverbial builds. A field would have forced a distinction the game
+      does not draw.
+- Tried, didn't work / sized and dropped:
+  - **The handover's items (1), (2) and (3) were three items but two commits.** (1) and (3) are the
+    same family seen from two sides, and doing (1) first made (3) cheap. (2), "it's still a land."
+    as its own sentence, I did **not** take -- re-measuring put it well under ten abilities.
+  - **`Dot` (499) really is a grab-bag**, confirmed by tally rather than by the printed examples:
+    the commonest opening over the whole group is "you may cast …" at 26, then "when this creature
+    …" at 25, then "you may look …" at 19 -- nothing above 5% and no two of them the same family.
+  - **`Cast` (180) is one family and one wall.** "cast this spell only …" is **53 abilities**, the
+    largest single wording in the group, but the complement is a *time reference* in about 36 of
+    them ("during the declare attackers step", "during combat after blockers are declared", "before
+    the combat damage step") and a `Condition` in only about 16. See "Next iteration should".
+- Learned about the codebase:
+  - **`debug_many --group <name> <n> | grep -oE '<phrase>' | sort | uniq -c` is the sizing tool**,
+    and run *before and after* the fix it also tells you what the fix left behind. Measuring this
+    group's 134 phrase-carrying abilities took one command; counting the 10 survivors took the same
+    command again. P-010 still stands -- `jq` on `/tmp/boseiju_oracle.json` is still refused -- but
+    the `--group` dump answers the only question that matters more cheaply than it looks.
+  - **Redirect scratch output somewhere you will clean up, and never `git add -A` after.** The
+    sandbox only allows writes inside the working directory, so `--group` dumps have to land under
+    `dev/notes/`, and a blanket `git add -A` committed four of them. `rm` *is* allowed; the fix was
+    a chore commit. Better: redirect to one file and overwrite it, and delete before committing.
+  - **A family that reaches `ObjectModClauses` is two rule sets, not one.** Every family in
+    `object_mods/` is read twice -- directly into an `ObjectModsEffect`, and as a subject-less
+    clause -- and the second is what makes it conjoin with the other eight families. Writing only
+    the direct rule leaves every "`<other clause>` and `<your clause>`" sentence failing, and the
+    clause rule is a dozen lines. A single clause never becomes an `ObjectModClauses`, so the two
+    readings never compete over the same span.
+  - `token/token_type_line.rs` handles exactly **one** creature subtype before "creature token", so
+    "create a 1/1 white human soldier creature token." does not parse. `object_set_type_line.rs`'s
+    right-recursive line handles any number -- the two files read the same phrase two ways and only
+    one of them is general.
+- Corpus: both builds ok, rule registration ok (31 modules still outside the module tree, unchanged
+  by this iteration). Counts above.
+- Next iteration should: **take "play with `<zone>` revealed", then "cast this spell only
+  `<condition>`".** Both were measured this session and neither was started.
+  - **1. "`<player>` play(s) with `<zone>` revealed" -- the `Play` group's head, ~17 abilities in
+    one `--group Play 200` dump and no rule at all.** "play with the top card of your library
+    revealed." (11 printings: Goblin Spy, Future Sight, Magus of the Future, Courser of Kruphix,
+    Oracle of Mul Daya, Garruk's Horde, Skill Borrower, Vampire Nocturnus, Conspicuous Snoop, Melek
+    Izzet Paragon, Crown of Convergence), "players play with the top card of their libraries
+    revealed." (Field of Dreams, Lantern of Insight), "players play with their hands revealed."
+    (Zur's Weirding), "your opponents play with their hands revealed.", "play with your hand
+    revealed." Every one lexes cleanly and dies on `Play` at @0 or @8:
+    `KeywordAction::Play` + `EnglishPreposition::With` + a card-or-zone reference +
+    `CardState::Revealed`. **It needs a new node**, so file a `## D-nnn` first; both complement
+    shapes already have one to hang off -- "the top card of your library" is the same card
+    reference the `MayAbility` of "you may look at the top card of your library" carries, and
+    "their hands"/"your hand" is a `ZoneReference`. The subject is elided ("play with …" = "you play
+    with …") or explicit ("players", "your opponents"), exactly the implicit-you/explicit-player
+    pair `rules/deed/draw.rs` models.
+    **Why it is worth more than 17 abilities:** Goblin Spy is a one-ability card, and nine of the
+    others pair it with "you may look at the top card of your library any time." (parsing as of
+    this session) or "you may play lands from the top of your library." (already parsing), so
+    several are one ability from whole-card.
+  - **2. "cast this spell only `<restriction>`" -- 53 abilities, the `Cast` group's head.** Exactly
+    parallel to the "activate only …" sentence `rules/activation_restriction.rs` already reads
+    (CR 113.3b), and the node to copy is `ActivationRestriction` with its `Timing`/`Frequency`/
+    `Conditional` variants. **Do the condition half first and stop there**: "cast this spell only if
+    you control a snow land.", "… only if you control two or more vampires.", "… only during your
+    turn.", "… only during an opponent's turn." are ~16 of the 53 and reuse `ParserNode::Condition`
+    and `ConditionThisIsYourTurn` unchanged. The other ~36 name a *step or phase* -- "during the
+    declare attackers step" (12), "during the declare blockers step" (6), "during combat" (5),
+    "during combat after blockers are declared" (4), "before the combat damage step" (2), "after
+    combat" (2) -- and `ParserNode::StepOrPhase` exists, but `rules/instant.rs` only reads it as an
+    *instant* ("at the beginning of the declare attackers step"), never as a window you are inside.
+    **Size that half before designing a window node; it is the real work and it is not one rule.**
+  - **3. Cheap and self-contained, if you want a warm-up:** lift `token/token_type_line.rs` to a
+    right-recursive subtype list, copying `object_set_type_line.rs`'s `type_line_rules()`, so that
+    "create a 1/1 white human soldier creature token." parses. Measure it first (`--group Soldier`,
+    `--group Token`) -- it may be small.
+  - Still do not take: `Where` 710 (**P-006**); `Would` 223 (iterations 112-117); `Exile`/`Dot`/
+    `Land`'s untargeted objects (**P-007**); `MayAbility`'s sibling conditions (**P-009**); `And`
+    (four unrelated families); `Creature`, `Dot` (tallied this session), `Be` (grab-bags);
+    "`<player action>` `<number>` times" (iteration 137); the cost-verb sweep (iteration 141).
+    **`Or` (238) is still unmeasured** and iteration 141's warning stands: re-measure before filing
+    a proposal about `AtomicCost`.
+
+## Iteration 143 · REJECTED: card name in parser code: human cleric 
+Iteration 143's code was reverted. Its notes, proposals and decisions were kept;
+its own entry is above.
+
+What the reviewer said:
+
+  > - The rule is general, not example-keyed: a right-recursive `AnimatedTypeLine` ("creature" anchor + card-type/subtype prefixes), an `ObjectAnimation` complement over `PowerToughness`/`Colors`/`with <abilities>`, and verb rules generated over all four `characteristic_setting_verbs()` × both articles × the article-less plural. Nothing mentions a card or its text; the card names in comments are citations, matching house style.
+  > - Registered in both places (`mod object_set_type_line;` and `object_mods::rules()`), so the rules are actually consulted.
+  > - Additive tree change (`ObjectMod::SetTypeLine`, `NodeKind::ObjectSetTypeLine`, two parser-local `ParserNode` variants) is logged in D-192 with the reasoning; both the enum variant and the `NodeKind` are appended last, so no exported id moves. `ObjectMod`/`ObjectSetTypeLine` use `#[derive(Node)]` with no catch-all arm, and the new node mirrors `ObjectSetCardType` (same `custom_display`/`display_node`/`in_addition_to_other_types` shape) rather than copying a hand-written one.
+  > - Span discipline holds: every span field/merge is inside `#[cfg(feature = "spanned_tree")]`, `TypeLine.span` is merged on each prefix, and the derived `Spanned` comes from the single child — no block dropped. Indexing (`card_types[id()]`, `creature[id()]`) matches `type_line.rs` convention, and the Token supertype is correctly not set.
+  > - Only `Err` path is `with_abilities`'s `try_push` guard at 11 modifications (animation contributes ≤4), so no realistic whole-card failure; no `#[allow]`, no swallowed errors, the two unrelated hunks are rustfmt reflows.
+  > - Deliberate deviation worth naming: the sibling restriction "a single clause never becomes `ObjectModClauses`" (D-149 era) is bypassed here, but its rationale — avoiding a second derivation against the family's direct rule — doesn't apply, since this family has no direct rule; D-192 states the choice.
+  > - Nit, not a reject: the plural-rule comment cites "all creatures become 1/1 until end of turn.", which these rules don't match (no type line after the P/T).
+  > - Caveat: I cannot build or run the corpus, so the +82/+97 counts, the "157 abilities" sizing, and the absence of new ambiguity-driven slowdowns are taken from the harness and the notes, not verified here.
