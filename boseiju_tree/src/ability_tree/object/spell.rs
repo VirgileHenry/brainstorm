@@ -1,6 +1,8 @@
 use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
 use crate::ability_tree::object::AllOf;
+use crate::ability_tree::object::Card;
+use crate::ability_tree::object::FromAmong;
 use crate::ability_tree::object::OneAmong;
 use crate::ability_tree::object::PreviouslyMentionned;
 use crate::ability_tree::object::SelfReferencing;
@@ -22,6 +24,15 @@ where
     PreviouslyMentionned(PreviouslyMentionned),
     SelfReferencing(SelfReferencing),
     Reference(SpellReference<Q>),
+    /// "you may cast **an instant or sorcery spell from among them** without paying its mana
+    /// cost." (Mindclaw Shaman, Etali Primal Storm, Apex of Power), "you may cast **spells from
+    /// among cards exiled with ~**." (Rona Disciple of Gix, Shell of the Last Kappa, Hedonist's
+    /// Trove). Appended last so that no existing variant's position moves.
+    ///
+    /// The set is a [`Card`] and not another `Spell`: what the card names is a pile of cards
+    /// ("them", "those cards", "cards exiled with ~"), and only the one picked out of it becomes
+    /// a spell when it is cast.
+    FromAmong(FromAmong<Self, Card<Q>>),
 }
 
 impl<Q> crate::Node for Spell<Q>
@@ -40,6 +51,7 @@ where
             Self::PreviouslyMentionned(child) => children.push(child as &dyn Node),
             Self::SelfReferencing(child) => children.push(child as &dyn Node),
             Self::Reference(child) => children.push(child as &dyn Node),
+            Self::FromAmong(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -54,6 +66,7 @@ where
             Self::PreviouslyMentionned(child) => child.display(out)?,
             Self::SelfReferencing(child) => child.display(out)?,
             Self::Reference(child) => child.display(out)?,
+            Self::FromAmong(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -76,6 +89,7 @@ where
             Self::PreviouslyMentionned(child) => child.span(),
             Self::SelfReferencing(child) => child.span(),
             Self::Reference(child) => child.span(),
+            Self::FromAmong(child) => child.span(),
         }
     }
 }

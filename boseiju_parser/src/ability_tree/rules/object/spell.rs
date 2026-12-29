@@ -76,6 +76,77 @@ fn spell_token_id() -> usize {
     .id()
 }
 
+/// "<spell> from among <cards>" names a spell picked out of a pile of cards another clause
+/// introduced: "exile the top four cards of your library. until end of turn, you may cast
+/// **noncreature spells from among those cards** without paying their mana costs." (Narset
+/// Enlightened Master), "you may cast **an instant or sorcery spell from among them** without
+/// paying its mana cost." (Mindclaw Shaman, Etali Primal Storm, Apex of Power, Bequeathal), "you
+/// may cast **spells from among cards exiled with ~**." (Rona Disciple of Gix, Shell of the Last
+/// Kappa, Hedonist's Trove, Party Thrasher).
+///
+/// The sibling of [`super::card::rules`]'s own "from among" rules and the same phrase, with one
+/// difference that is the whole reason this is written separately: the two halves belong to
+/// different families. What is picked is a *spell* -- the clause around it casts it -- while the
+/// set it comes out of is a pile of *cards*, which is what the text says and what the game rules
+/// mean. [`object::FromAmong`] takes the two as separate parameters so that neither half has to be
+/// forced into the other's family.
+///
+/// Both halves are whole references, which is what makes two rules enough: the quantifier on the
+/// selection ("a spell", "an instant or sorcery spell", "noncreature spells", "a spell with mana
+/// value x") rides along inside the spell reference, and the set is an anaphor in most cards
+/// ("them", "those cards") but written out in several ("cards exiled with ~", "cards you own
+/// exiled with this creature"), so nothing here assumes which.
+fn from_among_rules() -> [ParserRule; 2] {
+    [
+        rule! {
+            [
+                ParserNode::SpellActive { spell: selected },
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::From {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _from_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Among {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _among_span,
+                })),
+                ParserNode::CardActive { card: among },
+            ] => ParserNode::SpellActive { spell } => {
+                Ok(ParserNode::SpellActive {
+                    spell: object::Spell::FromAmong(object::FromAmong {
+                        selected: Box::new(selected.clone()),
+                        among: Box::new(among.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: selected.span().merge(&among.span()),
+                    }),
+                })
+            }
+        },
+        rule! {
+            [
+                ParserNode::SpellPassive { spell: selected },
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::From {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _from_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::Among {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _among_span,
+                })),
+                ParserNode::CardPassive { card: among },
+            ] => ParserNode::SpellPassive { spell } => {
+                Ok(ParserNode::SpellPassive {
+                    spell: object::Spell::FromAmong(object::FromAmong {
+                        selected: Box::new(selected.clone()),
+                        among: Box::new(among.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: selected.span().merge(&among.span()),
+                    }),
+                })
+            }
+        },
+    ]
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
         /* "<quantifier active> <specified spell>" is an active spell */
@@ -414,4 +485,5 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     ]
     .into_iter()
     .chain(those_anaphor_rules())
+    .chain(from_among_rules())
 }

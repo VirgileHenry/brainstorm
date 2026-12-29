@@ -13,20 +13,25 @@ use crate::Node;
 /// ("one of them") rather than on a description, and the two are deliberately separate nodes: the
 /// count and the description are not interchangeable, and a reader of the tree would have no way
 /// to tell which the sentence wrote if they shared one.
+///
+/// The two halves need not belong to the same family, which is why `A` is a second parameter
+/// defaulting to `T`: "you may cast **an instant or sorcery spell from among them**" (Mindclaw
+/// Shaman, Etali Primal Storm, Apex of Power) picks a *spell* out of a set of *cards*, and the
+/// phrase is otherwise the same one. Every same-family use spells `FromAmong<Self>` as before.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
 #[node(tag = "object", label = "from among")]
-pub struct FromAmong<T: Node> {
+pub struct FromAmong<T: Node, A: Node = T> {
     #[node(label = "selected")]
     pub selected: Box<T>,
     #[node(label = "among")]
-    pub among: Box<T>,
+    pub among: Box<A>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
 
-impl<T: Node + Default> Default for FromAmong<T> {
+impl<T: Node + Default, A: Node + Default> Default for FromAmong<T, A> {
     fn default() -> Self {
         Self {
             selected: Default::default(),

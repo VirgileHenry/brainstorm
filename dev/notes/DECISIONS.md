@@ -9071,3 +9071,42 @@ token-copy family), "except for creatures you control with flying" (a set exclus
 target, not a ban), "except during its controller's turn" (a cost increase), and "target creature
 can't be blocked this turn except by walls." (Joven's Tools), where a duration sits between the verb
 and the exception.
+
+## D-227 · `FromAmong` takes its two halves from two families
+
+"you may cast **spells from among those cards**" (Narset Enlightened Master, Silent-Blade Oni,
+Mindleech Mass, Apex of Power), "you may cast **an instant or sorcery spell from among them**
+without paying its mana cost." (Mindclaw Shaman, Etali Primal Storm, Summons of Saruman,
+Bequeathal), "you may cast **spells from among cards exiled with ~**." (Rona Disciple of Gix,
+Shell of the Last Kappa, Hedonist's Trove, Party Thrasher, Kaho Minamo Historian) is the other half
+of D-225's phrase: the same "from among", with the selection a *spell* rather than a card. It was
+30 failing abilities and the whole remainder of the `Among` group beside the counter wording and
+the mana wording, which share the word and nothing else.
+
+**A second type parameter on `FromAmong`, defaulting to the first**, plus
+`Spell::FromAmong(FromAmong<Self, Card<Q>>)` appended last, and two rules -- one per voice -- in
+`rules/object/spell.rs`, written beside the card rules they mirror.
+
+**Why two parameters and not a lift.** The two halves really are different families here. What is
+picked is a spell, because the clause around it casts it; the set it comes out of is a pile of
+cards, which is what the text says ("those cards", "cards exiled with ~") and what the game rules
+mean -- only the one card picked out of the pile ever becomes a spell. Lifting the set into a spell
+reference to keep `FromAmong<Self>` would have recorded a pile of spells on the stack, which is not
+a thing the card describes. The parameter defaults to `T`, so every same-family use -- `Card`'s own
+`FromAmong<Self>` -- still spells itself exactly as before and no existing node's shape moves.
+
+**Why the voice of the set follows the voice of the selection.** `FromAmong<Self, Card<Q>>` ties
+the set's quantifier family to the spell's, so the active rule reads an active card set and the
+passive rule a passive one. That is not a claim that the set is acted upon: the active/passive
+split runs through every reference family in this tree and the anaphors that write this set
+("them", "those cards") reduce in both voices, so one rule per voice covers the corpus. Decoupling
+the two would mean a third parameter for no wording the corpus writes.
+
+**What this leaves**, measured after the change: "cards **exiled with** ~" (Rona Disciple of Gix,
+Shell of the Last Kappa, Kaho Minamo Historian) and "cards **you own** exiled with this creature"
+(Boiling Rock Rioter) now fail inside the set, on a card specifier with no rule, not on the phrase;
+"you may cast spells from among those cards **for as long as** they remain exiled" (Shadow of the
+Enemy) fails on the duration; Apex of Power and Chiss-Goria on their second ability. The `Among`
+group's two unrelated remainders are untouched: "remove two +1/+1 counters **from among** artifacts
+you control" (Ooze Flux, Galloping Lizrog, Novijen Sages) and "a +1/+1 counter **among** other
+creatures you control" (Ascendant Acolyte).
