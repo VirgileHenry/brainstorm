@@ -178,6 +178,28 @@ fn clause_rules() -> Vec<ParserRule> {
         creation_loc: ParserRuleDeclarationLocation::here(),
     });
 
+    /* "has/have base power and toughness <power>/<toughness>", the clause of
+     * `creature_has_base_p_t.rs`. The conjunct this one most often sits next to is
+     * "loses all abilities": "until end of turn, target creature loses all abilities and has base
+     * power and toughness 0/1." (Humble, Ovinize), "enchanted creature loses all abilities and has
+     * base power and toughness 1/1." (Kasmina's Transmutation). */
+    let set_base_power_toughness = super::creature_has_base_p_t::base_power_toughness_setting_verbs().map(|verb| {
+        rule! {
+            [
+                /* The id depends on which tense this rule was generated for, and the pattern
+                 * below only binds it -- hence the explicit id expression. */
+                ParserNode::LexerToken(Token::EnglishVerb(_)) = ParserNode::LexerToken(verb.clone()),
+                ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::BasePowerAndToughness {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _property_span,
+                })),
+                ParserNode::PowerToughness { power_toughness },
+            ] => ParserNode::ObjectModClause { modification } => {
+                Ok(clause(super::creature_has_base_p_t::set_base_power_toughness(power_toughness)))
+            }
+        }
+    });
+
     /* "is/are/becomes/become <colors>", the clause of `object_set_colors.rs`. */
     let set_colors = super::characteristic_setting_verbs().map(|verb| ParserRule {
         expanded: RuleLhs::new(&[
@@ -345,6 +367,7 @@ fn clause_rules() -> Vec<ParserRule> {
 
     [
         power_toughness.to_vec(),
+        set_base_power_toughness.to_vec(),
         gains_ability.to_vec(),
         gains_two_abilities.to_vec(),
         set_colors.to_vec(),

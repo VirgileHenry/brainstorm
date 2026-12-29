@@ -7883,3 +7883,44 @@ targets the retargeted spell has, which is a fact about that spell and not a cho
 makes, so the two rules build the same tree. That is the opposite call from `CreatedCopiesCount`
 above, and deliberately: "the copy" against "the copies" says how many copies the *previous*
 sentence made, which nothing else in this node records.
+
+## D-197 · "has base power and toughness `<p>`/`<t>`" needs no new `ObjectMod`: it is `PowerToughnessModifiers::Set`
+
+`BasePowerAndToughness` was 130 failing abilities and the sixth-largest error group left. The
+phrase lexes to one `CardProperty::BasePowerAndToughness` token and the parse gave up on it: there
+was no rule, in `object_mods/` or anywhere else.
+
+**It gets no modification of its own.** The temptation is a `SetBasePowerToughness` variant next to
+`SetTypeLine` and the three type changes, on the grounds that "base" must distinguish the phrase
+from something. It does not. An effect that sets a creature's power and toughness to a pair of
+values *is* an effect in layer 7b [CR 613.4b], and the word "base" only says what the layer
+already says -- that a later "+1/+1" from a counter or a pump spell applies over the top of it
+rather than being replaced by it. `power_toughness::PowerToughnessModifiers::Set` is exactly that
+modifier, and two other families in the tree already build it: the "3/3" of an animation in
+`object_set_type_line.rs` (D-192) and a characteristic-defining ability's "~'s power and toughness
+are each equal to ..." in `characteristic_defining.rs`. A fourth node for the same layer-7b effect
+would have made "becomes a 1/1 creature" and "has base power and toughness 1/1" read as two
+different things, which is not what the rules say they are.
+
+So this iteration is **rules only, no tree change at all**: a new
+`object_mods/creature_has_base_p_t.rs` for the whole sentence and one clause rule in
+`object_mod_clauses.rs` for the conjunct, both reading the same two helpers.
+
+**The subject is `PermanentActive`**, for the reason `creature_has_ab.rs` gives in its own header:
+the sentence is the same whatever the subject is a permanent of, `rules/object/permanent.rs` lifts
+a `CreatureActive` to a `PermanentActive`, and a permanent with no power and toughness to set is a
+fact about the game rather than about the grammar.
+
+**The verb is "has"/"have" and nothing else.** The corpus writes "gains base power and toughness"
+zero times -- a creature gains an ability, it does not gain a base power and toughness -- and the
+"is/are/becomes/become" forms of the phrase are a *different* construction, covered below.
+
+**Deliberately not included: the 108 printings of "with base power and toughness `<p>`/`<t>`".**
+That is the animation of D-192 with its power and toughness written *after* the type line instead
+of before it -- "target creature becomes a blue Serpent with base power and toughness 5/5.",
+"enchanted artifact is a creature with base power and toughness 4/4." It is a tail on
+`ParserNode::ObjectAnimation`, not a clause of this family, and it needs something this one does
+not: an animated type line with **no** power and toughness in front of it, and in most of those
+printings with no card type either ("a blue Frog", "a Dinosaur Hero", "a Human Citizen"). Letting a
+bare subtype stand for a whole animated type line is a judgement about implicit creature-ness that
+deserves its own entry, and the arity it opens up deserves its own measurement.
