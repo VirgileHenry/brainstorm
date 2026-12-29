@@ -54,6 +54,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                 Ok(deed_must_happen(
                     deed::Deed::Attack(deed::attack::AttackActive::CreatureAttack(deed::attack::CreatureAttack {
                         creature: creature.clone(),
+                        attacked: None,
                         #[cfg(feature = "spanned_tree")]
                         span: creature.span().merge(attack_span),
                     })),

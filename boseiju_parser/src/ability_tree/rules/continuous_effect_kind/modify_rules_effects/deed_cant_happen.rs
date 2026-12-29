@@ -93,6 +93,7 @@ fn rules_for_auxiliary(aux: Token) -> impl Iterator<Item = ParserRule> {
                 Ok(ParserNode::DeedCantHappen {
                     deed: deed::Deed::Attack(deed::attack::AttackActive::CreatureAttack(deed::attack::CreatureAttack {
                         creature: creature.clone(),
+                        attacked: None,
                         #[cfg(feature = "spanned_tree")]
                         span: creature.span().merge(attack_span),
                     })),

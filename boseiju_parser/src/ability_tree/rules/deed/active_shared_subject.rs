@@ -35,6 +35,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             #[cfg(feature = "spanned_tree")]
                             span: attack_span.empty_at_start(),
                         }),
+                        attacked: None,
                         #[cfg(feature = "spanned_tree")]
                         span: *attack_span,
                     })),

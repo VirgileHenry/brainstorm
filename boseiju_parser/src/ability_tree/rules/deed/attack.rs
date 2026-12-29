@@ -39,6 +39,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     deed: boseiju_tree::ability_tree::deed::attack::Attack::CreatureAttack(
                         boseiju_tree::ability_tree::deed::attack::CreatureAttack {
                             creature: creature.clone(),
+                            attacked: None,
                             #[cfg(feature = "spanned_tree")]
                             span: creature.span().merge(attack_span),
                         },
@@ -76,6 +77,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                     deed: boseiju_tree::ability_tree::deed::attack::Attack::CreatureAttack(
                         boseiju_tree::ability_tree::deed::attack::CreatureAttack {
                             creature: creature.clone(),
+                            attacked: None,
                             #[cfg(feature = "spanned_tree")]
                             span: creature.span().merge(attack_span),
                         },
@@ -114,6 +116,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         boseiju_tree::ability_tree::deed::attack::PlayerAttack {
                             player: player.clone(),
                             attack_with: None,
+                            attacked: None,
                             #[cfg(feature = "spanned_tree")]
                             span: player.span().merge(attack_span),
                         },
@@ -152,6 +155,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         boseiju_tree::ability_tree::deed::attack::PlayerAttack {
                             player: player.clone(),
                             attack_with: None,
+                            attacked: None,
                             #[cfg(feature = "spanned_tree")]
                             span: player.span().merge(attack_span),
                         },
@@ -160,6 +164,133 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<active creature> attacks <passive player>" names the player the creature was declared
+         * as attacking [CR 506.2], which is what `CreatureAttack::attacked` is for. */
+        rule! {
+            [
+                ParserNode::CreatureActive { creature },
+                ParserNode::LexerToken(boseiju_lexer::Token::AmbiguousToken(intermediate::AmbiguousToken::Attack {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _attack_span,
+                })),
+                ParserNode::PlayerPassive { player },
+            ] => ParserNode::DeedAttackActive { deed } => {
+                Ok(ParserNode::DeedAttackActive {
+                    deed: boseiju_tree::ability_tree::deed::attack::Attack::CreatureAttack(
+                        boseiju_tree::ability_tree::deed::attack::CreatureAttack {
+                            creature: creature.clone(),
+                            attacked: Some(player.clone()),
+                            #[cfg(feature = "spanned_tree")]
+                            span: creature.span().merge(&player.span()),
+                        },
+                    ),
+                })
+            }
+        },
+        /* "<passive creature> attacks <passive player>" is the same deed in passive form, which
+         * is the shape "whenever this creature attacks a player" and "whenever one or more
+         * Merfolk you control attack a player" both read. */
+        rule! {
+            [
+                ParserNode::CreaturePassive { creature },
+                ParserNode::LexerToken(boseiju_lexer::Token::AmbiguousToken(intermediate::AmbiguousToken::Attack {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _attack_span,
+                })),
+                ParserNode::PlayerPassive { player },
+            ] => ParserNode::DeedAttackPassive { deed } => {
+                Ok(ParserNode::DeedAttackPassive {
+                    deed: boseiju_tree::ability_tree::deed::attack::Attack::CreatureAttack(
+                        boseiju_tree::ability_tree::deed::attack::CreatureAttack {
+                            creature: creature.clone(),
+                            attacked: Some(player.clone()),
+                            #[cfg(feature = "spanned_tree")]
+                            span: creature.span().merge(&player.span()),
+                        },
+                    ),
+                })
+            }
+        },
+        /* "<active player> attacks <passive player>" names the attacked player on a player
+         * attack deed, as in "until your next turn, up to one target creature attacks a player
+         * each combat if able"'s sibling reading "whenever you attack a player". */
+        rule! {
+            [
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(boseiju_lexer::Token::AmbiguousToken(intermediate::AmbiguousToken::Attack {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _attack_span,
+                })),
+                ParserNode::PlayerPassive { player: attacked },
+            ] => ParserNode::DeedAttackActive { deed } => {
+                Ok(ParserNode::DeedAttackActive {
+                    deed: boseiju_tree::ability_tree::deed::attack::Attack::PlayerAttack(
+                        boseiju_tree::ability_tree::deed::attack::PlayerAttack {
+                            player: player.clone(),
+                            attack_with: None,
+                            attacked: Some(attacked.clone()),
+                            #[cfg(feature = "spanned_tree")]
+                            span: player.span().merge(&attacked.span()),
+                        },
+                    ),
+                })
+            }
+        },
+        /* "<passive player> attacks <passive player>" is the same deed in passive form, which is
+         * the shape every "whenever you attack a player" trigger condition reads. */
+        rule! {
+            [
+                ParserNode::PlayerPassive { player },
+                ParserNode::LexerToken(boseiju_lexer::Token::AmbiguousToken(intermediate::AmbiguousToken::Attack {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _attack_span,
+                })),
+                ParserNode::PlayerPassive { player: attacked },
+            ] => ParserNode::DeedAttackPassive { deed } => {
+                Ok(ParserNode::DeedAttackPassive {
+                    deed: boseiju_tree::ability_tree::deed::attack::Attack::PlayerAttack(
+                        boseiju_tree::ability_tree::deed::attack::PlayerAttack {
+                            player: player.clone(),
+                            attack_with: None,
+                            attacked: Some(attacked.clone()),
+                            #[cfg(feature = "spanned_tree")]
+                            span: player.span().merge(&attacked.span()),
+                        },
+                    ),
+                })
+            }
+        },
+        /* "<passive player> attacks <passive player> with <passive creature>" fills both slots at
+         * once: "whenever you attack a player with one or more equipped creatures". */
+        rule! {
+            [
+                ParserNode::PlayerPassive { player },
+                ParserNode::LexerToken(boseiju_lexer::Token::AmbiguousToken(intermediate::AmbiguousToken::Attack {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _attack_span,
+                })),
+                ParserNode::PlayerPassive { player: attacked },
+                ParserNode::LexerToken(boseiju_lexer::Token::EnglishPreposition(
+                    intermediate::EnglishPreposition::With {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _with_span,
+                    },
+                )),
+                ParserNode::CreaturePassive { creature },
+            ] => ParserNode::DeedAttackPassive { deed } => {
+                Ok(ParserNode::DeedAttackPassive {
+                    deed: boseiju_tree::ability_tree::deed::attack::Attack::PlayerAttack(
+                        boseiju_tree::ability_tree::deed::attack::PlayerAttack {
+                            player: player.clone(),
+                            attack_with: Some(creature.clone()),
+                            attacked: Some(attacked.clone()),
+                            #[cfg(feature = "spanned_tree")]
+                            span: player.span().merge(&creature.span()),
+                        },
+                    ),
+                })
+            }
         },
         /* "<active player> attacks with <passive creature>" names the creatures the player
          * declared as attackers, which is what `PlayerAttack::attack_with` is for. The attacking
@@ -189,6 +320,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         boseiju_tree::ability_tree::deed::attack::PlayerAttack {
                             player: player.clone(),
                             attack_with: Some(creature.clone()),
+                            attacked: None,
                             #[cfg(feature = "spanned_tree")]
                             span: player.span().merge(&creature.span()),
                         },
@@ -219,6 +351,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         boseiju_tree::ability_tree::deed::attack::PlayerAttack {
                             player: player.clone(),
                             attack_with: Some(creature.clone()),
+                            attacked: None,
                             #[cfg(feature = "spanned_tree")]
                             span: player.span().merge(&creature.span()),
                         },

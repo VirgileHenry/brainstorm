@@ -86,6 +86,10 @@ where
     Q: crate::ability_tree::quantifier::Quantifier,
 {
     pub creature: crate::ability_tree::object::Creature<Q>,
+    /// The player the creature was declared as attacking, when the text names
+    /// one ("whenever this creature attacks a player"). Appended last so that
+    /// no existing child's position moves.
+    pub attacked: Option<crate::ability_tree::player::PassivePlayerReference>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -101,17 +105,34 @@ where
     fn children(&self) -> arrayvec::ArrayVec<&dyn Node, MAX_CHILDREN_PER_NODE> {
         let mut children = arrayvec::ArrayVec::new_const();
         children.push(&self.creature as &dyn Node);
+        match self.attacked.as_ref() {
+            Some(attacked) => children.push(attacked as &dyn Node),
+            None => {
+                let none_node = crate::dummy_terminal::TreeNodeDummyTerminal::none_node();
+                children.push(none_node as &dyn Node);
+            }
+        }
         children
     }
 
     fn display(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
         use std::io::Write;
         write!(out, "creature attacks:")?;
-        out.push_final_branch()?;
+        out.push_inter_branch()?;
         write!(out, "creature:")?;
         out.push_final_branch()?;
         self.creature.display(out)?;
         out.pop_branch();
+        out.next_final_branch()?;
+        write!(out, "attacked player:")?;
+        match self.attacked.as_ref() {
+            Some(attacked) => {
+                out.push_final_branch()?;
+                attacked.display(out)?;
+                out.pop_branch();
+            }
+            None => write!(out, " none")?,
+        }
         out.pop_branch();
         Ok(())
     }
@@ -139,6 +160,7 @@ where
     fn default() -> Self {
         Self {
             creature: Default::default(),
+            attacked: Default::default(),
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }
@@ -154,6 +176,10 @@ where
 {
     pub player: crate::ability_tree::player::PlayerReference<Q>,
     pub attack_with: Option<crate::ability_tree::object::PassiveCreature>,
+    /// The player that was attacked, when the text names one ("whenever you
+    /// attack a player"). Appended last so that no existing child's position
+    /// moves.
+    pub attacked: Option<crate::ability_tree::player::PassivePlayerReference>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -176,6 +202,13 @@ where
                 children.push(none_node as &dyn Node);
             }
         }
+        match self.attacked.as_ref() {
+            Some(attacked) => children.push(attacked as &dyn Node),
+            None => {
+                let none_node = crate::dummy_terminal::TreeNodeDummyTerminal::none_node();
+                children.push(none_node as &dyn Node);
+            }
+        }
         children
     }
 
@@ -187,12 +220,22 @@ where
         out.push_final_branch()?;
         self.player.display(out)?;
         out.pop_branch();
-        out.next_final_branch()?;
+        out.next_inter_branch()?;
         write!(out, "attack with:")?;
         match self.attack_with.as_ref() {
             Some(condition) => {
                 out.push_final_branch()?;
                 condition.display(out)?;
+                out.pop_branch();
+            }
+            None => write!(out, " none")?,
+        }
+        out.next_final_branch()?;
+        write!(out, "attacked player:")?;
+        match self.attacked.as_ref() {
+            Some(attacked) => {
+                out.push_final_branch()?;
+                attacked.display(out)?;
                 out.pop_branch();
             }
             None => write!(out, " none")?,
@@ -304,6 +347,7 @@ where
         Self {
             player: Default::default(),
             attack_with: Default::default(),
+            attacked: Default::default(),
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }

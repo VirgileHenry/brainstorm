@@ -8141,3 +8141,50 @@ rule keyed there could not tell this word from "battalion"; `ParserNode::LexerTo
 unnamed, so a token-keyed rule can. This is the same property D-199/D-200 relied on for flavor
 words, stated here as the general fact it is, because it decides where any word-specific rule can
 be keyed.
+
+## D-203 · the attack deeds carry what was attacked, not just who attacked
+
+`rules/deed/attack.rs` read "`<subject>` attacks" and stopped there, so every wording that says
+*what* the attack was aimed at or *which creatures* made it died on the next word. Two families,
+both measured against the iteration-150 report:
+
+- "whenever you attack with one or more creatures" and its siblings -- 41 abilities in the `With`
+  group, the plurality of it.
+- "whenever you attack a player", "whenever one or more Merfolk you control attack a player" --
+  40 abilities, split across the `A`, `And`, `Commander`, `Enters`, `It` and `Put` groups, because
+  the token the parse sat on depended on what came after the article.
+
+**No tree change was needed for the first family.** `PlayerAttack` already declares
+`attack_with: Option<PassiveCreature>` and all four existing rules passed `None` -- the slot was
+built and never filled. That is worth stating plainly, because the iteration-150 handover scoped
+this fix as "add a child to `PlayerAttacksAction`" after reading
+`rules/event/player_performs_action/player_attacks_action.rs`, which is **not compiled**: the whole
+of `rules/event/` is missing from its parent's `mod` list, and the `boseiju_tree` node that file
+builds (`action::PlayerAttacksAction`) is reachable from no live rule at all. The live grammar
+routes attacks through `deed::attack::Attack`, and `rules/event.rs` builds an `Event` from a
+`DeedPassiveForm`. **Before scoping a node change off a rule file, check the file is in its parent's
+`mod` list** -- 28 of them are not.
+
+**Tree change, additive, for the second family: an `attacked: Option<PassivePlayerReference>` child
+on `CreatureAttack<Q>` and on `PlayerAttack<Q>`.** Appended last on both, so no existing child's
+position moves; `CreatureAttack` goes 1 -> 2 children and `PlayerAttack` 2 -> 3, against
+`MAX_CHILDREN_PER_NODE` 12. It is `Option` for the same reason `attack_with` is: the defender is
+only sometimes written, and "whenever this creature attacks" means *any* defender.
+
+The type is a player reference and not something wider on purpose. A creature can be declared
+attacking a player, a planeswalker or a battle [CR 506.2], but the corpus writes the second and
+third in **3 abilities** between them ("attacks a battle" twice, "a planeswalker you control"
+once); `PassivePlayerReference` covers the other ~37 and is a node the parser already derives
+everywhere. Widening it to a player-or-permanent reference, which no node in the tree currently is,
+would be a new node family bought for three abilities.
+
+Five rules, all in `rules/deed/attack.rs` next to the four they extend, and all over the existing
+`PlayerPassive`/`PlayerActive`/`CreaturePassive`/`CreatureActive` symbols rather than over "you":
+the attacked player is `PlayerPassive` in every case, since "a player" is never targeted here.
+"whenever a player attacks with", "whenever an opponent attacks with" and "whenever two or more
+creatures you control attack a player" all come free from that.
+
+Out of scope and left failing, with the wording that blocks them: "attacks a battle" (no battle
+reference reaches `PlayerPassive`), "with one or more equipped creatures" (`CreaturePassive` does
+not build "equipped creatures"), "with your commander" and "with ~ and another legendary creature"
+(not creature references).
