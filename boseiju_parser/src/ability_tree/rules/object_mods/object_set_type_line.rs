@@ -79,13 +79,32 @@ fn animation(power_toughness: &power_toughness::PowerToughness, colors: Option<&
         }));
     }
 
-    modifications.push(object_mod::ObjectMod::SetTypeLine(object_mod::ObjectSetTypeLine {
-        type_line: type_line.clone(),
-        #[cfg(feature = "spanned_tree")]
-        span: type_line.span(),
-    }));
+    modifications.push(object_mod::ObjectMod::SetTypeLine(object_mod::ObjectSetTypeLine::Replacing(
+        type_line.clone(),
+    )));
 
     modifications
+}
+
+/// The same animation, read as adding its type line to the object's other types.
+///
+/// "target land becomes a 3/3 creature that's still a land.", "all lands are 2/2 creatures that
+/// are still lands.", "it becomes a 3/3 Spirit creature in addition to its other types." The
+/// clause qualifies the type line alone -- a land animated this way keeps its land type, and
+/// nothing is said about its power, its toughness or its colours -- so only the type line
+/// modification changes.
+fn in_addition_to_other_types(modifications: &Modifications) -> ParserNode {
+    ParserNode::ObjectAnimation {
+        modifications: modifications
+            .iter()
+            .map(|modification| match modification {
+                object_mod::ObjectMod::SetTypeLine(type_line) => {
+                    object_mod::ObjectMod::SetTypeLine(type_line.in_addition_to_other_types())
+                }
+                other => other.clone(),
+            })
+            .collect(),
+    }
 }
 
 /// Adds the "with <abilities>" tail of an animation to the modifications it already carries.
@@ -273,6 +292,124 @@ fn animation_rules() -> Vec<crate::ability_tree::rules::ParserRule> {
     ]
 }
 
+/// "that's still a land", "that are still lands", "in addition to its other types": the clause
+/// that says the type line is added to the object's types instead of replacing them.
+///
+/// The first two name the type the object keeps and the third leaves it implicit, but all three
+/// say the same thing, so all three reduce to the same
+/// [`object_mod::ObjectSetTypeLine::InAdditionToOtherTypes`]. The named type is not recorded: it
+/// is the type the subject of the sentence already has, which the object reference the effect
+/// hangs on has already said.
+fn still_clause_rules() -> Vec<crate::ability_tree::rules::ParserRule> {
+    /* "<animation> that's still a <card type>": the singular relative clause, as in "until end
+     * of turn, target land becomes a 3/3 creature that's still a land." (Animate Land) and
+     * "enchanted land is a 5/6 green Treefolk creature that's still a land." (Living Terrain).
+     *
+     * Generated over every card type and both articles, because the id a rule is keyed on is
+     * the id of the value in the token; the corpus writes "a land" here and nothing else, and a
+     * type it never writes costs a rule nothing matches. */
+    let relative_clause = boseiju_lexer::terminal::CardType::all().flat_map(|card_type| {
+        [
+            intermediate::EnglishArticle::A {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+            intermediate::EnglishArticle::An {
+                #[cfg(feature = "spanned_tree")]
+                span: Default::default(),
+            },
+        ]
+        .map(move |article| {
+            rule! {
+                [
+                    ParserNode::ObjectAnimation { modifications },
+                    ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _that_span,
+                    })),
+                    ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::ApostropheS {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _apostrophe_span,
+                    })),
+                    ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Still {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _still_span,
+                    })),
+                    /* The two ids below depend on the values this rule was generated for, and
+                     * the patterns only bind them. */
+                    ParserNode::LexerToken(Token::EnglishArticle(_article))
+                        = ParserNode::LexerToken(Token::EnglishArticle(article)),
+                    ParserNode::LexerToken(Token::CardType(_kept_type))
+                        = ParserNode::LexerToken(Token::CardType(card_type)),
+                ] => ParserNode::ObjectAnimation { modifications } => {
+                    Ok(in_addition_to_other_types(modifications))
+                }
+            }
+        })
+    });
+
+    /* "<animation> that are still <card types>": the plural subject's relative clause, which
+     * takes "are" and drops the article -- "all lands are 2/2 creatures that are still lands."
+     * (Nature's Revolt), "forests you control are 1/1 green Elf creatures that are still
+     * lands." (Ambush Commander). */
+    let plural_relative_clause = boseiju_lexer::terminal::CardType::all().map(|card_type| {
+        rule! {
+            [
+                ParserNode::ObjectAnimation { modifications },
+                ParserNode::LexerToken(Token::EnglishDemonstrative(intermediate::EnglishDemonstrative::That {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _that_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                    token: intermediate::EnglishVerb::Be {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _be_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+                ParserNode::LexerToken(Token::EnglishTemporal(intermediate::EnglishTemporal::Still {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _still_span,
+                })),
+                ParserNode::LexerToken(Token::CardType(_kept_type))
+                    = ParserNode::LexerToken(Token::CardType(card_type)),
+            ] => ParserNode::ObjectAnimation { modifications } => {
+                Ok(in_addition_to_other_types(modifications))
+            }
+        }
+    });
+
+    /* "<animation> in addition to its/their other types", the explicit phrase: "it becomes a 3/3
+     * Spirit creature in addition to its other types.", "they become 4/4 robot villain artifact
+     * creatures in addition to their other types." The same complement
+     * `object_set_card_type.rs` reads after a single card type. */
+    let in_addition = super::object_set_card_type::possessives().into_iter().map(|possessive| {
+        rule! {
+            [
+                ParserNode::ObjectAnimation { modifications },
+                ParserNode::LexerToken(Token::AdverbialAdditive(intermediate::AdverbialAdditive::InAdditionTo {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _in_addition_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishPossessive(_possessive))
+                    = ParserNode::LexerToken(Token::EnglishPossessive(possessive.clone())),
+                ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::Other {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _other_span,
+                })),
+                ParserNode::LexerToken(Token::CardProperty(intermediate::CardProperty::Type {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _types_span,
+                })),
+            ] => ParserNode::ObjectAnimation { modifications } => {
+                Ok(in_addition_to_other_types(modifications))
+            }
+        }
+    });
+
+    relative_clause.chain(plural_relative_clause).chain(in_addition).collect()
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     /* "<verb> a <animation>" and "<verb> an <animation>": the singular subject's sentence,
      * "target land becomes a 2/2 green creature." The article is part of the complement rather
@@ -327,5 +464,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         })
         .collect::<Vec<_>>();
 
-    [type_line_rules(), animation_rules(), singular, plural].into_iter().flatten()
+    [type_line_rules(), animation_rules(), still_clause_rules(), singular, plural]
+        .into_iter()
+        .flatten()
 }

@@ -368,23 +368,55 @@ impl Default for ObjectSetCardType {
 /// list is for, and a wording that names no color simply contributes no `ObjectSetColors` --
 /// where a colors field on this node would have had to read "becomes a 3/3 creature" as
 /// "becomes colorless".
+///
+/// The two variants are the two readings its three single-type siblings have, and the corpus
+/// writes both: "target land becomes a 3/3 creature until end of turn." replaces the types the
+/// object had, where "target land becomes a 3/3 creature that's still a land." and "it becomes a
+/// 3/3 Spirit creature in addition to its other types." say the line is *added* to them. Those
+/// two clauses are the same statement written two ways -- "still a land" names the type the
+/// object keeps and "its other types" leaves it implicit -- and neither needs to record which
+/// type that is, because the object reference the effect modifies already said it.
 #[derive(serde::Serialize, serde::Deserialize)]
 #[derive(Debug, Clone, PartialEq, Eq)]
 #[derive(boseiju_derive::Node)]
-#[node(tag = "object modification", label = "object becomes type line")]
-pub struct ObjectSetTypeLine {
-    pub type_line: crate::ability_tree::type_line::TypeLine,
-    #[cfg(feature = "spanned_tree")]
-    pub span: boseiju_span::Span,
+#[node(tag = "object modification", custom_display)]
+pub enum ObjectSetTypeLine {
+    /// "target land becomes a 3/3 creature." — the line replaces the types the object had.
+    Replacing(crate::ability_tree::type_line::TypeLine),
+    /// "target land becomes a 3/3 creature that's still a land." — added to them.
+    InAdditionToOtherTypes(crate::ability_tree::type_line::TypeLine),
+}
+
+impl ObjectSetTypeLine {
+    /// Called by the derived [`Node::display`].
+    fn display_node(&self, out: &mut crate::TreeFormatter<'_>) -> std::io::Result<()> {
+        use std::io::Write;
+        match self {
+            Self::Replacing(_) => write!(out, "object becomes type line:")?,
+            Self::InAdditionToOtherTypes(_) => write!(out, "object becomes type line in addition to its others:")?,
+        }
+        out.push_final_branch()?;
+        match self {
+            Self::Replacing(child) | Self::InAdditionToOtherTypes(child) => child.display(out)?,
+        }
+        out.pop_branch();
+        Ok(())
+    }
+
+    /// The same type line, read as added to the object's other types rather than replacing them.
+    /// Idempotent for the reason [`ObjectSetLandType::in_addition_to_other_types`] is.
+    pub fn in_addition_to_other_types(&self) -> Self {
+        match self {
+            Self::Replacing(type_line) | Self::InAdditionToOtherTypes(type_line) => {
+                Self::InAdditionToOtherTypes(type_line.clone())
+            }
+        }
+    }
 }
 
 impl Default for ObjectSetTypeLine {
     fn default() -> Self {
-        Self {
-            type_line: Default::default(),
-            #[cfg(feature = "spanned_tree")]
-            span: Default::default(),
-        }
+        Self::Replacing(Default::default())
     }
 }
 

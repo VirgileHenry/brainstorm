@@ -53,7 +53,7 @@ fn articles() -> [intermediate::EnglishArticle; 2] {
 
 /// The two possessives the tail is written with: "its other types" for a singular subject,
 /// "their other types" for a plural one.
-fn possessives() -> [intermediate::EnglishPossessive; 2] {
+pub(super) fn possessives() -> [intermediate::EnglishPossessive; 2] {
     [
         intermediate::EnglishPossessive::Its {
             #[cfg(feature = "spanned_tree")]
