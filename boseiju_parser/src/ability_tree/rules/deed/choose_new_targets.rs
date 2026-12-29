@@ -179,6 +179,52 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "choose a new target for <retargeted>", the singular of the rule above: a spell with one
+         * target is retargeted with "you may choose a new target for the copy." and one with
+         * several with "you may choose new targets for the copy.", which is agreement with the
+         * retargeted spell rather than a second reading, so both rules build the same deed. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::PlayerAction(intermediate::TensedPlayerAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::PlayerAction::Choose {
+                        #[cfg(feature = "spanned_tree")]
+                        span: choose_span,
+                    },
+                })),
+                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::A {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _a_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishDeterminer(intermediate::EnglishDeterminer::New {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _new_span,
+                })),
+                ParserNode::LexerToken(Token::CountSpecifier(intermediate::CountSpecifier::Target {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _target_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::For {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _for_span,
+                })),
+                ParserNode::RetargetedObject { retargeted },
+            ] => ParserNode::DeedChooseNewTargetsActive { deed } => {
+                Ok(ParserNode::DeedChooseNewTargetsActive {
+                    deed: boseiju_tree::ability_tree::deed::choose_new_targets::ChooseNewTargetsActive {
+                        player: boseiju_tree::ability_tree::player::PlayerReference::You(
+                            boseiju_tree::ability_tree::player::You {
+                                #[cfg(feature = "spanned_tree")]
+                                span: choose_span.empty_at_start(),
+                            },
+                        ),
+                        retargeted: retargeted.clone(),
+                        #[cfg(feature = "spanned_tree")]
+                        span: choose_span.merge(&retargeted.span()),
+                    },
+                })
+            }
+        },
     ]
     .into_iter()
 }

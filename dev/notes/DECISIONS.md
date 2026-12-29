@@ -7876,3 +7876,10 @@ fails: the pronoun does not reduce to a spell reference in this position.
 `Deed::ChooseNewTargets` and `PlayerAction::ChooseNewTargets`** are all appended last, so no
 exported id moves. Only the active form is built: no trigger condition in the corpus reads
 "whenever a player chooses new targets".
+
+**Addendum: the singular wording, "choose *a new target* for the copy" (33 printings).** It is the
+same deed and the same node: "a new target" against "new targets" is agreement with how many
+targets the retargeted spell has, which is a fact about that spell and not a choice this card
+makes, so the two rules build the same tree. That is the opposite call from `CreatedCopiesCount`
+above, and deliberately: "the copy" against "the copies" says how many copies the *previous*
+sentence made, which nothing else in this node records.
