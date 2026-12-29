@@ -700,6 +700,14 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<passive copy deed>" is a passive deed: "whenever you copy a spell, …" */
+        rule! {
+            [ParserNode::DeedCopyPassive { deed }] => ParserNode::DeedPassiveForm { deed } => {
+                Ok(ParserNode::DeedPassiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::Copy(deed.clone()),
+                })
+            }
+        },
         /* "<fixed player action deed>" is a passive deed: "whenever the ring tempts you, …" */
         rule! {
             [ParserNode::DeedFixedPlayerAction { deed }] => ParserNode::DeedPassiveForm { deed } => {

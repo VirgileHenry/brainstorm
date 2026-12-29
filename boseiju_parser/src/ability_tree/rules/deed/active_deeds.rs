@@ -647,6 +647,14 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<active copy deed>" is an active deed: "copy target instant or sorcery spell." */
+        rule! {
+            [ParserNode::DeedCopyActive { deed }] => ParserNode::DeedActiveForm { deed } => {
+                Ok(ParserNode::DeedActiveForm {
+                    deed: boseiju_tree::ability_tree::deed::Deed::Copy(deed.clone()),
+                })
+            }
+        },
         /* "<fixed player action deed>" is an active deed: "you become the monarch." */
         rule! {
             [ParserNode::DeedFixedPlayerAction { deed }] => ParserNode::DeedActiveForm { deed } => {

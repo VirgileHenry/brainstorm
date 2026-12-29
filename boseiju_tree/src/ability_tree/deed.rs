@@ -10,6 +10,7 @@ pub mod blocks;
 pub mod cast;
 pub mod choose;
 pub mod choose_player;
+pub mod copy;
 pub mod counter;
 pub mod create_token;
 pub mod creature_keyword_action;
@@ -126,6 +127,10 @@ where
     /// participant is the creature performing it. Appended last so that no existing deed id
     /// moves.
     CreatureKeywordAction(creature_keyword_action::CreatureKeywordAction<F::Quantifier>),
+    /// "copy target instant or sorcery spell.", "whenever you copy a spell" -- the stack sibling
+    /// of `Counter`, taking the same spell reference and naming the same two participants.
+    /// Appended last so that no existing deed id moves.
+    Copy(copy::Copy<F::Quantifier>),
 }
 
 impl<F> crate::Node for Deed<F>
@@ -187,6 +192,7 @@ where
             Self::StandaloneKeywordAction(child) => children.push(child as &dyn Node),
             Self::FixedPlayerAction(child) => children.push(child as &dyn Node),
             Self::CreatureKeywordAction(child) => children.push(child as &dyn Node),
+            Self::Copy(child) => children.push(child as &dyn Node),
         }
         children
     }
@@ -244,6 +250,7 @@ where
             Self::StandaloneKeywordAction(child) => child.display(out)?,
             Self::FixedPlayerAction(child) => child.display(out)?,
             Self::CreatureKeywordAction(child) => child.display(out)?,
+            Self::Copy(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -309,6 +316,7 @@ where
             Self::StandaloneKeywordAction(child) => child.span(),
             Self::FixedPlayerAction(child) => child.span(),
             Self::CreatureKeywordAction(child) => child.span(),
+            Self::Copy(child) => child.span(),
         }
     }
 }

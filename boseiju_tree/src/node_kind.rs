@@ -469,6 +469,9 @@ pub enum NodeKind {
     CastRestriction,
     CastDuringStepOrPhase,
     CastAfterStepOrPhase,
+    /* "copy target instant or sorcery spell.", "whenever you copy a spell" -- what the `Copy`
+     * deed copies, the sibling of `CounteredSpell`. */
+    CopiedSpell,
 }
 
 #[derive(idris_derive::Idris)]
@@ -520,6 +523,9 @@ pub enum DeedNodeKind {
     /* "it explores.", "target creature you control connives." -- a keyword action whose only
      * participant is the creature performing it. */
     CreatureKeywordAction,
+    /* "copy target instant or sorcery spell.", "whenever you copy a spell" -- the stack sibling
+     * of `Counter`. */
+    Copy,
 }
 
 #[derive(idris_derive::Idris)]

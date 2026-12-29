@@ -76,6 +76,10 @@ pub enum PlayerAction {
     /// subject it names happens to be an object rather than the player reading it. Appended last
     /// so that no already-exported node kind id moves.
     CreatureKeywordAction(crate::ability_tree::deed::creature_keyword_action::CreatureKeywordActionActive),
+    /// "copy target instant or sorcery spell.", "when you cast this spell, copy it." -- the stack
+    /// sibling of [`Self::Counter`], sitting beside it for the same reason. Appended last so that
+    /// no already-exported node kind id moves.
+    Copy(crate::ability_tree::deed::copy::CopyActive),
 }
 
 impl Default for PlayerAction {

@@ -179,6 +179,9 @@ pub enum ParserNode {
     CostModificationEffect {
         cost_modification: CostModificationEffect,
     },
+    CopiedSpell {
+        spell: deed::copy::CopiedSpell,
+    },
     CounteredSpell {
         spell: deed::counter::CounteredSpell,
     },
@@ -309,6 +312,12 @@ pub enum ParserNode {
     },
     DeedCounterPassive {
         deed: deed::counter::CounterPassive,
+    },
+    DeedCopyActive {
+        deed: deed::copy::CopyActive,
+    },
+    DeedCopyPassive {
+        deed: deed::copy::CopyPassive,
     },
     DeedPassiveForm {
         deed: deed::PassiveFormDeed,

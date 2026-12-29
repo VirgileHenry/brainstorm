@@ -7790,3 +7790,41 @@ turn." (5 between its wordings), "… during your declare attackers step." and "
 upkeep." (a possessive-owned step, which `IncomingNextStepOrPhase` models with an `owner` child) --
 or on a condition the parser cannot build yet ("if you've cast another spell this turn", "if no
 permanents named ~ are on the battlefield").
+
+## D-195 · "copy <spell>" is a deed of its own, the stack sibling of `Counter`
+
+"copy target instant or sorcery spell.", "when you cast this spell, copy it.", "whenever you copy a
+spell, put a +1/+1 counter on ~." -- the head of the `Copy` error group, and every one of them gave
+up on the verb, because no rule read `PlayerAction::Copy` at all. There was no `deed/copy.rs` in
+either crate.
+
+- **It is a deed, and it is `Counter`'s shape exactly.** A player copies a spell on the stack; the
+  player is the implicit "you" of the imperative and an explicit reference in the trigger condition,
+  and what is copied is a spell reference whose quantifier family does not follow from who copies.
+  So `deed::copy::Copy<Q>` has `Counter<Q>`'s two children and `CopiedSpell` mirrors
+  `CounteredSpell`'s two variants (`ActiveSpell` | `PassiveSpell`). Writing it any other way would
+  have meant a second spelling of a node that already exists.
+- **Nothing had to be built for the complement.** "target instant or sorcery spell", "it", "that
+  spell", "target artifact spell you control" and the bare "a spell" of the trigger already reduce
+  to `SpellActive`/`SpellPassive` -- `counter` proves it, since all five parse there. The whole deed
+  is therefore five rules over nodes that existed.
+- **"copy" is tensed where "counter" is not.** `AmbiguousToken::Counter` covers both "counter" and
+  "counters", but "copy" is a `PlayerAction` carrying a `Tense`, so the three wordings are told
+  apart by the tense as well as by the shape: the imperative writes no subject, "a player copies"
+  writes one and agrees with it, and "you copy" writes one and does not. That is the one extra rule
+  this module has over `deed/counter.rs`.
+- **An active deed needs *two* bridges, not one.** `DeedActiveForm` alone does not make a deed a
+  sentence: `player_action.rs` is the barrier its own doc comment calls "a sublist of the deeds in
+  the active form, acting as a barrier to prevent any deed from being a player action", and without
+  an arm there the imperative never forms. With only the `DeedActiveForm` arm, "whenever you copy a
+  spell" parsed and "copy target instant or sorcery spell." still failed at character 0 with no
+  mention of the new node anywhere in the expectation list. Worth knowing before adding the next
+  deed: `grep` the node's sibling across all of `rules/`, not just `deed/`.
+- **`NodeKind::DeedKind(Copy)`, `NodeKind::CopiedSpell`, `Deed::Copy` and `PlayerAction::Copy`** are
+  all appended last, so no exported id moves. The struct is `copy::Copy`, named after its module the
+  way `counter::Counter` is; it shadows nothing, since no derive in that file names the `Copy`
+  trait.
+- **Not included: "you may choose new targets for the copy."** It follows the deed on most of these
+  cards and is a statement of its own, not a part of this node. It is the next thing this family
+  needs, and three printings of "copy target instant or sorcery spell. you may choose new targets
+  for the copy." are still blocked on it alone.

@@ -12,6 +12,7 @@ mod blocks;
 mod cast;
 mod choose;
 mod choose_player;
+mod copy;
 mod counter;
 mod create_token;
 mod creature_keyword_action;
@@ -63,6 +64,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         becomes_the_target::rules().collect::<Vec<_>>(),
         blocks::rules().collect::<Vec<_>>(),
         cast::rules().collect::<Vec<_>>(),
+        copy::rules().collect::<Vec<_>>(),
         counter::rules().collect::<Vec<_>>(),
         create_token::rules().collect::<Vec<_>>(),
         creature_keyword_action::rules().collect::<Vec<_>>(),
