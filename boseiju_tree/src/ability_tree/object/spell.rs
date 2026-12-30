@@ -33,6 +33,17 @@ where
     /// ("them", "those cards", "cards exiled with ~"), and only the one picked out of it becomes
     /// a spell when it is cast.
     FromAmong(FromAmong<Self, Card<Q>>),
+    /// The card a casting names: "you may cast **that card** without paying its mana cost."
+    /// (Dread Return and 25 neighbours), "you may cast **this card** from your graveyard."
+    /// (Gravecrawler), "you may cast **target instant or sorcery card** from your graveyard."
+    /// Appended last so that no existing variant's position moves.
+    ///
+    /// The object of a casting is a card in a non-stack zone, which becomes a spell only once
+    /// it is put on the stack [CR 601.2a], so the text names a card where the deed expects a
+    /// spell. The tree keeps it a card for the same reason [`FromAmong`] does: "that card" is
+    /// the card the earlier sentence exiled or milled, and what it says about the object is
+    /// card-shaped -- the zone it sits in, its mana value, its type line.
+    Card(Box<Card<Q>>),
 }
 
 impl<Q> crate::Node for Spell<Q>
@@ -52,6 +63,7 @@ where
             Self::SelfReferencing(child) => children.push(child as &dyn Node),
             Self::Reference(child) => children.push(child as &dyn Node),
             Self::FromAmong(child) => children.push(child as &dyn Node),
+            Self::Card(child) => children.push(child.as_ref() as &dyn Node),
         }
         children
     }
@@ -67,6 +79,7 @@ where
             Self::SelfReferencing(child) => child.display(out)?,
             Self::Reference(child) => child.display(out)?,
             Self::FromAmong(child) => child.display(out)?,
+            Self::Card(child) => child.display(out)?,
         }
         out.pop_branch();
         Ok(())
@@ -90,6 +103,7 @@ where
             Self::SelfReferencing(child) => child.span(),
             Self::Reference(child) => child.span(),
             Self::FromAmong(child) => child.span(),
+            Self::Card(child) => child.span(),
         }
     }
 }

@@ -28,6 +28,16 @@ fn deed_may_happen(deed: deed::ActiveFormDeed, #[cfg(feature = "spanned_tree")] 
     }
 }
 
+/// The card a casting names, as the spell reference the cast deed expects.
+///
+/// "you may cast that card" names a card, not a spell: it is on the stack only after the
+/// casting the clause permits [CR 601.2a]. `Spell::Card` is the reference that keeps it a card
+/// (D-242), and wrapping it here is all the two card-object rules below need to build the same
+/// cast deed their spell-object siblings do.
+fn cast_card(card: &boseiju_tree::ability_tree::object::PassiveCard) -> boseiju_tree::ability_tree::object::PassiveSpell {
+    boseiju_tree::ability_tree::object::Spell::Card(Box::new(card.clone()))
+}
+
 /// "<active subject> may <deed>" is the permission sibling of `deed_cant_happen`.
 ///
 /// The modal auxiliary sits between the subject and the verb exactly as "can't"
@@ -106,6 +116,80 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
                     deed::Deed::Play(deed::play::Play {
                         player: player.clone(),
                         card: card.clone(),
+                        mana_cost_waiver: Some(waiver.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&waiver.span()),
+                    }),
+                    #[cfg(feature = "spanned_tree")]
+                    player.span().merge(&waiver.span()),
+                ))
+            }
+        },
+        /* "<active player> may cast <passive card>" is the same permission over a card, as in
+         * "you may cast that card without paying its mana cost." (Dread Return), "you may cast
+         * this card from your graveyard." (Gravecrawler) and "you may cast target instant or
+         * sorcery card from your graveyard."
+         *
+         * The object of a casting is a card until it reaches the stack [CR 601.2a], and this is
+         * the construction the corpus writes it in: a permission naming the card an earlier
+         * sentence exiled or milled. `Spell::Card` (D-242) is the spell reference that keeps it
+         * a card, so the deed below is the same cast deed as the spell-object sibling and the
+         * waiver tail is read the same way. */
+        rule! {
+            [
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::May {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _may_span,
+                })),
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Cast,
+                        #[cfg(feature = "spanned_tree")]
+                        span: _cast_span,
+                    },
+                })),
+                ParserNode::CardPassive { card },
+            ] => ParserNode::ContinuousEffectKind { kind } => {
+                Ok(deed_may_happen(
+                    deed::Deed::Cast(deed::cast::Cast {
+                        caster: player.clone(),
+                        spell: cast_card(card),
+                        mana_cost_waiver: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&card.span()),
+                    }),
+                    #[cfg(feature = "spanned_tree")]
+                    player.span().merge(&card.span()),
+                ))
+            }
+        },
+        /* The same permission over a card with the mana cost waived, as in "you may cast that
+         * card without paying its mana cost." -- read whole for the same reason the play and
+         * spell siblings are. */
+        rule! {
+            [
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(Token::EnglishModalAuxiliary(intermediate::EnglishModalAuxiliary::May {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _may_span,
+                })),
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Cast,
+                        #[cfg(feature = "spanned_tree")]
+                        span: _cast_span,
+                    },
+                })),
+                ParserNode::CardPassive { card },
+                ParserNode::ManaCostWaiver { waiver },
+            ] => ParserNode::ContinuousEffectKind { kind } => {
+                Ok(deed_may_happen(
+                    deed::Deed::Cast(deed::cast::Cast {
+                        caster: player.clone(),
+                        spell: cast_card(card),
                         mana_cost_waiver: Some(waiver.clone()),
                         #[cfg(feature = "spanned_tree")]
                         span: player.span().merge(&waiver.span()),

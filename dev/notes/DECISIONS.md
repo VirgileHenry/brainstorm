@@ -9654,3 +9654,35 @@ parses as an imperative.
 **Still missing next door: "cast" over a *card*.** "you may cast this card from your graveyard."
 (5 abilities) fails with or without the zone, because `deed/cast.rs` reads a `SpellPassive` and
 "this card" is a `CardPassive`. That is a separate rule and not a specifier gap.
+
+## D-242 · The object of a casting is a card, and `Spell::Card` is the reference that keeps it one
+
+"you may cast **that card** without paying its mana cost." (Dread Return and 25 neighbours write
+exactly this), "you may cast **this card** from your graveyard." (Gravecrawler, 8 abilities), "you
+may cast **those cards** without paying their mana costs.", "until the end of your next turn, you
+may cast **that card**.": about 65 failing abilities name a card as the thing cast.
+
+**"this spell" worked and "that card" did not.** `deed::cast::Cast` reads a `PassiveSpell`, and
+`object::Spell` had no way to hold a card, so every wording that names the object as a card
+stopped at the noun. A card is what the object of a casting *is*: it reaches the stack and becomes
+a spell only as part of the casting the clause permits [CR 601.2a], so this is not a looseness in
+the Oracle text to be normalised away.
+
+**`Spell::Card(Box<Card<Q>>)`**, appended last. It is the same move `Spell::FromAmong` already
+made for "spells from among cards exiled with ~" — the pile is a `Card` there for the same reason,
+and what the text goes on to say about this object is card-shaped too (the zone it sits in, its
+mana value, its type line). Boxed because `Card<Q>` is the larger of the two and the variant would
+otherwise dominate the enum.
+
+**Two rules, in `deed_may_happen.rs` and not in `rules/object/spell.rs`.** The one-rule version — a
+bare `CardPassive` reducing to a `SpellPassive` — would have covered every construction at once,
+and it is wrong: it would also read "counter that card" and "copy that card", wordings the corpus
+never writes, and it would put a card reading under all 58 rules that consume a `SpellPassive`.
+The permission is where the corpus actually writes a card object, and "you may cast <object>" is
+read whole there anyway (D-117), so the two rules sit beside the two spell-object ones and share
+their waiver variant. `deed/cast.rs` gets no card rules: there is no "<player> casts that card"
+in the corpus.
+
+**Still blocked next door:** "you may cast target instant or sorcery card from your graveyard."
+reaches the dot — the card object now reduces, and "instant or sorcery card" with a `target`
+quantifier in front of it is the remaining gap, in `object_kind/card_kind.rs`.
