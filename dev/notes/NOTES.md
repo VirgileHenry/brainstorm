@@ -13451,3 +13451,106 @@ What the reviewer said:
   "a token you control", the copular *condition* family, and iteration 166's three `Where`
   complements). Add to it: a `cast_from` child on `Cast`, and a bare `CardPassive`-to-
   `SpellPassive` rule — both in "Tried, didn't work" above, with the reasons.
+
+## Iteration 169
+- Took the handover's first two targets. Both turned out to be smaller than they looked from the
+  wording and larger than they looked from the grammar: the first was not kind coordination at
+  all, and the second was one missing verb in a frame that was otherwise complete.
+- Fixed, three root causes, three commits:
+  - **`D-243` — a specifier list grows one factor at a time.** The handover read "target \<kind\>
+    or \<kind\> \<noun\>" as a coordinated *kind* under a quantifier, and it is not: `debug_many`
+    over a grid of near-misses showed "destroy target blue permanent.", "destroy target noncreature
+    permanent.", "destroy target blue noncreature permanent." and "destroy target blue or black
+    permanent." all parsing and only "destroy target blue or black **noncreature** permanent."
+    failing. Every `*_specifiers.rs` built its and-list out of exactly **two single specifiers**, so
+    a third prenominal factor ("nonblack nonartifact nonland permanent") and an or-list followed by
+    a factor both had no derivation. `Specifiers::add_factor_specifier` already distributes one
+    factor over any of the four shapes, *including* `Or` → `OrOfAnd`; it was only ever called from
+    `merge_specifiers`, for the two sides of a noun. Replaced the juxtaposition rule with the left
+    recursive `<specifiers> <specifier>` in all seven families (permanent, creature, card, spell,
+    artifact, land, enchantment). **Replaced, not added**: the `<specifier> -> <specifiers>` lift is
+    unconditional, so a pair of singles still derives through `Single` plus one factor and builds
+    the identical `And` with the identical span — adding would have bought a second derivation of
+    every two-factor noun phrase in the corpus for nothing.
+  - **The specified-spell matrix was missing one cell.** "counter target **blue instant** spell."
+    (Guttural Response) needs a leading specifier *and* the explicit "spell" marker, and
+    `specified_spell/` had seven of the eight {leading} x {marker} x {trailing} combinations.
+    "blue creature spell" reads fine by another route — "blue creature" is a specified *permanent*
+    and `spell_kind.rs` lifts it whole — which is why only "instant" and "sorcery", the two types
+    with no permanent family to lift through, exposed the hole. One rule in
+    `specifiers_spell.rs`; documented as a coda to `D-243`.
+  - **`D-244` — the third count a player "has" is the other players.** "this land enters tapped
+    unless you have two or more opponents." — ten abilities, verbatim, and each of those cards is
+    otherwise two parsing abilities. Everything around it already worked: "unless you control two or
+    more other lands." parses, and "two or more opponents" reduces ("if two or more opponents
+    control a creature" parses). The gap was the verb between them. `Condition` had `PlayerHasCards`
+    and `PlayerHasLife` and nothing for a player having *players*, so added
+    `ConditionPlayerHasPlayers` (two `PassivePlayerReference`s, count on the object's own
+    quantifier) and the one rule per present tense that builds it.
+- `check.sh`, against the baseline this session started from:
+  ```
+  cards parsed     15842 -> 15856  (+14)
+  abilities parsed 37013 -> 37028  (+15)
+  parse frontier   2385496 -> 2385987  (+491)
+  ```
+  Split: `D-243` plus the spell cell were +4/+4/+271 measured on their own, `D-244` the remaining
+  +10/+11. Clippy clean in both feature configurations, before and after.
+- Tried, didn't work:
+  - Nothing was reverted this session, but the first hour went into the wrong diagnosis. **The
+    handover's family name was the trap.** "target \<kind\> or \<kind\> \<noun\>" pointed at
+    `object_kind/card_kind.rs` and `permanent_kind.rs`, and `card_kind.rs` already *has* the "or"
+    rule — "return target instant or sorcery card from your graveyard to your hand." parses today.
+    The construction that fails is not a coordination of kinds at all. The grid of one-feature-at-a-
+    time variants through `debug_many` is what found it, and it cost four tool calls; reading the
+    kind modules first cost six and said nothing.
+- Learned about the codebase:
+  - **When a wording fails, bisect it feature by feature before opening a rule module.** Write the
+    six or eight near-misses that each drop one word and run them through `debug_many` in one call.
+    Both of this session's grammar gaps were a single cell of a product — {leading, trailing} x
+    {marker}, and {1 factor, 2 factors, or-list} — and in both cases the *name* of the error group
+    and the handover's description pointed at the wrong axis.
+  - **A "missing splicer" is more often in `Specifiers` than in the kind enums.** `D-238` and the
+    handover both said to look for an existing `OneAmong`/`Coordinated` helper; the same advice
+    holds one level down, where `add_factor_specifier` was already written, already handled the
+    hard `Or` case, and had exactly one caller.
+  - **`cargo fmt` over the workspace fails on the read-only crates, and `cargo fmt -p ...` over the
+    three editable ones reformats four files nobody touched** (`object/damage_receiver.rs`,
+    `object_mods.rs`, `object_mods/object_mod_clauses.rs`, `card/layout/single_faced.rs` — they are
+    committed unformatted). `git checkout --` those four after every `fmt` or they land in your
+    diff.
+  - `cargo run --release --bin debug_many` needs `-p boseiju_bin` once the workspace has more than
+    one default-run package in scope; without it cargo reports "no bin target named `debug_many`".
+- Next iteration should: **take "\<player\> has the city's blessing", which is `D-244`'s sibling and
+  is four times its size.** 29 failing abilities write this verb over a *designation* rather than
+  over players — 27 "have the city's blessing" and 2 "have max speed" — and a dozen of them are the
+  card's only gap:
+  - "this creature gets +2/+2 **as long as you have the city's blessing**." (Dusk Charger),
+    "this creature has flying as long as …" (Skymarcher Aspirant), "+3/+0" (Snubhorn Sentry),
+    "+1/+1" (Spire Winder), "double strike" (Storm Fleet Swashbuckler), "saprolings you control get
+    +2/+2 as long as …" (Tendershoot Dryad), "this creature can't attack or block **unless** you
+    have …" (Wayward Swordtooth), "**activate only if** you have …" (Arch of Orazca, Orazca Relic,
+    Timestream Navigator), "whenever this creature attacks, **if** you have …" (Resplendent
+    Griffin), "… **if** you have …, draw a card" (Deadeye Brawler), "as long as you have …,
+    detectives you control can't be blocked" (Detective of the Month).
+  - The shape is exactly `D-244`: one new `Condition` variant, two children or one, and one rule
+    per present tense. **The object already lexes** —
+    `intermediate::PlayerDesignation::{Monarch, Poisoned, TheCitysBlessing, TheInitiative}` in
+    `boseiju_lexer/src/token/intermediate/player_designation.rs`. Note that **the parser mentions
+    `PlayerDesignation` nowhere at all** (`grep -rn PlayerDesignation boseiju_parser/src` returns
+    nothing), so there is no `ParserNode` for it yet and no tree node either: that is a designation
+    node plus the condition, and it is the same "a token with no rule reading it" shape `D-241`
+    found for `ZoneReference::Exile`. "max speed" is a *different* token
+    (`StandaloneKeywordAbility::MaxSpeed`) and the same frame — worth checking whether one
+    condition variant over a "player marker" can hold both, or whether the two want separate
+    variants; "the monarch" and "the initiative" ride along either way.
+  - Check what `player_specifier.rs`'s `TheMonarch` and `player_action.rs`'s `YouBecomeTheMonarch`
+    already do before adding a designation node, so the new one sits beside them rather than
+    duplicating a reading.
+- **Do not take**: everything iterations 167 and 168 list under this heading still applies. The
+  handover's remaining families are unchanged and still open — "enchanted \<noun\>" as a restriction
+  on someone else's noun (12 abilities, nobody has taken it for three iterations now), the copular
+  "\<permanent\> is a \<type line\>" (3 in `Dot`), and the three Fear/Lifelink/Vigilance cards whose
+  name *is* the keyword. The "target \<kind\> or \<kind\> \<noun\>" family the last handover led
+  with is **done** — do not re-open it; what was left of it after `D-243` and the spell cell is the
+  `Multicolored` token, which has no rule at all ("counter target multicolored instant or sorcery
+  spell." stops on it) and is a different group.
