@@ -11,6 +11,7 @@ mod permanent_has_state;
 mod player_control_permanent;
 mod player_had_event_occur;
 mod player_has_cards;
+mod player_has_designation;
 mod player_has_life;
 mod player_has_players;
 mod stack_object_has_state;
@@ -87,6 +88,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         player_control_permanent::rules().collect::<Vec<_>>(),
         player_had_event_occur::rules().collect::<Vec<_>>(),
         player_has_cards::rules().collect::<Vec<_>>(),
+        player_has_designation::rules().collect::<Vec<_>>(),
         player_has_life::rules().collect::<Vec<_>>(),
         player_has_players::rules().collect::<Vec<_>>(),
         stack_object_has_state::rules().collect::<Vec<_>>(),

@@ -1,4 +1,5 @@
 mod defending_player;
+mod designation;
 mod object_controller;
 mod object_owner;
 mod player_kind;
@@ -10,6 +11,8 @@ mod you;
 pub mod player_specifier;
 
 pub use defending_player::DefendingPlayer;
+pub use designation::PlayerDesignation;
+pub use designation::PlayerDesignationKind;
 pub use object_controller::ObjectController;
 pub use object_owner::ObjectOwner;
 pub use player_kind::PlayerKind;

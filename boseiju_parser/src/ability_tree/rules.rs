@@ -40,6 +40,7 @@ mod object_mods;
 mod object_specifiers;
 mod player;
 mod player_action;
+mod player_designation;
 mod player_kind;
 mod player_mods;
 mod power_toughness;
@@ -130,6 +131,7 @@ pub fn default_rules() -> impl Iterator<Item = ParserRule> {
         Box::new(object_specifiers::rules()),
         Box::new(player::rules()),
         Box::new(player_action::rules()),
+        Box::new(player_designation::rules()),
         Box::new(player_kind::rules()),
         Box::new(player_mods::rules()),
         Box::new(power_toughness::rules()),

@@ -9763,3 +9763,48 @@ player and says nothing about how many players there are.
 Tilonalli's Summoner) and "unless you have **max speed**" (Hazoret, Godseeker) are the same verb
 over a designation rather than a player, which is a third object type for the same frame and wants
 its own variant.
+
+## D-245 · A marker is a node of its own, and "have" and "is" ask the same question about it
+
+"this creature gets +2/+2 **as long as you have the city's blessing**." — twenty-five cards write
+the city's blessing into a condition (every Ascend card from Rivals of Ixalan plus Detective of the
+Month, Illustrious Wanderglyph, Andúril and Ocelot Pride), Hazoret, Godseeker writes "**unless you
+have max speed**", and five cards write "**is poisoned**".
+
+**Every piece but one already worked.** `D-244` had just added "<player> has <players>" beside
+`PlayerHasCards` and `PlayerHasLife`, so the frame was in place and the parse was reaching the verb
+and stopping on its object. The object lexed too — the four designations as
+`intermediate::PlayerDesignation`, "max speed" as `intermediate::KeywordAbility` — but **the parser
+mentioned neither token anywhere**: there was no `ParserNode` for a marker and no tree node either,
+the same "a token with no rule reading it" shape `D-241` found for `ZoneReference::Exile`.
+
+**`PlayerDesignation` is a node with no children.** A marker is not an object and not a
+characteristic — nothing in the game holds it, it is recorded on the player themself — and the only
+thing a card ever asks is whether a given player has it, so the marker it names is its only data.
+That is `FixedPlayerAction`'s shape exactly, and copied from it: a struct with a kind enum, no
+children, `Display` on the kind. One node for all five markers rather than one node each, for the
+same reason `FixedPlayerAction` is one node for two sentences: nothing in the tree would tell them
+apart, and every frame that reads one reads all of them.
+
+**`MaxSpeed` sits in the same enum although it is not a designation.** A player has max speed when
+their speed has reached 4 [CR 702.184b], which the rules do not call a designation and which the
+lexer tokenises as a keyword ability, because "max speed — {T}: add {R}{R}" is one
+(`keyword_ability/gated_ability.rs` reads that). The text does not distinguish them — "you have max
+speed" and "you have the city's blessing" are the same sentence — and no consumer of the tree would,
+so they are one family fed from two token types rather than two conditions that would have to be
+treated alike anyway.
+
+**"have" and "is" build the one condition.** "defending player **is** poisoned" is a predicate where
+"you **have** the city's blessing" is a possession, but a player is poisoned exactly when they have
+one or more poison counters [CR 104.3h], so the two verbs ask the same question and
+`ConditionPlayerHasDesignation` answers both. Two rules per verb, one per present tense, as its three
+siblings are, because the tense is part of the verb token's id; "are" is the lexer's base form and
+"is" its third person singular, which is the same pair `present_have_tenses` already lists.
+
+**Not reached, and the reason is the lexer, not the grammar:** "if you're **the monarch**" (about
+forty abilities, mostly the ten Courts) never produces a designation at all, because
+`player_specifier.rs` matches the whole of "the monarch" as `PlayerSpecifier::TheMonarch` and the
+lexer prefers the longer run — `PlayerDesignation::Monarch` only ever matches the bare "monarch" of
+"if there is no monarch". So that wording is a copular identity between two *player references*,
+"you are the monarch", and wants either a condition over two players or a decision that
+`TheMonarch` was the wrong reading. Left alone here: it is a lexer question first.

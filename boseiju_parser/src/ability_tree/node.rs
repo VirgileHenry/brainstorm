@@ -746,6 +746,11 @@ pub enum ParserNode {
     PlayerActive {
         player: ActivePlayerReference,
     },
+    /// A marker a player either has or does not have, named by the text as a bare noun
+    /// phrase: "the city's blessing", "max speed", "the monarch".
+    PlayerDesignation {
+        designation: boseiju_tree::ability_tree::player::PlayerDesignation,
+    },
     /// The sentence that allows a modal action's modes to be chosen more than once,
     /// which the modal action records as a flag rather than as a child of its own.
     SameModeAllowance {

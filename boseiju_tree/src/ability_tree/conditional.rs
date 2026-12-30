@@ -11,6 +11,7 @@ mod permanent_has_state;
 mod player_controls_permanent;
 mod player_had_event_occur;
 mod player_has_cards;
+mod player_has_designation;
 mod player_has_life;
 mod player_has_players;
 mod stack_object_has_state;
@@ -30,6 +31,7 @@ pub use permanent_has_state::ConditionPermanentHasState;
 pub use player_controls_permanent::ConditionPlayerControlsPermanent;
 pub use player_had_event_occur::ConditionPlayerHadEventOccur;
 pub use player_has_cards::ConditionPlayerHasCards;
+pub use player_has_designation::ConditionPlayerHasDesignation;
 pub use player_has_life::ConditionPlayerHasLife;
 pub use player_has_players::ConditionPlayerHasPlayers;
 pub use stack_object_has_state::ConditionStackObjectHasState;
@@ -176,6 +178,10 @@ pub enum Condition {
     /* "unless you have two or more opponents", the third count a player is said to "have": not
      * cards and not life, but the other players the game holds. */
     PlayerHasPlayers(ConditionPlayerHasPlayers),
+    /* "as long as you have the city's blessing", "unless you have max speed" -- the one thing a
+     * player is said to "have" that is not a count of anything, but a marker they either have or
+     * do not. */
+    PlayerHasDesignation(ConditionPlayerHasDesignation),
 }
 
 impl Default for Condition {

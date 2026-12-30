@@ -554,6 +554,10 @@ pub enum NodeKind {
      * is said to "have", beside `ConditionPlayerHasCards` and `ConditionPlayerHasLife`: the other
      * players the game holds. */
     ConditionPlayerHasPlayers,
+    /* "as long as you have the city's blessing", "unless you have max speed" -- a marker a player
+     * either has or does not have, and the condition that asks whether they do. */
+    PlayerDesignation,
+    ConditionPlayerHasDesignation,
 }
 
 #[derive(idris_derive::Idris)]
