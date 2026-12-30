@@ -153,36 +153,24 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
-        /* "<permanent specifier> <permanent specifier>" -> and list */
-        ParserRule {
-            expanded: RuleLhs::new(&[
-                ParserNode::PermanentSpecifier {
-                    specifier: Default::default(),
-                }
-                .id(),
-                ParserNode::PermanentSpecifier {
-                    specifier: Default::default(),
-                }
-                .id(),
-            ]),
-            merged: ParserNode::PermanentSpecifiers {
-                specifiers: Default::default(),
+        /* "<permanent specifiers> <permanent specifier>" -> and list, one factor longer.
+         *
+         * Written left recursively rather than as the pair of singles it replaces, because the
+         * factors of one noun phrase are not limited to two -- "nonblack nonartifact nonland
+         * permanent" -- and because the left side may already be a *disjunction*: "blue or black
+         * noncreature permanent" is each alternative of the or-list taken together with
+         * "noncreature", which is exactly the distribution `Specifiers::add_factor_specifier`
+         * performs. The pair of two singles is still derivable, through the lift rule above, and
+         * still gives the same two-element and-list. See D-243. */
+        rule! {
+            [
+                ParserNode::PermanentSpecifiers { specifiers },
+                ParserNode::PermanentSpecifier { specifier },
+            ] => ParserNode::PermanentSpecifiers { specifiers } => {
+                Ok(ParserNode::PermanentSpecifiers {
+                    specifiers: specifiers.add_factor_specifier(specifier.clone()),
+                })
             }
-            .id(),
-            reduction: |nodes: &[ParserNode]| match &nodes {
-                &[
-                    ParserNode::PermanentSpecifier { specifier: s1 },
-                    ParserNode::PermanentSpecifier { specifier: s2 },
-                ] => Ok(ParserNode::PermanentSpecifiers {
-                    specifiers: object::specified_object::Specifiers::And(object::specified_object::SpecifierAndList {
-                        specifiers: [s1.clone(), s2.clone()].into_iter().collect(),
-                        #[cfg(feature = "spanned_tree")]
-                        span: s1.span().merge(&s2.span()),
-                    }),
-                }),
-                _ => Err("Provided tokens do not match rule definition"),
-            },
-            creation_loc: ParserRuleDeclarationLocation::here(),
         },
         /* "<permanent specifier>, <permanent specifier>" is the same and list written with the
          * comma oracle text sometimes puts between two factors of one noun phrase: "return all

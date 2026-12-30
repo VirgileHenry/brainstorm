@@ -9686,3 +9686,38 @@ in the corpus.
 **Still blocked next door:** "you may cast target instant or sorcery card from your graveyard."
 reaches the dot — the card object now reduces, and "instant or sorcery card" with a `target`
 quantifier in front of it is the remaining gap, in `object_kind/card_kind.rs`.
+
+## D-243 · A specifier list grows one factor at a time, so the juxtaposition rule is left recursive
+
+"destroy target **blue or black noncreature** permanent." (Vendetta's neighbours, Dismantling
+Blow, Winds of Rath's cousins), "destroy target **white or blue nonland** permanent.", "destroy
+target **nonblack nonartifact nonland** permanent.": a noun phrase whose prenominal factors number
+more than two, or whose first factor is itself a disjunction, had no derivation at all.
+
+**Every `*_specifiers.rs` built its and-list out of exactly two single specifiers.** The seven
+families (permanent, creature, card, spell, artifact, land, enchantment) each carried the same
+four merging rules — juxtaposition, comma, "or", "and/or" — and all four take a bare
+`XSpecifier` on each side. So "nonblack nonartifact" reduced and "nonblack nonartifact nonland"
+did not, and "blue or black" reduced and "blue or black noncreature" did not: the or-list is an
+`XSpecifiers`, and nothing consumed an `XSpecifiers` followed by one more factor.
+
+**The tree was already able to say it.** `Specifiers::add_factor_specifier` takes any of the four
+shapes and conjoins one more factor to it, including the `Or` case, which it distributes into a
+`SpecifierOrOfAndList` — "(blue and noncreature) or (black and noncreature)", which is what the
+English means. It was written for `merge_specifiers`, which conjoins the specifiers on the two
+sides of a noun ("white artifact creature you control"); the factors on *one* side are the same
+conjunction and want the same helper.
+
+**So the juxtaposition rule becomes `<specifiers> <specifier>` in all seven families**, replacing
+`<specifier> <specifier>`. This is not a new reading of anything that parsed before: the lift rule
+`<specifier> -> <specifiers>` is unconditional, so a pair of singles still derives, through
+`Single` plus one factor, and `add_factor_specifier` on a `Single` builds the same two-element
+`And` with the same merged span that the pair rule built by hand. Replacing rather than adding
+also keeps the grammar out of a needless ambiguity: a second derivation of every two-factor noun
+phrase in the corpus, reconstructing to the identical node.
+
+**The comma, "or" and "and/or" rules keep their two singles.** The comma list is conjunctive and
+could take the same treatment, but ", <specifier>" extending a longer list is a wording the corpus
+does not write (it writes at most "noncreature, nonland"), and the two disjunctive rules cannot:
+pushing an alternative onto an existing list is not `add_factor_specifier`, and `Specifiers` has
+no "add_alternative" to reach for. Left to a wording that asks for it.

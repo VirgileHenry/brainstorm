@@ -178,36 +178,17 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
-        /* "<enchantment specifier> <enchantment specifier>" -> and list */
-        ParserRule {
-            expanded: RuleLhs::new(&[
-                ParserNode::EnchantmentSpecifier {
-                    specifier: Default::default(),
-                }
-                .id(),
-                ParserNode::EnchantmentSpecifier {
-                    specifier: Default::default(),
-                }
-                .id(),
-            ]),
-            merged: ParserNode::EnchantmentSpecifiers {
-                specifiers: Default::default(),
+        /* "<enchantment specifiers> <enchantment specifier>" -> and list, one factor longer
+         * (D-243) */
+        rule! {
+            [
+                ParserNode::EnchantmentSpecifiers { specifiers },
+                ParserNode::EnchantmentSpecifier { specifier },
+            ] => ParserNode::EnchantmentSpecifiers { specifiers } => {
+                Ok(ParserNode::EnchantmentSpecifiers {
+                    specifiers: specifiers.add_factor_specifier(specifier.clone()),
+                })
             }
-            .id(),
-            reduction: |nodes: &[ParserNode]| match &nodes {
-                &[
-                    ParserNode::EnchantmentSpecifier { specifier: s1 },
-                    ParserNode::EnchantmentSpecifier { specifier: s2 },
-                ] => Ok(ParserNode::EnchantmentSpecifiers {
-                    specifiers: object::specified_object::Specifiers::And(object::specified_object::SpecifierAndList {
-                        specifiers: [s1.clone(), s2.clone()].into_iter().collect(),
-                        #[cfg(feature = "spanned_tree")]
-                        span: s1.span().merge(&s2.span()),
-                    }),
-                }),
-                _ => Err("Provided tokens do not match rule definition"),
-            },
-            creation_loc: ParserRuleDeclarationLocation::here(),
         },
         /* "<enchantment specifier>, <enchantment specifier>" is the same and list written with the
          * comma oracle text sometimes puts between two factors of one noun phrase, as in

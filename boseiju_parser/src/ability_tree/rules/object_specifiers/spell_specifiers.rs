@@ -271,36 +271,16 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
-        /* "<spell specifier> <spell specifier>" -> and list */
-        ParserRule {
-            expanded: RuleLhs::new(&[
-                ParserNode::SpellSpecifier {
-                    specifier: Default::default(),
-                }
-                .id(),
-                ParserNode::SpellSpecifier {
-                    specifier: Default::default(),
-                }
-                .id(),
-            ]),
-            merged: ParserNode::SpellSpecifiers {
-                specifiers: Default::default(),
+        /* "<spell specifiers> <spell specifier>" -> and list, one factor longer (D-243) */
+        rule! {
+            [
+                ParserNode::SpellSpecifiers { specifiers },
+                ParserNode::SpellSpecifier { specifier },
+            ] => ParserNode::SpellSpecifiers { specifiers } => {
+                Ok(ParserNode::SpellSpecifiers {
+                    specifiers: specifiers.add_factor_specifier(specifier.clone()),
+                })
             }
-            .id(),
-            reduction: |nodes: &[ParserNode]| match &nodes {
-                &[
-                    ParserNode::SpellSpecifier { specifier: s1 },
-                    ParserNode::SpellSpecifier { specifier: s2 },
-                ] => Ok(ParserNode::SpellSpecifiers {
-                    specifiers: object::specified_object::Specifiers::And(object::specified_object::SpecifierAndList {
-                        specifiers: [s1.clone(), s2.clone()].into_iter().collect(),
-                        #[cfg(feature = "spanned_tree")]
-                        span: s1.span().merge(&s2.span()),
-                    }),
-                }),
-                _ => Err("Provided tokens do not match rule definition"),
-            },
-            creation_loc: ParserRuleDeclarationLocation::here(),
         },
         /* "<spell specifier>, <spell specifier>" is the same and list written with the comma
          * oracle text sometimes puts between two factors of one noun phrase, as in "a

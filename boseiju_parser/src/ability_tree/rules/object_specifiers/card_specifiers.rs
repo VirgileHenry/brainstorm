@@ -168,36 +168,16 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
-        /* "<card specifier> <card specifier>" -> and list */
-        ParserRule {
-            expanded: RuleLhs::new(&[
-                ParserNode::CardSpecifier {
-                    specifier: Default::default(),
-                }
-                .id(),
-                ParserNode::CardSpecifier {
-                    specifier: Default::default(),
-                }
-                .id(),
-            ]),
-            merged: ParserNode::CardSpecifiers {
-                specifiers: Default::default(),
+        /* "<card specifiers> <card specifier>" -> and list, one factor longer (D-243) */
+        rule! {
+            [
+                ParserNode::CardSpecifiers { specifiers },
+                ParserNode::CardSpecifier { specifier },
+            ] => ParserNode::CardSpecifiers { specifiers } => {
+                Ok(ParserNode::CardSpecifiers {
+                    specifiers: specifiers.add_factor_specifier(specifier.clone()),
+                })
             }
-            .id(),
-            reduction: |nodes: &[ParserNode]| match &nodes {
-                &[
-                    ParserNode::CardSpecifier { specifier: s1 },
-                    ParserNode::CardSpecifier { specifier: s2 },
-                ] => Ok(ParserNode::CardSpecifiers {
-                    specifiers: object::specified_object::Specifiers::And(object::specified_object::SpecifierAndList {
-                        specifiers: [s1.clone(), s2.clone()].into_iter().collect(),
-                        #[cfg(feature = "spanned_tree")]
-                        span: s1.span().merge(&s2.span()),
-                    }),
-                }),
-                _ => Err("Provided tokens do not match rule definition"),
-            },
-            creation_loc: ParserRuleDeclarationLocation::here(),
         },
         /* "<card specifier>, <card specifier>" is the same and list written with the comma oracle
          * text sometimes puts between two factors of one noun phrase: "for each noncreature,
