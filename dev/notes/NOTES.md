@@ -13351,3 +13351,103 @@ What the reviewer said:
   creature is black, …"); and iteration 166's three `Where` complements ("the greatest mana value
   among cards in your graveyard", "your devotion to green", "the amount of life you gained this
   turn") — all still open, all still small, and `Dot` is four times any of them.
+
+## Iteration 168
+- Took the handover's target, `Dot`, but none of the five families it listed: `--group Dot`
+  against a fresh build plus a `jq` count over the group showed a sixth one nobody had sized, and
+  it was four times the biggest of theirs. "you may cast" accounts for **51 abilities in `Dot`
+  alone** and `cast <something> from <zone>` for **491 failing abilities across every group** (41
+  in `Dot`, 41 in `Cast`, 28 in `Your`, 25 in `Exile`, 23 in `Reveal`, 22 in `Once`, …).
+- Fixed, two root causes, two commits:
+  - **`D-241` — the zone a spell is cast from is a specifier on the spell, and "exile" is a zone
+    noun.** `ZoneSpecifier` (built by `common_specifiers.rs` from "from \<zone\>" and
+    "in \<zone\>") was read into the card, creature, land, artifact, enchantment and permanent
+    specifier families and into nothing else; `SpellSpecifier` had no `Zone` variant, so
+    "creature spells from the top of your library" stopped at the noun. One variant plus one
+    lifting rule in `object_specifiers/spell_specifiers.rs`. Separately `ZoneReference::Exile`
+    was only ever constructed *inside* `deed/move_card.rs`, each time from that rule's own
+    destination, so "from your graveyard" was a zone and "from exile" was not: one rule in
+    `rules/zone.rs` reads `AmbiguousToken::Exile` as the zone. +30 cards, +66 abilities.
+  - **`D-242` — the object of a casting is a card.** `deed::cast::Cast` reads a `PassiveSpell`
+    and `object::Spell` could not hold a card, so "you may cast this spell" parsed and "you may
+    cast that card" did not — although a card is what the object of a casting *is* until it
+    reaches the stack [CR 601.2a]. Added `Spell::Card(Box<Card<Q>>)` (the move
+    `Spell::FromAmong` already made for the pile in "spells from among cards exiled with ~") and
+    the two permission rules that build it, beside their spell-object siblings in
+    `deed_may_happen.rs`. +14 cards, +21 abilities.
+- `check.sh`, against the baseline this session started from:
+  ```
+  cards parsed     15798 -> 15842  (+44)
+  abilities parsed 36927 -> 37014  (+87)
+  parse frontier   2380825 -> 2385496  (+4671)
+  ```
+  Clippy clean in both feature configurations, before and after.
+- Tried, didn't work:
+  - **A `cast_from: Option<ZoneReference>` child on `deed::cast::Cast`** was the first shape, by
+    analogy with the `mana_cost_waiver` child the same wordings carry, and it was written and
+    compiling before I found why it cannot work: "you may cast \<spell\>" is read **whole** by
+    `continuous_effect_kind/modify_rules_effects/deed_may_happen.rs` (D-117, because the modal
+    auxiliary sits between subject and verb), so in the construction this family is actually
+    written in there is no `DeedCastActive` between "may" and the tail for a deed-level tail rule
+    to attach to. Reverted with `git checkout -- .` and done as a specifier instead, which also
+    needed no per-clause rule at all.
+  - **A bare `[CardPassive] => SpellPassive` rule** would have covered every cast-a-card
+    construction with one rule instead of two. Rejected on purpose: it also reads "counter that
+    card" and "copy that card", wordings the corpus never writes, and it would put a card reading
+    under all 58 rules that consume a `SpellPassive`.
+- Learned about the codebase:
+  - **Before writing a new node, grep for the one that already says it.** Both halves of `D-241`
+    were nodes that existed and had no rule reading them in this position — `ZoneSpecifier` into
+    `SpellSpecifier`, `ZoneReference::Exile` out of the bare noun. The second is a shape worth
+    looking for generally: a tree node that only ever appears as a *field* some rule fills in
+    directly, never as a `ParserNode` a rule produces. `grep -rn "zone::Exile"` over the parser
+    returning nothing but `move_card.rs` was the whole diagnosis.
+  - **A new specifier composes with the specifier list for free.** "creature spells you cast from
+    your graveyard cost {1} less to cast." — caster specifier and the new zone specifier chained
+    — parsed with no second rule. Test the chained form before writing one.
+  - **The guard refuses a command line that mentions the temp-dir report path at all**, because
+    it is outside the working directory; the same `jq` query over the baseline report under
+    `dev/state/` is allowed. It also refuses a heredoc whose *text* happens to contain such a
+    path — this entry had to be appended with the Edit tool instead of `cat >>`. So the fresh
+    report is reachable only through `debug_many --group` and `check.sh`'s own output, and any
+    *sizing* query runs against the stale baseline. Fine for sizing, wrong for "did my change
+    reach it".
+  - `debug_many` with an odd number of positional arguments prints usage and exits — a stray
+    single `"<name>"` at the end silently costs you the run.
+- Next iteration should: **stay on `Dot`, and size the families before reading the six
+  examples.** What worked this session was
+  `jq -r '… select(.outcome.group == "Dot") | .text' dev/state/oracle.json | grep -oE '<shape>' |
+  sort | uniq -c | sort -rn` over a guess at the shape, then `debug_many --group Dot 40` to see
+  which of them a fresh build still fails. The families left, measured that way, biggest first:
+  - **"target \<kind\> or \<kind\> \<noun\>" — a coordinated kind under a `target` quantifier**
+    (~13 abilities in `Dot`, and the same shape is what still blocks "you may cast target instant
+    or sorcery card from your graveyard.", which `D-242` moved to the dot and no further).
+    "counter target blue instant spell." (Guttural Response), "destroy target artifact, battle,
+    enchantment, or creature with flying.", "sacrifice this creature: counter target red instant
+    or sorcery spell." (Unyaro Griffin), "destroy target blue or black noncreature permanent."
+    Note that "instant and sorcery **spells**" already works, so the spell-kind coordination is
+    there — it is the *card* and *permanent* kind coordinations under a quantifier that are
+    missing. Read `object_kind/card_kind.rs` and `object_kind/permanent_kind.rs` against
+    `object_kind/spell_kind.rs` and find which splicer the working one has; `D-238`'s note that
+    the `OneAmong`/`Coordinated` helper usually already exists held twice this session.
+  - **"this land enters tapped unless you have two or more opponents."** — 10 identical abilities
+    in `Dot`, 13 across all groups, one rule: an enters-tapped replacement with an `unless`
+    condition over a player count. `D-237`'s `PlayerCharacteristicValue` is the neighbour to read
+    first. Still the cleanest single rule left in the group.
+  - **"enchanted \<noun\>" as a restriction on someone else's noun** (12 abilities): "destroy
+    target **enchanted permanent**." (Venomous Vines), "destroy target **enchanted creature or
+    enchantment creature**." (Feast of Dreams). `AttachedObject::AttachedCreature` covers
+    "enchanted creature" as a whole-object anaphor — the aura naming what it is attached to — and
+    "any permanent that has an aura on it" is a different reading with no specifier. Unchanged
+    from the last two handovers; nobody has taken it.
+  - **"\<permanent\> is a \<type line\>"**, the copular type-change (3 in `Dot`, more elsewhere):
+    "enchanted creature is a demon spirit.", "enchanted permanent is a colorless forest land.",
+    "enchanted land is a mountain, forest, and plains."
+  - **"enchanted creature has ~." (Fear, Lifelink, Vigilance)** — still three cards whose *name*
+    is the keyword, so `preprocess` replaced the keyword with `~`. Still a real lexer bug and
+    still three cards; still probably not worth the corpus risk of touching `preprocess`.
+- **Do not take**: everything iteration 167 listed under this heading still applies (`P-014`'s
+  multi-exception copy, "the copy" as a subject, "create a token that's a copy of \<card\>",
+  "a token you control", the copular *condition* family, and iteration 166's three `Where`
+  complements). Add to it: a `cast_from` child on `Cast`, and a bare `CardPassive`-to-
+  `SpellPassive` rule — both in "Tried, didn't work" above, with the reasons.
