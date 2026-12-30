@@ -76,6 +76,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 until: None,
                         counters: Default::default(),
                         order: None,
+                        player: None,
                                 #[cfg(feature = "spanned_tree")]
                                 span: put_span.merge(&to_zone.span()),
                             },
@@ -113,6 +114,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 until: None,
                         counters: Default::default(),
                         order: None,
+                        player: None,
                                 #[cfg(feature = "spanned_tree")]
                                 span: put_span.merge(&to_zone.span()),
                             },
@@ -157,6 +159,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 until: None,
                                 counters: Default::default(),
                                 order: None,
+                                player: None,
                                 #[cfg(feature = "spanned_tree")]
                                 span: put_span.merge(&to_zone.span()),
                             },
@@ -203,6 +206,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 until: None,
                                 counters: Default::default(),
                                 order: None,
+                                player: None,
                                 #[cfg(feature = "spanned_tree")]
                                 span: card.span().merge(&to_zone.span()),
                             },
@@ -450,6 +454,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 until: None,
                         counters: Default::default(),
                         order: None,
+                        player: None,
                                 #[cfg(feature = "spanned_tree")]
                                 span: permanent.span().merge(&to_zone.span()),
                             },
@@ -490,6 +495,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                                 until: None,
                         counters: Default::default(),
                         order: None,
+                        player: None,
                                 #[cfg(feature = "spanned_tree")]
                                 span: card.span().merge(&to_zone.span()),
                             },
@@ -579,6 +585,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         until: None,
                         counters: Default::default(),
                         order: None,
+                        player: None,
                         #[cfg(feature = "spanned_tree")]
                         span: to_zone.span().merge(return_span),
                     },
@@ -628,6 +635,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         until: None,
                         counters: Default::default(),
                         order: None,
+                        player: None,
                         #[cfg(feature = "spanned_tree")]
                         span: to_zone.span().merge(return_span),
                     },
@@ -675,6 +683,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         until: None,
                         counters: Default::default(),
                         order: None,
+                        player: None,
                         #[cfg(feature = "spanned_tree")]
                         span: return_span.merge(&to_zone.span()),
                     },
@@ -737,6 +746,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         until: None,
                         counters: Default::default(),
                         order: None,
+                        player: None,
                         #[cfg(feature = "spanned_tree")]
                         span: to_zone.span().merge(return_span),
                     },
@@ -787,6 +797,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         until: None,
                         counters: Default::default(),
                         order: None,
+                        player: None,
                         #[cfg(feature = "spanned_tree")]
                         span: permanent.span().merge(exile_span),
                     },
@@ -831,6 +842,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         until: None,
                         counters: Default::default(),
                         order: None,
+                        player: None,
                         #[cfg(feature = "spanned_tree")]
                         span: card.span().merge(exile_span),
                     },
@@ -877,6 +889,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         until: None,
                         counters: Default::default(),
                         order: None,
+                        player: None,
                         #[cfg(feature = "spanned_tree")]
                         span: card.span().merge(exile_span),
                     },
@@ -915,6 +928,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         until: None,
                         counters: Default::default(),
                         order: None,
+                        player: None,
                         #[cfg(feature = "spanned_tree")]
                         span: permanent.span().merge(exile_span),
                     },
@@ -986,8 +1000,284 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         until: None,
                         counters: Default::default(),
                         order: None,
+                        player: None,
                         #[cfg(feature = "spanned_tree")]
                         span: zone.span().merge(exile_span),
+                    },
+                })
+            }
+        },
+        /* "<active player> exiles <active card>" is the same move with its subject written out:
+         * "target player exiles a card from their graveyard." (Relic of Progenitus, Graveyard
+         * Shovel), "each opponent exiles the top card of their library." (Fathom Feeder), "target
+         * opponent exiles two cards from their hand." (Vessel of Malignity).
+         *
+         * The imperative "exile <active card>" above reads the same move with no subject, and the
+         * two are not the same sentence: the player the text names is the one who makes whatever
+         * choice the move leaves open, so this rule fills in `player` where the imperative leaves
+         * it `None` (D-250).
+         *
+         * The verb is a different token in the two forms -- the imperative "exile" is an
+         * `AmbiguousToken`, the inflected "exiles" a `KeywordAction` -- so the tense is what
+         * tells the subject-bearing form apart, not a lookahead.
+         *
+         * `from` is `Anywhere` for the reason the imperative card rule gives: where the card comes
+         * from is written as a zone specifier inside the card phrase ("a card from their
+         * graveyard"), never as a clause of the deed. */
+        rule! {
+            [
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Exile,
+                        #[cfg(feature = "spanned_tree")]
+                        span: exile_span,
+                    },
+                })),
+                ParserNode::CardActive { card },
+            ] => ParserNode::DeedMoveCardActive { deed } => {
+                Ok(ParserNode::DeedMoveCardActive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        card: card.clone(),
+                        from: boseiju_tree::ability_tree::zone::ZoneReference::Anywhere(
+                            boseiju_tree::ability_tree::zone::Anywhere {
+                                #[cfg(feature = "spanned_tree")]
+                                span: exile_span.empty_at_end(),
+                            },
+                        ),
+                        to: boseiju_tree::ability_tree::zone::ZoneReference::Exile(boseiju_tree::ability_tree::zone::Exile {
+                            #[cfg(feature = "spanned_tree")]
+                            span: *exile_span,
+                        }),
+                        controller: None,
+                        state: None,
+                        until: None,
+                        counters: Default::default(),
+                        order: None,
+                        player: Some(player.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&card.span()),
+                    },
+                })
+            }
+        },
+        /* "<active player> exiles <active permanent>" is the same sentence over a permanent, as
+         * in "target opponent exiles a creature they control." (Debt to the Kami) and "target
+         * opponent exiles an enchantment they control."
+         *
+         * Split from the card rule exactly as the imperative pair above is split, and for the
+         * same reason: a permanent only exists on the battlefield [CR 110.1], so `from` is known
+         * even though no word carries it. */
+        rule! {
+            [
+                ParserNode::PlayerActive { player },
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Exile,
+                        #[cfg(feature = "spanned_tree")]
+                        span: exile_span,
+                    },
+                })),
+                ParserNode::PermanentActive { permanent },
+            ] => ParserNode::DeedMoveCardActive { deed } => {
+                Ok(ParserNode::DeedMoveCardActive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        card: permanent.to_card(),
+                        from: boseiju_tree::ability_tree::zone::ZoneReference::TheBattlefield(
+                            boseiju_tree::ability_tree::zone::TheBattlefield {
+                                #[cfg(feature = "spanned_tree")]
+                                span: exile_span.empty_at_end(),
+                            },
+                        ),
+                        to: boseiju_tree::ability_tree::zone::ZoneReference::Exile(boseiju_tree::ability_tree::zone::Exile {
+                            #[cfg(feature = "spanned_tree")]
+                            span: *exile_span,
+                        }),
+                        controller: None,
+                        state: None,
+                        until: None,
+                        counters: Default::default(),
+                        order: None,
+                        player: Some(player.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&permanent.span()),
+                    },
+                })
+            }
+        },
+        /* "<passive player> exiles <passive card>" is the cost reading of the two rules above,
+         * which is how a subordinate clause writes the same sentence: "counter target spell unless
+         * its controller exiles all cards from their graveyard." (Grip of Amnesia), "at the
+         * beginning of your upkeep, sacrifice this creature unless you exile the top creature card
+         * of your graveyard." (Barrow Ghoul).
+         *
+         * Same split as "exile <passive card>" beside "exile <active card>", and as
+         * `deed/discard.rs`'s four rules: the wording of a cost and the wording of an imperative
+         * are the same, and only the context tells them apart, so both readings are offered and
+         * whichever fits its surroundings completes. */
+        rule! {
+            [
+                ParserNode::PlayerPassive { player },
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Exile,
+                        #[cfg(feature = "spanned_tree")]
+                        span: exile_span,
+                    },
+                })),
+                ParserNode::CardPassive { card },
+            ] => ParserNode::DeedMoveCardPassive { deed } => {
+                Ok(ParserNode::DeedMoveCardPassive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        card: card.clone(),
+                        from: boseiju_tree::ability_tree::zone::ZoneReference::Anywhere(
+                            boseiju_tree::ability_tree::zone::Anywhere {
+                                #[cfg(feature = "spanned_tree")]
+                                span: exile_span.empty_at_end(),
+                            },
+                        ),
+                        to: boseiju_tree::ability_tree::zone::ZoneReference::Exile(boseiju_tree::ability_tree::zone::Exile {
+                            #[cfg(feature = "spanned_tree")]
+                            span: *exile_span,
+                        }),
+                        controller: None,
+                        state: None,
+                        until: None,
+                        counters: Default::default(),
+                        order: None,
+                        player: Some(player.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&card.span()),
+                    },
+                })
+            }
+        },
+        /* "<passive player> exiles <passive permanent>" is the same cost over a permanent, as in
+         * "unless that player exiles a creature they control".
+         *
+         * `from` is the battlefield rather than `Anywhere`, as in every other permanent rule
+         * here: a permanent only exists on the battlefield [CR 110.1]. */
+        rule! {
+            [
+                ParserNode::PlayerPassive { player },
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::ThirdPersonSingularPresent,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Exile,
+                        #[cfg(feature = "spanned_tree")]
+                        span: exile_span,
+                    },
+                })),
+                ParserNode::PermanentPassive { permanent },
+            ] => ParserNode::DeedMoveCardPassive { deed } => {
+                Ok(ParserNode::DeedMoveCardPassive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        card: permanent.to_card(),
+                        from: boseiju_tree::ability_tree::zone::ZoneReference::TheBattlefield(
+                            boseiju_tree::ability_tree::zone::TheBattlefield {
+                                #[cfg(feature = "spanned_tree")]
+                                span: exile_span.empty_at_end(),
+                            },
+                        ),
+                        to: boseiju_tree::ability_tree::zone::ZoneReference::Exile(boseiju_tree::ability_tree::zone::Exile {
+                            #[cfg(feature = "spanned_tree")]
+                            span: *exile_span,
+                        }),
+                        controller: None,
+                        state: None,
+                        until: None,
+                        counters: Default::default(),
+                        order: None,
+                        player: Some(player.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&permanent.span()),
+                    },
+                })
+            }
+        },
+        /* "<passive player> exile <passive card>" is the same cost clause with a second-person
+         * subject, which English writes with the bare verb: "discard a card unless you exile a
+         * historic card from your graveyard." (Urza's Tome), "sacrifice this creature unless you
+         * exile the top creature card of your graveyard." (Barrow Ghoul), "whenever you exile a
+         * card from your graveyard, ..."
+         *
+         * A separate rule from the two above rather than a tense of them, because the bare verb is
+         * a different token: "exile" is an `AmbiguousToken`, "exiles" a `KeywordAction`. Only the
+         * passive reading is written, because a spelled-out "you exile ..." is never an imperative
+         * in Oracle text -- the imperative drops the subject, and the rule that reads the bare
+         * verb with no subject at all is already above. */
+        rule! {
+            [
+                ParserNode::PlayerPassive { player },
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Exile {
+                    #[cfg(feature = "spanned_tree")]
+                    span: exile_span,
+                })),
+                ParserNode::CardPassive { card },
+            ] => ParserNode::DeedMoveCardPassive { deed } => {
+                Ok(ParserNode::DeedMoveCardPassive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        card: card.clone(),
+                        from: boseiju_tree::ability_tree::zone::ZoneReference::Anywhere(
+                            boseiju_tree::ability_tree::zone::Anywhere {
+                                #[cfg(feature = "spanned_tree")]
+                                span: exile_span.empty_at_end(),
+                            },
+                        ),
+                        to: boseiju_tree::ability_tree::zone::ZoneReference::Exile(boseiju_tree::ability_tree::zone::Exile {
+                            #[cfg(feature = "spanned_tree")]
+                            span: *exile_span,
+                        }),
+                        controller: None,
+                        state: None,
+                        until: None,
+                        counters: Default::default(),
+                        order: None,
+                        player: Some(player.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&card.span()),
+                    },
+                })
+            }
+        },
+        /* "<passive player> exile <passive permanent>" is the same clause over a permanent, as in
+         * "whenever you exile another creature you control".
+         *
+         * `from` is the battlefield rather than `Anywhere`, as in every other permanent rule
+         * here: a permanent only exists on the battlefield [CR 110.1]. */
+        rule! {
+            [
+                ParserNode::PlayerPassive { player },
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Exile {
+                    #[cfg(feature = "spanned_tree")]
+                    span: exile_span,
+                })),
+                ParserNode::PermanentPassive { permanent },
+            ] => ParserNode::DeedMoveCardPassive { deed } => {
+                Ok(ParserNode::DeedMoveCardPassive {
+                    deed: boseiju_tree::ability_tree::deed::move_card::MoveCard {
+                        card: permanent.to_card(),
+                        from: boseiju_tree::ability_tree::zone::ZoneReference::TheBattlefield(
+                            boseiju_tree::ability_tree::zone::TheBattlefield {
+                                #[cfg(feature = "spanned_tree")]
+                                span: exile_span.empty_at_end(),
+                            },
+                        ),
+                        to: boseiju_tree::ability_tree::zone::ZoneReference::Exile(boseiju_tree::ability_tree::zone::Exile {
+                            #[cfg(feature = "spanned_tree")]
+                            span: *exile_span,
+                        }),
+                        controller: None,
+                        state: None,
+                        until: None,
+                        counters: Default::default(),
+                        order: None,
+                        player: Some(player.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: player.span().merge(&permanent.span()),
                     },
                 })
             }
@@ -1144,6 +1434,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                         until: None,
                         counters: Default::default(),
                         order: None,
+                        player: None,
                         #[cfg(feature = "spanned_tree")]
                         span: put_span.merge(back_span),
                     },

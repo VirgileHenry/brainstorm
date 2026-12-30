@@ -2,11 +2,11 @@ use crate::MAX_CHILDREN_PER_NODE;
 use crate::Node;
 
 /// How many kinds of counter a single move may name, which is `MAX_CHILDREN_PER_NODE` minus the
-/// seven participants every move has.
+/// eight participants every move has.
 ///
 /// The corpus writes two kinds at the very most ("with a hexproof counter and an indestructible
 /// counter on it"), so the bound is a type-level ceiling rather than a limit any card reaches.
-const MAX_MOVED_COUNTER_KINDS: usize = MAX_CHILDREN_PER_NODE - 7;
+const MAX_MOVED_COUNTER_KINDS: usize = MAX_CHILDREN_PER_NODE - 8;
 
 /// An imperative for returning an object from one zone to another.
 ///
@@ -76,6 +76,28 @@ where
     ///
     /// Appended after `counters` in `children()` so that no existing child's position moves.
     pub order: Option<boseiju_lexer::terminal::Order>,
+    /// Who performs the move, when the text names them: "**target player** exiles a card from
+    /// their graveyard.", "**each opponent** exiles the top card of their library."
+    ///
+    /// Every other deed in the tree carries its own subject -- `Sacrifice`, `Discard` and `Draw`
+    /// all name the player -- and a move is the one that mostly does not, because most moves are
+    /// written as an imperative and the ability's controller performs them. When the text does
+    /// name a subject it is saying something the imperative does not: the named player makes
+    /// whatever choice the move leaves open, so "target player exiles a card from their
+    /// graveyard" and "exile a card from target player's graveyard" pick the card differently
+    /// [CR 601.2].
+    ///
+    /// Like `controller`, `state` and `order` this is an option rather than another required
+    /// participant, and `None` is "the text did not say" -- which for an imperative means the
+    /// ability's controller, not nobody.
+    ///
+    /// Quantified with the deed, the way `Sacrifice` and `Discard` quantify their own subject: the
+    /// imperative "target player exiles a card" and the cost clause "unless its controller exiles
+    /// all cards from their graveyard" are the active and the passive reading of one sentence, and
+    /// the subject follows the reading rather than being quantified on its own.
+    ///
+    /// Appended after `order` in `children()` so that no existing child's position moves.
+    pub player: Option<crate::ability_tree::player::PlayerReference<Q>>,
     #[cfg(feature = "spanned_tree")]
     pub span: boseiju_span::Span,
 }
@@ -119,6 +141,13 @@ where
         }
         match self.order.as_ref() {
             Some(order) => children.push(order as &dyn Node),
+            None => {
+                let none_node = crate::dummy_terminal::TreeNodeDummyTerminal::none_node();
+                children.push(none_node as &dyn Node);
+            }
+        }
+        match self.player.as_ref() {
+            Some(player) => children.push(player as &dyn Node),
             None => {
                 let none_node = crate::dummy_terminal::TreeNodeDummyTerminal::none_node();
                 children.push(none_node as &dyn Node);
@@ -190,7 +219,7 @@ where
                 out.pop_branch();
             }
         }
-        out.next_final_branch()?;
+        out.next_inter_branch()?;
         match self.order.as_ref() {
             Some(order) => {
                 write!(out, "in order:")?;
@@ -199,6 +228,16 @@ where
                 out.pop_branch();
             }
             None => write!(out, "in order: none")?,
+        }
+        out.next_final_branch()?;
+        match self.player.as_ref() {
+            Some(player) => {
+                write!(out, "performed by:")?;
+                out.push_final_branch()?;
+                player.display(out)?;
+                out.pop_branch();
+            }
+            None => write!(out, "performed by: none")?,
         }
         out.pop_branch();
         Ok(())
@@ -234,6 +273,7 @@ where
             until: None,
             counters: Default::default(),
             order: None,
+            player: None,
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         }

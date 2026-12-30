@@ -10000,3 +10000,54 @@ one variant appended last to each of the three specifier enums, so no existing v
 **Not reached, and all a different construction:** "whenever an aura **becomes attached to** this
 creature" (Bramble Elemental, Brood Keeper) and "**attach** target aura attached to a creature …"
 (Enchantment Alteration, Aura Graft) — those are a verb and an event, not a restriction on a noun.
+
+## D-250 · A move names its subject when the text does, so `MoveCard` gains an optional player
+
+"target player exiles a card from their graveyard." (Relic of Progenitus, Merrow Bonegnawer,
+Graveyard Shovel), "each opponent exiles the top card of their library." (Fathom Feeder), "target
+opponent exiles two cards from their hand." (Vessel of Malignity), "counter target spell unless its
+controller exiles all cards from their graveyard." (Grip of Amnesia), "discard a card unless you
+exile a historic card from your graveyard." (Urza's Tome) — the `Exile` group, 133 failing
+abilities, is almost entirely one shape: the move written with its subject spelled out.
+
+**The subject is not decoration.** `MoveCard` was the one deed in the tree with no subject of its
+own — `Sacrifice`, `Discard` and `Draw` all carry a `PlayerReference` — because a move is usually
+written as an imperative and the ability's controller performs it. When the text does name a
+player it is saying something the imperative cannot: that player makes whatever choice the move
+leaves open, so "target player exiles a card from their graveyard" and "exile a card from target
+player's graveyard" pick different cards [CR 601.2]. Dropping the subject would make those two
+sentences the same tree.
+
+**So `MoveCard<Q>` gains `player: Option<PlayerReference<Q>>`, appended last.** An option for the
+same reason `controller`, `state` and `order` are options: `None` is "the text did not say", which
+for an imperative means the ability's controller rather than nobody. Quantified with the deed
+rather than on its own, which is how `Sacrifice` and `Discard` do it — the active reading takes
+`PlayerActive` beside an active card, the passive reading `PlayerPassive` beside a passive one, and
+the pairing is what lets a subordinate clause ("unless its controller exiles …") read the same
+sentence as the imperative.
+
+**The cost is four counter kinds instead of five.** `MAX_MOVED_COUNTER_KINDS` is
+`MAX_CHILDREN_PER_NODE` minus the fixed participants, so an eighth participant takes it from 5 to
+4. The corpus writes two at the very most ("with a hexproof counter and an indestructible counter
+on it"), so the bound stays a type-level ceiling no card reaches.
+
+**Six rules, because the verb is two tokens and the voice is two readings.** The bare "exile" lexes
+as `AmbiguousToken::Exile` and the inflected "exiles" as `KeywordAction(Exile,
+ThirdPersonSingularPresent)`, which is also what tells the subject-bearing form apart from the
+imperative without a lookahead. So: `<active player> exiles <active card|permanent>` for the
+imperative with a named subject, `<passive player> exiles <passive card|permanent>` for the cost
+and trigger readings, and `<passive player> exile <passive card|permanent>` for the same clause in
+the second person, which English writes with the bare verb ("unless **you exile** a historic
+card"). The active bare-verb form is deliberately not written: a spelled-out "you exile …" is never
+an imperative in Oracle text, and the subjectless rule above already reads the imperative.
+
+**Additive only.** One new child on one existing node, appended after `order` in `children()` and
+after "in order" in `display()`, so no existing child's position moves. The other twenty-two
+`MoveCard` literals in `rules/deed/move_card.rs` take `player: None`, which is what they already
+meant.
+
+**Not reached:** "exile cards from the top of your library until you exile a nonland card."
+(Undying Flames) — the until-clause there counts an event, not a move; "each player chooses two
+cards in their graveyard and exiles the rest" (Watchers of the Dead) — a coordinated second verb
+sharing the first's subject, which is D-248's shape in the deed family rather than this one; and
+"the top creature card of your graveyard" (Barrow Ghoul), a card phrase that fails on its own.
