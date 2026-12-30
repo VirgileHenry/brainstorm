@@ -546,6 +546,10 @@ pub enum NodeKind {
     PlayerCharacteristicValue,
     PlayerCharacteristicKindIdMarker,
     PlayerCharacteristicKind(crate::ability_tree::number::game_state_number::PlayerCharacteristicKind),
+    /* "destroy target creature blocking it.", "creatures blocked by this creature" -- a block
+     * written after the noun it restricts, naming the creature on the other side of it. */
+    BlockingSpecifier,
+    BlockedBySpecifier,
 }
 
 #[derive(idris_derive::Idris)]

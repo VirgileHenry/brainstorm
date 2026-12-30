@@ -9575,3 +9575,42 @@ a wrong reading of a span that already reduces correctly — and the kind a rule
 node id, so the reduction could only reject it by returning `Err`, which fails the whole card. Two
 rules over `SpecifiedCreature` and `SpecifiedPlaneswalker` reach the same wordings and cannot
 misread a player.
+
+## D-240 · A block written after the noun names what is blocked, and is its own specifier
+
+"{r}: this creature deals 1 damage to **target creature blocking it**." (Flowstone Salamander,
+Godo's Irregulars, Goblin Chariot's neighbours — 20 abilities write exactly "creature blocking
+it"), "{b}{b}: destroy **target creature blocking this creature**." (Knight of Dusk), "{1}{w}: tap
+target creature blocking this creature." (Master of Arms), "**creatures blocking enchanted
+creature**", "**creatures blocked by this creature**", "destroy target creature **blocking or
+blocked by** ~.": about 37 failing abilities, the second family of the `Dot` group after `D-238`.
+
+**The prenominal state word was the only block a creature noun could carry.** `state_specifiers.rs`
+reads the "blocking" of "blocking creature" into a `CreatureStateSpecifier`, which says that the
+creature is blocking *something*. The postnominal form names *what*, and nothing read it, so the
+parse reduced "target creature" and ran to the end of the ability with "blocking it" unattached —
+which is why the whole family is attributed to `Dot` and not to `Blocks`.
+
+**Two nodes, not one carrying a direction.** `BlockingSpecifier` holds the creature being blocked
+and `BlockedBySpecifier` the creature doing the blocking. A single node with a boolean, the shape
+`ControlSpecifier` takes for "you control" against "an opponent controls", would render both alike,
+and the direction is the entire content of this specifier: "creature blocking it" and "creature
+blocked by it" pick out opposite halves of one combat [CR 509.1].
+
+**Both are `#[derive(Node)]` structs**, which is the first use of the derive's struct path in the
+tree — the 254 hand-written structs predate it. One child and a label is exactly what it
+generates, and the only thing to know is that for a struct the derive appends the colon itself, so
+the label reads `label = "blocking"` and not `label = "blocking:"`.
+
+**The object is boxed**, because a creature reference carries its own specifiers and this closes a
+cycle through `SpecifiedCreature`. The workspace — including the two `export_for_urza` binaries
+`P-014` is blocked on — still compiles with it, so the recursion budget took one more box and held.
+
+**"blocking or blocked by X" needed no third rule.** The existing specifier "or" joiner reads the
+bare state word on the left and the new specifier on the right, which is also what the sentence
+means: in combat with the named creature, on either side.
+
+**The tokens are not the same part of speech.** "blocking" lexes as `CardState::Blocking`, a state
+word, and "blocked" as `CardActions::Blocks`, the verb, with "block", "blocks" and "blocked" all
+collapsing onto that one untensed variant — so the two rules read different tokens and the
+"blocked" rule has to take the "by" itself.

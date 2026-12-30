@@ -1,7 +1,9 @@
+mod block_specifier;
 mod characteristic_specifier;
 mod state_specifier;
 mod subtype_specifier;
 
+pub use block_specifier::*;
 pub use characteristic_specifier::*;
 pub use state_specifier::*;
 pub use subtype_specifier::*;
@@ -57,6 +59,11 @@ pub enum CreatureSpecifier {
     /* "a creature destroyed this way", "creatures sacrificed this way" -- the creatures an
      * earlier clause of the same ability did the named deed to (D-180). */
     AffectedThisWay(crate::ability_tree::object::AffectedByDeed),
+    /* "creature blocking it", "creatures blocking enchanted creature" -- the postnominal block,
+     * which names what is blocked where `CombatState` only says that something is (D-240). */
+    Blocking(BlockingSpecifier),
+    /* "creatures blocked by this creature" -- the other side of the same combat. */
+    BlockedBy(BlockedBySpecifier),
 }
 
 impl Specifier for CreatureSpecifier {}
