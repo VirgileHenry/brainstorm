@@ -9552,3 +9552,26 @@ slot that does not want it.
 control" (End the Festivities), which coordinates two *kinds* under one quantifier rather than two
 receivers, and "target creature and each other creature **with the same name as** that creature"
 (Rite of the Raging Storm's neighbours), which fails on the specifier, not the conjunction.
+
+## D-239 · An article-less plural is a damage receiver with an implicit "all", like every other reference family
+
+"prevent all damage that would be dealt to **creatures you control**." (Emmara Tandris, Mark of
+Asylum, Dolmen Gate), "…to **creature tokens you control**.", "…to **other creatures you
+control**.", "prevent all combat damage that would be dealt to **attacking creatures you
+control**.", "…dealt to **creatures**." (Bubble Matrix): `DamageReceiver` reduced from a
+quantifier plus a kind and from a handful of countless anaphors, and from nothing else, so the
+bare plural — the one shape that names a set and no count — had no rule. "…to target creature."
+and "…to you." parsed throughout.
+
+**It is the implicit "all" `object/permanent.rs` already writes**, one level down: a reference with
+an `ActiveQuantifier::All` whose span is empty at the start of the noun, exactly as the permanent,
+artifact, enchantment, land, spell and card families each spell it for themselves.
+
+**Written against the specified objects, not against the kind.** `DamageReceiverKind` unions the
+countless nouns with two player kinds, and `DamageReceiverKind::Player` holds an
+`ActivePlayerReference`, which carries its own count. A rule over the kind would therefore give
+"to target player." a second derivation with a spurious "all" wrapped round a targeted reference —
+a wrong reading of a span that already reduces correctly — and the kind a rule is keyed on is one
+node id, so the reduction could only reject it by returning `Err`, which fails the whole card. Two
+rules over `SpecifiedCreature` and `SpecifiedPlaneswalker` reach the same wordings and cannot
+misread a player.

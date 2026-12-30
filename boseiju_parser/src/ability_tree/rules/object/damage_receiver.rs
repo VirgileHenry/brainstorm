@@ -12,6 +12,21 @@ use idris::Idris;
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
 
+/// Wraps a countless receiver kind in the "all" an article-less plural leaves implicit.
+fn all_of_kind(kind: object::kind::DamageReceiverKind) -> object::DamageReceiver {
+    object::DamageReceiver::Reference(object::reference::DamageReceiverReference {
+        quantifier: boseiju_tree::ability_tree::quantifier::ActiveQuantifier::All(
+            boseiju_tree::ability_tree::quantifier::All {
+                #[cfg(feature = "spanned_tree")]
+                span: kind.span().empty_at_start(),
+            },
+        ),
+        #[cfg(feature = "spanned_tree")]
+        span: kind.span(),
+        kind,
+    })
+}
+
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
         /* "<quantifier active> <damage receiver kind>" is a damage receiver */
@@ -45,6 +60,32 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 _ => Err("Provided tokens do not match rule definition"),
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
+        },
+        /* "<specified creature>" is a damage receiver with an implicit "all", as in "prevent all
+         * damage that would be dealt to creatures you control." An article-less plural names a
+         * set and no count, exactly as it does for every other reference family -- this is the
+         * implicit "all" rule of `object/permanent.rs`, written for the receiver.
+         *
+         * Written against the two specified objects that carry no count rather than against the
+         * whole `DamageReceiverKind`, which would also match the player kinds: a player
+         * reference brings its own count, so wrapping one in an "all" would be a second, wrong
+         * reading of a span that already reduces correctly through the `PlayerActive` rule
+         * below. */
+        rule! {
+            [ParserNode::SpecifiedCreature { creature }] => ParserNode::DamageReceiver { receiver } => {
+                Ok(ParserNode::DamageReceiver {
+                    receiver: all_of_kind(object::kind::DamageReceiverKind::Creature(creature.clone())),
+                })
+            }
+        },
+        /* "<specified planeswalker>" is a damage receiver with an implicit "all" too, as in
+         * "prevent all damage that would be dealt to planeswalkers you control." */
+        rule! {
+            [ParserNode::SpecifiedPlaneswalker { planeswalker }] => ParserNode::DamageReceiver { receiver } => {
+                Ok(ParserNode::DamageReceiver {
+                    receiver: all_of_kind(object::kind::DamageReceiverKind::Planeswalker(planeswalker.clone())),
+                })
+            }
         },
         /* "<player active>" is a damage receiver: a player reference carries its own count */
         ParserRule {
