@@ -558,6 +558,9 @@ pub enum NodeKind {
      * either has or does not have, and the condition that asks whether they do. */
     PlayerDesignation,
     ConditionPlayerHasDesignation,
+    /* "as long as this creature is enchanted, it gets +2/+2." -- having one or more Auras
+     * attached, read in the same place as `PermanentTappedState` and its siblings. */
+    PermanentEnchantedState,
 }
 
 #[derive(idris_derive::Idris)]

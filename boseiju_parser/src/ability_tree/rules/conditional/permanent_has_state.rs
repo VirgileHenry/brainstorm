@@ -12,8 +12,24 @@ use idris::Idris;
 use boseiju_span::Spanned;
 
 /// The card states that describe a permanent, paired with the permanent state node they build.
+///
+/// "enchanted" joins the two status words here although it is not a status: having an Aura
+/// attached [CR 303.4] is written in the same place and answers the same question, and the corpus
+/// asks it of a permanent twenty-one times ("as long as this creature is enchanted, it gets
+/// +2/+2", "whenever ~ attacks, if it's enchanted, exile target permanent"). It is deliberately
+/// *not* given a specifier reading in `object_specifiers/state_specifiers.rs`, for the reason
+/// `CreatureState::Equipped` is left out of that module: before a noun the word is the Aura naming
+/// what it is attached to, which `AttachedCreature` already reads.
 fn permanent_state(card_state: &intermediate::CardState) -> Option<state::PermanentState> {
     match card_state {
+        intermediate::CardState::Enchanted {
+            #[cfg(feature = "spanned_tree")]
+            span,
+            ..
+        } => Some(state::PermanentState::Enchanted(state::PermanentEnchantedState {
+            #[cfg(feature = "spanned_tree")]
+            span: *span,
+        })),
         intermediate::CardState::Tapped {
             #[cfg(feature = "spanned_tree")]
             span,
@@ -41,6 +57,10 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             span: Default::default(),
         },
         intermediate::CardState::Untapped {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::CardState::Enchanted {
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         },

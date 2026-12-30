@@ -9808,3 +9808,41 @@ lexer prefers the longer run — `PlayerDesignation::Monarch` only ever matches 
 "if there is no monarch". So that wording is a copular identity between two *player references*,
 "you are the monarch", and wants either a condition over two players or a decision that
 `TheMonarch` was the wrong reading. Left alone here: it is a lexer question first.
+
+## D-246 · "enchanted" is a permanent state, and only after the copula
+
+"as long as this creature **is enchanted**, it gets +2/+2 and has flying, first strike, and
+trample." (Thran Golem), "this creature has flying as long as **it's enchanted**." (Fledgling
+Osprey, Skyrider Trainee), "whenever ~ attacks, **if it's enchanted**, exile target permanent."
+(Krond the Dawn-Clad) — twenty-one abilities, and the `Enchanted` error group is all of them.
+
+**Everything around it worked.** `rules/conditional/permanent_has_state.rs` already reads
+"<permanent passive> is <state>" over both copulas, and the word already lexes as
+`intermediate::CardState::Enchanted`. What was missing was the state itself: `PermanentState` had
+`Tapped`, `Untapped` and `Targeted` and no variant for having an Aura attached, so the mapping that
+turns a `CardState` into a state returned `None` and the rule was never generated for the word.
+
+**It is the same family even though it is not a status.** Tapped and untapped are a permanent's
+status [CR 110.5]; what makes a permanent enchanted is another object being attached to it
+[CR 303.4], which is a fact about a second object rather than a flag on this one. The text does not
+make that distinction — it writes the word in the same place after the same copula and asks the same
+question, "is this permanent in this condition right now" — and nothing downstream of the condition
+would read the two differently, so `PermanentEnchantedState` sits beside its two siblings rather
+than inventing a condition over the Aura.
+
+**Deliberately not a specifier.** `object_specifiers/state_specifiers.rs` lifts a `StateSpecifier`
+into every object family, which would read "destroy target **enchanted permanent**." (Venomous
+Vines) — and that card does mean a permanent with an Aura on it. But before a noun the word is
+usually the *other* reading: on an Aura, "enchanted permanent is a colorless forest land." and
+"enchanted land is a mountain, forest, and plains." name the object the Aura is attached to, and a
+specifier reading would hand those cards a tree that says the opposite. That is exactly why
+`CreatureState::Equipped` is already left out of that module, and the lexer agrees — it matches
+"enchanted creature" whole as `AttachedPermanent::AttachedCreature` and only ever yields a bare
+`CardState::Enchanted` where no anaphor exists. So the word gets the copular reading only, and
+"destroy target enchanted permanent." stays a gap until the attached-object anaphor covers the
+nouns beyond "creature".
+
+**Not reached, and next door:** "if it **was** enchanted" (Gunner Conscript, Koll the Forgemaster)
+needs the past copula, which this module reads for no state at all; and "is enchanted **or
+equipped**" (Novice Knight, Warchanter Skald, Koll), "is enchanted **by exactly one aura**" (Timber
+Paladin) coordinate or qualify the state, which is a second construction on top of this one.

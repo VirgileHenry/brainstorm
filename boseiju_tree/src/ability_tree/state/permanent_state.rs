@@ -1,7 +1,9 @@
+mod enchanted_state;
 mod tapped_state;
 mod target_state;
 mod untapped_state;
 
+pub use enchanted_state::PermanentEnchantedState;
 pub use tapped_state::PermanentTappedState;
 pub use target_state::PermanentTargetedState;
 pub use untapped_state::PermanentUntappedState;
@@ -18,6 +20,10 @@ pub enum PermanentState {
     Untapped(PermanentUntappedState),
     /// Being the target of a stack object permanent state.
     Targeted(PermanentTargetedState),
+    /// Having one or more Auras attached: "as long as this creature is enchanted".
+    ///
+    /// Appended last so that no existing permanent state id moves.
+    Enchanted(PermanentEnchantedState),
 }
 
 impl Default for PermanentState {
