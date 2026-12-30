@@ -5,6 +5,7 @@ use boseiju_lexer::Token;
 use boseiju_lexer::intermediate;
 use boseiju_tree::ability_tree::continuous_effect;
 use boseiju_tree::ability_tree::deed;
+use boseiju_tree::ability_tree::object;
 
 #[cfg(feature = "spanned_tree")]
 use boseiju_span::Spanned;
@@ -152,6 +153,191 @@ fn blocked_except_by_rule(aux: Token) -> ParserRule {
             ))
         }
     }
+}
+
+/// The elided subject of a restriction coordinated with an earlier clause.
+///
+/// "equipped creature gets +2/+2 and can't block." (Copper Carapace) writes the subject once and
+/// lets the second conjunct share it; "equipped creature gets +2/+2 and **it** can't block."
+/// writes the same sentence with the pronoun spelled out, and that pronoun already reads as
+/// [`boseiju_tree::ability_tree::object::PreviouslyMentionned`]. So the elided subject is that
+/// very anaphor with an empty span -- it is the same node, with no text of its own, the way the
+/// implicit "you" of "draw a card" is (D-248).
+fn elided_creature_subject(#[cfg(feature = "spanned_tree")] span: &boseiju_span::Span) -> object::ActiveCreature {
+    object::Creature::PreviouslyMentionned(object::PreviouslyMentionned {
+        #[cfg(feature = "spanned_tree")]
+        span: span.empty_at_start(),
+    })
+}
+
+/// The same anaphor as the subject of a permanent-subject restriction, for "and doesn't untap".
+fn elided_permanent_subject(#[cfg(feature = "spanned_tree")] span: &boseiju_span::Span) -> object::ActivePermanent {
+    object::Permanent::PreviouslyMentionned(object::PreviouslyMentionned {
+        #[cfg(feature = "spanned_tree")]
+        span: span.empty_at_start(),
+    })
+}
+
+/// The subject-less twin of each verb phrase [`rules_for_auxiliary`] reads, for one auxiliary.
+///
+/// English coordinates verb phrases under one subject -- "equipped creature gets +2/+2 **and
+/// can't block**." -- and the second conjunct then has no subject node for the rules above to
+/// read. Each twin is its rule with that node dropped and the anaphor of
+/// [`elided_creature_subject`] put in its place.
+///
+/// They stop at [`ParserNode::DeedCantHappen`], the same node the spelled-out rules stop at, and
+/// that is the whole point of writing them here rather than beside the conjunction: every tail
+/// this module hangs on a finished forbidden deed -- "or <deed>", "during <instant>", "by
+/// <creature>", "except by <creature>" -- and the rule that closes it into a
+/// [`ParserNode::ContinuousEffectKind`] then applies to the elided conjunct for free, so
+/// "... and can't attack or block." and "... and doesn't untap during your untap step." need no
+/// rule of their own. The imperative list's own "and" joiner puts the two conjuncts together,
+/// which is why there is no conjunction rule here and no new node (D-248).
+///
+/// Only the verb phrases whose subject the coordination actually elides are twinned: the corpus
+/// coordinates "can't attack", "can't block", "can't be blocked" and "doesn't untap" after a
+/// first conjunct, and spells the subject out for the player-subject and target-subject wordings.
+fn elided_subject_rules_for_auxiliary(aux: Token) -> impl Iterator<Item = ParserRule> {
+    [
+        /* "... and can't attack." */
+        rule! {
+            [
+                ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone()),
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Attack {
+                    #[cfg(feature = "spanned_tree")]
+                    span: attack_span,
+                })),
+            ] => ParserNode::DeedCantHappen { deed } => {
+                Ok(ParserNode::DeedCantHappen {
+                    deed: deed::Deed::Attack(deed::attack::AttackActive::CreatureAttack(deed::attack::CreatureAttack {
+                        creature: elided_creature_subject(
+                            #[cfg(feature = "spanned_tree")]
+                            attack_span,
+                        ),
+                        attacked: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: *attack_span,
+                    })),
+                })
+            }
+        },
+        /* "... and can't block." */
+        rule! {
+            [
+                ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone()),
+                ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::Blocks {
+                    #[cfg(feature = "spanned_tree")]
+                    span: block_span,
+                })),
+            ] => ParserNode::DeedCantHappen { deed } => {
+                Ok(ParserNode::DeedCantHappen {
+                    deed: deed::Deed::Blocks(deed::blocks::BlocksActive {
+                        creature: elided_creature_subject(
+                            #[cfg(feature = "spanned_tree")]
+                            block_span,
+                        ),
+                        blocked_creature: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: *block_span,
+                    }),
+                })
+            }
+        },
+        /* "... and doesn't untap during its controller's next untap step." */
+        rule! {
+            [
+                ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone()),
+                ParserNode::LexerToken(Token::KeywordAction(intermediate::TensedKeywordAction {
+                    tense: boseiju_lexer::Tense::BaseForm,
+                    token: intermediate::KeywordAction {
+                        keyword_action: mtg_data::KeywordAction::Untap,
+                        #[cfg(feature = "spanned_tree")]
+                        span: untap_span,
+                    },
+                })),
+            ] => ParserNode::DeedCantHappen { deed } => {
+                Ok(ParserNode::DeedCantHappen {
+                    deed: deed::Deed::Untap(deed::untap::UntapActive {
+                        object: elided_permanent_subject(
+                            #[cfg(feature = "spanned_tree")]
+                            untap_span,
+                        ),
+                        #[cfg(feature = "spanned_tree")]
+                        span: *untap_span,
+                    }),
+                })
+            }
+        },
+        /* "... and can't be blocked.", and with the "by <creature>" tail of the rule above it,
+         * "... and can't be blocked by creatures with flying." */
+        rule! {
+            [
+                ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone()),
+                ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                    token: intermediate::EnglishVerb::Be {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _be_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+                ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::Blocks {
+                    #[cfg(feature = "spanned_tree")]
+                    span: block_span,
+                })),
+            ] => ParserNode::DeedCantHappen { deed } => {
+                Ok(ParserNode::DeedCantHappen {
+                    deed: deed::Deed::BecomesBlocked(deed::becomes_blocked::BecomesBlockedActive {
+                        creature: elided_creature_subject(
+                            #[cfg(feature = "spanned_tree")]
+                            block_span,
+                        ),
+                        blocking_creature: None,
+                        #[cfg(feature = "spanned_tree")]
+                        span: *block_span,
+                    }),
+                })
+            }
+        },
+        /* "... and can't be blocked by <creature>.", as in "equipped creature gets +3/+3 and
+         * can't be blocked by creatures with power 3 or less." (Saddle of the Cavalier). The
+         * "by" phrase cannot be a tail over the rule above it -- the spelled-out pair is two
+         * rules for the same reason (D-117), a reduction that had to reach into a finished deed
+         * to name its blocker would have to fail the card instead. */
+        rule! {
+            [
+                ParserNode::LexerToken(_aux) = ParserNode::LexerToken(aux.clone()),
+                ParserNode::LexerToken(Token::EnglishVerb(intermediate::TensedEnglishVerb {
+                    token: intermediate::EnglishVerb::Be {
+                        #[cfg(feature = "spanned_tree")]
+                        span: _be_span,
+                    },
+                    tense: boseiju_lexer::Tense::BaseForm,
+                })),
+                ParserNode::LexerToken(Token::CardActions(intermediate::CardActions::Blocks {
+                    #[cfg(feature = "spanned_tree")]
+                    span: block_span,
+                })),
+                ParserNode::LexerToken(Token::EnglishPreposition(intermediate::EnglishPreposition::By {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _by_span,
+                })),
+                ParserNode::CreaturePassive { creature: blocking_creature },
+            ] => ParserNode::DeedCantHappen { deed } => {
+                Ok(ParserNode::DeedCantHappen {
+                    deed: deed::Deed::BecomesBlocked(deed::becomes_blocked::BecomesBlockedActive {
+                        creature: elided_creature_subject(
+                            #[cfg(feature = "spanned_tree")]
+                            block_span,
+                        ),
+                        blocking_creature: Some(blocking_creature.clone()),
+                        #[cfg(feature = "spanned_tree")]
+                        span: block_span.merge(&blocking_creature.span()),
+                    }),
+                })
+            }
+        },
+    ]
+    .into_iter()
 }
 
 /// Every "<active subject> <auxiliary> <verb phrase>" reading, for one auxiliary.
@@ -503,6 +689,7 @@ fn rules_for_auxiliary(aux: Token) -> impl Iterator<Item = ParserRule> {
 pub fn rules() -> impl Iterator<Item = ParserRule> {
     let per_auxiliary = forbidding_auxiliaries()
         .flat_map(rules_for_auxiliary)
+        .chain(forbidding_auxiliaries().flat_map(elided_subject_rules_for_auxiliary))
         .chain(forbidding_auxiliaries().map(blocked_except_by_rule));
 
     let shared = [

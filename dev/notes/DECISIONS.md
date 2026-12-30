@@ -9890,3 +9890,63 @@ positions were already predicted by the target and all readings.
 
 **Not reached:** "discard a card." still fails — `deed/discard.rs` reads its own patient and never
 asks for an active object, so it is a rule of its own, not this variant.
+
+## D-248 · A coordinated restriction's elided subject is the anaphor the pronoun already builds
+
+"equipped creature gets +2/+2 **and can't block**." (Copper Carapace), "enchanted creature gets
+-2/-0 and can't block." (Cast into Darkness), "enchanted creature gets +1/+1 and can't be blocked."
+(Flitterstep Eidolon), "equipped creature gets +3/+3 and can't be blocked by creatures with power 3
+or less." (Saddle of the Cavalier), "tap target creature. it doesn't untap during its controller's
+next untap step." — 124 failing abilities write `<subject> <clause> and <auxiliary> <verb phrase>`,
+and English lets the second conjunct share the subject the first one named.
+
+**The subject is not missing from the tree, only from the text.** "equipped creature gets +2/+2 and
+**it** can't block." already parses, and its tree is an imperative list of two imperatives whose
+second one names `object::PreviouslyMentionned` — the anaphor "it" builds. So the elided subject is
+that same node with an empty span, the way the implicit "you" of "draw a card" and the implicit
+blocker of `any_creature` are implicit nodes with no text of their own. Nothing new is said about
+the game, so nothing new is needed in `boseiju_tree`: **this decision adds no node and no variant.**
+
+**It is a subject-slot rule, and the parser cannot express it as one.** The honest grammar is "the
+subject node may be empty", which is a nullable production; `RuleLhs::new` takes a `NonZeroUsize`
+and panics on an empty rule, so there is no way to derive the elided subject out of nothing. The
+only alternative — reading the coordinating "and" as the elided subject — would make every "and" in
+the corpus a candidate creature and still would not join the conjuncts. So each verb phrase gets a
+subject-less twin rule instead, and the duplication is the price of the parser having no empty
+productions.
+
+**The twins live in `deed_cant_happen.rs`, and that is what makes them four rules rather than
+twenty.** That module already factors the family as `<subject> <aux> <verb phrase>` →
+`ParserNode::DeedCantHappen`, with every tail written over the *finished* forbidden deed: "or
+<deed>", "during <recurrent instant>", "during <incoming instant>", and the rule that closes it into
+a `ContinuousEffectKind`. A twin that stops at `DeedCantHappen` therefore inherits all of them, so
+"… and can't attack or block.", "… and doesn't untap during its controller's next untap step." and
+"… and can't be blocked this turn." need no rule of their own. The twins are generated over the
+same `forbidding_auxiliaries()` list as the originals, so "can't", "don't" and "doesn't" are all
+read.
+
+**The conjunction itself was already there.** "gets +2/+2 **and** equipped creature can't block."
+and the pronoun form both parse today, through the imperative list's own "and" joiner, the serial
+comma and the ", and" of a three-clause sentence. Once the elided conjunct reduces to the very
+`ContinuousEffectKind` the spelled-out one reduces to, that joiner does the rest — which is why
+this is not a clause family in `object_mods/object_mod_clauses.rs`. Going that way instead, as the
+handover proposed, would have needed a subject-less restriction node *and* a list node that can
+hold a restriction beside an `ObjectMod`, because `ObjectModsEffect::modifications` is a list of
+`ObjectMod` and a restriction is a sibling of that whole effect, not an item in it.
+
+**The ambiguity it adds is the one already there.** "target creature can't block." has two
+derivations today — `CreatureCantDoAction` over a passive subject (`modify_rules_effects.rs`) and
+`DeedCantHappen` over an active one — because, as `DeedCantHappenEffect`'s own doc says, the two
+nodes say the same thing about different subjects and neither subsumes the other. The elided
+subject is an anaphor, which `Creature<Q>` carries in either quantifier form, so both families
+would accept it; writing the twins in one family only means a coordinated restriction gets exactly
+one reading, and it is one of the two the spelled-out sentence already gets.
+
+**Not reached, and deliberately:** "… and can't attack **you**" (Vow of Duty and the five other
+Vows, two abilities in the plain form) — "can't attack <player>" exists only in the passive-subject
+family, so its twin would have to be written there instead, and "you or planeswalkers you control"
+fails even spelled out. "… and can't be blocked **except by** creatures with flying." (Treetop
+Bracers, Cloak of Invisibility) — `blocked_except_by_rule` reads its clause whole down to a
+`ContinuousEffectKind` rather than stopping at `DeedCantHappen`, so it is the one rule in the
+module a twin does not come free from. "… and can't **have or gain** flying." (the five Archetypes)
+and "… and can't attack **alone**." (Sightless Brawler) have no spelled-out reading either.
