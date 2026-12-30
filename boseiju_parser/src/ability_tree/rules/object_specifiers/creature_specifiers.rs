@@ -407,6 +407,35 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         })
         .collect::<Vec<_>>();
 
+    /* "<specifiers> that are <specifiers>" conjoins the clause with the postfix specifiers already
+     * written on the same noun: "creatures you control that are enchanted get +1/+1." (Three
+     * Dreams). See `super::relative_clause::lhs_after_specifiers`. */
+    let trailing_relative_clause_specifiers = super::relative_clause::openers()
+        .map(|opener| ParserRule {
+            expanded: super::relative_clause::lhs_after_specifiers(
+                opener,
+                ParserNode::CreatureSpecifiers {
+                    specifiers: Default::default(),
+                }
+                .id(),
+            ),
+            merged: ParserNode::CreatureSpecifiers {
+                specifiers: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match (nodes.first(), nodes.last()) {
+                (
+                    Some(ParserNode::CreatureSpecifiers { specifiers: leading }),
+                    Some(ParserNode::CreatureSpecifiers { specifiers: trailing }),
+                ) => Ok(ParserNode::CreatureSpecifiers {
+                    specifiers: leading.merge_specifiers(trailing.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        })
+        .collect::<Vec<_>>();
+
     [
         subtypes_to_specifiers,
         characteristic_specifiers,
@@ -414,6 +443,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         choice_specifiers,
         merging_specifiers,
         relative_clause_specifiers,
+        trailing_relative_clause_specifiers,
     ]
     .into_iter()
     .flatten()

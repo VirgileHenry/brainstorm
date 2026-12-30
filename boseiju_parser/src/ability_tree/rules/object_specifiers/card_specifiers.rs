@@ -287,12 +287,42 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         })
         .collect::<Vec<_>>();
 
+    /* "<specifiers> that are <specifiers>" conjoins the clause with the postfix specifiers already
+     * written on the same noun: "exile all cards that are black or red from all graveyards."
+     * (Nihil Spellbomb's cousins). See `super::relative_clause::lhs_after_specifiers`. */
+    let trailing_relative_clause_specifiers = super::relative_clause::openers()
+        .map(|opener| ParserRule {
+            expanded: super::relative_clause::lhs_after_specifiers(
+                opener,
+                ParserNode::CardSpecifiers {
+                    specifiers: Default::default(),
+                }
+                .id(),
+            ),
+            merged: ParserNode::CardSpecifiers {
+                specifiers: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match (nodes.first(), nodes.last()) {
+                (
+                    Some(ParserNode::CardSpecifiers { specifiers: leading }),
+                    Some(ParserNode::CardSpecifiers { specifiers: trailing }),
+                ) => Ok(ParserNode::CardSpecifiers {
+                    specifiers: leading.merge_specifiers(trailing.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        })
+        .collect::<Vec<_>>();
+
     [
         common_specifiers,
         characteristic_specifiers,
         choice_specifiers,
         merging_specifiers,
         relative_clause_specifiers,
+        trailing_relative_clause_specifiers,
     ]
     .into_iter()
     .flatten()

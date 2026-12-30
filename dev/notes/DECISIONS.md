@@ -10138,3 +10138,54 @@ whole tree change — no `children`, `display` or `Spanned` arm to keep in step.
 combat if able.", "counter target creature spell with power or toughness 2 or less.", "whenever you
 cast a blue, black, or red spell", "{3}, {t} or {r}, {t}:" (two alternative cost lists) and "target
 permanent becomes the color or colors of your choice."
+
+## D-253 · The copula of a relative clause may be written out, and the clause may follow other postfix specifiers
+
+Magic writes a quality either in front of its noun ("target black or red creature") or behind it as
+a relative clause ("target creature that's black or red"), and
+`object_specifiers/relative_clause.rs` already read the second position — but only in the
+contracted spelling "that's", which the lexer gives as the demonstrative plus one
+`AmbiguousToken::ApostropheS`.
+
+**The copula is also written out, and then it agrees with the noun.** "destroy all creatures that
+are black or red.", "create two 1/1 white soldier creature tokens that are tapped and attacking.",
+"creatures you control that are fungi and/or saprolings get +1/+1.", "each land that is snow or a
+gate" — `Token::EnglishVerb(Be)` in two tenses, "are" as `Tense::BaseForm` and "is" as
+`Tense::ThirdPersonSingularPresent`. That is the *same* clause as the contraction, saying the same
+thing about the same noun, so it is two more `RelativeClauseOpener` variants rather than a second
+family of rules: every family's reduction already reads `nodes.last()`, so a longer or shorter
+left-hand side costs them nothing.
+
+**Neither written-out spelling takes an article.** `grep` over the corpus finds no "that is a
+<noun>" and no "that are a <noun>" at all — "that are <plural noun>" needs none — so `WithA` and
+`WithAn` stay contraction-only and the enum is five openers, not nine.
+
+**The second half is the clause's placement.** Every family's "`<specifiers>` `<kind>`
+`<specifiers>`" rule reads exactly one group of specifiers on each side of the noun, and the corpus
+writes *two* behind it: "creatures you control that are enchanted get +1/+1." (Three Dreams),
+"spells you cast this turn that are black and/or red cost {X} less to cast.", "each player
+sacrifices all permanents they control that are one or more colors." (All Is Dust). So
+`lhs_after_specifiers` prefixes the clause with a specifiers node of the same family, and the
+reduction conjoins the two with `Specifiers::merge_specifiers` — which is what the English means:
+the object is one the player controls *and* one that is enchanted. Without it the written-out
+copula gains almost nothing; the two halves are one fix, and the first alone measured +1 card.
+
+**Only the clause joins this way.** A general "`<specifiers>` `<specifiers>`" juxtaposition would
+give every multi-specifier noun phrase a second derivation and no new wording, so the left-hand
+side names the clause's opening words.
+
+**Parser-only.** No new node, no new `NodeKind`: `Specifiers` already holds a conjunction and
+`merge_specifiers` already builds one. Seven families each gain one mapped rule set, the same
+wiring they already have for the clause without a leading group.
+
+**Not reached, and three different constructions each:** "create two tokens that are copies of ~"
+(~22 abilities — the created-token object is its own family and takes no specifiers at all);
+"that are enchanted" / "that are equipped" (~8 — `PermanentState::Enchanted` exists but no
+specifier lifts it, and `state_specifiers.rs` deliberately keeps "equipped" out); and the
+past-participle passive clauses "that was dealt damage this turn" (24) and "that were put there"
+(20), which are a verb rather than specifiers.
+- Why: the written-out copula and the contraction are one construction, and the clause's placement
+  behind another postfix group is what makes it reachable.
+- Evidence: `Be` group (334 abilities), 40 of them a "that are" clause; Three Dreams, All Is Dust,
+  Crevasse, Nemata.
+- Iteration: 175

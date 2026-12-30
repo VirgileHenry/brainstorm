@@ -110,10 +110,27 @@ pub fn lhs(opener: RelativeClauseOpener, specifiers_id: usize) -> RuleLhs {
             specifiers_id,
         ]),
         RelativeClauseOpener::Are => RuleLhs::new(&[that, be(boseiju_lexer::Tense::BaseForm), specifiers_id]),
-        RelativeClauseOpener::Is => RuleLhs::new(&[
-            that,
-            be(boseiju_lexer::Tense::ThirdPersonSingularPresent),
-            specifiers_id,
-        ]),
+        RelativeClauseOpener::Is => RuleLhs::new(&[that, be(boseiju_lexer::Tense::ThirdPersonSingularPresent), specifiers_id]),
     }
+}
+
+/// The left-hand side of "`<specifiers>` that `<copula>` `<article?>` `<specifiers>`", the same
+/// clause written behind a noun phrase that already carries postfix specifiers of its own.
+///
+/// "creatures you control that are enchanted get +1/+1." (Three Dreams) and "spells you cast this
+/// turn that are black and/or red cost {X} less to cast." (Jet Medallion's cousins) put *two*
+/// groups of specifiers behind one noun, and every family's "`<specifiers>` `<kind>`
+/// `<specifiers>`" rule reads exactly one on each side. Conjoining the two into a single group
+/// before the kind rule sees them is what makes the second group reachable, and conjunction is
+/// what the English means: the object is one the player controls *and* one that is enchanted.
+///
+/// Only the clause joins this way, not any two adjacent groups: a general "`<specifiers>`
+/// `<specifiers>`" juxtaposition would give every multi-specifier noun phrase a second derivation
+/// for no new wording.
+pub fn lhs_after_specifiers(opener: RelativeClauseOpener, specifiers_id: usize) -> RuleLhs {
+    let clause = lhs(opener, specifiers_id);
+    let mut tokens = Vec::with_capacity(clause.len() + 1);
+    tokens.push(specifiers_id);
+    tokens.extend_from_slice(&clause);
+    RuleLhs::new(&tokens)
 }

@@ -444,6 +444,36 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         },
     ];
 
+    /* "<specifiers> that are <specifiers>" conjoins the clause with the postfix specifiers already
+     * written on the same noun: "spells you cast this turn that are black and/or red cost {x}
+     * less to cast." (Jet Medallion's cousins). See
+     * `super::relative_clause::lhs_after_specifiers`. */
+    let trailing_relative_clause_specifiers = super::relative_clause::openers()
+        .map(|opener| ParserRule {
+            expanded: super::relative_clause::lhs_after_specifiers(
+                opener,
+                ParserNode::SpellSpecifiers {
+                    specifiers: Default::default(),
+                }
+                .id(),
+            ),
+            merged: ParserNode::SpellSpecifiers {
+                specifiers: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match (nodes.first(), nodes.last()) {
+                (
+                    Some(ParserNode::SpellSpecifiers { specifiers: leading }),
+                    Some(ParserNode::SpellSpecifiers { specifiers: trailing }),
+                ) => Ok(ParserNode::SpellSpecifiers {
+                    specifiers: leading.merge_specifiers(trailing.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        })
+        .collect::<Vec<_>>();
+
     [
         caster_specifier,
         timed_caster_specifier,
@@ -451,6 +481,7 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
         common_specifiers,
         merging_specifiers,
         relative_clause_specifiers,
+        trailing_relative_clause_specifiers,
         target_specifiers,
     ]
     .into_iter()
