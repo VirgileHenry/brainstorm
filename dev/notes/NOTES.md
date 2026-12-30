@@ -13927,7 +13927,7 @@ What the reviewer said:
     with "may only process JSON from files in the allowed working directories". The error it gives
     first is a *shell*-parse complaint about the pipes inside the jq program, which looks like a
     quoting problem and is not. So the only breakdowns available are `check.sh --nodes` and
-    `debug_many --group`; budget for that. (Filed as P-023.)
+    `debug_many --group`; budget for that. (Filed as P-015.)
   - **A coordination that looks like a second construction may already be free.** The handover
     predicted "aura **and** equipment attached to it" (Champion of the Flame, Wyleth, Thran Power
     Suit) would need its own rule. It parsed the moment the specifier existed: `permanent_kind.rs`'s
