@@ -13244,3 +13244,110 @@ What the reviewer said:
   work `D-232` left alone; and the copular condition family ("as long as enchanted creature is
   black, …"). Note for `P-014`: this session added one `Box<Statement>` to the deepest path and the
   workspace still compiles, so the headroom is real but smaller than it was.
+
+## Iteration 167
+- Chose the handover's target, **`Dot` (566 abilities)**, and took it as the handover framed it: a
+  pile of unrelated missing constructions, picked apart by size. Three root causes, three commits,
+  three `D-nnn` entries. `Dot` is **566 -> 466 abilities**.
+- Fixed:
+  - `D-238` — **a damage receiver can be a coordination.** "~ deals 6 damage to each creature
+    **and each player**." is ~70 failing abilities and the largest single family in `Dot`
+    (Inferno, Earthquake, Hurricane, Squall Line, Fault Line, Pyrohemia, Thrashing Wumpus, Magma
+    Giant, Star of Extinction, Storm's Wrath, Volcanic Fallout, Bloodfire Colossus, …). Both
+    halves already reduced on their own; nothing joined them. `DamageReceiver` carried
+    `OneAmong<Self>` and no `AllOf<Self>`, where `Permanent`, `Creature`, `Card` and `Spell` carry
+    both — so the fix is the fifth member of a family that already exists: one enum variant, one
+    `Coordinated` impl, and one rule through the generic `all_of` splicer in
+    `rules/object/all_of.rs`.
+  - `D-239` — **an article-less plural is a damage receiver with an implicit "all".** "prevent all
+    damage that would be dealt to **creatures you control**." (Emmara Tandris, Mark of Asylum,
+    Dolmen Gate, Bubble Matrix). `DamageReceiver` reduced from a quantifier plus a kind and from a
+    handful of countless anaphors and from nothing else, so the one shape that names a set and no
+    count had no rule. Two rules over `SpecifiedCreature` and `SpecifiedPlaneswalker`, *not* over
+    `DamageReceiverKind` — see below.
+  - `D-240` — **a postnominal block names the creature on the other side of it.** "destroy target
+    creature **blocking it**." (20 abilities write exactly that), "creatures **blocked by** this
+    creature", "creature **blocking or blocked by** ~" — ~37 abilities. `state_specifiers.rs` read
+    only the prenominal state word of "blocking creature", which says that the creature is
+    blocking *something*; the longer form names *what*. New `BlockingSpecifier` and
+    `BlockedBySpecifier` creature specifiers, new `rules/object_specifiers/block_specifiers.rs`.
+- Numbers, `dev/harness/check.sh --nodes`, one run at the end:
+  `cards parsed 15705 -> 15798 (+93)`, `abilities parsed 36818 -> 36926 (+108)`,
+  `parse frontier 2377868 -> 2380825 (+2957)`. Zero warnings from both `cargo clippy`
+  invocations in both feature configurations, run before `check.sh`.
+- Tried, didn't work: nothing was reverted, but one shape was written and thrown away before it
+  compiled — the `D-239` rule first went over `ParserNode::DamageReceiverKind`, which is one node
+  id unioning the countless nouns with `DamageReceiverKind::Player`, and a player reference
+  carries its own count. That rule would have given "to target player." a second derivation with a
+  spurious "all" wrapped round an already-correct targeted reference, and a node-level rule can
+  only reject that by returning `Err`, which fails the whole card. The two rules over the
+  specified objects reach the same wordings and cannot misread a player. The warning is written on
+  `countless_rules()` in `rules/object/damage_receiver.rs` and it is worth reading before touching
+  that file.
+- Learned about the codebase:
+  - **`#[derive(Node)]` works on a struct.** `D-240`'s two specifiers are, as far as I can tell,
+    the first use of the derive's struct path — the guide calls it untested, and it is fine. One
+    child plus a label is exactly what it generates. The one surprise: **for a struct the derive
+    appends the colon itself**, so `label = "blocking:"` renders as `blocking::`. Write
+    `label = "blocking"`. (Enums take the label verbatim, which is why the 13 hand-written enums
+    all spell the colon.)
+  - **The recursion budget `P-014` is blocked on took another box and held.** `BlockingSpecifier`
+    holds `Box<ActiveCreature>`, which closes a new cycle through `SpecifiedCreature` — a creature
+    reference carries specifiers, a specifier now holds a creature reference. The whole workspace,
+    including the two `export_for_urza` binaries, still compiles. Two sessions running have now
+    added a box to a cycle without hitting the wall, so the headroom is real; it is still spent
+    one box at a time.
+  - **Check for a `Coordinated`/`OneAmong`-style generic before writing a coordination.**
+    `rules/object/all_of.rs` already had the splicer, the left-recursive flattening and the trait;
+    `D-238` is four lines of impl and one rule because of it. The same is true one level down —
+    `object_kind/damage_receiver_kind.rs` has its own `one_among_receiver_kinds`. Grep for the
+    helper, not for the wording.
+  - **A specifier "or" joiner composes with a new specifier for free.** "creature blocking or
+    blocked by this creature" needed no third rule: the existing joiner reads the bare state word
+    on the left and `D-240`'s new specifier on the right, which is also what the sentence means.
+    Worth testing before writing the combined form.
+  - **`jq` over `dev/state/oracle.json` is still the cheapest way to size a family**, and the
+    guard refuses it the moment the command line also mentions a path outside the three crates and
+    `dev/notes/` — `jq ... 2>/dev/null` was refused, the same command without the redirect was
+    allowed. `grep -oE 'damage to [^.]*' | grep ' and ' | sed 's/[0-9]\+/N/g' | sort | uniq -c`
+    over the failing abilities is what sized `D-238` and told me there is no comma form to write.
+  - **`dev/harness/rule_registration.sh` cannot be run with arguments or a redirect**; the plain
+    `check.sh` runs it and reports. It now says **31 modules / 4696 lines** are outside the module
+    tree, where the guide says 28 / 4099.
+- Next iteration should: **stay on `Dot` — it is still the largest group at 466 abilities and
+  this session only took the top three families out of it.** Run
+  `cargo run --release --bin debug_many -- --group Dot 60` against the report `check.sh` just
+  rewrote and pick by size; these are the families visible in the fresh list, biggest first:
+  - **"instant and sorcery cards in your graveyard"** — a coordination of two *card kinds* under
+    one noun, and it shows up four times in the first 50 of the group alone ("draw cards equal to
+    the number of instant and sorcery cards in your graveyard.", "amass zombies x, where x is the
+    number of …", "~'s power is equal to the number of …"). This is `D-238`'s neighbour one level
+    down: `object_kind/card_kind.rs` already has the "or" reading, and what is missing is the
+    "and" one. Measure it with `grep -oE '[a-z]+ and [a-z]+ cards'` over the failing abilities
+    before starting — my guess is it is the biggest single wording left in the group.
+  - **"enchanted `<noun>`" as a specifier** — "destroy target **enchanted permanent**." (Venomous
+    Vines), "destroy target **enchanted creature or enchantment creature**." (Feast of Dreams),
+    "this creature can't be blocked by **enchanted creatures** or enchantment creatures." The
+    `AttachedObject::AttachedCreature` token covers "enchanted creature" as a whole-object anaphor
+    (the aura naming what it is attached to), but "enchanted" as a *restriction on someone else's
+    noun* — any permanent that has an aura on it — is a different reading and has no specifier.
+  - **"this land enters tapped unless you have two or more opponents."** — ten identical abilities
+    (the Jumpstart/Commander dual lands), one rule: an enters-tapped replacement with an `unless`
+    condition over a player-count number. `D-237`'s `PlayerCharacteristicValue` is the neighbour
+    to read first.
+  - **"counter target blue instant spell."** and **"destroy target artifact, battle, enchantment,
+    or creature with flying."** — a deed over a target whose *specifier* is the unparsed part.
+    Check `rules/object_specifiers/spell_specifiers.rs` and `permanent_specifiers.rs` before
+    `rules/deed/`; the handover said the same and it is still true.
+  - **"enchanted creature has ~." (Fear, Lifelink, Vigilance)** — three cards whose name *is* the
+    keyword, so `preprocess` replaced the keyword with `~`. It is a real lexer bug and it is three
+    cards; worth one line of thought and probably not worth the corpus risk of changing
+    `preprocess`.
+- **Do not take**: `P-014`'s multi-exception copy (still blocked on the user's two-line
+  `recursion_limit` change); "the copy" as the subject of an exception, needing a rule over `The`
+  plus the `Copy` player-action token in `rules/object/permanent.rs`; "create a token that's a copy
+  of `<card>`", needing a sibling for `CopiedPermanentToken.copied`; "a token you control", which
+  is quantifier work `D-232` left alone; the copular condition family ("as long as enchanted
+  creature is black, …"); and iteration 166's three `Where` complements ("the greatest mana value
+  among cards in your graveyard", "your devotion to green", "the amount of life you gained this
+  turn") — all still open, all still small, and `Dot` is four times any of them.
