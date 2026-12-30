@@ -736,3 +736,15 @@ the four example queries from PROMPT_WORKER and say plainly that `check.sh --nod
 `debug_many --group` are the only breakdowns available — that alone would save the turns.
 
 - Raised by: iteration 173.
+
+## P-016 · open · `mtg_data` has no `Hero` creature subtype (data refresh, D-045)
+
+"create a 1/1 colorless **hero** creature token." (Magitek Armor, Dragoon's Wyvern), "create two
+3/2 white hero creature tokens with vigilance." (Borough Backup), "{T}: put a +1/+1 counter on each
+other hero you control." (Agent Phil Coulson), "hero spells you cast cost {1} less to cast."
+(Director Nick Fury) — the Marvel sets' creature type. "soldier" in the same sentence parses; "hero"
+does not reduce to a subtype at all, so the whole token clause dies on the power/toughness. Nine or
+more abilities in the `A`, `Dot` and `Spell` groups. Per `D-045` this is a Scryfall data refresh and
+not grammar, so it is one line here rather than a hand-added variant.
+
+- Raised by: iteration 175.

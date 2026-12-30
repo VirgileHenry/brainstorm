@@ -14064,3 +14064,106 @@ What the reviewer said:
     rule; "battle" as an object family (~34 abilities, `PermanentKind` has no `Battle` variant at
     all); and the two one-rule leftovers of D-248 ("… and can't attack **you**", "… and can't be
     blocked **except by** …").
+
+## Iteration 175
+- Fixed: **two root causes, both in the postfix-specifier family, and they compose.** I did *not*
+  take the handover's target. It said `Be` (334 abilities) and "the copula with a number on the
+  right", but `jq` over the committed report put that sub-wording at **three abilities** — "20 | x
+  is three." (Wand of Wonder) and two "… . x is the number of cards in an opponent's hand." Every
+  one of them is a standalone `XDefinition` *sentence* with no "where", which is a real gap but a
+  tiny one. The same query sized the group's real clusters: `that are` 40, `can be` 33, `was dealt
+  damage` 23, `as though` 14. I took the first.
+  1. **The copula of a relative clause may be written out, and the clause may follow other postfix
+     specifiers (D-253).** `object_specifiers/relative_clause.rs` already read "that's
+     `<specifiers>`" for all seven object families, and nothing read "that are" / "that is" — same
+     clause, same meaning, `Token::EnglishVerb(Be)` in two tenses ("are" is `Tense::BaseForm`, "is"
+     is `ThirdPersonSingularPresent`) where "'s" is one `AmbiguousToken`. Two more
+     `RelativeClauseOpener` variants; every family's reduction already reads `nodes.last()`, so
+     they cost the families nothing. **Alone that measured +1 card, +3 abilities**, because almost
+     every real wording also puts a *second* specifier group behind the noun — "creatures you
+     control that are enchanted", "spells you cast this turn that are black and/or red" — and every
+     family's "`<specifiers>` `<kind>` `<specifiers>`" rule reads exactly one group per side. So the
+     second half is `lhs_after_specifiers`, which prefixes the clause with a specifiers node of the
+     same family and conjoins the two with `Specifiers::merge_specifiers`. Seven families, one
+     mapped rule set each. Together: **+7 cards, +12 abilities, +1710 frontier.**
+  2. **"enchanted" is a state specifier beside "tapped" (D-254).** `PermanentState::Enchanted`
+     already existed for the condition "as long as this creature is enchanted", but nothing lifted
+     it into a specifier, so the word had exactly one reading — `AttachedCreature`, the Aura's own
+     subject, which carries no quantifier. "destroy each enchanted permanent.", "creatures that are
+     enchanted can't attack or block.", "creatures you control that are enchanted get +1/+1." all
+     died on the final period with the deed still open. One arm in `permanent_state()`, one entry in
+     the `states` list, and the five family lifts already there carried it. **+15 cards, +28
+     abilities on top**, and it only reaches the relative-clause wordings *because* of fix 1.
+  - **`check.sh`, all three commits: cards parsed 16460 -> 16482 (+22), abilities parsed
+    37784 -> 37824 (+40), parse frontier 2459538 -> 2462752 (+3214).** Clippy clean in both
+    configurations, both builds ok, rule registration ok, `cargo fmt --check` lists only the
+    pre-existing files.
+- Tried, didn't work:
+  - **Nothing was reverted.** Both fixes landed as designed.
+  - **Four groups were sized and rejected before settling**, all with `jq`/`grep` on the committed
+    report plus a `debug_many` probe, which is seconds each: the handover's "x is `<number>`" (3
+    abilities, above); "that are copies of" (22 abilities, but *nothing* in the token-copy family
+    parses — "create a token that's a copy of ~." dies on `Token` at @9 and "create a copy of ~."
+    dies on `Copy` at @9, so it is a whole missing family, not a spelling); the copular
+    "`<permanent>` is a `<type line>`" (the handover carried this forward twice — it is worse than
+    advertised: "enchanted land is a mountain." is the *only* shape that works, "enchanted permanent
+    is a land.", "enchanted creature is a frog." and even "target land becomes a forest land until
+    end of turn." all fail, so `ObjectSetTypeLine` is reachable from almost nothing); and "champion
+    a `<creature type>`" / "gift a `<thing>`" (36 abilities, but "gift" takes six unrelated objects
+    — a card, a food, a treasure, a tapped Fish, an extra turn — so only the 11 "champion" ones are
+    one rule).
+- Learned about the codebase:
+  - **`jq` works on the committed corpus report under the harness state directory, and that is how
+    to size a sub-wording before writing anything.** P-015 is about the copy `check.sh` leaves in
+    `$TMPDIR`; the in-repo copy opens fine. `jq -r '.cards[] | .abilities[] | select(.outcome.group
+    == "Be") | .text' <report> | grep -oE '<pattern>' | sort | uniq -c | sort -rn` sizes every
+    wording in a group in one call. **Selecting `.abilities[].text` means no double-counting** —
+    the halving the last iteration's notes warn about applies only when you grep the file as text,
+    because the card record repeats it. Name the report with a path relative to the repo root or the
+    path guard refuses the command.
+  - **A group named after a token is often several unrelated constructions, and the handover's
+    reading of it can be wrong.** Two handovers in a row have pointed at a sub-wording that turned
+    out to be three abilities. Size it with the `jq` above *before* taking the target; it costs one
+    call and it is the difference between a 40-ability fix and a 3-ability one.
+  - **`relative_clause.rs` is the model for "one construction, seven families".** It hands out only
+    the left-hand side and lets each family write its own reduction, so adding an opener is one
+    `match` arm and no family is touched. `RuleLhs` derefs to `&[usize]`, so building a longer
+    left-hand side out of a shorter one is three lines.
+  - **`Specifiers::merge_specifiers` is the right tool whenever two specifier groups describe one
+    noun**, and it already distributes a factor over an or-list. Four `specified_object/` modules
+    use it for the before/after-the-noun pair; it conjoins two *trailing* groups just as well.
+- Next iteration should: **take `Would` (239 abilities) — the general replacement effect, "if
+  `<event>` would happen, `<statement>` instead".** It is the third-largest group and the shape is
+  unusually uniform for its size: "if this creature would die, exile it instead.", "if you would
+  draw a card, draw two cards instead.", "if another creature would die, exile it instead.", "if a
+  warlock you control would die, exile it instead.". `jq` over the group sizes the events — "would
+  die" 53 (30 of them "would die this turn"), "would draw a card" 28, "would gain life" 17, "would
+  be put into a graveyard" 21, "would be destroyed" 5 — so the top three events are ~100 abilities
+  between them and they are all the *same* sentence frame. **The tree change is the work:**
+  `replacement_effect.rs` in the tree crate is an enum with exactly one variant, `Etb`, and
+  `rules/replacement_effect/` has exactly one module, `etb_replacement.rs`. A second variant plus a
+  node holding (replaced event, replacing statement) is additive and yours — log a `## D-nnn` and
+  go. Start by finding out what the *event* side reduces to today: triggered abilities already read
+  "whenever this creature dies", so check with `cargo run --bin debug` whether `DeedPassiveForm` or
+  the trigger-event node covers "this creature would die" once "would" is consumed, and build the
+  rule over that rather than over tokens. Do **one** event frame first and measure it — "if
+  `<passive object>` would die, `<statement>` instead" alone is ~50 abilities.
+  - **Left behind in the two groups I touched**, for whoever wants the tail: "destroy target
+    enchanted creature." *still* fails although "destroy each enchanted permanent." now works, so
+    there is one gap in the **target** quantifier's path over a state specifier — worth a probe, it
+    is 5 abilities and may be one rule. "that are copies of `<object>`" (22 abilities) needs the
+    whole token-copy family, which does not exist at all. "that are equipped" (~6) is deliberately
+    out, see the `CreatureState::Equipped` note in `state_specifiers.rs`. The past-participle
+    clauses "that was dealt damage this turn" (24) and "that were put there" (20) are a passive verb
+    rather than specifiers, and are the next relative-clause family after this one.
+  - **Still open and still unclaimed**, carried forward and corrected: the copular "`<permanent>` is
+    a `<type line>`" — **do not trust the last two handovers on this one**, it is not a colour or
+    arity gap, almost nothing in the family parses (see "Tried, didn't work"); the three
+    Fear/Lifelink/Vigilance cards whose name *is* the keyword ("enchanted creature has ~.");
+    the `Multicolored` token with no rule; "battle" as an object family (~34 abilities,
+    `PermanentKind` has no `Battle` variant at all, and "{t}: this creature deals 2 damage to target
+    player or battle." is in the `Dot` group's shortest fifteen); the standalone "x is `<game state
+    number>`" *sentence* with no "where" (3 abilities, `rules/statement/x_defined.rs` is where it
+    would go); and the two one-rule leftovers of D-248 ("… and can't attack **you**", "… and can't
+    be blocked **except by** …"). New this session: `P-016`, `mtg_data` has no `Hero` creature
+    subtype.
