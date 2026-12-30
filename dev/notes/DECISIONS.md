@@ -9871,12 +9871,16 @@ lands" and "whenever two lands enter" write the same words in front of the same 
 `ActiveQuantifier::Count` wraps the very same `CountQuantifier` its passive twin does, appended last
 so no existing id moves, rather than inventing a second count node for the active voice.
 
-**Three rules, all written against the finished number.** `Number -> QuantifierActive::Count`, plus
-"a" and "an" for the elided one, mirroring the three passive rules at the top of
-`rules/quantifier.rs` one for one. Going through `ParserNode::Number` rather than through the words
-is what makes "two", "x", "up to three" and "that many" all read in the active voice for free — the
-"up to" wordings in particular come out of `number/bounded_numbers.rs` as an ordinary `Number::UpTo`
-and need nothing of their own.
+**One rule, written against the finished number.** `Number -> QuantifierActive::Count`, the twin of
+the `Number -> QuantifierPassive::Count` rule a few lines above it. Going through
+`ParserNode::Number` rather than through the words is what makes "two", "x", "up to three" and "that
+many" all read in the active voice for free — the "up to" wordings in particular come out of
+`number/bounded_numbers.rs` as an ordinary `Number::UpTo` and need nothing of their own, and
+`number/english_numbers.rs` already reads "a" and "an" as the number 1, so the elided count arrives
+through the same rule. The three passive rules at the top of `rules/quantifier.rs` do spell the two
+articles out separately, and copying that shape here was the first attempt; it built the identical
+`Count(Flat(1))` the number path already builds, so every "a card" in the corpus got two derivations
+of one node for nothing. The active voice gets the one rule instead.
 
 **It is wide, and that was the risk worth measuring.** Every "a card" and "two creatures" in the
 corpus gains an active derivation beside its passive one, so the worry was the Earley table rather

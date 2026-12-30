@@ -118,7 +118,8 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
          * to be readable in the active voice as well. Written against the finished number rather
          * than against the words, so every number the corpus can write in front of a noun
          * ("two", "x", "up to three", "that many") reads the same way here as it already does in
-         * the passive rule above. */
+         * the passive rule above -- including the elided one, since `number/english_numbers.rs`
+         * already reads "a" and "an" as the number 1, so no article rule is needed here. */
         rule! {
             [
                 ParserNode::Number { number },
@@ -129,57 +130,6 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                             number: number.clone(),
                             #[cfg(feature = "spanned_tree")]
                             span: number.span(),
-                        },
-                    ),
-                })
-            }
-        },
-        /* "A" is the minimal active quantifier, the active twin of the first rule in this
-         * module: "exile a card from a graveyard.", "untap a land." */
-        rule! {
-            [
-                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::A {
-                    #[cfg(feature = "spanned_tree")]
-                    span,
-                })),
-            ] => ParserNode::QuantifierActive { count } => {
-                Ok(ParserNode::QuantifierActive {
-                    count: boseiju_tree::ability_tree::quantifier::ActiveQuantifier::Count(
-                        boseiju_tree::ability_tree::quantifier::CountQuantifier {
-                            number: boseiju_tree::ability_tree::number::Number::Flat(
-                                boseiju_tree::ability_tree::number::FlatNumber {
-                                    number: 1,
-                                    #[cfg(feature = "spanned_tree")]
-                                    span: *span,
-                                },
-                            ),
-                            #[cfg(feature = "spanned_tree")]
-                            span: *span,
-                        },
-                    ),
-                })
-            }
-        },
-        /* "An" is the same minimal active quantifier, spelled for a vowel. */
-        rule! {
-            [
-                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::An {
-                    #[cfg(feature = "spanned_tree")]
-                    span,
-                })),
-            ] => ParserNode::QuantifierActive { count } => {
-                Ok(ParserNode::QuantifierActive {
-                    count: boseiju_tree::ability_tree::quantifier::ActiveQuantifier::Count(
-                        boseiju_tree::ability_tree::quantifier::CountQuantifier {
-                            number: boseiju_tree::ability_tree::number::Number::Flat(
-                                boseiju_tree::ability_tree::number::FlatNumber {
-                                    number: 1,
-                                    #[cfg(feature = "spanned_tree")]
-                                    span: *span,
-                                },
-                            ),
-                            #[cfg(feature = "spanned_tree")]
-                            span: *span,
                         },
                     ),
                 })
