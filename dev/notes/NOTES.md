@@ -13882,3 +13882,99 @@ What the reviewer said:
     twin in the passive-subject family instead) and "… and can't be blocked **except by** creatures
     with flying." (2 abilities, `blocked_except_by_rule` is the one rule in the module that does not
     stop at `DeedCantHappen`).
+
+## Iteration 173
+- Fixed: **two root causes, both taken from the handover's list.**
+  1. **`Attached` (115 abilities) — the handover's target, implemented exactly as it was specced
+     (D-249).** "attached to \<active permanent\>" is a postnominal object specifier of its own, and
+     it lifts into `EnchantmentSpecifier` (auras, curses), `ArtifactSpecifier` (equipment) and
+     `PermanentSpecifier` ("all permanents attached to …"). Four rules in a new
+     `object_specifiers/attached_to_specifiers.rs`, one new `AttachedToSpecifier` node holding a
+     `Box<ActivePermanent>`, one `NodeKind` appended last, one `ParserNode` variant, one variant
+     appended last to each of the three specifier enums. **No placement rule was needed** — the
+     families already read the postfix position, exactly as the handover said.
+     Alone: cards 16286 -> 16328 (+42), abilities 37569 -> 37624 (+55), frontier +2746.
+  2. **`Exile` (133 abilities) — a move written with its subject spelled out (D-250).** `MoveCard`
+     was the one deed in the tree with no subject of its own, so "target player exiles a card from
+     their graveyard." had nowhere to put "target player" and died on the verb. `MoveCard<Q>` gains
+     `player: Option<PlayerReference<Q>>`, appended last in `children()` and `display()`, quantified
+     with the deed the way `Sacrifice` and `Discard` quantify theirs. Six rules:
+     `<active player> exiles <active card|permanent>`, the passive twins for cost and trigger
+     clauses, and `<passive player> exile <passive card|permanent>` for the bare-verb second person
+     of "unless **you exile** a historic card". The other 22 `MoveCard` literals take
+     `player: None`, which is what they already meant.
+  - **`check.sh`, both together: cards parsed 16286 -> 16363 (+77), abilities parsed
+    37569 -> 37671 (+102), parse frontier 2442959 -> 2452454 (+9495).** Clippy clean in both
+    configurations, both builds ok, rule registration ok, `cargo fmt --check` lists only the four
+    pre-existing files.
+- Tried, didn't work:
+  - **`MoveCard.player` was first typed `Option<ActivePlayerReference>`** on the reasoning that `Q`
+    is the *card*'s quantifier and the subject is quantified on its own. That reads well and is
+    wrong in practice: the subordinate clause "counter target spell unless its controller exiles all
+    cards from their graveyard." wants a `DeedMoveCardPassive`, whose rule has a `PlayerPassive` on
+    the left, and an `ActivePlayerReference` field cannot hold it. `PlayerReference<Q>` — the
+    `Sacrifice`/`Discard` pairing — is what lets one sentence have both readings. Changed before
+    committing.
+  - **Nothing else was reverted.** Both fixes landed as specced.
+- Learned about the codebase:
+  - **`debug_many` preprocesses with the name you give it, so a one-letter card name eats the
+    article.** I spent three turns on "exile a card from your graveyard." failing in `debug_many`
+    and parsing in `debug`: the card name was `"a"`, so `preprocess` replaced the word "a" with
+    `~`. **Never use a name that is a word in the text** — use `x1`, `x2`, … The group listings are
+    unaffected (they carry the real name).
+  - **`jq` cannot read `$TMPDIR/boseiju_oracle.json`.** The sandbox only lets `jq` open files under
+    the repo, and `/tmp` is not under it: every query in PROMPT_WORKER's "How to investigate" fails
+    with "may only process JSON from files in the allowed working directories". The error it gives
+    first is a *shell*-parse complaint about the pipes inside the jq program, which looks like a
+    quoting problem and is not. So the only breakdowns available are `check.sh --nodes` and
+    `debug_many --group`; budget for that. (Filed as P-023.)
+  - **A coordination that looks like a second construction may already be free.** The handover
+    predicted "aura **and** equipment attached to it" (Champion of the Flame, Wyleth, Thran Power
+    Suit) would need its own rule. It parsed the moment the specifier existed: `permanent_kind.rs`'s
+    "one among" joiner reads "aura and equipment" as one kind and the specifier attaches to that.
+    Check the coordinated wording *after* the simple one lands, before planning a rule for it.
+  - **`MAX_MOVED_COUNTER_KINDS` is `MAX_CHILDREN_PER_NODE` minus the fixed participant count**, so
+    adding a child to `MoveCard` silently narrows the counter list (5 -> 4 here). The corpus writes
+    two at most, so it is a type-level ceiling, but the next person who adds a participant there
+    should know the const has to move with it.
+- Next iteration should: **take `Energy` (110 abilities) — "{t}, pay {e}: draw a card.", "pay
+  {e}{e}{e}", "equip—pay {e}{e}.", "pay six {e}", "pay x {e}". It is one missing deed and the model
+  for it is already written.**
+  - The group is as uniform as `Attached` was: 14 of 14 cards sampled with `--group Energy` fail on
+    the *same* word, and in every one of them the surrounding ability already parses — "you get
+    {e}{e}." and "{3}, {t}: you get {e}{e}{e}." are `ok` on the very same cards. **Only paying is
+    missing.**
+  - Nothing is missing in the lexer. `{e}` lexes as `Token::Counter(Counter { kind: Energy })`, one
+    token per symbol, and "pay" as `PlayerAction(Tensed { token: Pay, tense: BaseForm })`. Check
+    with `cargo run --bin debug -- x "{t}, pay {e}{e}: draw a card."`.
+  - **The model to copy is `rules/deed/get_counters.rs`, and specifically its `run_rules()`.** That
+    function already solves the hard half: a run of juxtaposed `{e}` symbols carries its amount in
+    its own length, so it generates one rule per run length (1..=`MAX_COUNTER_RUN`) with an explicit
+    `RuleLhs` rather than `rule!`, "so that a run of n symbols has exactly one derivation". Its
+    `counted_rules()` is the other spelling, "pay six {e}" / "pay x {e}", where a `ParserNode::Number`
+    sits before the symbol. Both halves are wanted.
+  - **The cost position needs no work.** "{t}, pay 3 life: draw a card." and the bare "pay 3 life:
+    draw a card." both parse today, and the wiring is one line —
+    `rules/player_action.rs:595` consumes `ParserNode::DeedPayLifeActive` into the player action a
+    cost list reads. A pay-energy deed reduced the same way slots straight in, so **add the matching
+    arm there and check "{t}, pay {e}: scry 1." before writing anything else**; that is the whole
+    group's shape.
+  - The one open question is **which deed node it produces**. `deed/remove_counters.rs` exists and
+    paying energy is removing energy counters from yourself, so check that node first; if it cannot
+    carry "the player pays" as distinct from "counters are removed", a new `PayCounters` beside
+    `pay_life.rs` is the additive change, and D-250 is the precedent for writing the player into it.
+  - **Still open and still unclaimed**, carried forward from the last three handovers: the copular
+    "\<permanent\> is a \<type line\>" — note that "enchanted land is a mountain." **already parses**
+    and what fails is a *multi-word* type line, "enchanted creature is a demon spirit." (@24, two
+    creature subtypes in a row) and "enchanted land is a mountain, forest, and plains." (@48, a list),
+    so this is a type-line arity gap and not a copula gap; the three Fear/Lifelink/Vigilance cards
+    whose name *is* the keyword ("enchanted creature has ~."); the `Multicolored` token with no rule;
+    "battle" as an object family (~34 abilities, and "destroy target battle." fails on its own —
+    `PermanentKind` has no `Battle` variant, so it is a whole new family); and the two one-rule
+    leftovers of D-248 ("… and can't attack **you**", "… and can't be blocked **except by** …").
+  - Left behind in the two groups I touched, for whoever wants the tail: `Attached` is now the
+    *verb* "whenever an aura **becomes attached to** this creature" and "**attach** target aura …"
+    (13 abilities between them, measured with `grep -o` on the corpus — not worth a session);
+    `Exile` is now "until you exile a nonland card" (an event count), "each player chooses two cards
+    in their graveyard **and exiles the rest**" (D-248's elided subject, in the deed family), and
+    "the top creature card of your graveyard", a card phrase that fails on its own.
