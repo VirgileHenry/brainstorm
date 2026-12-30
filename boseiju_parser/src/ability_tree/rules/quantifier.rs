@@ -109,6 +109,82 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
             },
             creation_loc: super::ParserRuleDeclarationLocation::here(),
         },
+        /* A number on its own is an active quantifier too: "untap up to two lands.", "exile two
+         * cards from your graveyard.", "put up to two land cards from your hand onto the
+         * battlefield tapped."
+         *
+         * Nothing in those says *which* objects, the way "target" and "all" do -- the player
+         * resolving the effect picks them -- but the text still acts on them, so the count has
+         * to be readable in the active voice as well. Written against the finished number rather
+         * than against the words, so every number the corpus can write in front of a noun
+         * ("two", "x", "up to three", "that many") reads the same way here as it already does in
+         * the passive rule above. */
+        rule! {
+            [
+                ParserNode::Number { number },
+            ] => ParserNode::QuantifierActive { count } => {
+                Ok(ParserNode::QuantifierActive {
+                    count: boseiju_tree::ability_tree::quantifier::ActiveQuantifier::Count(
+                        boseiju_tree::ability_tree::quantifier::CountQuantifier {
+                            number: number.clone(),
+                            #[cfg(feature = "spanned_tree")]
+                            span: number.span(),
+                        },
+                    ),
+                })
+            }
+        },
+        /* "A" is the minimal active quantifier, the active twin of the first rule in this
+         * module: "exile a card from a graveyard.", "untap a land." */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::A {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::QuantifierActive { count } => {
+                Ok(ParserNode::QuantifierActive {
+                    count: boseiju_tree::ability_tree::quantifier::ActiveQuantifier::Count(
+                        boseiju_tree::ability_tree::quantifier::CountQuantifier {
+                            number: boseiju_tree::ability_tree::number::Number::Flat(
+                                boseiju_tree::ability_tree::number::FlatNumber {
+                                    number: 1,
+                                    #[cfg(feature = "spanned_tree")]
+                                    span: *span,
+                                },
+                            ),
+                            #[cfg(feature = "spanned_tree")]
+                            span: *span,
+                        },
+                    ),
+                })
+            }
+        },
+        /* "An" is the same minimal active quantifier, spelled for a vowel. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::EnglishArticle(intermediate::EnglishArticle::An {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::QuantifierActive { count } => {
+                Ok(ParserNode::QuantifierActive {
+                    count: boseiju_tree::ability_tree::quantifier::ActiveQuantifier::Count(
+                        boseiju_tree::ability_tree::quantifier::CountQuantifier {
+                            number: boseiju_tree::ability_tree::number::Number::Flat(
+                                boseiju_tree::ability_tree::number::FlatNumber {
+                                    number: 1,
+                                    #[cfg(feature = "spanned_tree")]
+                                    span: *span,
+                                },
+                            ),
+                            #[cfg(feature = "spanned_tree")]
+                            span: *span,
+                        },
+                    ),
+                })
+            }
+        },
         /* "<number> target" is an active quantifier */
         super::ParserRule {
             expanded: super::RuleLhs::new(&[

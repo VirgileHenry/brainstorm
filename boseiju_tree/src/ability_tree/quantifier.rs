@@ -33,6 +33,14 @@ pub enum ActiveQuantifier {
     ///
     /// Appended last so that no existing active quantifier id moves.
     Next(NextQuantifier),
+    /// "a", "two", "up to three", as in "untap up to two lands" and "exile a card from a
+    /// graveyard": a bare count over objects the text acts upon, where nothing says which
+    /// ones and the player resolving the effect chooses.
+    ///
+    /// The passive twin of [`PassiveQuantifier::Count`].
+    ///
+    /// Appended last so that no existing active quantifier id moves.
+    Count(CountQuantifier),
 }
 
 impl Quantifier for ActiveQuantifier {}

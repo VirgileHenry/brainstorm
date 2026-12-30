@@ -9846,3 +9846,43 @@ nouns beyond "creature".
 needs the past copula, which this module reads for no state at all; and "is enchanted **or
 equipped**" (Novice Knight, Warchanter Skald, Koll), "is enchanted **by exactly one aura**" (Timber
 Paladin) coordinate or qualify the state, which is a second construction on top of this one.
+
+## D-247 · An acted-upon object may be merely counted, so the active quantifier gains `Count`
+
+"when this creature enters, **untap up to two lands**." (Cloud of Faeries, Snap, Rewind, Treachery,
+Unwind, Pore Over the Pages), "+2: surveil 2, then **exile a card from a graveyard**." (Kaya,
+Spirits' Justice; Cemetery Gatekeeper), "you may **put a land card from your hand** onto the
+battlefield." (Growth Spiral and a dozen siblings), "each player **exiles two cards from their
+hand**." (Mind Swords). These spread across the `Land`, `Card`, `Creature`, `Exile` and `Dot` error
+groups and never looked like one construction from inside any of them.
+
+**The hole was a missing variant, not a missing rule.** `ActiveQuantifier` had `All`, `Target` and
+`Next`; `PassiveQuantifier` had `Any`, `Count`, `All` and `Next`. So an object the text *acts upon*
+could be every one of them, or the targeted ones, or the next one to come along — but it could not
+simply be *two of them*. Bisecting through `debug_many` showed exactly that shape: "untap up to two
+**target** lands." ok, "untap **all** lands." ok, "untap **target** land." ok, but "untap up to two
+lands." and "untap a land." had no reading at all. Three of the object families (`land.rs`,
+`card.rs`, `permanent.rs`) already carried the "`<quantifier active> <specified X>`" rule; they were
+being handed a quantifier that could never be a count.
+
+**It is the same quantifier the passive voice already reads.** A count says how many and nothing
+about which, and who chooses is a fact about the effect, not about the count: "untap up to two
+lands" and "whenever two lands enter" write the same words in front of the same noun. So
+`ActiveQuantifier::Count` wraps the very same `CountQuantifier` its passive twin does, appended last
+so no existing id moves, rather than inventing a second count node for the active voice.
+
+**Three rules, all written against the finished number.** `Number -> QuantifierActive::Count`, plus
+"a" and "an" for the elided one, mirroring the three passive rules at the top of
+`rules/quantifier.rs` one for one. Going through `ParserNode::Number` rather than through the words
+is what makes "two", "x", "up to three" and "that many" all read in the active voice for free — the
+"up to" wordings in particular come out of `number/bounded_numbers.rs` as an ordinary `Number::UpTo`
+and need nothing of their own.
+
+**It is wide, and that was the risk worth measuring.** Every "a card" and "two creatures" in the
+corpus gains an active derivation beside its passive one, so the worry was the Earley table rather
+than correctness. Measured: the whole-corpus pass did not slow (see the NOTES entry for the figure),
+because a `QuantifierActive` is only ever *predicted* where an object rule asks for one, and those
+positions were already predicted by the target and all readings.
+
+**Not reached:** "discard a card." still fails — `deed/discard.rs` reads its own patient and never
+asks for an active object, so it is a rule of its own, not this variant.
