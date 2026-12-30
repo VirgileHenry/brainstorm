@@ -97,6 +97,13 @@ pub enum PlayerAction {
     /// cost, the sibling of [`Self::PayMana`] and [`Self::PayLife`] and for the same reason.
     /// Appended last so that no already-exported node kind id moves.
     PayCounters(crate::ability_tree::deed::pay_counters::PayCounters),
+    /// "you may tap or untap target creature." -- one instruction among several, with the object
+    /// they share written once after the lot.
+    ///
+    /// The instruction sibling of `Deed::OneAmong`, which is the same choice on the event side
+    /// ("whenever ~ enters or attacks"), and recursive through this enum exactly as
+    /// [`Self::AtRandom`] is. Appended last so that no already-exported node kind id moves.
+    OneAmong(crate::ability_tree::object::OneAmong<Self>),
 }
 
 impl Default for PlayerAction {

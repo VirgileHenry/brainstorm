@@ -10101,3 +10101,40 @@ payment, and `PayLife`'s own `Deed` variant is likewise unreached from the parse
 subordinate-clause payment family and not in this one; "pay eight {E}, exile ~: take an extra turn"
 (Gonti's Aether Heart), which stops on "take"; and "you may pay any amount of {E}" (Wheel of
 Potential), whose amount is the `Any` group's missing number rather than a missing payment.
+
+## D-252 · "tap or untap <permanent>" is one instruction among several, so `PlayerAction` gains `OneAmong`
+
+"{U}, {T}: you may tap or untap target creature." (Puppeteer), "you may tap or untap target
+permanent." (Psychic Puppetry), "{T}: you may tap or untap another target permanent."
+(Fatestitcher), "you may tap or untap target artifact, creature, or land." (Twiddle), "{T}: you may
+tap or untap target artifact an opponent controls." (Hyperion Blacksmith) — 44 occurrences in the
+corpus, about 22 abilities, and eight of the eighteen shortest cards in the `Or` group (250
+abilities).
+
+**It is the mirror image of `deed/shared_subject.rs`.** That module reads a choice whose
+alternatives share their *subject* ("whenever ~ blocks or becomes blocked"); here they share their
+*object*, which is why both verbs are bare and the sentence's only noun phrase belongs to both of
+them.
+
+**So the node is a `OneAmong` of player actions**, the instruction sibling of `Deed::OneAmong` and
+recursive through the enum exactly as `PlayerAction::AtRandom` already is. It reduces to a
+`PlayerAction` rather than to a deed because that is the one route an active deed has to a
+statement — `DeedActiveForm` is consumed by nothing but the shared-subject rules, the same reason
+`deed/become_level.rs` has no `active_deeds.rs` entry.
+
+**The rule names its two verbs on purpose.** Oracle text coordinates two object-taking imperatives
+this way for exactly one pair, "tap or untap"; `grep` over the corpus finds no second pair. A rule
+generalised over every pair of deed-building verbs would have to read the shared object once per
+alternative, which the table cannot be asked for: the object is a single span and each alternative
+needs its own deed built from it. Naming the pair that is written is the honest shape, and the
+module says so.
+
+**Additive only.** One variant appended last to `PlayerAction`, one new rule module
+`rules/player_action/one_among.rs`. `PlayerAction` carries `#[derive(Node)]`, so the variant is the
+whole tree change — no `children`, `display` or `Spanned` arm to keep in step.
+
+**Not reached:** the rest of the `Or` group is five or six unrelated constructions — "equip—pay
+{3} or discard a card." (a dashed cost with a choice in it), "this creature attacks or blocks each
+combat if able.", "counter target creature spell with power or toughness 2 or less.", "whenever you
+cast a blue, black, or red spell", "{3}, {t} or {r}, {t}:" (two alternative cost lists) and "target
+permanent becomes the color or colors of your choice."
