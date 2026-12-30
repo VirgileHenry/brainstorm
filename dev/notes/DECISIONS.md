@@ -9721,3 +9721,14 @@ could take the same treatment, but ", <specifier>" extending a longer list is a 
 does not write (it writes at most "noncreature, nonland"), and the two disjunctive rules cannot:
 pushing an alternative onto an existing list is not `add_factor_specifier`, and `Specifiers` has
 no "add_alternative" to reach for. Left to a wording that asks for it.
+
+**One level up, the specified-spell matrix was missing a cell for the same kind of reason.**
+"counter target **blue instant** spell." (Guttural Response) and "counter target **red instant or
+sorcery** spell." (Unyaro Griffin) need a leading specifier, a kind, *and* the explicit "spell"
+marker, and `specified_spell/` had seven of the eight combinations of
+{leading specifier} x {marker} x {trailing specifier} — every one but that. The wordings that read
+fine without it, "blue creature spell", do so by another route: "blue creature" is a specified
+*permanent*, which `object_kind/spell_kind.rs` lifts into a spell kind whole, so the colour never
+has to be a spell specifier at all. The two non permanent card types have no permanent family to
+lift through, which is why only "instant" and "sorcery" exposed the hole. Added in
+`specified_spell/specifiers_spell.rs`, beside the two one-sided rules.
