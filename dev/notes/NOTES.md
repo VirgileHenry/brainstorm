@@ -13756,3 +13756,129 @@ What the reviewer said:
     enchantment", and the three-way "artifact, enchantment, or creature", both parse. Only ~34
     failing abilities mention it, so it is small, but it is a one-family gap rather than a
     construction.
+
+## Iteration 172
+- Fixed: **a coordinated restriction had no subject to read** (D-248). Took the handover's target,
+  the `Cant` group. "equipped creature gets +2/+2 **and can't block**." writes the subject once and
+  lets the second conjunct share it, and every "can't" rule in the tree reads its subject as a node
+  it has to be handed. The tree already had the right node for the elided one: "... and **it** can't
+  block." parses today and reads the pronoun as `object::PreviouslyMentionned`, so the elided
+  subject is that same anaphor with an empty span — **no new node, no new variant, nothing in
+  `boseiju_tree` at all**.
+  - **Where**, and this is the whole leverage: five subject-less twin rules in
+    `rules/continuous_effect_kind/modify_rules_effects/deed_cant_happen.rs`, generated over the same
+    `forbidding_auxiliaries()` the originals are, each stopping at `ParserNode::DeedCantHappen`.
+    That module writes every tail over the *finished* forbidden deed — "or \<deed\>", "during
+    \<recurrent instant\>", "during \<incoming instant\>", and the rule that closes it into a
+    `ContinuousEffectKind` — so "… and can't attack **or block**.", "… and doesn't untap **during
+    its controller's next untap step**." and "… and can't be blocked **this turn**." came free. The
+    conjunction itself was already there too: the imperative list's own "and" joiner, the serial
+    comma and the ", and" of a three-clause sentence all worked the moment the elided conjunct
+    reduced to the very node the spelled-out one reduces to.
+  - `check.sh`: **cards parsed 16219 -> 16286 (+67)**, **abilities parsed 37491 -> 37569 (+78)**,
+    **parse frontier 2439365 -> 2442959 (+3594)**. Clippy clean in both configurations, both builds
+    ok, rule registration ok.
+  - Measured before `check.sh`, on the 124 failing abilities matching "and can't|doesn't":
+    **78 of 124 now parse** — exactly the +78, so the rule reached nothing else and broke nothing
+    else. The 46 left over are other gaps: the six Vows at "can't attack **you or planeswalkers you
+    control**", the five Archetypes at "can't **have or gain** flying", Sightless Brawler at "can't
+    attack **alone**".
+- Tried, didn't work:
+  - **The handover's design — a clause family in `object_mods/object_mod_clauses.rs` — is the wrong
+    level, and the obstacle it names is real but the conclusion is not.** "can't block" is a sibling
+    of `ObjectModEffect`, not an item inside it, so that route needs *two* additive tree changes: a
+    subject-less restriction node **and** a list node that can hold a restriction beside an
+    `ObjectMod`, because `ObjectModsEffect::modifications` is a `HeapArrayVec<ObjectMod, _>`. The
+    imperative list already coordinates two whole continuous effects — "gets +2/+2 **and** equipped
+    creature can't block." and the pronoun form both parse — so none of that is needed.
+  - **First draft put the twins in `modify_rules_effects.rs`** (the `CreatureCantDoAction` family)
+    and reverted it. Four rules there bought "can't attack / attack \<player\> / block / be blocked"
+    and nothing else, because that family has no intermediate node for the tails to hang on; the same
+    four in `deed_cant_happen.rs` bought the "or", "during" and "by \<creature\>" wordings as well.
+    The only wording lost by moving is "… and can't attack **you**" (2 abilities), which exists only
+    in the passive-subject family.
+  - **Started the `Attached` group and reverted it at the 70% notice** — the node file was written,
+    the four other edits were not. Nothing of it is in the tree; the design is under "next
+    iteration" below, worked out far enough to be picked up cold.
+- Learned about the codebase:
+  - **The parser has no empty productions, so subject ellipsis cannot be written as a grammar rule.**
+    `RuleLhs::new` takes a `NonZeroUsize` and panics on an empty slice, so there is no way to derive
+    an elided node out of nothing; the honest rule ("the subject slot may be empty") has to be spelled
+    out as one subject-less twin per verb phrase. Reading the coordinating "and" as the elided subject
+    is the only alternative and is worse than it sounds: it makes every "and" in the corpus a
+    candidate creature and still does not join the conjuncts. Expect this shape again — the same
+    ellipsis is what "… and can't be countered" (spell subject) and "… and can't have or gain flying"
+    want.
+  - **Pick the family that has an intermediate node.** Two families parse "\<creature\> can't block."
+    — `CreatureCantDoAction` over a passive subject and `DeedCantHappen` over an active one — and
+    `DeedCantHappenEffect`'s own doc says neither subsumes the other. They are not interchangeable to
+    *write against*, though: `deed_cant_happen.rs` stops at `ParserNode::DeedCantHappen` and hangs
+    every tail on it, so a rule added there inherits all of them, while `modify_rules_effects.rs`
+    reads each clause whole down to a `ContinuousEffectKind`. When two families overlap, count the
+    tails before choosing.
+  - **`#[derive(Node)]` on a struct is not untested after all.** PROMPT_WORKER says the 254
+    hand-written structs make that path unexercised; `object/specified_object/specified_creature/
+    creature_specifier/block_specifier.rs` already uses it for two structs with a boxed child and a
+    `#[cfg]` span, and is the model to copy for a new specifier node.
+  - **`cargo fmt --check -p boseiju_parser` reports a pre-existing diff in
+    `rules/object/damage_receiver.rs`**, so do not run a bare `cargo fmt` — it will reformat a file
+    you did not touch. Check that only your own file is listed.
+  - `dev/harness/rule_registration.sh` cannot be run on its own from this shell (the allow-list
+    refuses it, with and without a pipe). `check.sh` runs it first and prints the result, so that is
+    the only way to see it.
+- Next iteration should: **take "destroy target aura attached to a creature." — the `Attached` group
+  (115 abilities), which is one missing object specifier and nothing else.** The group is unusually
+  uniform: every example is "`<aura|equipment|curse|permanent>` **attached to** `<object>`" —
+  Hakim Loreweaver, Devout Harpist, Savaen Elves, Uril the Miststalker, Goblin Gaveleer,
+  Golem-Skin Gauntlets, Street Sweeper, Champion of the Flame, Witchbane Orb, Hubris, Soul Nova.
+  - The construction is **postnominal**, and the grammar already places postnominal specifiers:
+    `object_specifiers/relative_clause.rs`'s header says "every family already reads the postfix
+    position — `<kind> <specifiers>` is the shape that gives 'target creature you control'". So no
+    placement rule is needed, only the specifier.
+  - The words lex cleanly already: `CardState(Attached)`, `EnglishPreposition(To)`, then the object.
+    `cargo run --bin debug -- x "destroy all auras attached to it."` shows the stream. Nothing in the
+    lexer is missing.
+  - **The model to copy is `object_specifiers/block_specifiers.rs` plus
+    `object/specified_object/specified_creature/creature_specifier/block_specifier.rs`** — the same
+    shape exactly: a postnominal specifier that names the object on the other side of a relation,
+    holding a boxed active object reference, derived with `#[derive(Node)]`, lifted into one family's
+    specifier enum by one rule. `supertype_specifiers.rs` is the model for the *lifting* half, where
+    the specifier goes into several families at once.
+  - The five edits, in order, none of them more than a few lines:
+    1. `boseiju_tree/.../specifiers/common_specifier/attached_to_specifier.rs`: a new
+       `AttachedToSpecifier { object: Box<object::ActivePermanent>, span }`, `#[node(tag = "object
+       specifier", label = "attached to")]`. Active and not passive because the host is written
+       "a creature", "it", "that creature", "target creature", "a creature you control" — all active,
+       and "a creature" has an active reading since D-247. ("all permanents attached to **creatures**"
+       is the one plural host, End Hostilities, and is the known gap.)
+    2. `mod` + `pub use` in `specifiers/common_specifier.rs` (both lines — this was written and
+       reverted, so it is two one-line edits).
+    3. A `NodeKind::AttachedToSpecifier` appended **last** in `boseiju_tree/src/node_kind.rs`, after
+       `PermanentEnchantedState`.
+    4. A `ParserNode::AttachedToSpecifier { specifier: AttachedToSpecifier }` variant in
+       `boseiju_parser/src/ability_tree/node.rs`.
+    5. A new `object_specifiers/attached_to_specifiers.rs` (registered in **both** the `mod` list and
+       the `rules()` list of `object_specifiers.rs`) with the token rule
+       `[CardState::Attached, EnglishPreposition::To, PermanentActive] => AttachedToSpecifier` and
+       three lifting rules, into `EnchantmentSpecifier` (auras, curses), `ArtifactSpecifier`
+       (equipment) and `PermanentSpecifier` ("all permanents attached to …"). Add the matching
+       `AttachedTo(AttachedToSpecifier)` variant **last** in each of those three enums.
+  - **Check these before and after**, with `debug_many`: "destroy target aura attached to a
+    creature.", "destroy all auras attached to it.", "destroy all equipment attached to it.",
+    "{t}: destroy target aura attached to a land.", "this creature gets +2/+0 for each equipment
+    attached to it.", "destroy all curses attached to you." (the last should still fail — the host is
+    a *player*, which the node deliberately cannot hold). Roughly half the group's abilities need one
+    more thing on top — "all auras **and** equipment attached to target creature." (Strip Bare,
+    Champion of the Flame, Wyleth) coordinates two families before the specifier, and that is a
+    second construction, not this one.
+  - **Still open and still unclaimed**, carried forward: the copular "\<permanent\> is a \<type
+    line\>" ("enchanted land is a mountain, forest, and plains.", Oni Possession's "enchanted
+    creature is a demon spirit."); the three Fear/Lifelink/Vigilance cards whose name *is* the keyword
+    ("enchanted creature has ~."); the `Multicolored` token with no rule; "battle" as an object family
+    (~34 abilities, but note **"destroy target battle." fails on its own** — it is not a coordination
+    gap, `PermanentKind` has no `Battle` variant at all, so it is a whole new object family with its
+    own specifiers, not the small fix the last handover guessed). And two one-rule leftovers of D-248,
+    both small and both spelled out in that entry: "… and can't attack **you**" (2 abilities, wants a
+    twin in the passive-subject family instead) and "… and can't be blocked **except by** creatures
+    with flying." (2 abilities, `blocked_except_by_rule` is the one rule in the module that does not
+    stop at `DeedCantHappen`).
