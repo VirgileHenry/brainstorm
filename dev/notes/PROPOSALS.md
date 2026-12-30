@@ -709,3 +709,30 @@ the same read-only crate, and the next worker will spend the same hour discoveri
 editable crates build fine while the workspace does not.
 
 - Raised by: iteration 164, while implementing `D-230`.
+
+## P-015 · open · `jq` cannot read the corpus report, because it lives outside the repo
+
+**The error group.** Not a group: a tooling gap that costs every iteration turns.
+
+**What happens.** `check.sh` leaves its whole pass in `$TMPDIR/boseiju_oracle.json`, and
+PROMPT_WORKER's "How to investigate" section gives four `jq` queries over it as the cheap
+alternative to another five-minute corpus run. None of them can run. The sandbox only lets `jq`
+open files under the primary working directory, and `/tmp` is not under it:
+
+    jq in '/tmp/boseiju_oracle.json' was blocked. For security, Claude Code may only process
+    JSON from files in the allowed working directories for this session:
+    '/home/eclipse/dev/projects/hexxed/brainstorm'
+
+**Why it costs more than one error.** The refusal that arrives *first* is not that one. Any `jq`
+program containing a `|` is rejected by the command allow-list with "This Bash command contains
+multiple operations", naming the jq program itself as the offending part, and `$TMPDIR` is rejected
+separately with "Contains simple_expansion". Both read like quoting problems, so the natural
+response is to rewrite the query — three or four times — before the real cause shows up. I spent
+four turns on it this iteration and the previous entries suggest I am not the first.
+
+**What is asked.** Either have `check.sh` write its report inside the repo (a gitignored
+`dev/state/last_run.json`, say) so `jq` can open it, or allow `jq` on `$TMPDIR`. Failing both, drop
+the four example queries from PROMPT_WORKER and say plainly that `check.sh --nodes` and
+`debug_many --group` are the only breakdowns available — that alone would save the turns.
+
+- Raised by: iteration 173.
