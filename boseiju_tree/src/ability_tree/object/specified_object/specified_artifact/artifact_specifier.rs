@@ -46,6 +46,9 @@ pub enum ArtifactSpecifier {
     /* "artifacts destroyed this way" -- the artifacts an earlier clause of the same ability did
      * the named deed to (D-180). */
     AffectedThisWay(crate::ability_tree::object::AffectedByDeed),
+    /* "equipment attached to it", "equipment attached to target creature" -- the host the
+     * Equipment hangs from, written after the noun (D-249). */
+    AttachedTo(crate::ability_tree::object::specified_object::AttachedToSpecifier),
 }
 
 impl Specifier for ArtifactSpecifier {}

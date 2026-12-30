@@ -135,6 +135,12 @@ pub enum ParserNode {
     AtomicCost {
         cost: AtomicCost,
     },
+    /// The "attached to a creature" of "destroy target Aura attached to a creature": the
+    /// attachment written after the noun it restricts, before it is lifted into the specifier
+    /// enum of whichever family the noun belongs to.
+    AttachedToSpecifier {
+        specifier: AttachedToSpecifier,
+    },
     CardActive {
         card: ActiveCard,
     },

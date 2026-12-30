@@ -561,6 +561,10 @@ pub enum NodeKind {
     /* "as long as this creature is enchanted, it gets +2/+2." -- having one or more Auras
      * attached, read in the same place as `PermanentTappedState` and its siblings. */
     PermanentEnchantedState,
+    /* "destroy target aura attached to a creature.", "destroy all equipment attached to it." --
+     * the attachment written after the noun it restricts, naming the host it hangs from
+     * (D-249). */
+    AttachedToSpecifier,
 }
 
 #[derive(idris_derive::Idris)]

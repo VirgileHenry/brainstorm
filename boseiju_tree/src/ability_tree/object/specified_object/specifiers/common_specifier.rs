@@ -1,4 +1,5 @@
 mod another_specifier;
+mod attached_to_specifier;
 mod characteristic_specifiers;
 mod choice_specifier;
 mod chosen_characteristic_specifier;
@@ -14,6 +15,7 @@ mod type_specifier;
 mod zone_specifier;
 
 pub use another_specifier::*;
+pub use attached_to_specifier::*;
 pub use characteristic_specifiers::*;
 pub use choice_specifier::*;
 pub use chosen_characteristic_specifier::*;

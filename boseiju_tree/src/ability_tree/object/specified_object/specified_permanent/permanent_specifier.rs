@@ -48,6 +48,9 @@ pub enum PermanentSpecifier {
     /* "permanents destroyed this way", "each permanent sacrificed this way" -- the permanents an
      * earlier clause of the same ability did the named deed to (D-180). */
     AffectedThisWay(crate::ability_tree::object::AffectedByDeed),
+    /* "all permanents attached to it" -- the host the permanent hangs from, written after the
+     * noun (D-249). */
+    AttachedTo(crate::ability_tree::object::specified_object::AttachedToSpecifier),
 }
 
 impl Specifier for PermanentSpecifier {}

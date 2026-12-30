@@ -9950,3 +9950,53 @@ Bracers, Cloak of Invisibility) — `blocked_except_by_rule` reads its clause wh
 `ContinuousEffectKind` rather than stopping at `DeedCantHappen`, so it is the one rule in the
 module a twin does not come free from. "… and can't **have or gain** flying." (the five Archetypes)
 and "… and can't attack **alone**." (Sightless Brawler) have no spelled-out reading either.
+
+## D-249 · "attached to <host>" is a postnominal specifier of its own, lifted into three families
+
+"destroy target aura attached to a creature." (Devout Harpist), "{u}{u}, {t}: destroy all auras
+attached to ~." (Hakim Loreweaver), "~ gets +2/+2 for each aura attached to it." (Uril the
+Miststalker), "destroy all equipment attached to that creature." (Turn to Slag), "when this
+artifact enters, destroy all curses attached to you." (Witchbane Orb) — 115 failing abilities write
+`<aura|curse|equipment|permanent> **attached to** <object>`, and the grammar had no reading for the
+phrase at all: the parse died on "attached" with the object reference still open.
+
+**It is the other end of a relation the lexer already reads from one side.** "enchanted creature"
+and "equipped creature" lex as a single `AttachedObject` token, which names the *host* of the
+attachment. This phrase is written on the Aura or Equipment instead and names the host it hangs
+from [CR 301.5c, CR 303.4] — the same relation, read from the other end, which is exactly the
+`BlockingSpecifier`/`BlockedBySpecifier` pair's situation and gets the same answer: a node of its
+own, because a tree that rendered both alike would say nothing about which object the sentence is
+actually picking out.
+
+**The host is an active permanent.** Every wording in the corpus writes it as one — "a creature",
+"it", "that creature", "target creature", "a creature you control", "~", "a land" — and
+`PermanentKind` already lifts a specified creature, enchantment, land or planeswalker, so one rule
+over `ParserNode::PermanentActive` reads all of them. `AttachedToSpecifier.host` is therefore a
+`Box<ActivePermanent>`; boxed because a permanent reference carries its own specifiers and this
+closes a cycle through `SpecifiedPermanent`. The deliberate consequence is that "destroy all curses
+attached to **you**" (Witchbane Orb) is still unread: the host there is a *player*, which no
+permanent reference can hold. One ability, and giving the node a player arm would mean a second
+child or an enum, which is more tree than one card is worth.
+
+**Two layers, the wiring every common specifier uses.** The three tokens make an
+`AttachedToSpecifier`, and that specifier lifts into the specifier enum of each family the restricted
+noun can belong to: `EnchantmentSpecifier` (Auras and Curses are enchantment subtypes),
+`ArtifactSpecifier` (Equipment is an artifact subtype) and `PermanentSpecifier` ("all permanents
+attached to …"). The families place it with the `<kind> <specifiers>` rules they already have —
+`relative_clause.rs`'s header says every family already reads the postfix position — so **no
+placement rule is needed**, which is what keeps this four rules rather than a dozen. The creature and
+land families are left out: nothing in the corpus is attached to a creature or a land *as such*, and
+"aura attached to a land" restricts the aura, not the land.
+
+**The coordination came free.** "this creature gets +2/+2 for each aura **and** equipment attached
+to it." (Champion of the Flame, Wyleth, Thran Power Suit) was expected to need a second
+construction, because it coordinates two families before the specifier. It parses with no further
+rule: the permanent kinds' own "one among" joiner reads "aura and equipment" as a single kind, and
+the specifier then attaches to that.
+
+**Additive only.** One new node type, one `NodeKind` appended last, one `ParserNode` variant, and
+one variant appended last to each of the three specifier enums, so no existing variant id moves.
+
+**Not reached, and all a different construction:** "whenever an aura **becomes attached to** this
+creature" (Bramble Elemental, Brood Keeper) and "**attach** target aura attached to a creature …"
+(Enchantment Alteration, Aura Graft) — those are a verb and an event, not a restriction on a noun.

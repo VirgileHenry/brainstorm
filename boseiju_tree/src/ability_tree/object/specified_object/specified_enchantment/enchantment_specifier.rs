@@ -46,6 +46,9 @@ pub enum EnchantmentSpecifier {
     /* "enchantments destroyed this way" -- the enchantments an earlier clause of the same ability
      * did the named deed to (D-180). */
     AffectedThisWay(crate::ability_tree::object::AffectedByDeed),
+    /* "aura attached to a creature", "curses attached to that player's permanents" -- the host
+     * the Aura hangs from, written after the noun (D-249). */
+    AttachedTo(crate::ability_tree::object::specified_object::AttachedToSpecifier),
 }
 
 impl Specifier for EnchantmentSpecifier {}
