@@ -9732,3 +9732,34 @@ fine without it, "blue creature spell", do so by another route: "blue creature" 
 has to be a spell specifier at all. The two non permanent card types have no permanent family to
 lift through, which is why only "instant" and "sorcery" exposed the hole. Added in
 `specified_spell/specifiers_spell.rs`, beside the two one-sided rules.
+
+## D-244 · The third count a player "has" is the other players, and it is its own condition
+
+"this land enters tapped **unless you have two or more opponents**." — ten abilities write exactly
+this (Bountiful Promenade, Luxury Suite, Morphic Pool, Rejuvenating Springs, Sea of Clouds,
+Spectator Seating, Spire Garden, Training Center, Undergrowth Stadium, Vault of Champions), and
+each of those cards is otherwise two parsing abilities.
+
+**Everything around it already worked.** "this land enters tapped unless you control two or more
+other lands." parses: the enters-tapped replacement, the `Unless` conditional and the "or more"
+quantifier are all in place. "two or more opponents" reduces too — "if two or more opponents
+control a creature" parses. What had no rule was the verb between them: `Condition` had
+`PlayerHasCards` and `PlayerHasLife` and nothing for a player having *players*.
+
+**`ConditionPlayerHasPlayers`, the third sibling.** Two `PassivePlayerReference` children, subject
+and object, and the count rides on the object's own quantifier exactly as it does on the card
+reference in `PlayerHasCards` — so "an opponent", "two or more opponents" and "three or more
+opponents" are one rule, not three. One rule per present tense, as its two siblings are, because
+the tense is part of the `Have` token's id.
+
+**It is not `PlayerControlsObject` over a player, and it is not a number.** A player is not an
+object [CR 109.1], so the control condition cannot take one; and what "have" asks about here is
+not a possession but the shape of the game — an opponent is a player in the same game who is not
+you [CR 102.2] — so the condition counts the game's players rather than anything on the
+battlefield. `D-237`'s `PlayerCharacteristicValue` is the neighbour for a numeric property *of* a
+player and says nothing about how many players there are.
+
+**Not reached, and next door:** "unless you have **the city's blessing**" (Wayward Swordtooth,
+Tilonalli's Summoner) and "unless you have **max speed**" (Hazoret, Godseeker) are the same verb
+over a designation rather than a player, which is a third object type for the same frame and wants
+its own variant.

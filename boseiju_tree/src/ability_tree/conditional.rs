@@ -12,6 +12,7 @@ mod player_controls_permanent;
 mod player_had_event_occur;
 mod player_has_cards;
 mod player_has_life;
+mod player_has_players;
 mod stack_object_has_state;
 mod this_is_your_turn;
 
@@ -30,6 +31,7 @@ pub use player_controls_permanent::ConditionPlayerControlsPermanent;
 pub use player_had_event_occur::ConditionPlayerHadEventOccur;
 pub use player_has_cards::ConditionPlayerHasCards;
 pub use player_has_life::ConditionPlayerHasLife;
+pub use player_has_players::ConditionPlayerHasPlayers;
 pub use stack_object_has_state::ConditionStackObjectHasState;
 pub use this_is_your_turn::ConditionThisIsYourTurn;
 
@@ -171,6 +173,9 @@ pub enum Condition {
     /* "if you had a land enter the battlefield under your control this turn", the causative
      * frame `EventOccured` has no subject for. */
     PlayerHadEventOccur(ConditionPlayerHadEventOccur),
+    /* "unless you have two or more opponents", the third count a player is said to "have": not
+     * cards and not life, but the other players the game holds. */
+    PlayerHasPlayers(ConditionPlayerHasPlayers),
 }
 
 impl Default for Condition {

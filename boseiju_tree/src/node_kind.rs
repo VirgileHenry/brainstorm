@@ -550,6 +550,10 @@ pub enum NodeKind {
      * written after the noun it restricts, naming the creature on the other side of it. */
     BlockingSpecifier,
     BlockedBySpecifier,
+    /* "this land enters tapped unless you have two or more opponents." -- the third count a player
+     * is said to "have", beside `ConditionPlayerHasCards` and `ConditionPlayerHasLife`: the other
+     * players the game holds. */
+    ConditionPlayerHasPlayers,
 }
 
 #[derive(idris_derive::Idris)]
