@@ -18,6 +18,16 @@ use crate::ability_tree::player::PassivePlayerReference;
 #[node(tag = "damage receiver", label = "damage receiver:")]
 pub enum DamageReceiver {
     AnyTarget(AnyTarget),
+    /// Several receivers, all of which are dealt the damage, as in "~ deals 2
+    /// damage to each creature and each player".
+    ///
+    /// The "and" counterpart of [`Self::OneAmong`], and the same union every
+    /// other coordinated reference family carries. It is needed here and not
+    /// reachable through one of them because the members of the coordination
+    /// are not of one family: "each creature" is an object reference and "each
+    /// player" is a player reference, and only a damage receiver is the kind of
+    /// thing both of them already reduce to.
+    AllOf(crate::ability_tree::object::AllOf<Self>),
     OneAmong(OneAmong<Self>),
     PreviouslyMentionned(PreviouslyMentionned),
     SelfReferencing(SelfReferencing),

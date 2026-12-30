@@ -9510,3 +9510,45 @@ with "'s", which lexes as `AmbiguousToken::ApostropheS`. One pair per property, 
 change**." and "**if** your life total is 5 or less" are the rest of the `LifeTotal` group and are
 not a number slot at all — they are a deed, a rule modification and a condition, each wanting its
 own rule now that the number they are written around reduces.
+
+## D-238 · A damage receiver can be a coordination, and it is the only family whose members need not agree
+
+"~ deals 6 damage to each creature **and each player**." (Inferno, Rain of Embers, Steam Blast,
+Earthquake, Fault Line, Hurricane, Squall Line, Pyrohemia, Thrashing Wumpus, Magma Giant,
+Bloodfire Colossus, Volcanic Fallout, Evincar's Justice, Psychotic Haze, …), "… to each creature
+**and each planeswalker**." (Storm's Wrath, Star of Extinction, Magmaquake), "… to each creature
+with flying and each player.", "… to each creature without flying and each player.", "… to each
+opponent and each creature they control.": about 70 failing abilities, and the largest single
+family inside the `Dot` group.
+
+**Each half already reduced; nothing joined them.** "~ deals 6 damage to each creature." and
+"~ deals 6 damage to each player." both parse today, and so does "~ deals 6 damage to each
+opponent." What had no rule was the conjunction, so the parse ran to the end of the ability with
+the first receiver reduced and the second one unattached — which is why the whole family is
+attributed to `Dot`.
+
+**It is the `AllOf` the other reference families already carry.** `DamageReceiver` had
+`OneAmong<Self>` and no `AllOf<Self>`, where `Permanent`, `Creature`, `Card` and `Spell` carry
+both, so the fix is the fifth member of a family that already exists: one variant on the enum, one
+`Coordinated` impl, and one rule through the generic `all_of` splicer in
+`rules/object/all_of.rs`. Nothing above the receiver changes — `DamagesDealt.to` still sees one
+receiver.
+
+**Why it cannot be reached through one of the existing four.** The members of the coordination are
+not of one family: "each creature" is an object reference and "each player" is a player reference,
+and `DamageReceiver` is the only node both of them already reduce to. Coordinating them one level
+down — as creatures, or as permanents — would have to make a player into an object, which it is not
+[CR 109.1].
+
+**One rule, not the pair every other family takes, and no comma form.** A damage receiver has no
+passive twin to write the rule against: the active and passive wordings differ in the *source*
+("whenever a creature you control deals combat damage to a player"), and `DamageReceiver` carries
+both player voices as variants of itself. The serial-comma joiners the other families need are
+left out because no card writes a receiver list of three — `damage to each <a>, and each <b>`
+appears nowhere in the corpus — and leaving them out keeps the ambiguity the comma rules add off a
+slot that does not want it.
+
+**What this does not reach**, and each is its own rule: "each creature **and planeswalker** they
+control" (End the Festivities), which coordinates two *kinds* under one quantifier rather than two
+receivers, and "target creature and each other creature **with the same name as** that creature"
+(Rite of the Raging Storm's neighbours), which fails on the specifier, not the conjunction.

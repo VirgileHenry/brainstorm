@@ -59,6 +59,19 @@ impl<Q: Quantifier> Coordinated for object::Card<Q> {
     }
 }
 
+impl Coordinated for object::DamageReceiver {
+    fn as_all_of(&self) -> Option<&boseiju_tree::HeapArrayVec<Self, MAX_CHILDREN_PER_NODE>> {
+        match self {
+            Self::AllOf(all_of) => Some(&all_of.references),
+            _ => None,
+        }
+    }
+
+    fn from_all_of(all_of: object::AllOf<Self>) -> Self {
+        Self::AllOf(all_of)
+    }
+}
+
 impl<Q: Quantifier> Coordinated for object::Spell<Q> {
     fn as_all_of(&self) -> Option<&boseiju_tree::HeapArrayVec<Self, MAX_CHILDREN_PER_NODE>> {
         match self {
@@ -110,11 +123,19 @@ fn all_of<T: Coordinated>(left: &T, right: &T) -> Result<T, &'static str> {
 /// eight rules over one node rather than a second subject slot on every rule
 /// that takes a subject.
 ///
-/// The families are the four that already carry an [`object::OneAmong`] of
+/// The families are the ones that already carry an [`object::OneAmong`] of
 /// themselves at the reference level. Artifacts, enchantments and lands are not
 /// among them because they upscale into a permanent first, exactly as they do
 /// for the alternative reading, so "artifacts and lands" coordinates as two
 /// permanents.
+///
+/// A damage receiver is the one family with no voice of its own, so it takes one
+/// rule rather than a pair: "~ deals 2 damage to each creature and each player"
+/// coordinates two members that are not even of the same family -- an object
+/// reference and a player reference -- and the receiver is the node both of them
+/// already reduce to. It also takes no comma form, because no card writes a
+/// damage receiver list of three: the serial comma the other families need shows
+/// up on subjects and on destroy-style object lists, never after "damage to".
 pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
     [
         /* "<active permanent> and <active permanent>" */
@@ -219,6 +240,19 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 ParserNode::SpellPassive { spell: right },
             ] => ParserNode::SpellPassive { spell } => {
                 Ok(ParserNode::SpellPassive { spell: all_of(left, right)? })
+            }
+        },
+        /* "<damage receiver> and <damage receiver>" */
+        rule! {
+            [
+                ParserNode::DamageReceiver { receiver: left },
+                ParserNode::LexerToken(Token::EnglishConjunction(intermediate::EnglishConjunction::And {
+                    #[cfg(feature = "spanned_tree")]
+                    span: _and_span,
+                })),
+                ParserNode::DamageReceiver { receiver: right },
+            ] => ParserNode::DamageReceiver { receiver } => {
+                Ok(ParserNode::DamageReceiver { receiver: all_of(left, right)? })
             }
         },
     ]
