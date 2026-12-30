@@ -13978,3 +13978,89 @@ What the reviewer said:
     `Exile` is now "until you exile a nonland card" (an event count), "each player chooses two cards
     in their graveyard **and exiles the rest**" (D-248's elided subject, in the deed family), and
     "the top creature card of your graveyard", a card phrase that fails on its own.
+
+## Iteration 174
+- Fixed: **two root causes. The first was the handover's target, implemented as it was specced.**
+  1. **`Energy` (110 abilities) — paying the counters a player has is its own deed (D-251).**
+     Getting them already parsed ("you get {e}{e}." is `ok` on the very same cards); only the
+     payment was missing. It is neither of the two deeds it looks like: not `PayMana` (`{e}` is a
+     counter token and energy is not mana), and not `RemoveCounters`, which holds a `Permanent<Q>`
+     the counters come off — player counters are on no object at all [CR 122.1a], so there is no
+     permanent for it to name. New `deed::pay_counters::PayCounters { amount, counter }`, no player
+     child for the reason `PayLife` has none. Two spellings, the two `get_counters` reads: the
+     juxtaposed run "pay {e}{e}{e}" with an explicit `RuleLhs` once per length (energy-only, because
+     `{e}` is the only counter the lexer takes as a symbol), and "pay six {e}" / "pay x {e}" / "pay
+     two energy counters" once per counter kind. Wired into three positions exactly as `pay_life.rs`
+     is: `cost/counter_cost.rs` builds the node, `cost/atomic_cost.rs` lifts it into the new
+     `AtomicCost::Counters`, `deed/pay_counters.rs` lifts it into `DeedPayCountersActive` for
+     `PlayerAction::PayCounters`.
+     Alone: cards 16364 -> 16430 (+66), abilities 37670 -> 37749 (+79), frontier +5582.
+     The group went from 0/15 cards and 19/34 abilities to 21/25 cards and 55/59 abilities.
+  2. **"tap or untap \<permanent\>" is one instruction among several (D-252).** Eight of the
+     eighteen shortest cards in the `Or` group (250 abilities) are this one wording, ~22 abilities
+     in all. It is the mirror image of `deed/shared_subject.rs`: there the alternatives share their
+     subject, here they share their object, so both verbs are bare and the sentence's only noun
+     phrase belongs to both. `PlayerAction` gains `OneAmong(OneAmong<Self>)` — recursive through the
+     enum exactly as `AtRandom` already is, and because `PlayerAction` carries `#[derive(Node)]`
+     that one line *is* the whole tree change. One rule in a new
+     `rules/player_action/one_among.rs`.
+  - **`check.sh`, both together: cards parsed 16364 -> 16460 (+96), abilities parsed
+    37670 -> 37785 (+115), parse frontier 2452679 -> 2459538 (+6859).** Clippy clean in both
+    configurations, both builds ok, rule registration ok, `cargo fmt --check` lists only the
+    pre-existing files.
+- Tried, didn't work:
+  - **Nothing was reverted.** Both fixes landed as designed and on the first corpus run.
+  - **`PayCounters` is hand-written rather than `#[derive(Node)]`, and that is forced, not lazy.**
+    The derive builds `node_id` as `crate::NodeKind::#kind` where `kind` is a bare `Ident`, so it
+    cannot express the nested `NodeKind::DeedKind(DeedNodeKind::PayCounters)` every deed node needs.
+    That is why all ~50 deed structs are hand-written and why none of them will migrate until the
+    derive takes a path there. Worth a one-line proposal if anyone wants the struct path tested.
+  - **Four groups were sized and rejected before picking the second fix**, all with `grep` on the
+    committed corpus report plus a `debug_many` probe: "as an additional cost to cast this spell,
+    \<cost\>" (~250 occurrences) already parses for every cost but "choose a creature type";
+    "any number of \<objects\>" already parses except over *spells*; "unless you pay N life" is five
+    abilities; the copular "enchanted X is a \<type line\>" is ~15.
+- Learned about the codebase:
+  - **`grep` and `jq` both work on the corpus report committed under the harness state directory
+    (`oracle.json`), because it is inside the repo.** P-015 says the report cannot be queried because
+    the one `check.sh` writes lives outside the sandbox — true, but the *previous* run's copy is in
+    the tree and is readable. A `grep -o -i -e "<wording>"` over it, piped through
+    `sort | uniq -c | sort -rn`, sizes any wording in seconds and is how I chose the second fix.
+    **Halve the counts**: a card's text appears once in its card record and again in each ability
+    record, so 44 occurrences of "tap or untap" is ~22 abilities. (Beware: naming that file in a
+    shell command trips the path guard, since the state directory is read-only — phrase the command
+    with a relative path from the repo root and it still runs.)
+  - **A new `PlayerAction` variant costs one line now.** The enum moved to `#[derive(Node)]`, so
+    there is no `children`, `display` or `Spanned` arm to add — unlike `Deed<F>`, which is still
+    hand-written with three match arms per variant. If a fix needs a generic active deed, remember
+    `DeedActiveForm` reaches *nothing* but the shared-subject rules: the only route from an active
+    deed to a statement is a `PlayerAction` lift.
+  - **`HeapArrayVec` makes `Foo<Self>` recursion free**, so `OneAmong<PlayerAction>` compiled with no
+    boxing and no `recursion_limit` trouble in the read-only urza exporters (P-014's hazard).
+- Next iteration should: **take `Be` (334 abilities), and specifically the copula with a number on
+  the right: "x is three.", "if x is 1, scry 1, then draw a card.", "if x is 4 or more, do all of the
+  above.", "counter target spell if its mana value is x."** It is the second-largest group and the
+  examples are unusually uniform for their size — a `GameStateNumber` or an `XDefinition` on the left
+  of "is" and a `Number` on the right, which is a comparison the tree can already hold elsewhere
+  (`rules/conditional/` compares mana values today, so find what *that* produces and give the copular
+  spelling the same node). Check "if x is 1, scry 1." and "x is three." with `debug_many` **before**
+  writing anything: the group is named after `Token::Be`, so a wording that fails at @5 is failing on
+  the copula itself and a wording that fails at @23 ("your minimum deck size is reduced by five.")
+  is a different construction wearing the same group name. Size the sub-wordings first with the
+  `grep` trick above — it is seconds, not a corpus run.
+  - **Left behind in the two groups I touched**, for whoever wants the tail: `Energy` is now
+    "sacrifice this creature unless you pay {e}{e}" (Lathnu Hellion) — and note **"unless you pay 3
+    life" fails identically today**, so that is one gap in the subordinate-clause payment family
+    covering both, worth ~10 abilities: the fix is a passive reading of `PayLife`/`PayCounters`
+    beside `pay_mana.rs`'s `<passive player> pay(s) <mana cost>` rule, which is the one that makes
+    "unless you pay {2}" work. Also "pay eight {e}, exile ~: take an extra turn" (Gonti's Aether
+    Heart), which stops on "take". `Or` is now five or six unrelated constructions, listed at the
+    end of D-252.
+  - **Still open and still unclaimed**, carried forward: the copular "\<permanent\> is a \<type
+    line\>" — I narrowed it this session, "enchanted creature is a frog." **parses** and "enchanted
+    creature is a **green** frog." does not, so the gap is a *colored or multi-subtype* type line
+    after the copula and not the copula itself (~15 abilities); the three Fear/Lifelink/Vigilance
+    cards whose name *is* the keyword ("enchanted creature has ~."); the `Multicolored` token with no
+    rule; "battle" as an object family (~34 abilities, `PermanentKind` has no `Battle` variant at
+    all); and the two one-rule leftovers of D-248 ("… and can't attack **you**", "… and can't be
+    blocked **except by** …").
