@@ -13651,3 +13651,108 @@ What the reviewer said:
   the ten Courts) is *not* a designation: the lexer matches "the monarch" whole as
   `PlayerSpecifier::TheMonarch`, so it is a copular identity between two player references and is a
   lexer question before it is a grammar one — `D-245`'s last paragraph has the detail.
+
+## Iteration 171
+- Fixed: **the active quantifier could not be a count** (D-247). `ActiveQuantifier` had `All`,
+  `Target` and `Next`; `PassiveQuantifier` had `Count` as well. So an object the text *acts upon*
+  could be all of them, the targeted ones, or the next one — but never simply *two of them*, and
+  "untap up to two lands." had no reading at all while "untap up to two **target** lands." parsed.
+  Added `ActiveQuantifier::Count(CountQuantifier)`, appended last, wrapping the very same
+  `CountQuantifier` its passive twin does, plus **one** rule in `rules/quantifier.rs`:
+  `Number -> QuantifierActive::Count`, the twin of the `Number -> QuantifierPassive::Count` rule a
+  few lines above it. The three object families that already carried
+  "`<quantifier active> <specified X>`" (`object/land.rs`, `object/card.rs`, `object/permanent.rs`)
+  were being handed a quantifier that could never be a count; nothing else had to change.
+  - `check.sh`: **cards parsed 15885 -> 16220 (+335)**, **abilities parsed 37061 -> 37491 (+430)**,
+    **parse frontier 2387708 -> 2439590 (+51882)**. Wall clock 6m04 on the first pass, i.e. in line
+    with the usual five-ish minutes — the ambiguity worry the handover raised did not materialise,
+    because a `QuantifierActive` is only ever *predicted* where an object rule asks for one and
+    those positions were already predicted by the target and all readings.
+  - Clippy clean in both configurations, the rule-registration check ok, both builds ok.
+  - The whole shortest-20 of the `Land` group now parses (Snap, Cloud of Faeries, Growth Spiral,
+    Eureka Moment, Krosan Wayfarer, Tazeem Raptor, …), and so do "exile a card from a graveyard.",
+    "each player exiles two cards from their hand.", "destroy a land." and — unexpectedly —
+    "discard a card.", which had been failing beside them.
+- Tried, didn't work:
+  - **I first copied the passive shape and wrote three rules**, adding "a" and "an" -> active count
+    beside the number rule, because that is how the three passive rules at the top of
+    `rules/quantifier.rs` are written. That was wrong: `number/english_numbers.rs` **already** reads
+    "a" and "an" as `Number::Flat(1)`, so those two rules built the identical node the number path
+    builds and handed every "a card" in the corpus a second derivation of one node for nothing. All
+    nine probe wordings still parse with the single rule, so the second commit removes them. (The two
+    passive article rules are the same redundancy and predate this; left alone.)
+  - **The previous handover's "attached-object anaphor in the lexer" suggestion — do not take it
+    blind.** It reads as one table entry per noun worth ~4 abilities; it is neither. Counted over the
+    pre-session report: "enchanted permanent" appears in **62 abilities that already parse**,
+    "enchanted land" in 59 and "enchanted artifact" in 14, all through the `CardState::Enchanted`
+    state-specifier reading. Adding those strings to `intermediate/attached_permanent.rs` makes `lex`
+    match each one *whole* (longest run wins), so 135 passing abilities get a different token stream
+    overnight and only survive if the anaphor rules cover every one of their shapes. The shapes are
+    listed below under "next iteration".
+- Learned about the codebase:
+  - **"a" and "an" are already numbers.** `number/english_numbers.rs` reduces both articles to
+    `Number::Flat(1)`, so any rule written against `ParserNode::Number` gets the elided count for
+    free and an article rule beside it is dead weight. Check that file before writing one.
+  - **A quantifier variant is worth more than a rule.** The five error groups this touched (`Land`,
+    `Card`, `Creature`, `Exile`, `Dot`) never looked like one construction from inside any of them;
+    what they shared was a missing enum variant two levels down. When several groups' examples all
+    put the *same* word in front of different nouns, look at the node the word builds before looking
+    at the deeds that failed.
+  - **`check.sh | tail -N` throws away the three counts** — they are printed near the top, before
+    `--nodes`' blocker list. Use `| head -45`. And the fresh report the prompt points at cannot be
+    read at all: `jq` refuses any path outside the working directory, so the baseline files under
+    `dev/state/` and the pre-session report there are the only queryable numbers. Piping
+    `jq -r '.cards[].abilities[] | select(.outcome.kind == "ok") | .text'` into `grep -oE` works and
+    is how both counts above were taken; a bare `test("...")` filter inside the jq program is
+    sometimes refused by the path guard for no visible reason, so move the pattern into `grep` when
+    that happens. The same guard also rejects a heredoc whose *text* mentions a protected path, which
+    is why this entry was appended with the Edit tool rather than `cat >>`.
+  - **A group growing is not a regression.** `Dot` went 418 -> 540 while cards went up 335: those are
+    abilities that used to die earlier and now run to the end of the sentence. Read the card count,
+    not the group sizes.
+- Next iteration should: **take "equipped creature gets +2/+2 and can't block."** — the `Cant` group
+  (120 abilities: Copper Carapace, Cast into Darkness, Cagemail, …), and the one place in the tree
+  where a conjunction of modifications has a hole.
+  - The bisection, one `debug_many` call: "equipped creature **can't block**." **ok**, "equipped
+    creature **gets +2/+2**." **ok**, "equipped creature gets +2/+2 **and has flying**." **ok** —
+    but "equipped creature gets +2/+2 **and can't block**." **fails @33**, and so does "… and can't
+    attack or block.".
+  - `rules/object_mods/object_mod_clauses.rs` is the extension point and its header says so: one
+    subject-less "`<verb> <complement>`" rule per family, two joiners, one rule that hands the list
+    its subject. What is missing is a *family*: "can't block" is not an `ObjectMod` at all, it is
+    `ContinuousEffectKind::ModifyRule(CreatureCantDoAction)`, a sibling of `ObjectModEffect` rather
+    than an item inside it.
+  - **The obstacle, and it is the whole design question.** `CreatureCantDoAction` holds the creature
+    *inside* the action node — `cargo run --bin debug -- x "equipped creature can't block."` prints
+    `creature blocks action: { creature: object attached to, any creature }` — so a subject-less
+    clause cannot be built the way every other clause in that file is. Either the clause node learns
+    to take its subject afterwards (distribute the shared subject into the action when the subject
+    rule fires), or `ObjectMod` gains a restriction variant that does not embed its subject. Both are
+    additive (`## D-nnn`, a new variant on an existing enum), neither is a one-liner; decide which
+    before writing anything. Note that "`<subject>` can't `<action>`" already parses on its own and
+    `object_mod_clauses.rs` deliberately refuses to turn a one-clause sentence into clauses, so
+    whichever way you go there is no second derivation of the single-clause wordings to worry about.
+  - If that reads as too much design for one session, the **bounded** alternative is the attached
+    anaphor above, done with its risk measured rather than assumed. The exact wordings now parsing
+    through the state-specifier reading are "enchanted land has", "enchanted permanent is",
+    "enchanted land is", "enchanted permanent doesn't", "enchanted land becomes", "enchanted artifact
+    is", "enchanted permanent has", "enchanted permanent gets" (regenerate with the `ok`-abilities
+    `jq` above piped into `grep -oE "(enchanted|equipped) (permanent|land|artifact) [a-z]+"`). Every
+    one of those is copular or a modification with the phrase as **subject**, which is exactly what
+    `object/permanent.rs`'s `AttachedPermanent -> PermanentActive` rule already serves — so the
+    change may well be free. But check `PermanentPassive`, which has no such rule; check that
+    "enchanted land" wants `AttachedObject::FortifiedLand` rather than `AttachedPermanent` so that
+    `land.rs`'s two `Land::Attached` rules catch it (the variant name is about Fortifications, the
+    meaning is "the land this attachment is on"); and run the 135 through `debug_many --file`
+    **before** `check.sh`, not after. Gain: 43 + 41 + 7 failing abilities, plus whatever the Aura
+    type-line cards need next.
+  - **Still open and still unclaimed**, unchanged from the last three handovers: the copular
+    "\<permanent\> is a \<type line\>" ("enchanted land is a mountain, forest, and plains.",
+    "enchanted permanent is a colorless forest land.", Oni Possession's "enchanted creature is a
+    demon spirit."), the three Fear/Lifelink/Vigilance cards whose name *is* the keyword ("enchanted
+    creature has ~."), and the `Multicolored` token with no rule at all. One new sighting worth a
+    line: **"battle" as a coordinated object** — "destroy target artifact **or battle**." and "deals 2
+    damage to target player **or battle**." fail where the same sentences with "artifact or
+    enchantment", and the three-way "artifact, enchantment, or creature", both parse. Only ~34
+    failing abilities mention it, so it is small, but it is a one-family gap rather than a
+    construction.
