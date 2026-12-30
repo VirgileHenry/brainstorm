@@ -34,6 +34,13 @@ pub enum AtomicCost {
     Sacrifice(crate::ability_tree::deed::sacrifice::SacrificePassive),
     Tap(crate::ability_tree::deed::tap::TapPassive),
     Untap(crate::ability_tree::deed::untap::UntapPassive),
+    /// The counter payment ability cost: "{T}, pay {E}: scry 1.", "equip—pay {E}{E}.",
+    /// "unearth—pay eight {E}".
+    ///
+    /// Not a [`Self::RemoveCounters`]: the counters paid here are the ones a *player* has, which
+    /// are on no object at all [CR 122.1a], so there is no permanent for that deed to name.
+    /// Appended last so that no already-exported node kind id moves.
+    Counters(crate::ability_tree::deed::pay_counters::PayCounters),
 }
 
 impl AtomicCost {
@@ -50,6 +57,7 @@ impl AtomicCost {
             Self::Sacrifice(child) => child.display(out),
             Self::Tap(child) => child.display(out),
             Self::Untap(child) => child.display(out),
+            Self::Counters(child) => child.display(out),
         }
     }
 }

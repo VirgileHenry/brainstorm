@@ -93,6 +93,10 @@ pub enum PlayerAction {
     /// happens to a permanent rather than something a player does. Appended last so that no
     /// already-exported node kind id moves.
     BecomeLevel(crate::ability_tree::deed::become_level::BecomeLevelActive),
+    /// "you may pay {E}{E}{E}." -- the counter payment said as an instruction rather than as a
+    /// cost, the sibling of [`Self::PayMana`] and [`Self::PayLife`] and for the same reason.
+    /// Appended last so that no already-exported node kind id moves.
+    PayCounters(crate::ability_tree::deed::pay_counters::PayCounters),
 }
 
 impl Default for PlayerAction {

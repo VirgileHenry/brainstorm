@@ -625,6 +625,9 @@ pub enum DeedNodeKind {
     /* "{1}{R}: Level 2", "when this Class becomes level 2" -- a Class permanent reaching one of
      * its levels [CR 717]. */
     BecomeLevel,
+    /* "{T}, pay {E}: scry 1.", "equip--pay {E}{E}.", "unearth--pay eight {E}" -- spending the
+     * counters a player has, the payment twin of `GetCounters` (D-251). */
+    PayCounters,
 }
 
 #[derive(idris_derive::Idris)]

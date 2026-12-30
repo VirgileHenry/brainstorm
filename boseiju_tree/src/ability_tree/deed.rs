@@ -32,6 +32,7 @@ pub mod ltb;
 pub mod mana_cost_waiver;
 pub mod mill;
 pub mod move_card;
+pub mod pay_counters;
 pub mod pay_life;
 pub mod pay_mana;
 pub mod play;

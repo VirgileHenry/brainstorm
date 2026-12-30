@@ -589,6 +589,16 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "<active pay counters deed>" is a player action: "you may pay {e}{e}." */
+        rule! {
+            [
+                ParserNode::DeedPayCountersActive { deed },
+            ] => ParserNode::PlayerAction { action } => {
+                Ok(ParserNode::PlayerAction {
+                    action: boseiju_tree::ability_tree::player_action::PlayerAction::PayCounters(deed.clone()),
+                })
+            }
+        },
         /* "<active pay life deed>" is a player action: "you may pay 3 life." */
         rule! {
             [

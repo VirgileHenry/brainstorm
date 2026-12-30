@@ -10051,3 +10051,53 @@ meant.
 cards in their graveyard and exiles the rest" (Watchers of the Dead) — a coordinated second verb
 sharing the first's subject, which is D-248's shape in the deed family rather than this one; and
 "the top creature card of your graveyard" (Barrow Ghoul), a card phrase that fails on its own.
+
+## D-251 · Paying the counters a player has is its own deed, `PayCounters`
+
+"{T}, pay {E}: scry 1." (Aether Theorist), "equip—pay {E}{E}." (Inventor's Axe), "unearth—pay
+eight {E}." (Salvation Colossus), "{T}, pay {E}{E}{E}: draw a card." (Bespoke Battlewagon),
+"{W}{U}{U}, {T}, pay X {E}: draw X cards." (Sphinx of the Revelation) — the `Energy` group, 110
+failing abilities, is one missing deed. *Getting* those counters already parsed: "you get {E}{E}."
+and "{3}, {t}: you get {E}{E}{E}." are `ok` on the very same cards, so only the payment was
+missing.
+
+**It is neither of the two deeds that look like it.** Not a `PayMana`: `{E}` is a counter token,
+not a mana symbol, and energy is not mana. Not a `RemoveCounters` either, which is the obvious
+guess and the wrong one — that node holds a `Permanent<Q>` the counters come off, and the counters
+a player has are on no object at all [CR 122.1a]. There is no permanent for it to name. So
+`PayCounters` is a new node, the payment twin of `get_counters::GetCounters` and carrying the same
+amount-and-kind pair that one carries.
+
+**The payer is not a child**, for the reason `pay_life::PayLife` gives for not carrying one: in
+cost position the payer is the ability's controller, and in an instruction the "you may" around it
+names them. The payment itself never names anybody.
+
+**Two spellings, the same two `get_counters` reads and for the same reasons.** A run of juxtaposed
+symbols, "pay {E}{E}{E}", carries its amount in its own length — generated with an explicit
+`RuleLhs` once per length up to `MAX_COUNTER_RUN`, so a run of n symbols has exactly one
+derivation. And a number word before a spelled-out counter, "pay six {E}", "pay X {E}", "pay two
+energy counters" — generated once per counter kind, because the id a rule is keyed on is the id of
+the value in the token. The run form is energy-only and for a lexical reason, not a card-specific
+one: `{e}` is the only counter the lexer accepts as a mana-style symbol, and only a symbol can be
+written twice in a row with no word between.
+
+**Only the bare "pay" is read, never "pays".** A cost is never written with a subject, and the one
+place Oracle text spells "that player pays {E}" is a condition on someone else's payment, which is
+a sentence rather than a cost.
+
+**Three positions, one node.** `rules/cost/counter_cost.rs` builds `ParserNode::PayCounters` from
+the tokens, `rules/cost/atomic_cost.rs` lifts it into the new `AtomicCost::Counters` so a cost list
+reads it, and `rules/deed/pay_counters.rs` lifts it into `DeedPayCountersActive` for
+`PlayerAction::PayCounters` — exactly the wiring `pay_life.rs` has, and the reason that one was
+the model to copy.
+
+**Additive only.** One new node type, one `DeedNodeKind` appended last, one variant appended last
+to `AtomicCost` and one to `PlayerAction`, two new `ParserNode` variants. `Deed<F>` is deliberately
+*not* given a `PayCounters` variant: the three positions above are every place the corpus puts the
+payment, and `PayLife`'s own `Deed` variant is likewise unreached from the parser.
+
+**Not reached, and a different construction each:** "sacrifice this creature unless you pay {E}{E}"
+(Lathnu Hellion) — note "unless you pay 3 life" fails the same way today, so that is a gap in the
+subordinate-clause payment family and not in this one; "pay eight {E}, exile ~: take an extra turn"
+(Gonti's Aether Heart), which stops on "take"; and "you may pay any amount of {E}" (Wheel of
+Potential), whose amount is the `Any` group's missing number rather than a missing payment.

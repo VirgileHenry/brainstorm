@@ -34,6 +34,7 @@ mod ltb;
 pub(crate) mod mana_cost_waiver;
 mod mill;
 mod move_card;
+mod pay_counters;
 mod pay_life;
 mod pay_mana;
 mod play;
@@ -88,6 +89,7 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
         mana_cost_waiver::rules().collect::<Vec<_>>(),
         mill::rules().collect::<Vec<_>>(),
         move_card::rules().collect::<Vec<_>>(),
+        pay_counters::rules().collect::<Vec<_>>(),
         pay_life::rules().collect::<Vec<_>>(),
         pay_mana::rules().collect::<Vec<_>>(),
         play::rules().collect::<Vec<_>>(),

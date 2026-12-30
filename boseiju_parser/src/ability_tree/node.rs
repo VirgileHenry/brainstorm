@@ -443,6 +443,11 @@ pub enum ParserNode {
     DeedMoveCardPassive {
         deed: deed::move_card::MoveCardPassive,
     },
+    /// "you may pay {E}{E}." said as an instruction rather than as a cost: the imperative twin of
+    /// [`Self::PayCounters`], which is the same deed read in cost position.
+    DeedPayCountersActive {
+        deed: deed::pay_counters::PayCounters,
+    },
     /// "pay 3 life" said as an instruction rather than as a cost: the imperative twin of
     /// [`Self::PayLife`], which is the same deed read in cost position.
     DeedPayLifeActive {
@@ -702,6 +707,11 @@ pub enum ParserNode {
     /// [`boseiju_tree::ability_tree::object_mods::object_mod::ObjectSetSupertype::negated`].
     ObjectSetSupertype {
         modification: boseiju_tree::ability_tree::object_mods::object_mod::ObjectSetSupertype,
+    },
+    /// "pay {E}", "pay {E}{E}{E}", "pay six {E}" -- spending the counters a player has, read in
+    /// cost position. The imperative twin is [`Self::DeedPayCountersActive`].
+    PayCounters {
+        deed: deed::pay_counters::PayCounters,
     },
     PayLife {
         deed: deed::pay_life::PayLife,
