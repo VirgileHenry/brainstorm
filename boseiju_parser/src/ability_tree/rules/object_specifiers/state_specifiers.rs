@@ -23,11 +23,22 @@ use idris::Idris;
 /// "<specifiers> <kind>" rules then place it, which is where English puts the word, so no
 /// placement rule is needed.
 ///
-/// Only the two status words that every permanent has lift into every family. "attacking" and
+/// Only the condition words that every permanent can be in lift into every family. "attacking" and
 /// "blocking" are the same construction but are states only a creature can be in, so they get
 /// their own node and lift into the creature family alone -- see `creature_state` below. The card
 /// and spell families are left out for `supertype_specifiers`' reason, that "tapped <card type>
 /// card" reaches this specifier transitively through `CardKind::Permanent`.
+///
+/// "enchanted" joins them, and it is the one word here that already had a reading. On an Aura,
+/// "enchanted creature" is the creature that Aura is attached to and `AttachedCreature` parses it
+/// -- but that reading is the subject of the Aura's own ability and carries no quantifier, so
+/// "destroy target enchanted creature." (Aura Shards' cousins), "destroy each enchanted
+/// permanent." and "creatures you control that are enchanted get +1/+1." (Three Dreams) had no
+/// reading at all: the object never closed and the deed died on the final period. Those ask the
+/// condition question this node is for -- does this permanent have an Aura attached [CR 303.4] --
+/// of an object the ability names rather than of its own subject, so "enchanted" is a state
+/// specifier beside "tapped". The cost is one more derivation for the bare "enchanted creature" of
+/// an Aura, which both readings now cover; `AttachedCreature` is the specific one and stays.
 ///
 /// The word also appears *after* the noun -- "enters tapped", "put it onto the battlefield
 /// tapped" -- and that is a different construction, a status the object takes on rather than one
@@ -48,6 +59,14 @@ fn permanent_state(card_state: &intermediate::CardState) -> Option<state::Perman
             span,
             ..
         } => Some(state::PermanentState::Untapped(state::PermanentUntappedState {
+            #[cfg(feature = "spanned_tree")]
+            span: *span,
+        })),
+        intermediate::CardState::Enchanted {
+            #[cfg(feature = "spanned_tree")]
+            span,
+            ..
+        } => Some(state::PermanentState::Enchanted(state::PermanentEnchantedState {
             #[cfg(feature = "spanned_tree")]
             span: *span,
         })),
@@ -88,6 +107,10 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             span: Default::default(),
         },
         intermediate::CardState::Untapped {
+            #[cfg(feature = "spanned_tree")]
+            span: Default::default(),
+        },
+        intermediate::CardState::Enchanted {
             #[cfg(feature = "spanned_tree")]
             span: Default::default(),
         },

@@ -10189,3 +10189,40 @@ past-participle passive clauses "that was dealt damage this turn" (24) and "that
 - Evidence: `Be` group (334 abilities), 40 of them a "that are" clause; Three Dreams, All Is Dust,
   Crevasse, Nemata.
 - Iteration: 175
+
+## D-254 · "enchanted" is a state specifier beside "tapped", even though the Aura reading already exists
+
+`object_specifiers/state_specifiers.rs` reads "tapped" and "untapped" as a specifier on the noun
+that follows them, and `PermanentState::Enchanted` has existed since the condition "as long as this
+creature is enchanted" was parsed — but nothing lifted it into a specifier, so "enchanted" had
+exactly one reading: `AttachedCreature`/`AttachedPermanent`, the object an Aura is attached to.
+
+**That reading is the Aura's own subject and carries no quantifier.** So every wording that asks
+the same question *of an object the ability names* had no reading at all and died on the final
+period with the deed still open: "destroy each enchanted permanent.", "creatures you control that
+are enchanted get +1/+1." (Three Dreams), "creatures that are enchanted can't attack or block."
+(Pacifism's cousins) — about 34 occurrences of a quantified or relative-clause "enchanted" in the
+corpus.
+
+**Having an Aura attached is not a status [CR 110.5] but it is the same question.**
+`PermanentEnchantedState`'s own doc already says so: what makes a permanent enchanted is another
+object being attached to it [CR 303.4], and the text writes it in the same place and asks "is this
+permanent in this condition right now". So it is one more arm in `permanent_state()` and one more
+entry in the `states` list, and the five family lifts already there carry it.
+
+**The cost is one extra derivation for the bare "enchanted creature" of an Aura**, which both
+readings now cover. `AttachedCreature` is the specific one and stays; the ambiguity is the kind
+`D-235` already accepts, two derivations of one span where neither reduction can fail.
+
+**"equipped" is deliberately still out**, for the reason `state_specifiers.rs` gives:
+`CreatureState::Equipped` would only give `AttachedCreature`'s span a second derivation and no new
+wording, because the corpus writes "creatures you control that are equipped" and nothing with a
+quantifier on it.
+
+**Not reached:** "destroy target enchanted creature." still fails — "each" and the relative clause
+both work, so what is left is in the target quantifier's path, not in this specifier.
+- Why: the condition reading and the Aura-subject reading are different questions about different
+  objects, and only the second had a node.
+- Evidence: `Dot` group (549 abilities) — Venomous Vines, Three Dreams, Nemata; and the `Be`
+  group's nine "that are enchanted" abilities.
+- Iteration: 175
