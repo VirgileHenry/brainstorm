@@ -26,6 +26,12 @@ pub enum SpellSpecifier {
     Non(NonSpecifier),
     /* "spell that targets a creature", "spells that target this creature". */
     Target(SpellTargetSpecifier),
+    /* "creature spells from the top of your library", "instant and sorcery spells from the top
+     * of your graveyard": the zone the casting is permitted out of. A spell is on the stack, so
+     * the zone names where the card was before it was cast, which is what picks the castable
+     * objects out -- the same reading the card, creature, land, artifact, enchantment and
+     * permanent families already give "from <zone>" / "in <zone>". */
+    Zone(crate::ability_tree::object::specified_object::ZoneSpecifier),
 }
 
 /// What the relative clause "that targets <object>" names as the spell's target.

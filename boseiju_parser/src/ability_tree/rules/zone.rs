@@ -48,6 +48,33 @@ pub fn rules() -> impl Iterator<Item = crate::ability_tree::rules::ParserRule> {
                 })
             }
         },
+        /* "exile" is a zone reference as well as a keyword action, and the corpus names it as a
+         * zone wherever it names a graveyard: "you may cast this card from exile", "spells you
+         * cast from exile have convoke", "cards exiled with ~ in exile".
+         *
+         * The zone node existed and only the move rules built it, each from its own
+         * destination; nothing read the bare noun, so "from exile" reduced no further while
+         * "from your graveyard" did. The token is the noun/verb ambiguity `AmbiguousToken`
+         * exists for, so this rule adds a derivation at the start of every "exile <object>"
+         * imperative too -- an extra Earley item that completes nowhere, not a competing
+         * reading of the imperative. */
+        rule! {
+            [
+                ParserNode::LexerToken(Token::AmbiguousToken(intermediate::AmbiguousToken::Exile {
+                    #[cfg(feature = "spanned_tree")]
+                    span,
+                })),
+            ] => ParserNode::ZoneReference { zone } => {
+                Ok(ParserNode::ZoneReference {
+                    zone: boseiju_tree::ability_tree::zone::ZoneReference::Exile(
+                        boseiju_tree::ability_tree::zone::Exile {
+                            #[cfg(feature = "spanned_tree")]
+                            span: *span,
+                        },
+                    ),
+                })
+            }
+        },
     ];
 
     let owned_zone_rules = [

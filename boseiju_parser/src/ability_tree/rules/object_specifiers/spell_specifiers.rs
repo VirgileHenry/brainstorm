@@ -205,6 +205,33 @@ pub fn rules() -> impl Iterator<Item = ParserRule> {
             },
             creation_loc: ParserRuleDeclarationLocation::here(),
         },
+        /* "<zone specifier>" is a spell specifier: "creature spells from the top of your
+         * library", "instant and sorcery spells from the top of your graveyard".
+         *
+         * The zone is where the card sits before the casting the clause permits, which is what
+         * picks out the spells it is talking about -- the same reading the card, creature,
+         * land, artifact, enchantment and permanent families already give "from <zone>". It is
+         * a specifier on the spell rather than a child of the cast deed because "you may cast
+         * <spell>" is read whole by
+         * `continuous_effect_kind/modify_rules_effects/deed_may_happen.rs` (D-117): there is no
+         * cast deed between "may" and the tail for a deed-level child to attach to. */
+        ParserRule {
+            expanded: RuleLhs::new(&[ParserNode::ZoneSpecifier {
+                specifier: Default::default(),
+            }
+            .id()]),
+            merged: ParserNode::SpellSpecifier {
+                specifier: Default::default(),
+            }
+            .id(),
+            reduction: |nodes: &[ParserNode]| match &nodes {
+                &[ParserNode::ZoneSpecifier { specifier }] => Ok(ParserNode::SpellSpecifier {
+                    specifier: object::specified_object::SpellSpecifier::Zone(specifier.clone()),
+                }),
+                _ => Err("Provided tokens do not match rule definition"),
+            },
+            creation_loc: ParserRuleDeclarationLocation::here(),
+        },
         /* "<spell specifier>" on its own can make a spell specifiers node */
         ParserRule {
             expanded: RuleLhs::new(&[ParserNode::SpellSpecifier {

@@ -9614,3 +9614,43 @@ means: in combat with the named creature, on either side.
 word, and "blocked" as `CardActions::Blocks`, the verb, with "block", "blocks" and "blocked" all
 collapsing onto that one untensed variant — so the two rules read different tokens and the
 "blocked" rule has to take the "by" itself.
+
+## D-241 · The zone a spell is cast from is a specifier on the spell, and "exile" is a zone noun
+
+"you may cast creature spells **from the top of your library**." (Vivien, Champion of the Wilds and
+20 neighbours write exactly this, with the kind varying), "you may cast **instant and sorcery
+spells from the top of your graveyard**.", "**spells you cast from exile** have convoke."
+(Hoarding Broodlord), "whenever one or more cards are put **into exile from your graveyard**, …":
+491 failing abilities mention casting out of a named zone, 41 of them in the `Dot` group and 41
+more in `Cast`, and 118 failing abilities say "from exile" or "in exile".
+
+**Two gaps, one sentence.** `ZoneSpecifier` — the node `common_specifiers.rs` builds from
+"from <zone>" and "in <zone>" — was already read into the card, creature, land, artifact,
+enchantment and permanent specifier families, and into nothing else. `SpellSpecifier` had no
+`Zone` variant, so "spells from your hand" reduced no further than the noun. And
+`ZoneReference::Exile` was only ever constructed inside `deed/move_card.rs`, each time from a
+rule's own destination: nothing read the bare noun, so "from your graveyard" was a zone and
+"from exile" was not.
+
+**The zone belongs to the spell, not to the cast deed.** The first shape tried was a `cast_from`
+child on `deed::cast::Cast`, beside the `mana_cost_waiver` that the same wordings carry. It does
+not work: "you may cast <spell>" is read *whole* by
+`continuous_effect_kind/modify_rules_effects/deed_may_happen.rs` (D-117, because the modal
+auxiliary sits between subject and verb), so in the construction this family is actually written
+in there is no cast deed between "may" and the tail for a deed-level child to attach to. As a
+specifier it needs no rule of its own per clause: the existing specifier list reads it, which is
+why "creature spells you cast from your graveyard cost {1} less to cast." — caster specifier and
+zone specifier chained — works with no further rule.
+
+That is also the right reading. A spell is on the stack, so the zone names where the card was
+before it was cast, which is exactly what picks the castable objects out — the same thing
+"a card from your graveyard" says about a card.
+
+**"exile" is `AmbiguousToken::Exile`**, the noun/verb ambiguity, so the new zone rule adds a
+derivation at the start of every "exile <object>" imperative as well. That is an extra Earley item
+that completes nowhere, not a competing reading: "exile target creature." still parses and still
+parses as an imperative.
+
+**Still missing next door: "cast" over a *card*.** "you may cast this card from your graveyard."
+(5 abilities) fails with or without the zone, because `deed/cast.rs` reads a `SpellPassive` and
+"this card" is a `CardPassive`. That is a separate rule and not a specifier gap.
